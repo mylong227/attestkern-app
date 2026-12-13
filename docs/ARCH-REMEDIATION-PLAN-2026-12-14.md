@@ -10,13 +10,13 @@
 | 批次 | 状态 | 已落地 |
 | --- | --- | --- |
 | P0 基线/门禁 | ✅ | `docs/ARCHITECTURE.md`、`docs/metrics/architecture-baseline.json`、`npm run arch:metrics` |
-| P1 契约/分离 | ✅（参数 schema 待补） | `packages/contracts`（139 方法清单 + 生成客户端 + 共享 DTO/错误码/任务契约）、workspaces、Web 独立 package、`web → src` 0 处、`RpcMethod` 约束全部 22 个域 API |
-| P1/A1 参数 schema | ⏳ | 仍 8/139；需逐域补 JSON Schema（下一批） |
+| P1 契约/分离 | ◐（参数类型细化待补） | `packages/contracts`（139 方法清单 + 生成客户端 + 共享 DTO/错误码/任务契约）、workspaces、Web 独立 package、`web → src` 0 处、`RpcMethod` 约束全部 22 个域 API |
+| P1/A1 参数 schema | ◐ | 139/139 已有条目（159 字段、4 个类型）；必填/枚举/嵌套待逐域收紧 |
 | P2 内核下沉 | ⏳（外部依赖） | `docs/KERNEL-SINKING-RFC.md` 已给出 W1/W2 API/迁移/验收；实际下沉需 kernel 仓发版 |
 | P4 UI/流式 | ◐ | CJK 排版（`text-wrap`/等宽数字）、容量轮询节流；块级增量渲染/上下文预算条待做 |
 | P5 任务契约 | ✅（契约层） | `TaskContract` 校验 + 判据；接入交付表单/编排待下一批 |
 
-> 当前实测：RPC 清单 139/139；参数 schema 8/139；`web → src` import 0；判据 1228；
+> 当前实测：RPC 清单 139/139；参数 schema 139/139（4 个已推断类型）；`web → src` import 0；判据 1229；
 > 前端已拆为 workspace（根 `dependencies` 不再含 React/antd）。
 
 ---
@@ -469,7 +469,7 @@ apps/desktop/                 # 现 desktop/：保持独立包
 
 | 指标 | 当前（实测/已知） | 目标 |
 | --- | --- | --- |
-| RPC schema 覆盖 | 8/139（5.8%） | 139/139 |
+| RPC schema 覆盖 | 139/139 条目（4 个类型） | 139/139 类型/必填 |
 | Web 手写 RPC 签名 | 139（22 文件） | 0（生成） |
 | `web` → `src` import | 4 | 0 |
 | 前端 DTO 副本 | 1179 行 `models.ts` | 0（生成/引用 contracts） |
@@ -530,6 +530,6 @@ apps/desktop/                 # 现 desktop/：保持独立包
 
 ## 13. 附：本次计划的边界说明
 
-- 内核是外部 npm 包（`vendor/attestkern-kernel-0.1.0-alpha.63.tgz`）；所有“下沉”都必须走 kernel 仓发版 + `kernel:vendor` + `kernel:surface`，应用仓不能直接改 `node_modules`。
+- 内核是外部 npm 包（`vendor/attestkern-kernel-0.1.0-alpha.64.tgz`）；所有“下沉”都必须走 kernel 仓发版 + `kernel:vendor` + `kernel:surface`，应用仓不能直接改 `node_modules`。
 - 本文不包含具体代码改动；P0 的基线采集与判据先行是后续所有批次的准入条件。
 - 与 CR-2026-12-13 的关系：该轮修复解决的是安全/正确性缺陷；本计划解决的是**结构、契约、性能与体验**的长期成本，二者不互相替代。

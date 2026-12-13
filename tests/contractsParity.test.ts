@@ -13,6 +13,7 @@ import { join } from 'node:path';
 import { coreModules } from '../src/apps/server/modules/index.ts';
 import type { ServerModuleContext } from '../src/apps/server/core/serverModule.ts';
 import { RPC_METHODS, RPC_OWNERS } from '@attestkern/app-contracts/rpc-methods';
+import { RPC_PARAM_SCHEMAS, validateRpcParams } from '@attestkern/app-contracts';
 
 /** 与生成脚本相同的桩：只收集 rpc 注册名。 */
 function registered(): { name: string; owner: string }[] {
@@ -46,4 +47,19 @@ test('契约清单与 coreModules 注册逐方法一致', () => {
     assert.equal(RPC_OWNERS[row.name as keyof typeof RPC_OWNERS], row.owner);
   }
   assert.equal(actual.length, 139, 'RPC 方法总数变化必须走有意识的契约变更');
+});
+
+test('139 个方法都有参数 schema 条目，且边界校验按声明类型拒绝', () => {
+  for (const method of RPC_METHODS) {
+    assert.ok(RPC_PARAM_SCHEMAS[method] !== undefined, `缺少参数 schema：${method}`);
+  }
+  assert.equal(validateRpcParams('sessions.list', { includeArchived: true }), null);
+  assert.deepEqual(validateRpcParams('sessions.list', ['array']), {
+    path: 'params',
+    message: '必须是对象',
+  });
+  assert.deepEqual(validateRpcParams('context.compact', { confirm: 'yes' }), {
+    path: 'params.confirm',
+    message: '必须是 boolean',
+  });
 });

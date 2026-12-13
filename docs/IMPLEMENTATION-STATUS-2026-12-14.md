@@ -19,6 +19,7 @@
 | --- | --- |
 | 共享契约包 | 新增 `packages/contracts`（`@attestkern/app-contracts`） |
 | RPC 清单 | `scripts/generateContracts.ts` 从 `coreModules()` 生成 **139** 个方法（名称 + owner） |
+| RPC 参数 schema | `scripts/generateRpcParams.ts` 生成 **139/139** 条目（159 字段、4 个已推断类型）；`validateRpcParams` 在 AppServer 边界校验 |
 | 类型化客户端 | `RpcMethod` 联合 + `createAppRpcClient`；`ApiClient` 与 22 个域 API 的方法名全部受它约束 |
 | 共享 DTO | `src/types/delivery/*` 迁到 contracts，原路径保留 type-only 转发（34 个类型） |
 | 错误码 | 错误码/可重试性/分类迁入 `contracts/errors`，服务端转发 |
@@ -34,6 +35,23 @@
 - 容量面板：`sessionTick` 触发的最小刷新间隔（`capacityMinRefreshMs`），减少回合中重复 RPC。
 - 构建：`ATTESTKERN_DIST_DIR` 支持构建到独立目录，避免运行中的 `dist` 阻塞验证（也便于 CI 并行）。
 
+### P2 首个内核下沉（W1-2 部分）
+
+- **内核仓** `D:\deepseek\attestkern-kernel` 新增 `WorkspaceSafeFs`
+  （`src/kernel/util/workspaceSafeFs.ts` + 4 个单类型文件）：
+  - 路径裁决复用 `WorkspaceGuard`（词法 + realpath）；
+  - `stat/read/readText` 返回机读错误码（越界/缺失/非普通文件/超限/IO）；
+  - 短读循环 + 硬上限（缺省 64 MiB），不再整文件读入内存；
+  - `tests/unit/workspaceSafeFs.test.ts` 6 条判据；目标文件覆盖率 100% statements/branches。
+- 内核版本升至 `0.1.0-alpha.64`，`npm pack` 产出
+  `attestkern-kernel-0.1.0-alpha.64.tgz` 并 vendor 到应用。
+- 应用 `src/apps/server/services/safeFs.ts` 改为**薄文案适配层**：路径/读取/上限逻辑全部委托
+  `WorkspaceSafeFs`，`safeResolve/safeReadFile/safeStat` 签名不变，工作区下载/预览/树读取判据全过。
+- `kernel:check` 的 vendored tarball integrity、原生 ping、对接面生成物均通过。
+- 内核侧 `boundary/arch/style/god/maturity/wiring/offpath/drift/typecheck` 已过；
+  全量 coverage 7232 用例通过，branches 98.00%（压线）；`verify:surface` 通过；stress 未跑。
+- 内核仓改动（alpha.64 + 新实现 + 判据 + 预算/架构快照）**未提交**；应用仓本轮改动同样未提交。
+
 ## 2. 验证收据
 
 | 检查 | 结果 |
@@ -42,7 +60,7 @@
 | `npm run kernel:check` | ✅ 365 源文件 / 51 包导入 / 20 域 / integrity / native ping |
 | `npm run docs:check` | ✅ 32 个 Markdown 链接与计数一致 |
 | `npm run check:exports` | ✅ exit 0 |
-| `npx vitest run` | ✅ 264 文件 / 1228 用例 |
+| `npx vitest run` | ✅ 264 文件 / 1229 用例 |
 | `ATTESTKERN_DIST_DIR=.tmp/dist-verify npm run build` | ✅ 原子换入独立目录 |
 | 独立构建运行时 | ✅ 起 serve：`/healthz=ok`、`/rpc config.get` 有 result、`/` 200 |
 | `npm run build:web` | ✅ |
@@ -56,7 +74,7 @@
 
 | 项 | 原因/边界 |
 | --- | --- |
-| RPC **参数级** schema 139/139 | 当前清单 139/139，但参数 JSON Schema 仍 8/139；需逐域补 131 条（大工程，不能靠猜测生成） |
+| RPC 参数**类型/必填**细化 | 139/139 已有 schema 条目（159 字段、4 个类型）；必填/枚举/嵌套仍需逐域人工收紧，不能靠推断 |
 | P2 内核下沉 | 内核是外部 npm 包；`docs/KERNEL-SINKING-RFC.md` 已给出 W1/W2 API、迁移、验收，实际落地需 kernel 仓发版 + `kernel:vendor` |
 | P4 块级增量 Markdown / 上下文预算条 | 需要先有流式快照与截图基线，避免无判据改视觉 |
 | P5 任务契约接入交付/编排 | 契约层与判据已就绪；接入交付表单/编排需改产品字段与迁移 |

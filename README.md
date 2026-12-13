@@ -1,7 +1,7 @@
 # AttestKernel App
 
 > **独立应用仓：完整后端宿主 + React 工作台 + Electron 桌面端。**
-> 内核是 [`@attestkern/kernel`](../omniharness-kernel) 的**固定发行物**（vendored tarball，当前 `0.1.0-alpha.63`），
+> 内核是 [`@attestkern/kernel`](../omniharness-kernel) 的**固定发行物**（vendored tarball，当前 `0.1.0-alpha.64`），
 > 应用经 `src/host/kernel/` **分域对接面**消费内核（全仓唯一的包导入点，门禁强制），
 > app 自有能力收留在 `src/host/extensions/`（原 `kernel-compat/`，M27 兼容层清零后更名）。
 > 2026-11-04 从 [OmniHarness](https://github.com/mylong227/OmniHarness) 切出并完成内核包迁移（M2），
@@ -132,11 +132,11 @@ console.log(harness.url);            // http://127.0.0.1:<port>/?token=…
 
 ```json
 "dependencies": {
-  "@attestkern/kernel": "file:vendor/attestkern-kernel-0.1.0-alpha.63.tgz"
+  "@attestkern/kernel": "file:vendor/attestkern-kernel-0.1.0-alpha.64.tgz"
 }
 ```
 
-> 2026-12-13 当前 vendor 升至 `v0.1.0-alpha.63`（首个 `@attestkern/kernel` 包名版本）：
+> 2026-12-13 当前 vendor 升至 `v0.1.0-alpha.64`（首个 `@attestkern/kernel` 包名版本）：
 > 项目更名——包名、公开符号（`AttestKernel` / `AttestError` / `AttestConfig` / `AttestRuntime` /
 > `AttestHome` 等）、环境变量前缀 `ATTESTKERN_*`、用户目录 `~/.attestkern`、配置文件名
 > `attestkern.json`、原生件 `attestkern_napi.node` / `attestkern-cli` 全部换新，不保留别名 shim；
@@ -158,7 +158,7 @@ console.log(harness.url);            // http://127.0.0.1:<port>/?token=…
 对接全景——谁在哪里、怎么连、哪条门禁在把守：
 
 ```text
-package.json 钉定 vendor/attestkern-kernel-0.1.0-alpha.63.tgz
+package.json 钉定 vendor/attestkern-kernel-0.1.0-alpha.64.tgz
       │  npm ci（lockfile integrity 钉死 tarball —— kernel:check 第 1/5 条）
       ▼
 @attestkern/kernel —— vendored 固定发行物（dist/** + native/<platform>-<arch>/attestkern_napi.node 随包）
@@ -224,11 +224,11 @@ src/host/kernel/<域>.ts —— 20 个自动生成的分域 re-export，无实�
 
 - 应用代码来自上游 `OmniHarness@main`（0.4.0）；本仓的仓库级解耦、内核包迁移（M2）、
   模块化重构与 M21–M30 影子清零迁移用 `git log` 可审。
-- 内核来自 npm registry 的 `@attestkern/kernel@0.1.0-alpha.63` 发布包（源码仓为
+- 内核来自 npm registry 的 `@attestkern/kernel@0.1.0-alpha.64` 发布包（源码仓为
   `../omniharness-kernel`）；`vendor/*.tgz` 是它的发行物，**不是**第二份源码。重建用
   `npm run kernel:vendor`（tag 缺省自 package.json 解析；已发布产物可经 `ATTESTKERN_KERNEL_TARBALL` 直取）。
 - 上游的 `tests/`、`crates/`、`third-party/`、看板与审计脚本没有切过来：本仓的判据是
-  1228 用例（前端 202 文件 + 后端 62 文件）+ 桌面 57 条 + 冒烟 9 条 + 内核边界 9 条。
+  1229 用例（前端 202 文件 + 后端 62 文件）+ 桌面 57 条 + 冒烟 9 条 + 内核边界 9 条。
 
 ## License
 

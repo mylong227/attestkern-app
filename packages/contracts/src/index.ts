@@ -13,5 +13,9 @@ export {
   rpcErrorCodeFor,
 } from './errors.ts';
 export type { RpcErrorCode } from './errors.ts';
+export { validateRpcParams } from './rpc-validation.ts';
+export type { RpcParamIssue } from './rpc-validation.ts';
+export { RPC_PARAM_SCHEMAS } from './rpc-params.ts';
+export type { RpcParamField, RpcParamFieldType } from './rpc-params.ts';
 export { TaskContractError, validateTaskContract } from './task.ts';
 export type { TaskBudget, TaskContract, TaskEvidence } from './task.ts';

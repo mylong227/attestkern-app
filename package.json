@@ -53,7 +53,7 @@
     "docs:check": "node scripts/checkDocs.ts",
     "kernel:surface": "node scripts/kernelSurface.ts",
     "arch:metrics": "node scripts/architectureMetrics.ts",
-    "contracts:generate": "node scripts/generateContracts.ts",
+    "contracts:generate": "node scripts/generateContracts.ts && node scripts/generateRpcParams.ts",
     "check:exports": "knip",
     "kernel:vendor": "node scripts/vendorKernel.ts",
     "desktop:build": "npm --prefix desktop run build",
@@ -71,7 +71,7 @@
   },
   "dependencies": {
     "@attestkern/app-contracts": "file:packages/contracts",
-    "@attestkern/kernel": "file:vendor/attestkern-kernel-0.1.0-alpha.63.tgz",
+    "@attestkern/kernel": "file:vendor/attestkern-kernel-0.1.0-alpha.64.tgz",
     "croner": "^11.0.1",
     "jose": "^6.2.17",
     "openid-client": "^6.9.0",

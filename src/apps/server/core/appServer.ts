@@ -1,5 +1,6 @@
 import { AppText } from '../../i18n/AppText.ts';
 import { jsonRpc, type RpcMessage } from '../../../host/kernel/runtime.ts';
+import { validateRpcParams } from '@attestkern/app-contracts';
 import type { AppServerOptions } from './appServerState.ts';
 import { rpcErrorCodeFor } from './rpcErrorCodes.ts';
 import { registerModules, type RpcHandler } from './serverModule.ts';
@@ -86,8 +87,16 @@ export class AppServer {
       );
       return;
     }
+    const params = message.params ?? {};
+    const invalid = validateRpcParams(message.method, params);
+    if (invalid !== null) {
+      this.services.options.transport.send(
+        jsonRpc.errorResponse(message.id, -32602, `参数非法：${invalid.path} ${invalid.message}`),
+      );
+      return;
+    }
     try {
-      const result = await handler(message.params ?? {});
+      const result = await handler(params);
       this.services.options.transport.send(jsonRpc.response(message.id, result));
     } catch (error) {
       // 码位走共享分类器（core/rpcErrorCodes.ts）：调用方参数问题判 -32602（JSON-RPC 标准

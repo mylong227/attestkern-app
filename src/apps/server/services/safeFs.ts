@@ -1,24 +1,17 @@
 import { AppText } from '../../i18n/AppText.ts';
-// 安全文件服务（#OBS-11）：校验路径必须落在指定工作区根之下，读取并返回 Buffer。
-// 复用于：
-//  - workspaceTree.readFile（RPC fs.read，前端 readFs 用）；
-//  - httpServer route /files（前端直接 <a href> 下载 Agent 写出的文件/产物）。
-// fail-closed：路径越界、文件不存在、工作区未配置一律返回 error 描述，绝不抛错穿透。
+// 安全文件服务（#OBS-11）：应用侧的**文案适配层**。
 //
-// 2026-09-22 修：**符号链接 / Windows junction 逃逸**。原实现只做词法校验
-// （`resolve` + `relative`），于是「工作区内一个指向外部的 junction」可以被读到宿主任意文件
-// （实测：junction → 外部目录，`safeReadFile` 返回 ok:true 与外部文件内容，而同路径
-// `WorkspaceGuard.isInside` 为 false ⇒ 属漏用既有守卫，不是策略差异）。
-// 现改为复用 {@link WorkspaceGuard.resolveSafe}：词法判定 + realpath 判定两层一致。
-import { closeSync, openSync, readSync, statSync } from 'node:fs';
-import { WorkspaceGuard } from '../../../host/kernel/util.ts';
+// 路径边界 / realpath / 大小上限 / 短读循环的通用实现已下沉到内核
+// `WorkspaceSafeFs`（`@attestkern/kernel/runtime`）；本文件只负责：
+//  1. 把内核的机读错误码映射成既有 UI 可读文案（`路径越界工作区` / `读取失败: …`）；
+//  2. 保持 `SafeFs.safeResolve/safeReadFile/safeStat` 的既有签名，调用点零改动。
+//
+// 历史缺陷（词法前缀误判 / symlink 逃逸 / 目录读成空文件 / 短读补零）都由内核实现覆盖，
+// 应用不再维护第二份路径安全逻辑。
+import { WorkspaceSafeFs } from '../../../host/kernel/util.ts';
 
 /**
  * `safeStat` 的结果：成功时给出大小与「是否是普通文件」；失败时带前端可读原因。
- *
- * 为什么需要它（2026-10-19，网页预览实测）：Windows 上对**目录**调用 `openSync(..., 'r')`
- * + `readSync` 会成功返回 0 字节，`safeReadFile` 因此把目录读成"空文件"——预览源会把
- * `/site`（目录）当空 HTML 返回 200。先用 stat 判 `isFile()`，再决定读不读。
  */
 export type SafeStatResult =
   | { readonly ok: true; readonly size: number; readonly isFile: boolean }
@@ -29,24 +22,36 @@ export type SafeResolveResult =
   | { readonly ok: true; readonly target: string; readonly size: number }
   | { readonly ok: false; readonly error: string };
 
-/**
- * 单文件读取硬上限（字节）：64 MiB。
- *
- * `readFileSync` 整文件读进 Buffer 是 OOM 经典路径（workspaceTree 的 `fs.read`、HTTP /files
- * 下载都走这里，大文件会瞬间撑爆内存）。超过此上限即 fail-closed 拒绝读取；调用方可传更小的
- * `maxBytes` 进一步收紧（如 UI 代码视图默认 200 KiB）。
- */
+/** 单文件读取硬上限（字节）：64 MiB（与内核缺省一致）。 */
 const HARD_READ_CAP = 64 * 1024 * 1024;
 
 /**
- * SafeFs —— 由本文件原顶层函数归并而来（每个方法对应一个原函数，语义与签名逐字保留）。
+ * 把内核机读错误映射为应用既有文案。
+ * @param code 内核错误码
+ * @param message 内核错误详情（排障用）
+ * @returns 前端可读文案
+ */
+function messageOf(code: string, message: string): string {
+  switch (code) {
+    case 'outside_workspace':
+      return AppText.t('路径越界工作区');
+    case 'missing':
+      return AppText.t('读取失败: ') + message;
+    case 'not_file':
+      return AppText.t('读取失败: 不是普通文件（目录或特殊文件）');
+    case 'too_large':
+      return AppText.t('文件过大（超过 64 MiB，拒绝整文件读入内存）');
+    default:
+      return AppText.t('读取失败: ') + message;
+  }
+}
+
+/**
+ * SafeFs —— 工作区只读文件访问的应用门面（实现已下沉内核）。
  */
 export class SafeFs {
   /**
    * 安全解析工作区内**普通文件**为绝对路径（不读内容）。
-   *
-   * 供流式下载使用（`createReadStream` 直接消费），避免把大文件整读进内存。
-   * 与 {@link safeReadFile} 共用同一套词法 + realpath 越界判定。
    * @param workspaceRoot 工作区根（空串 → 拒绝）。
    * @param rel 相对路径。
    * @returns 成功给出 target/size；越界 / 非普通文件 / 不存在给出错误描述。
@@ -58,97 +63,83 @@ export class SafeFs {
     if (typeof rel !== 'string' || rel === '') {
       return { ok: false, error: AppText.t('缺少 path') };
     }
-    let target: string;
-    try {
-      target = new WorkspaceGuard(workspaceRoot).resolveSafe(rel);
-    } catch {
-      return { ok: false, error: AppText.t('路径越界工作区') };
+    const stat = SafeFs.fsOf(workspaceRoot).stat(rel);
+    if (!stat.ok) {
+      return { ok: false, error: messageOf(stat.code, stat.message) };
     }
-    try {
-      const info = statSync(target);
-      if (!info.isFile()) {
-        return { ok: false, error: AppText.t('读取失败: 不是普通文件（目录或特殊文件）') };
-      }
-      return { ok: true, target, size: info.size };
-    } catch (err) {
+    if (!stat.isFile) {
       return {
         ok: false,
-        error: AppText.t('读取失败: ') + (err instanceof Error ? err.message : String(err)),
+        error: AppText.t('读取失败: 不是普通文件（目录或特殊文件）'),
+      };
+    }
+    try {
+      return {
+        ok: true,
+        target: SafeFs.fsOf(workspaceRoot).resolve(rel),
+        size: stat.size,
+      };
+    } catch (error) {
+      return {
+        ok: false,
+        error:
+          error instanceof Error && error.name === 'PathTraversalError'
+            ? AppText.t('路径越界工作区')
+            : AppText.t('读取失败: ') + (error instanceof Error ? error.message : String(error)),
       };
     }
   }
 
   /**
    * 安全读工作区内文件。
-   * @param workspaceRoot 工作区根（绝对路径）；为空字符串/undefined → 一律拒绝。
-   * @param rel 相对路径（允许 ./、../、绝对路径）；绝对路径会被相对化以防绕过。
-   * @param maxBytes 单次读取字节上限（缺省 {@link HARD_READ_CAP}）；实际读取取
-   *   `min(文件大小, maxBytes, HARD_READ_CAP)`，返回 Buffer 为该上限内字节，`size` 为文件真实大小。
-   * @returns 成功返回 Buffer 与字节数；越界 / 不存在 / 未配置 / 过大返回错误描述（不抛错）。
+   * @param workspaceRoot 工作区根（空字符串/undefined → 一律拒绝）
+   * @param rel 相对路径（允许 ./、../、绝对路径；绝对路径会被相对化以防绕过）
+   * @param maxBytes 单次读取字节上限（缺省 64 MiB）
+   * @returns 成功返回 Buffer 与真实大小；越界 / 不存在 / 未配置 / 过大返回错误描述（不抛错）
    */
   public static safeReadFile(
     workspaceRoot: string,
     rel: string,
     maxBytes: number = HARD_READ_CAP,
   ): SafeReadResult {
-    const resolved = SafeFs.safeResolve(workspaceRoot, rel);
-    if (!resolved.ok) return resolved;
-    // 体积上限 fail-closed：超大文件（如几百 MiB 的构建产物）绝不允许整文件读进内存。
-    if (resolved.size > HARD_READ_CAP) {
-      return { ok: false, error: AppText.t('文件过大（超过 64 MiB，拒绝整文件读入内存）') };
+    if (!workspaceRoot) {
+      return { ok: false, error: AppText.t('工作区未配置') };
     }
-    const limit = Math.max(0, Math.min(resolved.size, maxBytes, HARD_READ_CAP));
-    try {
-      const fd = openSync(resolved.target, 'r');
-      const buf = Buffer.alloc(limit);
-      let read = 0;
-      try {
-        // `readSync` 允许短读（尤其接近 EOF / 网络盘）：必须循环到 limit 或真实 EOF，
-        // 否则返回的 Buffer 尾部是 0 填充，内容看起来“多了一串 NUL”。
-        while (read < limit) {
-          const n = readSync(fd, buf, read, limit - read, read);
-          if (n <= 0) break;
-          read += n;
-        }
-      } finally {
-        closeSync(fd);
-      }
-      return { ok: true, buffer: read === limit ? buf : buf.subarray(0, read), size: resolved.size };
-    } catch (err) {
-      return {
-        ok: false,
-        error: AppText.t('读取失败: ') + (err instanceof Error ? err.message : String(err)),
-      };
+    if (typeof rel !== 'string' || rel === '') {
+      return { ok: false, error: AppText.t('缺少 path') };
     }
+    const read = SafeFs.fsOf(workspaceRoot).read(rel, maxBytes);
+    if (!read.ok) {
+      return { ok: false, error: messageOf(read.code, read.message) };
+    }
+    return { ok: true, buffer: read.buffer, size: read.size };
   }
 
   /**
    * 安全探测工作区内的路径（不读内容）。
-   *
-   * 复用与 {@link safeReadFile} 完全相同的越界 / symlink 判定；只额外回答「是不是普通文件」，
-   * 供预览源在读取前跳过目录（见 {@link SafeStatResult} 的说明）。
    * @param workspaceRoot 工作区根（空串 → 拒绝）
    * @param rel 相对路径
    * @returns 成功给出大小与 isFile；越界 / 不存在 / 无权限给出错误描述
    */
   public static safeStat(workspaceRoot: string, rel: string): SafeStatResult {
     if (!workspaceRoot) return { ok: false, error: AppText.t('工作区未配置') };
-    if (typeof rel !== 'string' || rel === '') return { ok: false, error: AppText.t('缺少 path') };
-    let target: string;
-    try {
-      target = new WorkspaceGuard(workspaceRoot).resolveSafe(rel);
-    } catch {
-      return { ok: false, error: AppText.t('路径越界工作区') };
+    if (typeof rel !== 'string' || rel === '') {
+      return { ok: false, error: AppText.t('缺少 path') };
     }
-    try {
-      const stat = statSync(target);
-      return { ok: true, size: stat.size, isFile: stat.isFile() };
-    } catch (err) {
-      return {
-        ok: false,
-        error: AppText.t('读取失败: ') + (err instanceof Error ? err.message : String(err)),
-      };
+    const stat = SafeFs.fsOf(workspaceRoot).stat(rel);
+    if (!stat.ok) {
+      return { ok: false, error: messageOf(stat.code, stat.message) };
     }
+    return { ok: true, size: stat.size, isFile: stat.isFile };
+  }
+
+  /**
+   * 构造内核读取器（工作区根每次调用给定）。
+   * @param workspaceRoot 工作区根
+   * @returns 内核安全文件读取器
+   */
+  private static fsOf(workspaceRoot: string): WorkspaceSafeFs {
+    return WorkspaceSafeFs.of(workspaceRoot, { hardReadCap: HARD_READ_CAP });
   }
 }
 

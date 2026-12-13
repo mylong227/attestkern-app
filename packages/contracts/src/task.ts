@@ -49,15 +49,16 @@ export interface TaskContract {
 
 /** 契约校验错误（带字段路径，便于 UI 定位）。 */
 export class TaskContractError extends Error {
+  /** 字段路径。 */
+  public readonly field: string;
+
   /**
    * @param field 字段路径
    * @param message 可读原因
    */
-  public constructor(
-    public readonly field: string,
-    message: string,
-  ) {
+  public constructor(field: string, message: string) {
     super(`${field}: ${message}`);
+    this.field = field;
     this.name = 'TaskContractError';
   }
 }

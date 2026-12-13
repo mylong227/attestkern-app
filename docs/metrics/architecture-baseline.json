@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-13T19:41:25.050Z",
+  "generatedAt": "2026-12-13T22:34:33.930Z",
   "source": {
     "server": {
       "files": 365,
-      "lines": 50765
+      "lines": 50756
     },
     "web": {
       "files": 369,

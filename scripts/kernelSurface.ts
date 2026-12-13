@@ -180,7 +180,17 @@ function readCuratedIndex(): Map<string, SurfaceEntry> {
   for (const key of Object.keys(exportsMap)) {
     if (!CURATED_KEY.test(key)) continue;
     const name = key.slice('./'.length);
-    const dts = join(KERNEL_DIST, `${name}.d.ts`);
+    // 解析 exports 的真实目标（`./runtime` → `./dist/runtimePublic.js`），
+    // 不能假设 `dist/<name>.d.ts`——`runtime`/`workbench-view` 等子路径的文件名与 key 不同。
+    const target = exportsMap[key];
+    const raw =
+      typeof target === 'string'
+        ? target
+        : target !== null && typeof target === 'object' && typeof (target as { default?: unknown }).default === 'string'
+          ? String((target as { default: string }).default)
+          : undefined;
+    if (raw === undefined) continue;
+    const dts = join(dirname(KERNEL_PKG), raw.replace(/^\.\//u, '').replace(/\.js$/u, '.d.ts'));
     if (!existsSync(dts)) continue;
     collectCuratedNames(dts, `@attestkern/kernel/${name}`, false, index, new Set<string>());
   }

@@ -1,6 +1,6 @@
 # 本仓与内核（`@attestkern/kernel`）的契约
 
-> 实测日期 2026-12-13（alpha.63 对齐批次）。**结论**：应用消费 vendored `@attestkern/kernel@0.1.0-alpha.63`，
+> 实测日期 2026-12-13（alpha.64 对齐批次）。**结论**：应用消费 vendored `@attestkern/kernel@0.1.0-alpha.64`，
 > 全部内核导入收敛于 **`src/host/kernel/` 分域对接面**（20 个**自动生成**的域文件，
 > `npm run kernel:check` 第 7 条强制单点、第 8 条拒绝生成物漂移、第 9 条拒绝「已承诺能力的同名副本」）；
 > 内核切片清掉、app 仍需要的能力收留于 **`src/host/extensions/`**（app 自有扩展层，原 `kernel-compat/`，
@@ -86,7 +86,7 @@ web/ + desktop/ ──HTTP/SSE──▶ src/apps（宿主：CLI / RPC 域模块 
                                    ├─▶ src/host/extensions/        app 自有扩展层
                                    │      Laya 决策引擎 / doctor / web 广播 / 资产 wasm / …
                                    │
-                                   └─▶ @attestkern/kernel@0.1.0-alpha.63（vendored tarball）
+                                   └─▶ @attestkern/kernel@0.1.0-alpha.64（vendored tarball）
                                           ├─ dist/kernel/**        主循环 / 编排单源 / 工具 / 门禁 / 存储 / Jcs
                                           ├─ dist/contracts/**     端口 / 类型 / schema
                                           ├─ dist/protocols/**     ACP / MCP
@@ -199,7 +199,7 @@ M22–M31 的每一轮内核升级都走的这条回路，常态业务代码零�
   `SessionGc` 等由桶承诺，对接面生成器把它们落到 `@attestkern/kernel/<桶>`，不新增深路径
   条目——深路径是「应用消费闭包」的生成产物，不该被单个消费者倒逼膨胀。
 - **vendored tarball 是二进制发行物**：alpha.63 起直接取自 npm registry 的
-  `@attestkern/kernel@0.1.0-alpha.63` 发布包（`npm pack` 产出的原始 tarball），不再由本仓
+  `@attestkern/kernel@0.1.0-alpha.64` 发布包（`npm pack` 产出的原始 tarball），不再由本仓
   重新构建；`kernel:check` 钉 integrity，不要手工改 tarball。alpha.61 及更早的 tarball
   仍由内核源码 tag 构建（`npm run kernel:vendor`）。
 - **桌面打包**：`stageHarness.mts` 会把 `vendor/` 一起带进 `.desktop-stage`，否则 stage 内

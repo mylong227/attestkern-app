@@ -1,7 +1,7 @@
 # 内核下沉 RFC（W1/W2）
 
 - 目标：把通用引擎能力从 `@attestkern/app` 下沉到 `@attestkern/kernel`，应用只保留产品编排。
-- 约束：内核是外部 npm 包（当前 vendored `0.1.0-alpha.63`）。任何下沉都必须走
+- 约束：内核是外部 npm 包（当前 vendored `0.1.0-alpha.64`）。任何下沉都必须走
   kernel 仓发版 → `npm run kernel:vendor` → `npm run kernel:surface` → `npm run kernel:check`。
 - 本文给出 W1/W2 的 API 提案、迁移步骤与验收；**不是**在应用仓直接改 `node_modules`。
 
