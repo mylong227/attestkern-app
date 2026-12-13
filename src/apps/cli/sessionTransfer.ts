@@ -9,15 +9,15 @@ import type { StoragePort } from '../../host/kernel/contracts.ts';
  *
  * 会话此前是**只进不出**的：事件日志锁在本机 `StoragePort` 里，「换机器 / 换存储后端 /
  * 把一段值得留档的会话交给别人」都没有出口。本模块给两条通路：
- *  - **导出**：`session export <id>` ⇒ 自描述信封（`omniharness.session.v1`，JSON），
+ *  - **导出**：`session export <id>` ⇒ 自描述信封（`attestkern.session.v1`，JSON），
  *    或 `--format claude-code` ⇒ Claude Code 会话 JSONL 的**最小**文本投影；
- *  - **导入**：`session import <file>` ⇒ 自动识别格式（omni 信封 / Claude Code JSONL）、
+ *  - **导入**：`session import <file>` ⇒ 自动识别格式（attestkern 信封 / Claude Code JSONL）、
  *    重编事件 id、生成**新 sessionId**、把 `session_meta` 的 workspace 归到导入方工作区，
  *    经 `StoragePort.save` 落盘——导入的会话与本地会话同形态，`sessions.list` / replay 全可用。
  *
  * ## 口径（诚实边界）
  *
- * - **omni 格式是无损的**：事件逐条原样携带（含 tool_call/tool_result/turn_diff），
+ * - **attestkern 格式是无损的**：事件逐条原样携带（含 tool_call/tool_result/turn_diff），
  *   导入后除 `sessionId`/`id`/`session_meta.workspace` 外逐位一致；
  * - **Claude Code 投影是降级的**：只映射 `user` / `assistant` 的**文本**（string 或
  *   text 块拼接）；`tool_use`/`tool_result`/`summary`/`system` 等一律跳过并**计数如实上报**
@@ -27,7 +27,7 @@ import type { StoragePort } from '../../host/kernel/contracts.ts';
  */
 export class SessionTransfer {
   /** 导出信封格式标记（自描述：导入侧据此识别）。 */
-  public static readonly FORMAT = 'omniharness.session.v1' as const;
+  public static readonly FORMAT = 'attestkern.session.v1' as const;
 
   /**
    * 导出为自描述信封（无损）。
@@ -78,14 +78,14 @@ export class SessionTransfer {
    * @param opts 导入参数：`workspace` 导入方工作区（Claude Code 形态没有 workspace，需外部给）；
    *   `sessionId` **新会话 id**（导入永远生成新会话，事件落盘前就带上真 id——存储层原样写事件）。
    * @returns 重编后的事件流与格式来源（`skipped` = 被跳过的行数，如实上报）。
-   * @throws 既不是 omni 信封也不是 Claude Code 会话 JSONL 时抛错（不猜）。
+   * @throws 既不是 attestkern 信封也不是 Claude Code 会话 JSONL 时抛错（不猜）。
    */
   public static parseImport(
     text: string,
     opts: { readonly workspace: string; readonly sessionId: string },
   ): {
     readonly events: readonly SessionEvent[];
-    readonly source: 'omni' | 'claude-code';
+    readonly source: 'attestkern' | 'claude-code';
     readonly skipped: number;
   } {
     const trimmed = text.trim();
@@ -105,7 +105,7 @@ export class SessionTransfer {
           opts.workspace,
           opts.sessionId,
         ),
-        source: 'omni',
+        source: 'attestkern',
       };
     }
     return {
@@ -131,7 +131,7 @@ export class SessionTransfer {
   }
 
   /**
-   * omni 信封 → 重编事件流（sessionId/workspace 归导入方，其余逐位保留）。
+   * attestkern 信封 → 重编事件流（sessionId/workspace 归导入方，其余逐位保留）。
    * @param envelope 信封。
    * @param workspace 导入方工作区。
    * @param sessionId 新会话 id。
@@ -143,7 +143,7 @@ export class SessionTransfer {
     sessionId: string,
   ): { readonly events: readonly SessionEvent[]; readonly skipped: number } {
     if (!Array.isArray(envelope.events)) {
-      throw new Error(AppText.t('omni 信封缺 events 数组（文件损坏或被截断）'));
+      throw new Error(AppText.t('attestkern 信封缺 events 数组（文件损坏或被截断）'));
     }
     const events = envelope.events.map((event, index) =>
       SessionTransfer.reid(event, index, workspace, sessionId),
@@ -204,7 +204,7 @@ export class SessionTransfer {
       // 只剩 session_meta 的空会话（那会让"导入成功"变成谎言）。
       throw new Error(
         `无法识别的会话格式（${String(skipped)} 行全部无法映射为 user/assistant 文本）` +
-          AppText.t('——支持：omniharness.session.v1 信封 / Claude Code 会话 JSONL'),
+          AppText.t('——支持：attestkern.session.v1 信封 / Claude Code 会话 JSONL'),
       );
     }
     return {
@@ -277,7 +277,7 @@ export class SessionTransfer {
   }
 }
 
-/** 会话导出信封（自描述：`format` 恒为 `omniharness.session.v1`）。 */
+/** 会话导出信封（自描述：`format` 恒为 `attestkern.session.v1`）。 */
 export interface SessionExportEnvelope {
   readonly format: typeof SessionTransfer.FORMAT;
   readonly exportedAt: string;

@@ -132,7 +132,7 @@ export class AuditExporter {
       .update(JSON.stringify(filtered))
       .digest('hex');
     return {
-      schema: 'omniharness.audit.compliance/v1',
+      schema: 'attestkern.audit.compliance/v1',
       generatedAt: new Date().toISOString(),
       meta,
       query,
@@ -243,7 +243,7 @@ export interface ComplianceReportMeta {
  * 合规报告结构：含事件摘要、按类型计数、时间范围与 SHA256 完整性哈希。
  */
 export interface ComplianceReport {
-  readonly schema: 'omniharness.audit.compliance/v1';
+  readonly schema: 'attestkern.audit.compliance/v1';
   readonly generatedAt: string;
   readonly meta: ComplianceReportMeta;
   readonly query: AuditQuery;

@@ -48,7 +48,7 @@ export class SessionTranscript {
       if (ev.type === 'user') {
         SessionTranscript.pushSection(lines, `${t('你')}${suffix}`, EventFields.content(ev));
       } else if (ev.type === 'assistant') {
-        SessionTranscript.pushSection(lines, `OmniHarness${suffix}`, EventFields.content(ev));
+        SessionTranscript.pushSection(lines, `AttestKernel${suffix}`, EventFields.content(ev));
       } else if (ev.type === 'system') {
         SessionTranscript.pushSection(lines, `${t('系统')}${suffix}`, EventFields.content(ev));
       } else if (ev.type === 'tool_call') {

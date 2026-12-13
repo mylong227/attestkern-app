@@ -1,5 +1,5 @@
 // 双截图像素 diff（Chrome canvas 内比对，零依赖）。
-// 用法：OMNI_CHROME_PATH=<chrome.exe> node web/test/diffShots.mjs <a.png> <b.png>
+// 用法：ATTESTKERN_CHROME_PATH=<chrome.exe> node web/test/diffShots.mjs <a.png> <b.png>
 import { readFileSync } from 'node:fs';
 import {
   findBrowser, serveStatic, getFreePort,
@@ -46,7 +46,7 @@ const server = await serveStatic('/dev/null', { '/_diff.html': html });
 const { mkdtempSync } = await import('node:fs');
 const { tmpdir } = await import('node:os');
 const { join } = await import('node:path');
-const userDataDir = mkdtempSync(join(tmpdir(), 'omni-diff-ud-'));
+const userDataDir = mkdtempSync(join(tmpdir(), 'attestkern-diff-ud-'));
 let cdp, proc;
 try {
   const port = await getFreePort();

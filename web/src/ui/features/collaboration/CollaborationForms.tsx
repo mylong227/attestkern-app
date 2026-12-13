@@ -189,7 +189,7 @@ export function CollaborationForms({ controller: c, state: s }: Props): React.Re
               <TextInput
                 value={str('name')}
                 onChange={set('name')}
-                placeholder={t('例如 omniharness-app')}
+                placeholder={t('例如 attestkern-app')}
               />
             </FormField>
             <FormField label={t('目标分支')} hint={t('交付从该分支已提交的 HEAD 建立工作树。')}>
@@ -209,7 +209,7 @@ export function CollaborationForms({ controller: c, state: s }: Props): React.Re
                   value={str('path')}
                   onChange={set('path')}
                   readOnly={editing}
-                  placeholder="D:\\work\\omniharness-app"
+                  placeholder="D:\\work\\attestkern-app"
                 />
               </FormField>
             </Span>
@@ -252,7 +252,7 @@ export function CollaborationForms({ controller: c, state: s }: Props): React.Re
               <TextInput
                 value={str('remoteRepository')}
                 onChange={set('remoteRepository')}
-                placeholder="OmniHarness"
+                placeholder="AttestKernel"
               />
             </FormField>
             {editing ? (

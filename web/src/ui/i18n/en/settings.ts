@@ -123,8 +123,8 @@ export const EN_SETTINGS: Record<string, string> = {
   '模型适配器': 'Model adapter',
   '切换适配器会同时刷新可用模型清单': 'Switching the adapter also refreshes the available model list',
   沙箱: 'Sandbox',
-  'policy/restricted 只做进程内策略；windows-native 在 Windows 提供原生写隔离（需 omni-cli）；读/网络真隔离用 wsl-bwrap 或 container（需 Docker/Podman）':
-    'policy/restricted are in-process only; windows-native provides native Windows write isolation (requires omni-cli); use wsl-bwrap or container (requires Docker/Podman) for real read/network isolation',
+  'policy/restricted 只做进程内策略；windows-native 在 Windows 提供原生写隔离（需 attestkern-cli）；读/网络真隔离用 wsl-bwrap 或 container（需 Docker/Podman）':
+    'policy/restricted are in-process only; windows-native provides native Windows write isolation (requires attestkern-cli); use wsl-bwrap or container (requires Docker/Podman) for real read/network isolation',
 
   // 「运行时」栏
   '适配器与执行环境': 'Adapter & execution environment',

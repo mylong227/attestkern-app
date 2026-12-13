@@ -15,8 +15,8 @@ export type ChatMode = 'queue' | 'steer';
 /** 缺省模式：队列（不打断在跑任务，行为最可预期）。 */
 export const DEFAULT_CHAT_MODE: ChatMode = 'queue';
 
-/** localStorage 键（与 omni-locale / omni-theme 同族）。 */
-const STORAGE_KEY = 'omni-chat-mode';
+/** localStorage 键（与 attestkern-locale / attestkern-theme 同族）。 */
+const STORAGE_KEY = 'attestkern-chat-mode';
 
 /** 聊天模式偏好的读写（localStorage 只做缓存，真源是服务端配置）。 */
 export class ChatModePreference {

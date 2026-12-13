@@ -102,6 +102,6 @@ test('CompactionNote.parse：fail-closed——缺正文/缺换行/格式漂移/�
   assert.strictEqual(CompactionNote.parse('ATTESTKERN_COMPACTION_V1 upTo=21 hash=2a8f1f50'), null, '无换行=无摘要正文');
   assert.strictEqual(CompactionNote.parse('ATTESTKERN_COMPACTION_V1 upTo=21 hash=2a8f1f50\n'), null, '摘要为空');
   assert.strictEqual(CompactionNote.parse('ATTESTKERN_COMPACTION_V1 upTo=x hash=zz\n正文'), null, '游标非数字');
-  assert.strictEqual(CompactionNote.parse('OMNI_COMPACTION_V2 upTo=21 hash=aa\n正文'), null, '标记版本漂移');
+  assert.strictEqual(CompactionNote.parse('ATTESTKERN_COMPACTION_V2 upTo=21 hash=aa\n正文'), null, '标记版本漂移');
   assert.strictEqual(CompactionNote.parse('普通系统提示\n正文'), null, '普通 sysnote 不误判');
 });

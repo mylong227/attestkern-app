@@ -49,9 +49,9 @@ export class AuditReportBuilder {
       ? this.chain.seal(chainHead, Jcs.serialize(options.redaction))
       : chainHead;
     return {
-      schema: 'omniharness.audit.report/v1',
+      schema: 'attestkern.audit.report/v1',
       generatedAt: options.generatedAt ?? new Date().toISOString(),
-      generator: { name: 'omniharness', version: options.generatorVersion },
+      generator: { name: 'attestkern', version: options.generatorVersion },
       title: options.title ?? this.defaultTitle(source),
       source: {
         path: source.path,

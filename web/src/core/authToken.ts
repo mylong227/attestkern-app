@@ -1,8 +1,8 @@
 /**
- * 前端 Bearer 令牌解析：把服务端的 OMNI_SERVE_TOKEN 暴露给浏览器侧 RPC / SSE。
+ * 前端 Bearer 令牌解析：把服务端的 ATTESTKERN_SERVE_TOKEN 暴露给浏览器侧 RPC / SSE。
  *
- * OmniHarness Web 是零打包器、由服务端静态托管的原生 ESM，没有构建期注入令牌的通道，
- * 故令牌只能「运行时」取得：显式 set() 覆盖 > sessionStorage['omni.serveToken'] > URL ?token=。
+ * AttestKernel Web 是零打包器、由服务端静态托管的原生 ESM，没有构建期注入令牌的通道，
+ * 故令牌只能「运行时」取得：显式 set() 覆盖 > sessionStorage['attestkern.serveToken'] > URL ?token=。
  * 当服务端未启用令牌（回环默认）时 resolve() 返回空串，调用方据此跳过 Authorization。
  *
  * 为什么是 sessionStorage 而不是 localStorage（2026-11-08 审计纵深）：令牌是**会话级**凭据，
@@ -52,7 +52,7 @@ class AuthToken {
     this.set(urlToken);
     const store = (globalThis as unknown as BrowserGlobals).sessionStorage;
     try {
-      store?.setItem?.('omni.serveToken', urlToken);
+      store?.setItem?.('attestkern.serveToken', urlToken);
     } catch {
       // 隐私模式等存储不可用：仅本次会话内有效（覆盖层仍在），不阻断启动。
     }
@@ -95,14 +95,14 @@ class AuthToken {
       return null;
     }
     try {
-      return store.getItem('omni.serveToken');
+      return store.getItem('attestkern.serveToken');
     } catch {
       return null;
     }
   }
 
   /**
-   * 从 URL 查询参数 ?token= 读令牌（用户启动服务时把 OMNI_SERVE_TOKEN 一并带入页面）。
+   * 从 URL 查询参数 ?token= 读令牌（用户启动服务时把 ATTESTKERN_SERVE_TOKEN 一并带入页面）。
    * @returns 令牌原文；不可用或缺失时返回空串。
    */
   private readUrlToken(): string {

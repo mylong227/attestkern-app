@@ -9,7 +9,7 @@ const dirs: string[] = [];
 
 /** 建一个隔离的临时设置文件。 */
 function tempStore(): { store: DecisionSettingsStore; file: string; dir: string } {
-  const dir = mkdtempSync(join(tmpdir(), 'omni-decision-'));
+  const dir = mkdtempSync(join(tmpdir(), 'attestkern-decision-'));
   dirs.push(dir);
   const file = join(dir, 'decision-ledger.json');
   return { store: new DecisionSettingsStore(file), file, dir };

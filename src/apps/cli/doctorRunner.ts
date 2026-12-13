@@ -33,7 +33,7 @@ const KERNEL_ENFORCED_PROFILES: ReadonlySet<string> = new Set([
 ]);
 
 /** 权限清单文件名（企业管控用，缺省位于工作区根；可选存在，存在时须合法 JSON）。 */
-const PERMISSIONS_MANIFEST_NAME = 'omniharness.permissions.json';
+const PERMISSIONS_MANIFEST_NAME = 'attestkern.permissions.json';
 
 // 2026-10-11：报告类型（DoctorOptions / ConfigStatus / SandboxStatus / SecurityBoundary /
 // DoctorReport）已外迁 `ports/observability/doctorReport.ts` —— Web 的 `doctor.report` RPC 要用它们，
@@ -214,7 +214,7 @@ export class DoctorRunner {
   }
 
   /**
-   * 仓库根定位（从本模块位置向上找 package.json 的 name 为 @omniharness/app 的目录）。
+   * 仓库根定位（从本模块位置向上找 package.json 的 name 为 @attestkern/app 的目录）。
    * @returns 仓库根绝对路径（找不到时回退模块上溯 5 层）。
    */
   private repoRoot(): string {
@@ -224,7 +224,7 @@ export class DoctorRunner {
       if (existsSync(pkg)) {
         try {
           const name = (JSON.parse(readFileSync(pkg, 'utf8')) as { name?: unknown }).name;
-          if (name === '@omniharness/app') return dir;
+          if (name === '@attestkern/app') return dir;
         } catch {
           // 解析失败继续上溯
         }
@@ -262,7 +262,7 @@ export class DoctorRunner {
     try {
       const path = this.findConfig(workspaceRoot) ?? this.userConfigPath();
       if (path === undefined || !existsSync(path)) {
-        return { attempted: false, detail: AppText.t('未找到配置文件（先运行 omniharness init）') };
+        return { attempted: false, detail: AppText.t('未找到配置文件（先运行 attestkern init）') };
       }
       const file = JSON.parse(readFileSync(path, 'utf8')) as {
         modelAdapter?: unknown;
@@ -396,7 +396,7 @@ export class DoctorRunner {
    * 检查配置文件存在性与 JSON 合法性。
    *
    * 查找顺序（2026-11-06 修）：显式 --config → 项目级向上查找 → **用户级** `~/.attestkern/attestkern.json`
-   * ——`omniharness init` 写的是用户级文件，doctor 看不见它会得出「刚 init 完仍提示没配置」的自相矛盾。
+   * ——`attestkern init` 写的是用户级文件，doctor 看不见它会得出「刚 init 完仍提示没配置」的自相矛盾。
    * @param configPath 显式配置路径（优先）；undefined 时向上查找。
    * @param workspaceRoot 向上查找的起点工作区根。
    * @param issues 累积问题的清单（本方法向其追加发现的问题）。
@@ -410,7 +410,7 @@ export class DoctorRunner {
     const path = configPath ?? this.findConfig(workspaceRoot) ?? this.userConfigPath();
     if (path === undefined || !existsSync(path)) {
       issues.push(
-        AppText.t(`未找到 attestkern.json 配置文件（项目级或用户级均无；可运行 omniharness init 一键生成，或复制 attestkern.json.example 手改）`),
+        AppText.t(`未找到 attestkern.json 配置文件（项目级或用户级均无；可运行 attestkern init 一键生成，或复制 attestkern.json.example 手改）`),
       );
       return { exists: false, valid: false };
     }
@@ -499,7 +499,7 @@ export class DoctorRunner {
    */
   public printDoctor(report: DoctorReport): void {
     const lines: string[] = [];
-    lines.push(AppText.t('OmniHarness 诊断报告'));
+    lines.push(AppText.t('AttestKernel 诊断报告'));
     lines.push('--------------------------------------------------');
     lines.push(AppText.t('  Node 版本         : {version}', { version: report.nodeVersion }));
     if (report.kernelVersion !== undefined) {
@@ -639,7 +639,7 @@ export class DoctorRunner {
   }
 
   /**
-   * **退出码语义**（唯一实现，`omniharness doctor` 与判据共用）。
+   * **退出码语义**（唯一实现，`attestkern doctor` 与判据共用）。
    *
    * 口径：`0` = 报告里没有问题项；`1` = 至少一项（`issues` 非空）。
    *

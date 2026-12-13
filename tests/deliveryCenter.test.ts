@@ -11,13 +11,13 @@ import { DeliveryCapacity } from '../src/apps/server/services/delivery/DeliveryC
 import { DeliveryProcess } from '../src/apps/server/services/delivery/DeliveryProcess.ts';
 import { DeliveryGit } from '../src/apps/server/services/delivery/DeliveryGit.ts';
 import { DeliveryInput } from '../src/apps/server/services/delivery/DeliveryInput.ts';
-import { createOmniHarness } from '../src/apps/embed/createOmniHarness.ts';
+import { createAttestKernel } from '../src/apps/embed/createAttestKernel.ts';
 import type { ModelPort, ModelOutput, SubagentPortsShape } from '../src/host/kernel/contracts.ts';
 import type { DeliveryOrder } from '../src/types/delivery/DeliveryOrder.ts';
 import type { DeliveryRuntimeFactory } from '../src/apps/server/services/delivery/DeliveryRuntimeFactory.ts';
 
 function fixture() {
-  const root = mkdtempSync(join(tmpdir(), 'omni-delivery-'));
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-delivery-'));
   const repo = join(root, 'repo'); mkdirSync(repo);
   const git = (...args: string[]) => execFileSync('git', args, { cwd: repo, encoding: 'utf8', windowsHide: true }).trim();
   git('init', '-b', 'main'); git('config', 'core.autocrlf', 'false'); writeFileSync(join(repo, 'base.txt'), 'base\n'); git('add', '.'); git('-c', 'user.name=Test', '-c', 'user.email=test@localhost', 'commit', '-m', 'base');
@@ -117,14 +117,14 @@ test('malformed nested persistent state is rejected without overwriting original
 
 test('seal cannot move an unrelated branch after the managed worktree branch changes', async () => {
   const { root, repo, git } = fixture(); const helper = new DeliveryGit(join(root, 'indices')); const revision = await helper.revision(repo); const head = git('rev-parse', 'HEAD');
-  await assert.rejects(helper.seal(repo, revision, 'test', 'omni-delivery/foreign/v1/a'), /归属/); assert.equal(git('rev-parse', 'HEAD'), head);
+  await assert.rejects(helper.seal(repo, revision, 'test', 'attestkern-delivery/foreign/v1/a'), /归属/); assert.equal(git('rev-parse', 'HEAD'), head);
 });
 
 test('HTTP host runs three isolated agents concurrently and canceling B preserves A/C', { timeout: 300000 }, async () => {
   const { root, repo } = fixture(); vi.stubEnv('ATTESTKERN_HOME', join(root, 'home')); const gates = new Map<string, () => void>(); const seen = new Set<string>();
   const model: ModelPort = { name: 'controlled-tools', generate: async (input: Parameters<ModelPort['generate']>[0]): Promise<ModelOutput> => {
     const text = JSON.stringify(input.messages);
-    if (input.role === 'reviewer' || text.includes('OMNI_DELIVERY_REVIEW')) return { text: '{"findings":[]}' };
+    if (input.role === 'reviewer' || text.includes('ATTESTKERN_DELIVERY_REVIEW')) return { text: '{"findings":[]}' };
     const id = ['a', 'b', 'c'].find((id) => text.includes('TASK_' + id)); if (id === undefined) return { text: 'done' };
     if (input.messages.some((message) => message.role === 'tool')) return { text: 'completed ' + id };
     if (seen.has(id)) return { text: 'completed ' + id };
@@ -132,7 +132,7 @@ test('HTTP host runs three isolated agents concurrently and canceling B preserve
     await new Promise<void>((resolve, reject) => { gates.set(id, resolve); const abort = () => reject(new Error('canceled')); input.signal?.addEventListener('abort', abort, { once: true }); if (input.signal?.aborted) abort(); });
     return { toolCalls: [{ id: 'write_' + id, name: 'write_file', arguments: { path: id + '.txt', content: id } }] };
   } };
-  const token = 'delivery-http-test'; const harness = await createOmniHarness({ workspace: repo, model, pluginsDir: join(root, 'empty-plugins'), transport: { http: { port: 0, token } } });
+  const token = 'delivery-http-test'; const harness = await createAttestKernel({ workspace: repo, model, pluginsDir: join(root, 'empty-plugins'), transport: { http: { port: 0, token } } });
   const rpc = async <T>(method: string, params: Record<string, unknown>): Promise<T> => { const response = await fetch(new URL('/rpc', harness.url), { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token }, body: JSON.stringify({ jsonrpc: '2.0', id: crypto.randomUUID(), method, params }) }); const body = await response.json() as { result: T; error?: unknown }; assert.equal(body.error, undefined, JSON.stringify(body.error)); return body.result; };
   try {
     const created = await rpc<DeliveryOrder>('delivery.create', { goal: 'three files', requestId: crypto.randomUUID(), checks, concurrency: 3 });

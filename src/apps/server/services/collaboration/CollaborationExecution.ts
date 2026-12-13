@@ -251,7 +251,7 @@ export class CollaborationExecution {
           if (upstream.status !== 'ready' || !upstream.commit) throw new Error('Upstream is no longer valid');
           if (edge.kind === 'commit') {
             if (upstream.repositoryId !== item.repositoryId || !/^[a-f0-9]{40,64}$/.test(upstream.commit)) throw new Error('Invalid same-repository artifact');
-            await this.git.run(workspace, ['-c', 'user.name=OmniHarness', '-c', 'user.email=omniharness@localhost', 'merge', '--no-edit', upstream.commit], signal);
+            await this.git.run(workspace, ['-c', 'user.name=AttestKernel', '-c', 'user.email=attestkern@localhost', 'merge', '--no-edit', upstream.commit], signal);
           } else if (edge.kind === 'contract') references.push({ repository: upstream.repositoryId, commit: upstream.commit, contract: upstream.contract });
         }
         this.access.assert(currentActor, 'run', [repo.id]);
@@ -269,7 +269,7 @@ export class CollaborationExecution {
       const project = await this.project(repo.path, scope, () => {
         const factory = this.factory(actor, id, order.repair.rounds ? 'repair.integration' : 'integration');
         return { ...factory, execute: async (workspace, sessionId, _prompt, executionSignal) => {
-          for (const task of tasks) { if (!task.commit || !/^[a-f0-9]{40,64}$/.test(task.commit)) throw new Error('Invalid integration artifact'); await this.git.run(workspace, ['-c', 'user.name=OmniHarness', '-c', 'user.email=omniharness@localhost', 'merge', '--no-edit', task.commit], executionSignal); }
+          for (const task of tasks) { if (!task.commit || !/^[a-f0-9]{40,64}$/.test(task.commit)) throw new Error('Invalid integration artifact'); await this.git.run(workspace, ['-c', 'user.name=AttestKernel', '-c', 'user.email=attestkern@localhost', 'merge', '--no-edit', task.commit], executionSignal); }
           return { sessionId, steps: 0, events: [], finalText: 'Repository artifacts integrated; checks and independent review follow.' };
         } };
       });
@@ -299,7 +299,7 @@ export class CollaborationExecution {
     const environment = await environmentManager.create(attemptId, 'manual', signal);
     try {
       this.access.assert(actor, 'run', order.tasks.map((item) => item.repositoryId));
-      await new VerificationService(this.git, this.checksCapacity).run(order.candidates[0]!.workspace, order.jointChecks, attemptId, environment.temporaryDirectory, signal, (evidence) => this.update(id, (row) => { row.jointEvidence.push(evidence); }), [], { ...environment.variables, OMNI_DELIVERY_REPOSITORIES: JSON.stringify(order.candidates.map((item) => ({ repositoryId: item.repositoryId, commit: item.commit, workspace: item.workspace }))), OMNI_DELIVERY_SNAPSHOT: snapshot });
+      await new VerificationService(this.git, this.checksCapacity).run(order.candidates[0]!.workspace, order.jointChecks, attemptId, environment.temporaryDirectory, signal, (evidence) => this.update(id, (row) => { row.jointEvidence.push(evidence); }), [], { ...environment.variables, ATTESTKERN_DELIVERY_REPOSITORIES: JSON.stringify(order.candidates.map((item) => ({ repositoryId: item.repositoryId, commit: item.commit, workspace: item.workspace }))), ATTESTKERN_DELIVERY_SNAPSHOT: snapshot });
       for (const candidate of order.candidates) await this.validateCandidate(id, candidate.repositoryId, true);
     } finally { environmentManager.release(environment); }
   }

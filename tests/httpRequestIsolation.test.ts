@@ -8,7 +8,7 @@ import { randomBytes } from 'node:crypto';
 import { HttpBridgeTransport } from '../src/apps/server/transport/httpBridgeTransport.ts';
 import { ServerAuthGuard } from '../src/apps/server/transport/serverAuthGuard.ts';
 import { jsonRpc, type RpcRequest } from '../src/host/kernel/runtime.ts';
-import { createOmniHarness } from '../src/apps/embed/createOmniHarness.ts';
+import { createAttestKernel } from '../src/apps/embed/createAttestKernel.ts';
 
 test('不同客户端重复使用同一请求 id 时分别收到自己的响应，字符串 id 原样保留', async () => {
   const bridge = new HttpBridgeTransport(undefined, { normalMs: 1000, longMs: 1000 });
@@ -47,10 +47,10 @@ test('只接受实际工作台来源，拒绝其他回环端口并兼容远程�
 });
 
 test('嵌入工作区贯穿 RPC 和预览，预览来源不能借 Cookie 升级 WebSocket', async () => {
-  const workspace = mkdtempSync(join(tmpdir(), 'omni-http-boundary-'));
+  const workspace = mkdtempSync(join(tmpdir(), 'attestkern-http-boundary-'));
   const token = 'http-isolation-test-token';
   writeFileSync(join(workspace, 'preview.html'), '<!doctype html><title>preview</title>');
-  const harness = await createOmniHarness({ workspace, pluginsDir: join(workspace, 'empty-plugins'), transport: { http: { port: 0, token } } });
+  const harness = await createAttestKernel({ workspace, pluginsDir: join(workspace, 'empty-plugins'), transport: { http: { port: 0, token } } });
   const origin = new URL(harness.url!).origin;
   const upgrade = (source: string): Promise<number | undefined> => new Promise((resolve, reject) => {
     const req = request(origin + '/ws', { headers: {

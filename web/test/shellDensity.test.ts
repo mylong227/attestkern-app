@@ -91,7 +91,7 @@ test('品牌行只留字标：命令/收起按钮已删除，`[` 仍可切换图
       initial.leftWidth !== null && initial.leftWidth > 200,
       `左栏未展开：${JSON.stringify(initial)}`,
     );
-    assert.strictEqual(initial.brandText, 'Omni', '品牌主标题必须是 Omni（不是上游品牌）');
+    assert.strictEqual(initial.brandText, 'Attest', '品牌主标题必须是 Attest（不是上游品牌）');
     assert.strictEqual(initial.brandTag, 'HARNESS', '品牌副标必须是大写 HARNESS 且与主标题分开');
     assert.strictEqual(initial.hasRailToggle, false, '品牌行的「收起»」按钮必须已删除（2026-10-26）');
     assert.strictEqual(initial.headerButtons, 0, '品牌行不得再有命令/收起按钮');

@@ -23,8 +23,8 @@ const args = process.argv.slice(2);
 const dirFlag = args.indexOf('--dir');
 const desktopRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const appRoot = resolve(desktopRoot, '..');
-const backendRoot = (process.env['OMNI_BACKEND_ROOT'] ?? '').trim()
-  ? resolve((process.env['OMNI_BACKEND_ROOT'] ?? '').trim())
+const backendRoot = (process.env['ATTESTKERN_BACKEND_ROOT'] ?? '').trim()
+  ? resolve((process.env['ATTESTKERN_BACKEND_ROOT'] ?? '').trim())
   : appRoot;
 const sources = { backendRoot, webRoot: appRoot };
 const root = resolve(
@@ -57,7 +57,7 @@ const failures: string[] = [];
 const requirePath = (relative: string, label: string): void => {
   if (!existsSync(join(root, relative))) failures.push(`缺少 ${label}：${relative}`);
 };
-requirePath('OmniHarness.exe', '主程序');
+requirePath('AttestKernel.exe', '主程序');
 requirePath(join('resources', 'app.asar'), 'app.asar');
 requirePath(join('resources', 'desktop.config.json'), '内置桌面配置');
 requirePath(join('resources', 'harness', 'dist', 'src', 'apps', 'cli', 'exec.js'), 'sidecar 入口');
@@ -113,7 +113,7 @@ const findInstaller = (): string | undefined => {
   const releaseDir = join(root, '..');
   if (!existsSync(releaseDir)) return undefined;
   return readdirSync(releaseDir)
-    .filter((name) => name.toLowerCase().endsWith('.exe') && name.startsWith('OmniHarness Setup'))
+    .filter((name) => name.toLowerCase().endsWith('.exe') && name.startsWith('AttestKernel Setup'))
     .map((name) => join(releaseDir, name))
     .find((path) => statSync(path).isFile());
 };

@@ -1,4 +1,4 @@
-# OmniHarness App
+# AttestKernel App
 
 > **独立应用仓：完整后端宿主 + React 工作台 + Electron 桌面端。**
 > 内核是 [`@attestkern/kernel`](../omniharness-kernel) 的**固定发行物**（vendored tarball，当前 `0.1.0-alpha.63`），
@@ -33,7 +33,7 @@ Electron main（受信） ──spawn──▶ node dist/src/apps/cli/exec.js se
 后端的「内核」不再由本仓源码提供：全部内核符号经 `src/host/kernel/<域>.ts` 对接面导入
 （51 处包导入、20 个**自动生成**的域文件；门禁第 7 条强制单点、第 8 条拒绝生成物漂移、
 第 9 条拒绝「已承诺能力的同名副本」）；
-桌面的「后端根目录」缺省就是本仓根；`OMNI_BACKEND_ROOT` / `OMNI_HARNESS_ENTRY` 仍可指向
+桌面的「后端根目录」缺省就是本仓根；`ATTESTKERN_BACKEND_ROOT` / `ATTESTKERN_HARNESS_ENTRY` 仍可指向
 另一份后端工作树。
 
 ## 2. 快速开始
@@ -44,7 +44,7 @@ npm start              # 构建 dist + web/dist，然后起 serve（默认 127.0
 npm run dev            # 开发回路：后端 serve + Vite dev server（HMR，5173）
 ```
 
-`npm start` 打印的 `OmniHarness UI: http://127.0.0.1:<port>/?token=…` 是唯一可用入口
+`npm start` 打印的 `AttestKernel UI: http://127.0.0.1:<port>/?token=…` 是唯一可用入口
 （回环 serve 默认带一次性令牌，裸地址会 401）。
 
 ### 一键启动 / 一键打包（Windows 双击）
@@ -66,9 +66,9 @@ npm run dev            # 开发回路：后端 serve + Vite dev server（HMR，5
 接真模型（缺省 mock 适配器，零凭据可跑）：
 
 ```powershell
-omniharness init                  # TTY 交互式：选厂商 → 填 Key → 写 ~/.attestkern/attestkern.json
-omniharness init --provider deepseek --api-key sk-xxx   # 脚本/CI 直达
-omniharness doctor --probe-model  # 环境诊断 + 模型连通性探测
+attestkern init                  # TTY 交互式：选厂商 → 填 Key → 写 ~/.attestkern/attestkern.json
+attestkern init --provider deepseek --api-key sk-xxx   # 脚本/CI 直达
+attestkern doctor --probe-model  # 环境诊断 + 模型连通性探测
 ```
 
 桌面端：
@@ -84,8 +84,8 @@ npm start              # 构建主进程并启动窗口；后端由侧车自动�
 
 ```ts
 // 完整可运行版见 examples/embed-demo.mjs（npm run example:embed，需先 npm run build）
-import { createOmniHarness, defineModule } from './dist/src/index.js';
-const harness = await createOmniHarness({ transport: { http: { port: 0 } } });
+import { createAttestKernel, defineModule } from './dist/src/index.js';
+const harness = await createAttestKernel({ transport: { http: { port: 0 } } });
 console.log(harness.url);            // http://127.0.0.1:<port>/?token=…
 ```
 
@@ -114,16 +114,16 @@ console.log(harness.url);            // http://127.0.0.1:<port>/?token=…
 
 | 变量 | 消费方 | 含义 |
 | ---- | ------ | ---- |
-| `OMNI_BACKEND_PORT` | serve / vite 代理 | 后端端口（默认 8787；`--port` 旗标更高优先） |
-| `OMNI_UI_PORT` / `OMNI_DEV_HOST` | vite 代理 | 开发服务器端口 / 回环主机 |
-| `OMNI_BACKEND_ORIGIN` | vite 代理 | 整条后端 origin（指向别的后端时用） |
-| `OMNI_BACKEND_ROOT` | 桌面主进程 / stage | 后端工作树根（缺省本仓根） |
-| `OMNI_HARNESS_ENTRY` | 桌面主进程 | 侧车入口脚本（优先于 backendRoot 推导） |
-| `OMNI_NODE_BIN` | 桌面主进程 / stage | 侧车 Node 可执行文件 |
-| `OMNI_SERVE_TOKEN` | serve | 固定访问令牌（缺省每次启动随机生成；daemon start 由 CLI 生成并注入子进程） |
-| `OMNI_SERVE_HOST` | serve | 绑定主机（缺省 127.0.0.1；非回环必须配 `OMNI_SERVE_TOKEN`，否则拒启） |
-| `OMNI_KERNEL_ROOT` / `OMNI_KERNEL_TAG` | `kernel:vendor` | 内核仓位置（缺省 `../omniharness-kernel`）/ 发行 tag（**缺省 = package.json 钉定的版本**，可覆盖） |
-| `OMNI_KERNEL_TARBALL` | `kernel:vendor` | 已发布 tarball 直取（跳过源码构建，只钉版/更新锁文件） |
+| `ATTESTKERN_BACKEND_PORT` | serve / vite 代理 | 后端端口（默认 8787；`--port` 旗标更高优先） |
+| `ATTESTKERN_UI_PORT` / `ATTESTKERN_DEV_HOST` | vite 代理 | 开发服务器端口 / 回环主机 |
+| `ATTESTKERN_BACKEND_ORIGIN` | vite 代理 | 整条后端 origin（指向别的后端时用） |
+| `ATTESTKERN_BACKEND_ROOT` | 桌面主进程 / stage | 后端工作树根（缺省本仓根） |
+| `ATTESTKERN_HARNESS_ENTRY` | 桌面主进程 | 侧车入口脚本（优先于 backendRoot 推导） |
+| `ATTESTKERN_NODE_BIN` | 桌面主进程 / stage | 侧车 Node 可执行文件 |
+| `ATTESTKERN_SERVE_TOKEN` | serve | 固定访问令牌（缺省每次启动随机生成；daemon start 由 CLI 生成并注入子进程） |
+| `ATTESTKERN_SERVE_HOST` | serve | 绑定主机（缺省 127.0.0.1；非回环必须配 `ATTESTKERN_SERVE_TOKEN`，否则拒启） |
+| `ATTESTKERN_KERNEL_ROOT` / `ATTESTKERN_KERNEL_TAG` | `kernel:vendor` | 内核仓位置（缺省 `../omniharness-kernel`）/ 发行 tag（**缺省 = package.json 钉定的版本**，可覆盖） |
+| `ATTESTKERN_KERNEL_TARBALL` | `kernel:vendor` | 已发布 tarball 直取（跳过源码构建，只钉版/更新锁文件） |
 | `ATTESTKERN_HOME` | 内核 / 应用 | 用户级归属根（缺省 `~/.attestkern`；会话、插件、配置、密钥随之整体搬盘） |
 
 ## 5. 内核依赖：唯一真源、单点对接
@@ -200,7 +200,7 @@ src/host/kernel/<域>.ts —— 20 个自动生成的分域 re-export，无实�
 | ---- | ---- | ---- |
 | **插件**（`attestkern.plugin.json` + `~/.attestkern/plugins`） | 第三方能力包：加工具/服务，**可注册新 RPC 方法**（需声明危险权限 `rpc.register`，缺省拒绝） | 一个 JS 文件 + manifest；`plugin load --file …` 安装 |
 | **技能**（`attestkern.json` 的 `skills` 数组 / `--skills` / `SKILL.md`） | 只改提示词与流程，不写代码 | 一段 JSON 或一个 markdown |
-| **模块**（`src/apps/server/modules/` 或嵌入方 `defineModule`） | 一等能力：新 RPC 域、新服务 | 新建 1 个模块文件 + `modules/index.ts` 登记 1 行；嵌入方 0 行（`createOmniHarness({ modules })`） |
+| **模块**（`src/apps/server/modules/` 或嵌入方 `defineModule`） | 一等能力：新 RPC 域、新服务 | 新建 1 个模块文件 + `modules/index.ts` 登记 1 行；嵌入方 0 行（`createAttestKernel({ modules })`） |
 
 加一个新 RPC 能力的完整清单：`modules/<域>.ts` 写 `ctx.rpc('x.y', handler)` →
 （可选）在 `tests/serverModulesParity.test.ts` 快照补方法名 →（可选）`web/src/core/ApiClient.ts` 加客户端方法。
@@ -217,7 +217,7 @@ src/host/kernel/<域>.ts —— 20 个自动生成的分域 re-export，无实�
 | 判据 `npm run web:test` | 运行全部 Node/jsdom、真实 Git 交付及 Chrome 判据；用例数和结果以本次原生命令收据为准 |
 | 端到端 `npm run smoke` | ✅ 9/9（banner token、`/healthz`、`/readyz`、`/` HTML、`/rpc config.get`、`sessions.list`、原生内核实载） |
 | 桌面 `desktop:build` + `desktop:test` | ✅ 55/55（含 ipcGuards 三组 + CSP 哈希门禁 + 配置告警码↔文案键 parity + 签名配置解析） |
-| 嵌入 API 实测 | ✅ `createOmniHarness` 启动 / healthz 200 / RPC 往返 / 优雅关闭（另有自动判据 tests/embedApi.test.ts） |
+| 嵌入 API 实测 | ✅ `createAttestKernel` 启动 / healthz 200 / RPC 往返 / 优雅关闭（另有自动判据 tests/embedApi.test.ts） |
 | `rpc.list` 自描述 | ✅ 一次调用返回 139 个内置方法 → 归属模块/插件（打包/嵌入形态少 5 个市场方法属正常） |
 
 ## 8. 与上游 / 内核仓的关系
@@ -226,7 +226,7 @@ src/host/kernel/<域>.ts —— 20 个自动生成的分域 re-export，无实�
   模块化重构与 M21–M30 影子清零迁移用 `git log` 可审。
 - 内核来自 npm registry 的 `@attestkern/kernel@0.1.0-alpha.63` 发布包（源码仓为
   `../omniharness-kernel`）；`vendor/*.tgz` 是它的发行物，**不是**第二份源码。重建用
-  `npm run kernel:vendor`（tag 缺省自 package.json 解析；已发布产物可经 `OMNI_KERNEL_TARBALL` 直取）。
+  `npm run kernel:vendor`（tag 缺省自 package.json 解析；已发布产物可经 `ATTESTKERN_KERNEL_TARBALL` 直取）。
 - 上游的 `tests/`、`crates/`、`third-party/`、看板与审计脚本没有切过来：本仓的判据是
   1113 用例（前端 196 文件 + 后端 47 文件）+ 桌面 55 条 + 冒烟 9 条 + 内核边界 9 条。
 

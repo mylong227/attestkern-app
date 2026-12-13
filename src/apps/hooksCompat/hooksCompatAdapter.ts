@@ -8,7 +8,7 @@ import { ClaudeCodeHooksMapper } from './claudeCodeHooksMapper.ts';
  * hooks 兼容层适配器（实现 EventPort）。
  * 把内部 SessionEvent 实时映射为通用 / claude-code 两种外部 hooks
  * 事件格式，并推送给订阅消费者。可作为观测端口注入 runtime，
- * 使外部 hooks 消费者无需改动即可消费 OmniHarness 事件流。
+ * 使外部 hooks 消费者无需改动即可消费 AttestKernel 事件流。
  */
 export class HooksCompatAdapter implements EventPort {
   /** 端口名：hooks 兼容适配器（hooks-compat）。 */

@@ -10,9 +10,9 @@
  * | # | 判据 | 坏掉的后果 |
  * | --- | --- | --- |
  * | ① | 有浏览器 ⇒ 不跳过 | 本机明明能跑却照样跳（首版就是这个 bug：把"未设开关"当成跳过） |
- * | ② | 缺浏览器且**未**要求 ⇒ 给可读原因（含 OMNI_CHROME_PATH 提示） | 静默跳过无痕迹 |
- * | ③ | 缺浏览器且 `OMNI_REQUIRE_BROWSER=1` ⇒ **不返回原因**（调用方随后断言能力存在 ⇒ 失败） | 开关没有牙，CI 上仍可假绿 |
- * | ④ | **端到端**：用 `OMNI_BROWSER_NONE=1` 钩子真跑一个浏览器判据 —— 开关关 ⇒ 子进程 skip 且 exit 0；开关开 ⇒ 子进程**失败** | ③ 只是"函数返回值对不对"，没有证明调用方真的会红 |
+ * | ② | 缺浏览器且**未**要求 ⇒ 给可读原因（含 ATTESTKERN_CHROME_PATH 提示） | 静默跳过无痕迹 |
+ * | ③ | 缺浏览器且 `ATTESTKERN_REQUIRE_BROWSER=1` ⇒ **不返回原因**（调用方随后断言能力存在 ⇒ 失败） | 开关没有牙，CI 上仍可假绿 |
+ * | ④ | **端到端**：用 `ATTESTKERN_BROWSER_NONE=1` 钩子真跑一个浏览器判据 —— 开关关 ⇒ 子进程 skip 且 exit 0；开关开 ⇒ 子进程**失败** | ③ 只是"函数返回值对不对"，没有证明调用方真的会红 |
  */
 
 import assert from 'node:assert/strict';
@@ -34,7 +34,7 @@ function runNarrowJudge(env: Record<string, string | undefined>) {
   // 输出格式也随之从 TAP 变为 vitest reporter。
   //
   // 仍清理 `NODE_TEST_CONTEXT` / `NODE_OPTIONS`：它们是父测试进程的上下文，传给子进程只会制造噪声。
-  const clean: Record<string, string | undefined> = { ...process.env, OMNI_BROWSER_NONE: '1', ...env };
+  const clean: Record<string, string | undefined> = { ...process.env, ATTESTKERN_BROWSER_NONE: '1', ...env };
   delete clean.NODE_TEST_CONTEXT;
   delete clean.NODE_OPTIONS;
   const vitestBin = join(REPO_ROOT, 'node_modules', 'vitest', 'vitest.mjs');
@@ -47,32 +47,32 @@ function runNarrowJudge(env: Record<string, string | undefined>) {
 
 test('① 有浏览器 ⇒ 不跳过（首版把"未设开关"当成跳过，本机有 Chrome 也照跳）', () => {
   // 本判据自身在**本机有浏览器**的前提下运行；钩子关掉浏览器的情况由 ④ 覆盖。
-  const saved = process.env.OMNI_BROWSER_NONE;
-  delete process.env.OMNI_BROWSER_NONE;
+  const saved = process.env.ATTESTKERN_BROWSER_NONE;
+  delete process.env.ATTESTKERN_BROWSER_NONE;
   try {
     const found = findBrowser();
-    assert.notStrictEqual(found, null, '本机应能找到一个浏览器（否则请设 OMNI_CHROME_PATH）');
+    assert.notStrictEqual(found, null, '本机应能找到一个浏览器（否则请设 ATTESTKERN_CHROME_PATH）');
     assert.strictEqual(skipReasonFor(true), null, '有浏览器时不得跳过');
   } finally {
-    if (saved !== undefined) process.env.OMNI_BROWSER_NONE = saved;
+    if (saved !== undefined) process.env.ATTESTKERN_BROWSER_NONE = saved;
   }
 });
 
 test('② 缺浏览器且未要求 ⇒ 给可读跳过原因', () => {
-  const saved = process.env.OMNI_REQUIRE_BROWSER;
-  delete process.env.OMNI_REQUIRE_BROWSER;
+  const saved = process.env.ATTESTKERN_REQUIRE_BROWSER;
+  delete process.env.ATTESTKERN_REQUIRE_BROWSER;
   try {
     const reason = skipReasonFor(false);
     assert.ok(reason !== null, '缺浏览器时应给出跳过原因');
-    assert.match(reason, /OMNI_CHROME_PATH/u, '原因里要写清怎么指定浏览器');
+    assert.match(reason, /ATTESTKERN_CHROME_PATH/u, '原因里要写清怎么指定浏览器');
   } finally {
-    if (saved !== undefined) process.env.OMNI_REQUIRE_BROWSER = saved;
+    if (saved !== undefined) process.env.ATTESTKERN_REQUIRE_BROWSER = saved;
   }
 });
 
-test('③ 缺浏览器且 OMNI_REQUIRE_BROWSER=1 ⇒ 不跳过（交给断言失败）', () => {
-  const saved = process.env.OMNI_REQUIRE_BROWSER;
-  process.env.OMNI_REQUIRE_BROWSER = '1';
+test('③ 缺浏览器且 ATTESTKERN_REQUIRE_BROWSER=1 ⇒ 不跳过（交给断言失败）', () => {
+  const saved = process.env.ATTESTKERN_REQUIRE_BROWSER;
+  process.env.ATTESTKERN_REQUIRE_BROWSER = '1';
   try {
     assert.strictEqual(requireBrowser(), true, '开关应被读到');
     assert.strictEqual(
@@ -81,8 +81,8 @@ test('③ 缺浏览器且 OMNI_REQUIRE_BROWSER=1 ⇒ 不跳过（交给断言失
       '要求必跑时不得返回跳过原因 ⇒ 调用方的 assert.ok(browser !== null) 会失败',
     );
   } finally {
-    if (saved === undefined) delete process.env.OMNI_REQUIRE_BROWSER;
-    else process.env.OMNI_REQUIRE_BROWSER = saved;
+    if (saved === undefined) delete process.env.ATTESTKERN_REQUIRE_BROWSER;
+    else process.env.ATTESTKERN_REQUIRE_BROWSER = saved;
   }
 });
 
@@ -99,7 +99,7 @@ test('④ 端到端：真跑判据 —— 开关关 ⇒ 子进程 skip 且 exit 
   assert.match(offAll, /\b1 skipped\b/u, '开关关时子进程应显式跳过 1 例（而不是假装通过）');
   assert.match(offAll, /未找到本机 Chrome\/Edge/u, '跳过原因应可读');
 
-  const on = runNarrowJudge({ OMNI_REQUIRE_BROWSER: '1' });
+  const on = runNarrowJudge({ ATTESTKERN_REQUIRE_BROWSER: '1' });
   const onAll = stripAnsi(`${on.stdout}\n${on.stderr}`);
   assert.notStrictEqual(
     on.status,
@@ -108,7 +108,7 @@ test('④ 端到端：真跑判据 —— 开关关 ⇒ 子进程 skip 且 exit 
   );
   assert.match(
     onAll,
-    /OMNI_REQUIRE_BROWSER=1 时必须有浏览器|未找到本机 Chrome/u,
+    /ATTESTKERN_REQUIRE_BROWSER=1 时必须有浏览器|未找到本机 Chrome/u,
     '失败原因应指向缺浏览器，而不是别的偶发错误',
   );
 });

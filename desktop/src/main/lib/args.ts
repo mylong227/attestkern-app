@@ -6,17 +6,17 @@ export interface LaunchArgs {
   readonly workspace: string | null;
   /** `--hidden`：启动到托盘/后台（`autoShow: !hidden`，窗口不自动显示）。 */
   readonly hidden: boolean;
-  /** `omniharness://` 深链（交给 `DeepLinkRouter`：workspace 切换 / UI 聚焦）。 */
+  /** `attestkern://` 深链（交给 `DeepLinkRouter`：workspace 切换 / UI 聚焦）。 */
   readonly deepLink: string | null;
 }
 
 /**
  * 从 argv 解析启动参数。
  * @param argv 进程参数（含 exe/入口前缀）。
- * @param protocol 深链协议名（缺省 `omniharness`，由桌面配置传入）。
+ * @param protocol 深链协议名（缺省 `attestkern`，由桌面配置传入）。
  * @returns 解析结果。
  */
-export function parseLaunchArgs(argv: readonly string[], protocol = 'omniharness'): LaunchArgs {
+export function parseLaunchArgs(argv: readonly string[], protocol = 'attestkern'): LaunchArgs {
   const deepLinkPrefix = `${protocol}://`;
   let workspace: string | null = null;
   let hidden = false;

@@ -1,6 +1,6 @@
 import { AppText } from '../i18n/AppText.ts';
 /**
- * execImpl.ts —— OmniHarness CLI 命令实现（god-class 拆分后的实体层）。
+ * execImpl.ts —— AttestKernel CLI 命令实现（god-class 拆分后的实体层）。
  *
  * 自续十七→十九 起，原 2152 行 ExecCli 已拆分为继承链：
  *   cliBuildConfig（配置装配 / 共享接线）
@@ -50,7 +50,7 @@ interface ReportableController {
  */
 const AUDIT_FLAGS: readonly string[] = ['--audit-dir', '--audit-file', '--audit-hmac-key'];
 
-/** OmniHarness CLI 命令入口：omniharness exec / server … */
+/** AttestKernel CLI 命令入口：attestkern exec / server … */
 export class ExecCli extends CliAgentCmds {
   /**
    * 链基半段的分发器（**组合，不是继承**）：`server`/`serve`/`schema`/`session`/`plugin`/`profile`/
@@ -84,7 +84,7 @@ export class ExecCli extends CliAgentCmds {
    */
   public async run(argv: readonly string[]): Promise<number> {
     if (argv.includes('--version') || argv.includes('-V')) {
-      process.stdout.write(`omniharness ${(await import('../../version.ts')).API_VERSION}\n`);
+      process.stdout.write(`attestkern ${(await import('../../version.ts')).API_VERSION}\n`);
       return 0;
     }
     // 链基半段：不碰 Agent/Runtime（`exec.ts` 若已直接走过这一层，这里会立刻返回同一个结论）。
@@ -136,7 +136,7 @@ export class ExecCli extends CliAgentCmds {
       await this.emitRunOutcome(result, args);
       return 0;
     } catch (error) {
-      console.error(`OmniHarness执行失败: ${ArgParser.messageOf(error)}`);
+      console.error(`AttestKernel执行失败: ${ArgParser.messageOf(error)}`);
       return 1;
     } finally {
       restoreEgress();
@@ -242,7 +242,7 @@ export class ExecCli extends CliAgentCmds {
    * 为什么（2026-10-06 第五十九轮**真实 API key 跑测**发现，属"只有真跑才暴露"的一类）：
    * 配置里的 `workspace` 字段是 **Web UI 的「当前选中工作区」运行时状态**（`attestkern.json`
    * 里被 `profile use` / UI 切换持久化）。本机那份写着 `D:\work\新项目`，于是我在仓库目录里跑
-   * `omniharness -p …` 时**运行时工作区是另一个项目**——实测后果：同一会话里
+   * `attestkern -p …` 时**运行时工作区是另一个项目**——实测后果：同一会话里
    * `read_file`/`list_dir` 走启动目录，而 `glob`/`grep`/`run_code` 内桥走那个持久化工作区
    * ⇒ **同一相对路径在不同工具下指向不同项目**（递归列出 `src` 下 `.ts` 的 glob 命中 0、
    * `grep path=src` 报"路径不存在: src"，而 `list_dir src` 正常）。
@@ -261,7 +261,7 @@ export class ExecCli extends CliAgentCmds {
     const cwd = process.cwd();
     if (args.workspace === cwd) return;
     console.error(
-      `[omniharness] 已忽略配置里持久化的 workspace（${args.workspace}）：单跑路径的工作区恒等于启动目录` +
+      `[attestkern] 已忽略配置里持久化的 workspace（${args.workspace}）：单跑路径的工作区恒等于启动目录` +
         `（${cwd}）。需要别的目录请显式传 --workspace <dir>。`,
     );
     args.workspace = cwd;
@@ -274,7 +274,7 @@ export class ExecCli extends CliAgentCmds {
    * `approval` 的合法取值里有 `ask`（`APPROVALS` 枚举 + 帮助 + README 都列了它），但仓内
    * **不存在 AskApproval 适配器**——`CliBuildConfig.buildApproval` 的分支只覆盖
    * deny/rules/guardian/plan，其余一律落到 `AutoApproval`（**全放行**）。于是
-   * `omniharness --approval ask --prompt …` 会**静默变成"一次都不问"**：用户以为每次写盘都要批准，
+   * `attestkern --approval ask --prompt …` 会**静默变成"一次都不问"**：用户以为每次写盘都要批准，
    * 实际全部自动放行——这比拒绝启动危险得多（fail-open 且无提示）。
    *
    * 为什么不在 `buildApproval` 里直接抛：`serve` / `server`（AppServer，带审批上行通道）也走同一份
@@ -297,21 +297,21 @@ export class ExecCli extends CliAgentCmds {
       throw new Error(
         AppText.t('单跑（exec）路径没有交互审批通道：`--approval ask` 在本路径上无对应实现，') +
           AppText.t('缺省分支会**静默降级为全放行**，故此处 fail-closed。') +
-          AppText.t('请改用 `--approval rules|guardian|plan|deny`；需要"每次问人"请用 `omniharness serve`（由 Web UI 提供审批通道）。'),
+          AppText.t('请改用 `--approval rules|guardian|plan|deny`；需要"每次问人"请用 `attestkern serve`（由 Web UI 提供审批通道）。'),
       );
     }
     if (args.pluginProfile !== undefined && args.pluginProfile.length > 0) {
       throw new Error(
-        AppText.t('`--plugin-profile` 只在 `omniharness serve` 生效（插件集收敛点 applyPluginProfile 属 AppServer）；') +
+        AppText.t('`--plugin-profile` 只在 `attestkern serve` 生效（插件集收敛点 applyPluginProfile 属 AppServer）；') +
           AppText.t('单跑路径上它零消费者，传了等于没传，故此处 fail-closed。'),
       );
     }
     const auditFlag = AUDIT_FLAGS.find((flag) => argv.includes(flag));
     if (auditFlag !== undefined) {
       throw new Error(
-        `审计 sink 只在 \`omniharness serve\` / \`server\` 装配；单跑（exec）路径上 \`${auditFlag}\` ` +
+        `审计 sink 只在 \`attestkern serve\` / \`server\` 装配；单跑（exec）路径上 \`${auditFlag}\` ` +
           AppText.t('会被接受但**不产生任何审计条目**（实测：带它跑一次再 `audit export` 得到空数组），故此处 fail-closed。') +
-          AppText.t('需要审计链请用 `omniharness serve --audit-dir …`，再用 `audit export` 读取。'),
+          AppText.t('需要审计链请用 `attestkern serve --audit-dir …`，再用 `audit export` 读取。'),
       );
     }
   }
@@ -357,7 +357,7 @@ export class ExecCli extends CliAgentCmds {
     }
     try {
       await AsyncChildProcess.execFileAsync('git', ['add', '-A'], { stdio: 'ignore' });
-      const message = `OmniHarness: ${finalText.slice(0, 72).replace(/\s+/g, ' ').trim() || 'auto-commit'}`;
+      const message = `AttestKernel: ${finalText.slice(0, 72).replace(/\s+/g, ' ').trim() || 'auto-commit'}`;
       await AsyncChildProcess.execFileAsync('git', ['commit', '-m', message], { stdio: 'ignore' });
       process.stderr.write(AppText.t('已自动提交变更（--auto-commit）\n'));
     } catch {
@@ -404,7 +404,7 @@ export class ExecCli extends CliAgentCmds {
       // 同样返回 undefined，用户改坏 attestkern.json 后看到的是"功能不存在"——排查方向
       // 完全被带偏。留一行 stderr 把两者区分开（命令本身仍照常走"未启用"分支不打挂）。
       process.stderr.write(
-        AppText.t(`[omniharness] capability 装配失败（注意：这与"未启用"不同，多为配置错误）：`) +
+        AppText.t(`[attestkern] capability 装配失败（注意：这与"未启用"不同，多为配置错误）：`) +
           `${error instanceof Error ? error.message : String(error)}\n`,
       );
       return undefined;

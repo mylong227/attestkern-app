@@ -190,7 +190,7 @@ export class ApiClient {
 
   /**
    * 构造请求头：基础 Content-Type 之外，当配置了访问令牌时附带 `Authorization: Bearer <token>`，
-   * 使服务端启用 OMNI_SERVE_TOKEN 门禁后前端仍能正常通信（#A10 修复）。
+   * 使服务端启用 ATTESTKERN_SERVE_TOKEN 门禁后前端仍能正常通信（#A10 修复）。
    * @returns 合并后的请求头。
    */
   private buildHeaders(): Record<string, string> {
@@ -239,7 +239,7 @@ export class ApiClient {
       // 一面板「HTTP 401」报错，而是一句「重新用带 token 的地址打开」。发全局事件供
       // App 挂授权提示横幅；SSE 的 EventSource 不暴露状态码，401 提示只能由 RPC 路径触发。
       if (res.status === 401 && typeof window !== 'undefined') {
-        window.dispatchEvent(new CustomEvent('omni:auth-required'));
+        window.dispatchEvent(new CustomEvent('attestkern:auth-required'));
         throw new RpcError(
           'auth',
           L('需要授权：令牌缺失或已失效——请重新用服务端打印的带 token 地址打开'),
@@ -281,7 +281,7 @@ export class ApiClient {
 
   /**
    * 拉取 /metrics 并解析。服务端返回 Prometheus 文本格式（# HELP / metric lines），
-   * 此处做轻量解析：omni_sessions gauge → sessions；omni_events_total{type="x"} → eventsByType。
+   * 此处做轻量解析：attestkern_sessions gauge → sessions；attestkern_events_total{type="x"} → eventsByType。
    * 早期版本误用 res.json() 解析必挂，导致指标面板永远停在「读取中…」。
    */
   public async fetchMetrics(): Promise<Metrics> {
@@ -309,9 +309,9 @@ export class ApiClient {
       const name = line.slice(0, sp).replace(/\{.*\}$/, '').trim();
       const value = Number(line.slice(sp + 1).trim());
       if (!Number.isFinite(value)) continue;
-      if (name === 'omni_sessions') {
+      if (name === 'attestkern_sessions') {
         metrics.sessions = Math.round(value);
-      } else if (name === 'omni_events_total') {
+      } else if (name === 'attestkern_events_total') {
         const type = labelOf(line, 'type');
         if (type !== undefined) metrics.eventsByType![type] = Math.round(value);
       }

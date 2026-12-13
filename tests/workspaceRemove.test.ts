@@ -33,7 +33,7 @@ function isolatedStore(): {
   home: string;
   projects: [string, string];
 } {
-  const home = mkdtempSync(join(tmpdir(), 'omni-ws-remove-'));
+  const home = mkdtempSync(join(tmpdir(), 'attestkern-ws-remove-'));
   const alpha = join(home, 'alpha');
   const beta = join(home, 'beta');
   mkdirSync(alpha);

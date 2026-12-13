@@ -47,8 +47,8 @@ if (!teamPortal) { authToken.adoptFromUrl(); installAuthRequiredBanner(); }
 window.addEventListener('unhandledrejection', (ev) => {
   const reason: unknown = (ev as PromiseRejectionEvent).reason;
   const message = reason instanceof Error ? reason.message : String(reason ?? 'unknown');
-  console.error('[omni] unhandled rejection:', reason);
-  window.dispatchEvent(new CustomEvent<string>('omni:unhandled-rejection', { detail: message }));
+  console.error('[attestkern] unhandled rejection:', reason);
+  window.dispatchEvent(new CustomEvent<string>('attestkern:unhandled-rejection', { detail: message }));
 });
 
 const root = document.getElementById('root');

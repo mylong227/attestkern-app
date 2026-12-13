@@ -8,7 +8,7 @@ export class CodeGenerator {
   /**
    * 生成 TS 客户端代码（含流式订阅）。
    * @param schema 协议 schema 单一事实源，包含全部方法、参数、结果与流事件定义。
-   * @returns 可直接写入 .ts 文件的完整 OmniHarnessClient 源码字符串。
+   * @returns 可直接写入 .ts 文件的完整 AttestKernelClient 源码字符串。
    */
   public generateTs(schema: ProtocolSchema): string {
     const methods = schema.methods.map((method) => this.tsMethod(method)).join('\n\n  ');
@@ -16,10 +16,10 @@ export class CodeGenerator {
       .filter((method) => method.stream !== undefined)
       .map((method) => this.tsStreamMethod(method));
     const blocks = [
-      '/** 由 OmniHarness protocol schema 自动生成（勿手改）。 */',
+      '/** 由 AttestKernel protocol schema 自动生成（勿手改）。 */',
       'export type Subscription = () => void;',
       '',
-      'export class OmniHarnessClient {',
+      'export class AttestKernelClient {',
       '  constructor(',
       '    private readonly call: <T>(method: string, params: Record<string, unknown>) => Promise<T>,',
       '    private readonly subscribe: (event: string, handler: (params: Record<string, unknown>) => void) => Subscription,',
@@ -46,7 +46,7 @@ export class CodeGenerator {
    */
   public generateDocs(schema: ProtocolSchema): string {
     const overview = [
-      `# OmniHarness 协议文档（${schema.jsonrpc}）`,
+      `# AttestKernel 协议文档（${schema.jsonrpc}）`,
       '',
       '> 由单源 schema 自动生成（勿手改）。传输：stdio（行式 JSON）/ HTTP+SSE / WebSocket。',
       '',
@@ -66,7 +66,7 @@ export class CodeGenerator {
   /**
    * 生成 Python 客户端代码（含流式订阅）。
    * @param schema 协议 schema 单一事实源，与 generateTs 使用同一份定义以保证三端一致。
-   * @returns 可直接写入 .py 文件的完整 OmniHarnessClient 源码字符串。
+   * @returns 可直接写入 .py 文件的完整 AttestKernelClient 源码字符串。
    */
   public generatePython(schema: ProtocolSchema): string {
     const methods = schema.methods.map((method) => this.pyMethod(method)).join('\n\n    ');
@@ -74,8 +74,8 @@ export class CodeGenerator {
       .filter((method) => method.stream !== undefined)
       .map((method) => this.pyStreamMethod(method));
     const blocks = [
-      '"""由 OmniHarness protocol schema 自动生成（勿手改）。"""',
-      'class OmniHarnessClient:',
+      '"""由 AttestKernel protocol schema 自动生成（勿手改）。"""',
+      'class AttestKernelClient:',
       '    def __init__(self, call, subscribe):',
       '        self._call = call',
       '        self._subscribe = subscribe',

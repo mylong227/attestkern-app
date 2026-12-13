@@ -1,4 +1,4 @@
-// 响应式溢出探针（无第三方依赖，真实浏览器）：测量 OmniHarness Web UI 在 640px / 1280px 视口下
+// 响应式溢出探针（无第三方依赖，真实浏览器）：测量 AttestKernel Web UI 在 640px / 1280px 视口下
 // 是否出现横向溢出，并给出具体越界元素。
 //
 // 路线与 e2e-cdp.test.mjs 完全同源（复用 ./browserHarness.mjs）：
@@ -14,8 +14,8 @@
 // 用法：node web/test/responsiveProbe.mjs [--full]
 //   --full 额外打印每个区域与每个越界元素的完整明细（默认只在有溢出时打印越界元素）。
 // 环境变量：
-//   OMNI_PROBE_WS=ws://127.0.0.1:<port>/devtools/page/<id>  跳过启动，直连既有 CDP page target（受限沙箱下可用）；
-//   OMNI_PROBE_WAIT_MS=<ms>                                 等待 page target 的超时（默认 12000）。
+//   ATTESTKERN_PROBE_WS=ws://127.0.0.1:<port>/devtools/page/<id>  跳过启动，直连既有 CDP page target（受限沙箱下可用）；
+//   ATTESTKERN_PROBE_WAIT_MS=<ms>                                 等待 page target 的超时（默认 12000）。
 // 受限环境说明：本机沙箱若拒绝 node→子进程 的 stdio 管道（spawn EPERM），会回退到等价的
 // launchChromeNoPipe（仅 stdio 改 'ignore'）；若连命名管道都被拒（Chrome FATAL platform_channel.cc），
 // 则浏览器无法启动，本探针打印 browser-unavailable 诊断后以 0 退出，不产生测量值。
@@ -143,7 +143,7 @@ async function startupDiagnosis(
   }
   hints.push(
     '可在放开子进程/命名管道限制的会话中重跑；或先自行启动带 --remote-debugging-port=<port> 的 Chrome，' +
-      '再用 OMNI_PROBE_WS=ws://127.0.0.1:<port>/devtools/page/<id> 让本探针跳过启动步骤直接测量。',
+      '再用 ATTESTKERN_PROBE_WS=ws://127.0.0.1:<port>/devtools/page/<id> 让本探针跳过启动步骤直接测量。',
   );
   return {
     kind: 'browser-unavailable',
@@ -340,7 +340,7 @@ export function injectScript() {
     top.appendChild(dot); top.appendChild(tlab);
     var meta = document.createElement('div'); meta.className = 'tc-meta';
     var ws = document.createElement('span'); ws.className = 'tc-ws';
-    ws.textContent = 'D:/deepseek/omniharness/very/deep/workspace/path';
+    ws.textContent = 'D:/deepseek/attestkern/very/deep/workspace/path';
     meta.appendChild(ws);
     card.appendChild(top); card.appendChild(meta);
     cards.appendChild(card); made.taskCards++;
@@ -351,7 +351,7 @@ export function injectScript() {
     var p1 = document.createElement('div'); p1.className = 'ws-project active';
     var pd = document.createElement('span'); pd.className = 'ws-project-dot';
     var pn = document.createElement('span'); pn.className = 'ws-project-name';
-    pn.textContent = 'D:/deepseek/omniharness/very/deep/workspace/path/that/keeps/going';
+    pn.textContent = 'D:/deepseek/attestkern/very/deep/workspace/path/that/keeps/going';
     p1.appendChild(pd); p1.appendChild(pn);
     projs.appendChild(p1); made.wsProjects++;
     frag.appendChild(projs);
@@ -419,7 +419,7 @@ async function main() {
   const browser = findBrowser();
   if (!browser) {
     process.stdout.write('SKIP: browser not found\n');
-    // OMNI_REQUIRE_BROWSER=1：探针也不得静默跳过（CI 的 web job 已置该开关）。
+    // ATTESTKERN_REQUIRE_BROWSER=1：探针也不得静默跳过（CI 的 web job 已置该开关）。
     return requireBrowser() ? 1 : 0;
   }
   if (typeof globalThis.WebSocket !== 'function') {
@@ -427,9 +427,9 @@ async function main() {
     return requireBrowser() ? 1 : 0;
   }
 
-  const externalWs = process.env.OMNI_PROBE_WS || '';
+  const externalWs = process.env.ATTESTKERN_PROBE_WS || '';
   const server = await serveStatic(WEB_ROOT_PATH, { [`/${STUB_NAME}`]: stubHtmlCdp() });
-  const userDataDir = mkdtempSync(join(tmpdir(), 'omni-probe-ud-'));
+  const userDataDir = mkdtempSync(join(tmpdir(), 'attestkern-probe-ud-'));
   let cdp;
   let proc;
   let port = 0;
@@ -452,7 +452,7 @@ async function main() {
         proc.on('error', (e) => {
           (globalThis as Record<string, unknown>).__PROBE_SPAWN_ERROR__ = e;
         });
-        wsUrl = await waitForPageWs(port, STUB_NAME, Number(process.env.OMNI_PROBE_WAIT_MS || 12000));
+        wsUrl = await waitForPageWs(port, STUB_NAME, Number(process.env.ATTESTKERN_PROBE_WAIT_MS || 12000));
       } catch (err) {
         const spawnErr = (globalThis as Record<string, unknown>).__PROBE_SPAWN_ERROR__;
         emit(await startupDiagnosis(spawnErr || err, port, proc));
@@ -460,7 +460,7 @@ async function main() {
         return 0;
       }
     } else {
-      process.stdout.write('using external CDP target from OMNI_PROBE_WS\n');
+      process.stdout.write('using external CDP target from ATTESTKERN_PROBE_WS\n');
     }
     cdp = new CdpSession(wsUrl);
 

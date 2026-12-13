@@ -120,7 +120,7 @@ test(
     try {
       const cdp = page.cdp;
       await cdp.evaluate(`(function(){
-        localStorage.removeItem('omni-chat-mode');
+        localStorage.removeItem('attestkern-chat-mode');
         var b = document.querySelector('.side-foot .iconbtn[aria-label="打开设置"]');
         if (b === null) return false;
         b.click();
@@ -139,7 +139,7 @@ test(
           on: [].slice.call(seg.querySelectorAll('.ant-segmented-item-input'))
             .filter(function(i){ return i.checked; })
             .map(function(i){ return (i.closest('.ant-segmented-item').textContent || '').trim(); }),
-          stored: localStorage.getItem('omni-chat-mode')
+          stored: localStorage.getItem('attestkern-chat-mode')
         };
       })()`;
       const before = (await cdp.evaluate(read)) as {

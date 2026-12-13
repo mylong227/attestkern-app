@@ -189,29 +189,29 @@ export class Metrics {
     };
 
     push(
-      'omni_turn_duration_seconds',
+      'attestkern_turn_duration_seconds',
       'Turn latency in seconds',
       'summary',
       (this.turnCount > 0 ? this.turnSumMs / 1000 : 0).toString(),
     );
-    lines.push('# HELP omni_turn_duration_quantile_seconds Turn latency quantiles in seconds');
-    lines.push('# TYPE omni_turn_duration_quantile_seconds gauge');
+    lines.push('# HELP attestkern_turn_duration_quantile_seconds Turn latency quantiles in seconds');
+    lines.push('# TYPE attestkern_turn_duration_quantile_seconds gauge');
     for (const q of [0.5, 0.95, 0.99]) {
       const value = this.turnCount > 0 ? this.turnQuantiles.quantile(q) / 1000 : 0;
-      lines.push(`omni_turn_duration_quantile_seconds{quantile="${String(q)}"} ${String(value)}`);
+      lines.push(`attestkern_turn_duration_quantile_seconds{quantile="${String(q)}"} ${String(value)}`);
     }
 
     const tools = [...this.toolCalls.entries()].sort(([a], [b]) => a.localeCompare(b));
     for (const [tool, { calls, durationMs }] of tools) {
       push(
-        'omni_tool_calls_total',
+        'attestkern_tool_calls_total',
         'Tool call count',
         'counter',
         calls.toString(),
         `{tool="${tool}"}`,
       );
       push(
-        'omni_tool_duration_seconds',
+        'attestkern_tool_duration_seconds',
         'Tool duration in seconds',
         'counter',
         (durationMs / 1000).toString(),
@@ -222,14 +222,14 @@ export class Metrics {
     const tokenModels = [...this.tokens.entries()].sort(([a], [b]) => a.localeCompare(b));
     for (const [model, { prompt, completion }] of tokenModels) {
       push(
-        'omni_tokens_total',
+        'attestkern_tokens_total',
         'Token usage',
         'counter',
         prompt.toString(),
         `{model="${model}",kind="prompt"}`,
       );
       push(
-        'omni_tokens_total',
+        'attestkern_tokens_total',
         'Token usage',
         'counter',
         completion.toString(),
@@ -240,7 +240,7 @@ export class Metrics {
     const costModels = [...this.cost.entries()].sort(([a], [b]) => a.localeCompare(b));
     for (const [model, { input, output }] of costModels) {
       push(
-        'omni_cost_total',
+        'attestkern_cost_total',
         'Cost in USD',
         'counter',
         (input + output).toString(),
@@ -250,10 +250,10 @@ export class Metrics {
 
     const eventTypes = [...this.eventsByType.entries()].sort(([a], [b]) => a.localeCompare(b));
     for (const [type, count] of eventTypes) {
-      push('omni_events_total', 'Events by type', 'counter', count.toString(), `{type="${type}"}`);
+      push('attestkern_events_total', 'Events by type', 'counter', count.toString(), `{type="${type}"}`);
     }
 
-    push('omni_sessions', 'Active sessions', 'gauge', this.sessions.size.toString());
+    push('attestkern_sessions', 'Active sessions', 'gauge', this.sessions.size.toString());
 
     return lines.join('\n') + '\n';
   }

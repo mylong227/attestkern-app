@@ -21,8 +21,8 @@ export const AUDIT: Readonly<Record<string, string>> = {
   '## 完整性': '## Integrity',
   '- 算法：`sha256` · 链头：`{head}`': '- Algorithm: `sha256` · Chain head: `{head}`',
   '- 记录数：{count} · 创世：`{genesis}`': '- Records: {count} · Genesis: `{genesis}`',
-  '- 复核：`omniharness audit verify <本文件>`（或与报告内嵌载荷逐字节对照）':
-    '- Verify: `omniharness audit verify <this file>` (or compare byte-for-byte with the embedded payload)',
+  '- 复核：`attestkern audit verify <本文件>`（或与报告内嵌载荷逐字节对照）':
+    '- Verify: `attestkern audit verify <this file>` (or compare byte-for-byte with the embedded payload)',
   '## 完整载荷': '## Full payload',
   '<details><summary>展开 JSON（哈希链覆盖其中每条记录）</summary>':
     '<details><summary>Expand JSON (the hash chain covers every record)</summary>',
@@ -67,8 +67,8 @@ export const AUDIT: Readonly<Record<string, string>> = {
   '输入文件 SHA-256': 'Input file SHA-256',
   '在本页复核': 'Verify on this page',
   '正在重算哈希链…': 'Recomputing the hash chain…',
-  '页内按钮复核的是载荷链；文件级完整性（含本页展示层）请用 <code>omniharness audit verify &lt;本文件&gt;</code>。':
-    'The button verifies the payload chain; for file-level integrity (including this page), use <code>omniharness audit verify &lt;this file&gt;</code>.',
+  '页内按钮复核的是载荷链；文件级完整性（含本页展示层）请用 <code>attestkern audit verify &lt;本文件&gt;</code>。':
+    'The button verifies the payload chain; for file-level integrity (including this page), use <code>attestkern audit verify &lt;this file&gt;</code>.',
   '复核算法（可与第三方实现逐字节对照）': 'Verification algorithm (byte-compatible with third-party implementations)',
   '规范化：对象键按 UTF-16 码元升序；省略 undefined；数组保持顺序。':
     'Canonicalization: object keys ascending by UTF-16 code unit; omit undefined; arrays keep order.',
@@ -117,8 +117,8 @@ export const AUDIT: Readonly<Record<string, string>> = {
   '为防误读非会话文件已拒绝；请先切分出单次会话再出证。':
     'Rejected to avoid misreading a non-session file; split it into a single session before exporting evidence.',
   '审计出证只面向单次会话文件。': 'Audit evidence export only accepts single-session files.',
-  '若确认格式可用 `--source-format omni|claude-code|codex|acp` 显式指定。':
-    'If the format is confirmed, specify it explicitly with `--source-format omni|claude-code|codex|acp`.',
+  '若确认格式可用 `--source-format attestkern|claude-code|codex|acp` 显式指定。':
+    'If the format is confirmed, specify it explicitly with `--source-format attestkern|claude-code|codex|acp`.',
   '多个输入文件时 --out 必须是目录（不能是单份报告的路径）':
     'With multiple input files, --out must be a directory (not a single report path)',
   '——--strict 判为失败\n': '——--strict treats this as a failure\n',

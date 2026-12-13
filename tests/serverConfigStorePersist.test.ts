@@ -13,7 +13,7 @@ import type { ProviderPreset } from '../src/host/kernel/config.ts';
 
 /** 造一个隔离的 store（临时家目录 + 预写空配置的临时工作区，回调全部 no-op）。 */
 function storeOf(): { store: ServerConfigStore; file: string; home: string } {
-  const home = mkdtempSync(join(tmpdir(), 'omni-cfg-persist-'));
+  const home = mkdtempSync(join(tmpdir(), 'attestkern-cfg-persist-'));
   // 工作区里预写空配置：configFilePath 推断 cwd/displayConfig 的 attestkern.json，
   // 不存在时 loadLayered fail-closed（--config 明确意图），故必须给一个真实可读的空配置。
   const work = join(home, 'work');

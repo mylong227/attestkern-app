@@ -141,7 +141,7 @@ export class CliAgentCmds extends CliNativeCmds {
     const [sub, ...rest] = args;
     if (sub !== 'probe') {
       process.stderr.write(
-        AppText.t('用法: omniharness model probe [--model-adapter X] [--base-url U] [--api-key K] [--model M] [--json]\n'),
+        AppText.t('用法: attestkern model probe [--model-adapter X] [--base-url U] [--api-key K] [--model M] [--json]\n'),
       );
       return 2;
     }
@@ -150,7 +150,7 @@ export class CliAgentCmds extends CliNativeCmds {
     // 发起一次真实网络探测（2026-11-06 审计 P1）。求助必须止于用法页。
     if (rest.includes('--help') || rest.includes('-h')) {
       process.stdout.write(
-        AppText.t('用法: omniharness model probe [--model-adapter X] [--base-url U] [--api-key K] [--model M] [--json]\n'),
+        AppText.t('用法: attestkern model probe [--model-adapter X] [--base-url U] [--api-key K] [--model M] [--json]\n'),
       );
       return 0;
     }
@@ -167,7 +167,7 @@ export class CliAgentCmds extends CliNativeCmds {
 
   /**
    * goal：自主目标循环（#S30，自主目标循环）。
-   * 用法: omniharness goal "<目标描述>" [--model-adapter ...] [--goal-max-iterations N]
+   * 用法: attestkern goal "<目标描述>" [--model-adapter ...] [--goal-max-iterations N]
    * @param args 子命令参数（目标描述或 --goal 旗标、--goal-max-iterations 等）。
    * @returns 进程退出码：目标描述缺失为 2，运行成功为 0。
    */
@@ -176,7 +176,7 @@ export class CliAgentCmds extends CliNativeCmds {
       args[0] !== undefined && !args[0].startsWith('--') ? args[0] : this.flagValue(args, '--goal');
     if (goal === undefined || goal.trim() === '') {
       process.stdout.write(
-        AppText.t('用法: omniharness goal "<目标描述>" [--model-adapter ...] [--goal-max-iterations N]\n'),
+        AppText.t('用法: attestkern goal "<目标描述>" [--model-adapter ...] [--goal-max-iterations N]\n'),
       );
       return 2;
     }
@@ -185,7 +185,7 @@ export class CliAgentCmds extends CliNativeCmds {
     // （2026-11-06 审计 P1，与 model probe 同型）。
     if (args.includes('--help') || args.includes('-h')) {
       process.stdout.write(
-        AppText.t('用法: omniharness goal "<目标描述>" [--model-adapter ...] [--goal-max-iterations N]\n'),
+        AppText.t('用法: attestkern goal "<目标描述>" [--model-adapter ...] [--goal-max-iterations N]\n'),
       );
       return 0;
     }
@@ -197,7 +197,7 @@ export class CliAgentCmds extends CliNativeCmds {
     if (cliArgs.approval === 'ask') {
       process.stderr.write(
         AppText.t('goal 子命令没有交互审批通道：`--approval ask` 会退化为全放行，已拒绝。') +
-          AppText.t('请改用 --approval rules|guardian|plan|deny，或使用 omniharness serve 的 Web 审批。\n'),
+          AppText.t('请改用 --approval rules|guardian|plan|deny，或使用 attestkern serve 的 Web 审批。\n'),
       );
       return 2;
     }
@@ -213,7 +213,7 @@ export class CliAgentCmds extends CliNativeCmds {
 
   /**
    * workflow：DAG 工作流编排（#S31，多步 DAG 编排）。
-   * 用法: omniharness workflow --file workflow.json [--resume-run <runId>] [--model-adapter ...]
+   * 用法: attestkern workflow --file workflow.json [--resume-run <runId>] [--model-adapter ...]
    * （并发闸门见 spec 的 maxConcurrency 字段；运行日志落在 <workspace>/.attestkern/graph-runs/）
    * @param args 子命令参数（--file 指定工作流 JSON 定义；--resume-run 续跑既有运行）。
    * @returns 进程退出码：既无 --file 也无 --resume-run 为 2，文件读取/解析失败为 1，工作流失败为 1，成功为 0。
@@ -223,7 +223,7 @@ export class CliAgentCmds extends CliNativeCmds {
     const file = this.flagValue(args, '--file');
     if (file === undefined && resumeRun === undefined) {
       process.stdout.write(
-        AppText.t('用法: omniharness workflow --file workflow.json [--resume-run <runId>] [--model-adapter ...]\n'),
+        AppText.t('用法: attestkern workflow --file workflow.json [--resume-run <runId>] [--model-adapter ...]\n'),
       );
       return 2;
     }
@@ -242,14 +242,14 @@ export class CliAgentCmds extends CliNativeCmds {
     // `--help` 必须止于用法页：`workflow --file x.json --help` 曾会真跑工作流（2026-11-06 审计 P1）。
     if (args.includes('--help') || args.includes('-h')) {
       process.stdout.write(
-        AppText.t('用法: omniharness workflow --file workflow.json [--resume-run <runId>] [--model-adapter ...]\n'),
+        AppText.t('用法: attestkern workflow --file workflow.json [--resume-run <runId>] [--model-adapter ...]\n'),
       );
       return 0;
     }
     if (cliArgs.approval === 'ask') {
       process.stderr.write(
         AppText.t('workflow 子命令没有交互审批通道：`--approval ask` 会退化为全放行，已拒绝。') +
-          AppText.t('请改用 --approval rules|guardian|plan|deny，或使用 omniharness serve 的 Web 审批。\n'),
+          AppText.t('请改用 --approval rules|guardian|plan|deny，或使用 attestkern serve 的 Web 审批。\n'),
       );
       return 2;
     }
@@ -402,10 +402,10 @@ export class CliAgentCmds extends CliNativeCmds {
     const workspace = this.flagValue(argv, '--workspace') ?? process.cwd();
     if (explicitConfig === undefined && configFile.find(workspace) === undefined) {
       process.stderr.write(
-        AppText.t('[omniharness] 未找到 attestkern.json，使用内置默认配置（mock 模型）。\n'),
+        AppText.t('[attestkern] 未找到 attestkern.json，使用内置默认配置（mock 模型）。\n'),
       );
       process.stderr.write(
-        AppText.t('              可运行 omniharness init 一键生成（或复制 attestkern.json.example 手改）。\n'),
+        AppText.t('              可运行 attestkern init 一键生成（或复制 attestkern.json.example 手改）。\n'),
       );
     }
     let workspaceTrusted = false;
@@ -440,7 +440,7 @@ export class CliAgentCmds extends CliNativeCmds {
   protected async runTui(args: readonly string[]): Promise<number> {
     if (!process.stdout.isTTY) {
       process.stdout.write(
-        AppText.t('TUI 需要交互式终端（TTY）。非 TTY 环境下请用 omniharness goal / 直接 `omniharness 任务描述` 等方式。\n'),
+        AppText.t('TUI 需要交互式终端（TTY）。非 TTY 环境下请用 attestkern goal / 直接 `attestkern 任务描述` 等方式。\n'),
       );
       return 1;
     }

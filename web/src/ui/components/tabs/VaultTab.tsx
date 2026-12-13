@@ -9,7 +9,7 @@
  *
  * 1. **只渲染名字**：数据来自 `vault.list`（契约就是"只回名字"），面板里不存在"取回值"的路径；
  * 2. **输入框是单向的**：写入成功后**立即清空**密码输入框（既不回显也不保留在组件状态里）；
- * 3. **未接线如实说**：`ok:false` ⇒ 显示原因与开启方式（多半是 `OMNIHARNESS_VAULT=0` 把保险库
+ * 3. **未接线如实说**：`ok:false` ⇒ 显示原因与开启方式（多半是 `ATTESTKERN_VAULT=0` 把保险库
  *    整个关掉了；serve 默认就接线 `~/.attestkern/vault.key`），**不得**渲染成"保险库为空"
  *    （那会被读成"我的凭据丢了"）。
  *
@@ -113,11 +113,11 @@ function VaultList(props: {
   if (data === null) return <p className="hint">{t('暂无数据。')}</p>;
   if (!data.ok) {
     // 未接线必须直说 + 给出开启方式（不得渲染成「保险库为空」）。
-    // 默认口径下 serve 本身就接线（用户级密钥文件），最常见原因是 OMNIHARNESS_VAULT=0 被显式关闭。
+    // 默认口径下 serve 本身就接线（用户级密钥文件），最常见原因是 ATTESTKERN_VAULT=0 被显式关闭。
     return (
       <VaultNotice
         kind="error"
-        message={t('未接线：{reason}（若设过 OMNIHARNESS_VAULT=0，去掉它后重启 serve；密钥默认来自 <ATTESTKERN_HOME>/vault.key）', { reason: data.reason })}
+        message={t('未接线：{reason}（若设过 ATTESTKERN_VAULT=0，去掉它后重启 serve；密钥默认来自 <ATTESTKERN_HOME>/vault.key）', { reason: data.reason })}
       />
     );
   }

@@ -1,8 +1,8 @@
 {
-  "name": "@omniharness/app-desktop",
+  "name": "@attestkern/app-desktop",
   "version": "0.6.0-alpha.5",
   "private": true,
-  "description": "OmniHarness 桌面端（Electron 壳 + 应用自己的 React 工作台；后端由外部宿主提供）",
+  "description": "AttestKernel 桌面端（Electron 壳 + 应用自己的 React 工作台；后端由外部宿主提供）",
   "author": "mylong227",
   "license": "Apache-2.0",
   "engines": {

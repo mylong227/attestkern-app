@@ -103,7 +103,7 @@ async function probeOnce(url: string): Promise<ReadyKind> {
  *
  * **必须打开带 token 的 URL**（2026-10-18 修复）：回环 serve 现在默认生成临时令牌，
  * 裸 `http://127.0.0.1:PORT` 会直接 401（设计如此）。serve 启动横幅里的
- * `OmniHarness UI: …?token=…` 是浏览器唯一能凭之换取 HttpOnly cookie 的入口，
+ * `AttestKernel UI: …?token=…` 是浏览器唯一能凭之换取 HttpOnly cookie 的入口，
  * 所以这里等横幅出现、把那一行**原样**交给浏览器；拿不到才退回裸 URL 并如实告警。
  * @param port 监听端口。
  * @param uiUrlRef 已捕获的带 token UI URL（serve 横幅解析结果；未捕获为 undefined）
@@ -124,24 +124,24 @@ async function openWhenReady(port: number, uiUrlRef: { value: string | undefined
   const page = uiUrlRef.value ?? `http://${resolveDevAddress().host}:${String(port)}`;
   if (uiUrlRef.value === undefined) {
     process.stderr.write(
-      '[omniharness] 未捕获到带 token 的 UI URL：若服务端启用了鉴权，直接打开裸地址会 401。' +
-        '请从上面的 `OmniHarness UI:` 行复制地址。\n',
+      '[attestkern] 未捕获到带 token 的 UI URL：若服务端启用了鉴权，直接打开裸地址会 401。' +
+        '请从上面的 `AttestKernel UI:` 行复制地址。\n',
     );
   }
-  // `OMNI_NO_OPEN=1` 只压住**弹窗**这一步，不压住"等待 + 如实报告就绪"：
+  // `ATTESTKERN_NO_OPEN=1` 只压住**弹窗**这一步，不压住"等待 + 如实报告就绪"：
   // 无人值守里真正想要的是"起来了没"这个事实，而不是窗口。
-  if (process.env.OMNI_NO_OPEN === '1') {
-    process.stdout.write(`[omniharness] OMNI_NO_OPEN=1 ⇒ 已就绪但未打开浏览器：${page}\n`);
+  if (process.env.ATTESTKERN_NO_OPEN === '1') {
+    process.stdout.write(`[attestkern] ATTESTKERN_NO_OPEN=1 ⇒ 已就绪但未打开浏览器：${page}\n`);
     return;
   }
   const opener = browserOpenCommand(process.platform, page);
   if (opener === null) {
-    process.stdout.write(`[omniharness] 本平台不支持自动打开浏览器，请手动访问 ${page}\n`);
+    process.stdout.write(`[attestkern] 本平台不支持自动打开浏览器，请手动访问 ${page}\n`);
     return;
   }
   const child = spawn(opener.command, opener.args, { stdio: 'ignore' });
   child.on('error', (error) => {
-    process.stderr.write(`[omniharness] 打开浏览器失败：${error.message}（请手动访问 ${page}）\n`);
+    process.stderr.write(`[attestkern] 打开浏览器失败：${error.message}（请手动访问 ${page}）\n`);
   });
 }
 

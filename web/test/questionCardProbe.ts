@@ -9,14 +9,14 @@
 // 用例会让它误判（本机实测：单独跑全绿，并行跑必红）。故与 `responsiveProbe.mjs` / `visualProbe.mjs` /
 // `virtualProbe.mjs` 同一形态：**独立探针**，按需显式运行：
 //     node --test web/test/questionCardProbe.mjs
-// 无浏览器时显式 skip（不伪装通过）；可用 OMNI_CHROME_PATH 指定浏览器。
-// 需要留图复核时设 OMNI_QASK_SHOT=<路径>，本探针会把提问卡截图写到该路径。
+// 无浏览器时显式 skip（不伪装通过）；可用 ATTESTKERN_CHROME_PATH 指定浏览器。
+// 需要留图复核时设 ATTESTKERN_QASK_SHOT=<路径>，本探针会把提问卡截图写到该路径。
 
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { rmSync } from 'node:fs';
 import { requireBrowser } from './browserSwitch.ts';
-import { makeOmniTemp } from './omniTemp.ts';
+import { makeAttestTemp } from './attestTemp.ts';
 import {
   findBrowser,
   serveStatic,
@@ -55,22 +55,22 @@ const QUESTION_REQUEST = {
 test('CDP：提问卡在真浏览器里可见可点，提交发出 question.respond 且载荷含所选标签', async (t) => {
   const browser = findBrowser();
   if (!browser) {
-    if (requireBrowser()) assert.fail('OMNI_REQUIRE_BROWSER=1 要求必须跑，但未找到本机 Chrome/Edge');
-    // 跳过原因：未找到本机 Chrome/Edge；设 OMNI_CHROME_PATH 指定浏览器可执行文件后重跑
+    if (requireBrowser()) assert.fail('ATTESTKERN_REQUIRE_BROWSER=1 要求必须跑，但未找到本机 Chrome/Edge');
+    // 跳过原因：未找到本机 Chrome/Edge；设 ATTESTKERN_CHROME_PATH 指定浏览器可执行文件后重跑
     //（vitest 的 t.skip 不收参数，原因保留在注释里）。
     t.skip();
     return;
   }
   if (typeof globalThis.WebSocket !== 'function') {
-    if (requireBrowser()) assert.fail('OMNI_REQUIRE_BROWSER=1 要求必须跑，但 Node 缺全局 WebSocket');
+    if (requireBrowser()) assert.fail('ATTESTKERN_REQUIRE_BROWSER=1 要求必须跑，但 Node 缺全局 WebSocket');
     // 跳过原因：Node 缺全局 WebSocket（需 Node >= 22）。
     t.skip();
     return;
   }
 
   const server = await serveStatic(WEB_ROOT_PATH, { [`/${STUB_NAME}`]: stubHtmlCdp() });
-  const userDataDir = makeOmniTemp('omni-qask-ud-');
-  const shotDir = makeOmniTemp('omni-qask-shots-');
+  const userDataDir = makeAttestTemp('attestkern-qask-ud-');
+  const shotDir = makeAttestTemp('attestkern-qask-shots-');
   let cdp;
   let proc;
   try {
@@ -118,8 +118,8 @@ test('CDP：提问卡在真浏览器里可见可点，提交发出 question.resp
       'true',
       '点击后选项必须进入选中态',
     );
-    if (process.env.OMNI_QASK_SHOT) {
-      await cdp.screenshot(process.env.OMNI_QASK_SHOT);
+    if (process.env.ATTESTKERN_QASK_SHOT) {
+      await cdp.screenshot(process.env.ATTESTKERN_QASK_SHOT);
     }
     // 真鼠标点提交
     await cdp.click('.qask-submit');
@@ -141,7 +141,7 @@ test('CDP：提问卡在真浏览器里可见可点，提交发出 question.resp
       await cdp.waitFor("!document.querySelector('.qask')"),
       '提交后提问卡必须收起（否则用户会以为没提交上）',
     );
-    if (process.env.OMNI_E2E_VERBOSE === '1') {
+    if (process.env.ATTESTKERN_E2E_VERBOSE === '1') {
       console.error('[question-card-cdp] shot dir: ' + shotDir);
     }
   } finally {

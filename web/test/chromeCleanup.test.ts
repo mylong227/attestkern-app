@@ -16,12 +16,12 @@
 // 「我们 spawn 的那个进程没了」——Linux/macOS 的 Chrome 不做 Windows 那种启动器再 spawn，
 // 我们的单进程 kill 已足够，且不引入 `ps` 解析的平台脆弱性。
 //
-// 无浏览器时显式 skip（不伪装通过）；可用 OMNI_CHROME_PATH 指定。
+// 无浏览器时显式 skip（不伪装通过）；可用 ATTESTKERN_CHROME_PATH 指定。
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { requireBrowser } from './browserSwitch.ts';
-import { makeOmniTemp, rmRfRetry } from './omniTemp.ts';
+import { makeAttestTemp, rmRfRetry } from './attestTemp.ts';
 import {
   findBrowser,
   getFreePort,
@@ -81,14 +81,14 @@ async function until(fn: () => unknown, timeoutMs: number, label: string): Promi
 test('浏览器收尾必须终止整棵 Chrome 进程树（只 kill 启动器会留下 10 个子进程）', { timeout: 180_000 }, async (t) => {
   const browser = findBrowser();
   if (!browser) {
-    if (requireBrowser()) assert.fail('OMNI_REQUIRE_BROWSER=1 要求必须跑，但未找到本机 Chrome/Edge');
-    // 跳过原因：未找到本机 Chrome/Edge；设 OMNI_CHROME_PATH 后重跑
+    if (requireBrowser()) assert.fail('ATTESTKERN_REQUIRE_BROWSER=1 要求必须跑，但未找到本机 Chrome/Edge');
+    // 跳过原因：未找到本机 Chrome/Edge；设 ATTESTKERN_CHROME_PATH 后重跑
     //（vitest 的 t.skip 不收参数，原因保留在注释里）。
     t.skip();
     return;
   }
 
-  const userDataDir = makeOmniTemp('omni-chrome-tree-');
+  const userDataDir = makeAttestTemp('attestkern-chrome-tree-');
   const port = await getFreePort();
   const proc = launchChromeForCdp(browser, 'about:blank', userDataDir, port);
   try {

@@ -22,7 +22,7 @@
 >
 > **2026-11-27 内核同步（alpha.47 → alpha.48，启动不再被模型配置卡死）**：`ModelRouterEntryConfig`
 > 新增 `provider` / `baseUrl` / `apiKey` / `apiKeyEnv`（端点 `baseUrl` > 厂商预设 > 适配器兜底；
-> 凭据 `apiKey` > 指定环境变量）；`OmniHarnessConfig.unconfiguredModel` 提供宿主占位工厂——
+> 凭据 `apiKey` > 指定环境变量）；`AttestConfig.unconfiguredModel` 提供宿主占位工厂——
 > `serve` 注入后缺凭据条目换成占位模型，启动/开窗/进设置页照常，不再装配期 fail-closed 退出。
 > 应用侧新增 `src/apps/cli/modelRouterCredentials.ts`（按 `providerKeys` / 厂商预设物化条目凭据，
 > 仅在内存、不落盘）与设置页条目级「厂商」下拉。`kernel:check` 九条绿
@@ -217,7 +217,7 @@ M22–M31 的每一轮内核升级都走的这条回路，常态业务代码零�
 | `npm run build` + `npm run smoke` | ✅ 8/8（banner token、healthz、readyz、HTML、config.get、sessions.list、原生内核实载） |
 | `npm run web:test` | ✅ 180 文件 / 828 用例（web 772 + 后端 56；含 parity/守卫/家具/golden/影子扫描） |
 | `npm run desktop:build` + `desktop:test` | ✅ 36/36 |
-| 嵌入 API 实测 | ✅ `createOmniHarness` 启动 / healthz 200 / RPC 往返 / 优雅关闭（tests/embedApi.test.ts 常规跑） |
+| 嵌入 API 实测 | ✅ `createAttestKernel` 启动 / healthz 200 / RPC 往返 / 优雅关闭（tests/embedApi.test.ts 常规跑） |
 
 
 

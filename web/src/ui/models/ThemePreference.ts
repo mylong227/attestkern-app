@@ -27,7 +27,7 @@ export type ThemeMode = 'dark' | 'light';
 export type ThemePreference = ThemeMode | 'system';
 
 /** localStorage 键名。沿用旧键，避免升级后老用户的选择丢失。 */
-const STORAGE_KEY = 'omni-theme';
+const STORAGE_KEY = 'attestkern-theme';
 
 /** 系统是否偏好浅色（读不到 matchMedia 时按深色）。 */
 function systemTheme(): ThemeMode {
@@ -91,8 +91,8 @@ export function watchSystemTheme(onChange: () => void): () => void {
 // 缺省（没存过 / 值不认识）= 'ink'，且**不写属性**——theme.css 的基础块就是 ink，
 // `<html>` 上没有 data-scheme 与显式 data-scheme="ink" 渲染等价，首帧脚本也按同一口径。
 
-/** localStorage 键名（与 omni-theme 同族）。 */
-const SCHEME_KEY = 'omni-theme-scheme';
+/** localStorage 键名（与 attestkern-theme 同族）。 */
+const SCHEME_KEY = 'attestkern-theme-scheme';
 
 /** 合法的方案值（与 palette.ts 的 ThemeScheme 一致；这里独立列举避免引模块态）。 */
 const SCHEME_VALUES = ['ink', 'moss', 'plum', 'amber', 'rose', 'graphite'] as const;

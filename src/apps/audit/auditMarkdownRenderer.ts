@@ -76,7 +76,7 @@ export class AuditMarkdownRenderer {
         count: AuditFormatting.number(report.integrity.count),
         genesis: report.integrity.genesis,
       }),
-      AppText.t('- 复核：`omniharness audit verify <本文件>`（或与报告内嵌载荷逐字节对照）'),
+      AppText.t('- 复核：`attestkern audit verify <本文件>`（或与报告内嵌载荷逐字节对照）'),
       '',
       ...this.filesSection(report),
       ...this.timelineSection(report),

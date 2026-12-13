@@ -1,8 +1,8 @@
 {
   "app": {
-    "appId": "com.mylong227.omniharness",
-    "protocol": "omniharness",
-    "repositoryUrl": "https://github.com/mylong227/omniharness-app",
+    "appId": "com.mylong227.attestkern",
+    "protocol": "attestkern",
+    "repositoryUrl": "https://github.com/mylong227/attestkern-app",
     "language": "system",
     "quickCaptureShortcut": "CommandOrControl+Shift+Space"
   },
@@ -80,7 +80,7 @@
       ],
       "scriptSrc": [
         "'self'",
-        "'sha256-xGZ5bcutV1RqO2FYMshTMrQD4Z2lz4NdTg/vVe2WXv8='"
+        "'sha256-+bULOVLVnEWk2rOtwskrSVCU+AO3l4i6sDe0xWxWhZI='"
       ],
       "styleSrc": [
         "'self'",
@@ -126,6 +126,6 @@
   },
   "tray": {
     "iconSize": 16,
-    "tooltip": "OmniHarness"
+    "tooltip": "AttestKernel"
   }
 }

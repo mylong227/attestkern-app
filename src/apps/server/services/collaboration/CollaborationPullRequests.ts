@@ -51,7 +51,7 @@ export class CollaborationPullRequests {
       let row = state.pullRequests.find((item) => item.orderId === orderId && item.repositoryId === repositoryId) ?? state.pullRequests.find((item) => item.rootOrderId === rootOrderId && item.repositoryId === repositoryId && !['merged', 'closed'].includes(item.status));
       if (row?.status === 'publishing' || row?.status === 'merged' || row?.status === 'closed') throw new Error('PR operation is active or terminal');
       if (!row) {
-        row = { id: randomUUID(), orderId, rootOrderId, publications: [], repositoryId, snapshot: this.execution.snapshot(order), head: candidate.commit, branch: 'omni-delivery/' + order.id + '/' + repositoryId.slice(0, 12), base: pinned.target, baseCommit, preview, status: 'preview', checks: 'unknown', review: 'unknown' }; state.pullRequests.push(row);
+        row = { id: randomUUID(), orderId, rootOrderId, publications: [], repositoryId, snapshot: this.execution.snapshot(order), head: candidate.commit, branch: 'attestkern-delivery/' + order.id + '/' + repositoryId.slice(0, 12), base: pinned.target, baseCommit, preview, status: 'preview', checks: 'unknown', review: 'unknown' }; state.pullRequests.push(row);
       } else {
         if (row.snapshot !== this.execution.snapshot(order) || row.orderId !== orderId) row.publications.push({ orderId: row.orderId, snapshot: row.snapshot, head: row.head, time: row.syncedAt ?? new Date().toISOString() });
         row.orderId = orderId; row.head = candidate.commit; row.snapshot = this.execution.snapshot(order); row.base = pinned.target; row.baseCommit = baseCommit; row.preview = preview; row.status = 'preview'; row.checks = 'unknown'; row.review = 'unknown'; delete row.error;
@@ -98,7 +98,7 @@ export class CollaborationPullRequests {
         if (CollaborationInput.record(match['base'])['ref'] !== row.base) throw new Error('Existing PR target was changed; reconcile before updating');
         const original = typeof match['body'] === 'string' ? match['body'] : '';
         const generated = this.body(order);
-        const body = /<!-- omni:begin -->[\s\S]*?<!-- omni:end -->/.test(original) ? original.replace(/<!-- omni:begin -->[\s\S]*?<!-- omni:end -->/, generated) : original + '\n\n' + generated;
+        const body = /<!-- attestkern:begin -->[\s\S]*?<!-- attestkern:end -->/.test(original) ? original.replace(/<!-- attestkern:begin -->[\s\S]*?<!-- attestkern:end -->/, generated) : original + '\n\n' + generated;
         this.access.assert(actor, 'publish', [row.repositoryId]);
         pull = CollaborationInput.record(await this.github.call(token, path + '/pulls/' + String(match['number']), 'PATCH', { body }));
       } else {
@@ -161,6 +161,6 @@ export class CollaborationPullRequests {
   private row(id: string): CollaborationPullRequest { const row = this.store.read().pullRequests.find((item) => item.id === id); if (!row) throw new Error('PR not found'); this.execution.order(row.orderId); return row; }
   private path(id: string): string { const repo = this.repositories.get(id, false); if (!repo.remote) throw new Error('GitHub repository not configured'); return '/repos/' + repo.remote.owner + '/' + repo.remote.repository; }
   private token(id: string): string { const token = this.credentials.get(id); if (!token) throw new Error('Reconnect GitHub for this host session'); return token; }
-  private body(order: CollaborationOrder): string { return '<!-- omni:begin -->\n## Goal\n' + order.goal + '\n\nDelivery: ' + order.id + (order.parentId ? '\nRepair chain: ' + order.parentId : '') + '\n\n## Acceptance\n' + order.acceptance.map((item) => '- ' + item).join('\n') + '\n\n## Verified candidates\n' + order.candidates.map((item) => '- ' + item.repositoryId + ': `' + item.commit + '` (local verification and independent review complete)').join('\n') + (order.jointChecks.length ? '\n\nJoint checks: ' + order.jointEvidence.map((item) => item.name + ': ' + item.status + ' (exit ' + item.exitCode + ')').join('; ') : '') + '\n\nRemote checks and review are tracked separately.\n<!-- omni:end -->'; }
+  private body(order: CollaborationOrder): string { return '<!-- attestkern:begin -->\n## Goal\n' + order.goal + '\n\nDelivery: ' + order.id + (order.parentId ? '\nRepair chain: ' + order.parentId : '') + '\n\n## Acceptance\n' + order.acceptance.map((item) => '- ' + item).join('\n') + '\n\n## Verified candidates\n' + order.candidates.map((item) => '- ' + item.repositoryId + ': `' + item.commit + '` (local verification and independent review complete)').join('\n') + (order.jointChecks.length ? '\n\nJoint checks: ' + order.jointEvidence.map((item) => item.name + ': ' + item.status + ' (exit ' + item.exitCode + ')').join('; ') : '') + '\n\nRemote checks and review are tracked separately.\n<!-- attestkern:end -->'; }
   private update(id: string, change: (row: CollaborationPullRequest) => void): void { this.store.change((state) => { const row = state.pullRequests.find((item) => item.id === id); if (!row) throw new Error('PR not found'); change(row); }); }
 }

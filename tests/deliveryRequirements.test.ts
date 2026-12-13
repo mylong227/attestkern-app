@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { execFileSync } from 'node:child_process';
 import { setTimeout as delay } from 'node:timers/promises';
 import { test, vi } from 'vitest';
-import { createOmniHarness } from '../src/apps/embed/createOmniHarness.ts';
+import { createAttestKernel } from '../src/apps/embed/createAttestKernel.ts';
 import { DeliveryProject } from '../src/apps/server/services/delivery/DeliveryProject.ts';
 import { DeliveryCapacity } from '../src/apps/server/services/delivery/DeliveryCapacity.ts';
 import { DeliveryGit } from '../src/apps/server/services/delivery/DeliveryGit.ts';
@@ -34,7 +34,7 @@ const until = async (ready: () => boolean | Promise<boolean>, label: string): Pr
 test('target drift requires explicit new baseline; candidate retries retain evidence and clear active errors on Chinese/space paths', { timeout: 300000 }, async () => {
   const { root, repo, git } = fixture(); let candidateFinding = false;
   const model: ModelPort = { name: 'controlled', generate: async (input) => {
-    if (JSON.stringify(input.messages).includes('OMNI_DELIVERY_CRITERIA')) return { text: '{"acceptance":["whole goal is verified"]}' };
+    if (JSON.stringify(input.messages).includes('ATTESTKERN_DELIVERY_CRITERIA')) return { text: '{"acceptance":["whole goal is verified"]}' };
     if (candidateFinding) { candidateFinding = false; return { text: '{"findings":[{"severity":"P3","path":"a.txt","line":1,"message":"controlled finding","evidence":"fixture-only"}]}' }; }
     return { text: '{"findings":[]}' };
   } };
@@ -131,7 +131,7 @@ test('missing and partially reported model usage remain explicit rather than fab
 });
 
 test('reconciling an already written task commit does not create a duplicate external write', async () => {
-  const { root, repo, git } = fixture(); const branch = 'omni-delivery/recovery/v1/a'; git('checkout', '-b', branch);
+  const { root, repo, git } = fixture(); const branch = 'attestkern-delivery/recovery/v1/a'; git('checkout', '-b', branch);
   writeFileSync(join(repo, 'result.txt'), 'written'); const helper = new DeliveryGit(join(root, 'indices')); const revision = await helper.revision(repo);
   const first = await helper.seal(repo, revision, 'delivery: result', branch); const second = await helper.seal(repo, revision, 'delivery: result', branch);
   assert.equal(first, second); assert.equal(git('rev-parse', 'HEAD'), first); assert.equal(git('rev-list', '--count', 'HEAD'), '2');
@@ -156,11 +156,11 @@ test('multiple review findings close individually and resolved task/candidate er
 test('isolated delivery questions use the server bridge and cancellation settles only their owning session', { timeout: 180000 }, async () => {
   const { root, repo } = fixture(); vi.stubEnv('ATTESTKERN_HOME', join(root, 'home'));
   const model: ModelPort = { name: 'ask-fixture', generate: async (input) => {
-    if (JSON.stringify(input.messages).includes('OMNI_DELIVERY_REVIEW')) return { text: '{"findings":[]}' };
+    if (JSON.stringify(input.messages).includes('ATTESTKERN_DELIVERY_REVIEW')) return { text: '{"findings":[]}' };
     if (input.messages.some((message) => message.role === 'tool')) return { text: 'completed after answer' };
     return { toolCalls: [{ id: 'ask', name: 'ask_user', arguments: { questions: [{ id: 'confirm', question: 'Continue?', options: [{ label: 'yes' }, { label: 'no' }] }] } }] };
   } };
-  const harness = await createOmniHarness({ workspace: repo, model, pluginsDir: join(root, 'plugins'), transport: { http: { port: 0, token: 'question-fixture' } } });
+  const harness = await createAttestKernel({ workspace: repo, model, pluginsDir: join(root, 'plugins'), transport: { http: { port: 0, token: 'question-fixture' } } });
   const rpc = async <T>(method: string, params: Record<string, unknown> = {}): Promise<T> => { const response = await fetch(new URL('/rpc', harness.url), { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer question-fixture' }, body: JSON.stringify({ jsonrpc: '2.0', id: crypto.randomUUID(), method, params }) }); const body = await response.json() as { result: T; error?: unknown }; assert.equal(body.error, undefined, JSON.stringify(body.error)); return body.result; };
   try {
     const order = await rpc<import('../src/types/delivery/DeliveryOrder.ts').DeliveryOrder>('delivery.create', { requestId: crypto.randomUUID(), goal: 'ask then cancel', checks });
@@ -176,7 +176,7 @@ test('isolated delivery questions use the server bridge and cancellation settles
 
 
 test('compound commands keep package-manager evidence unresolved across cwd and executable changes', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'omni-compound-env-'));
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-compound-env-'));
   const runner: DeliveryProcess = { run: async () => { throw new Error('A compound command must not be probed as one executable'); } };
   for (const command of ['npm --version && cd nested && npm test', 'npm --version && pnpm test']) {
     const environment = await new DeliveryEnvironmentInspector(runner).inspect(command, root, join(root, 'tmp'), new AbortController().signal, {});
@@ -192,13 +192,13 @@ test('ignored dependencies and internal directories do not break snapshots or en
   mkdirSync(join(repo, 'node_modules', 'fixture'), { recursive: true }); writeFileSync(join(repo, 'node_modules', 'fixture', 'index.js'), 'dependency');
   mkdirSync(join(repo, '.attestkern')); writeFileSync(join(repo, '.attestkern', 'state.json'), '{}');
   const metadata = join(root, 'metadata'); mkdirSync(metadata); writeFileSync(join(metadata, 'state.json'), '{}');
-  symlinkSync(metadata, join(repo, '.omni-storage'), process.platform === 'win32' ? 'junction' : 'dir');
+  symlinkSync(metadata, join(repo, '.attestkern-storage'), process.platform === 'win32' ? 'junction' : 'dir');
   writeFileSync(join(repo, '.env'), 'LOCAL_ONLY=fixture'); writeFileSync(join(repo, '.env.local'), 'LOCAL_OVERRIDE=fixture');
   const snapshots = new DeliveryGit(join(root, 'indices'));
   assert.equal(await snapshots.revision(repo), git('rev-parse', 'HEAD^{tree}'));
   writeFileSync(join(repo, 'app.ts'), 'export const output = 1;');
   const revision = await snapshots.revision(repo); const paths = git('ls-tree', '-r', '--name-only', revision).split(String.fromCharCode(10));
-  assert.ok(paths.includes('app.ts')); assert.ok(paths.every((path) => !/^(?:node_modules|\.attestkern|\.omni-storage|\.env(?:\.local)?)(?:\/|$)/.test(path)));
+  assert.ok(paths.includes('app.ts')); assert.ok(paths.every((path) => !/^(?:node_modules|\.attestkern|\.attestkern-storage|\.env(?:\.local)?)(?:\/|$)/.test(path)));
   assert.equal(git('diff', '--cached'), '');
 });
 
@@ -219,7 +219,7 @@ test('candidate dependencies and environment are prepared, and archived criteria
   const factory: DeliveryRuntimeFactory = { model: { name: 'prepared', generate: async () => ({ text: '{"findings":[]}' }) }, execute: async (workspace, sessionId) => { writeFileSync(join(workspace, 'a.txt'), 'a'); return { sessionId, steps: 1, events: [], finalText: 'a' }; } };
   let project = projectOf(root, repo, factory);
   try {
-    let order = await project.create({ requestId: 'prepared', goal: 'prepared candidate', acceptance: ['criteria A'], dependencyPolicy: 'lockfile', checks: [{ name: 'dependency', command: 'node -e "if(!require(\'delivery-fixture-dep\').ready)process.exit(4)"', timeoutMs: 30000 }, { name: 'environment', command: 'node -e "if(!process.env.OMNI_TASK_PORT||process.env.PORT!==process.env.OMNI_TASK_PORT)process.exit(5)"', timeoutMs: 30000 }, { name: 'full log', command: 'node -e "console.log(\'x\'.repeat(18000))"', timeoutMs: 30000 }] });
+    let order = await project.create({ requestId: 'prepared', goal: 'prepared candidate', acceptance: ['criteria A'], dependencyPolicy: 'lockfile', checks: [{ name: 'dependency', command: 'node -e "if(!require(\'delivery-fixture-dep\').ready)process.exit(4)"', timeoutMs: 30000 }, { name: 'environment', command: 'node -e "if(!process.env.ATTESTKERN_TASK_PORT||process.env.PORT!==process.env.ATTESTKERN_TASK_PORT)process.exit(5)"', timeoutMs: 30000 }, { name: 'full log', command: 'node -e "console.log(\'x\'.repeat(18000))"', timeoutMs: 30000 }] });
     const id = order.id;
     order = project.savePlan(id, { planVersion: 1, tasks: [task('a')] }); await project.start(id, order.planVersion);
     await until(async () => { order = await project.get(id); if (order.tasks[0]!.status === 'failed') throw new Error(order.tasks[0]!.reason); return order.tasks[0]!.status === 'ready' && order.status !== 'running'; }, 'prepared task');

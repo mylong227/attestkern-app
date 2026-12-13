@@ -6,7 +6,7 @@ import { AppText } from '../i18n/AppText.ts';
  * 临时目录清扫（归属根 tmp/ + OS Temp 兜底）、陈旧 serve 实例记录、会话保留策略
  * （keepNewest/年龄/总量封顶 + 孤儿附件）、会话目录半截临时文件。
  *
- * 用法: omniharness gc [--dry-run]
+ * 用法: attestkern gc [--dry-run]
  * - `--dry-run`：只报告将要清理什么，不动手（审计面）。
  * 输出：一行摘要 + 明细（清了哪些根、哪些实例记录、多少会话组/附件、释放多少字节）。
  * 退出码：0 成功（含 dry-run）；2 用法错误。
@@ -75,7 +75,7 @@ export class GcCommand {
 
   /** 用法说明。 */
   private static readonly USAGE =
-    AppText.t('用法: omniharness gc [--dry-run]\n') +
+    AppText.t('用法: attestkern gc [--dry-run]\n') +
     AppText.t('  手动触发一轮维护巡检：临时目录 / 陈旧 serve 实例记录 / 会话保留策略 / 半截临时文件。\n') +
     AppText.t('  --dry-run  只报告将要清理的内容，不实际删除。\n') +
     AppText.t('  旋钮：ATTESTKERN_MAINTENANCE=off 停用；ATTESTKERN_GC_KEEP / ATTESTKERN_GC_MAX_AGE_DAYS / ATTESTKERN_GC_MAX_BYTES 调会话保留策略。\n');

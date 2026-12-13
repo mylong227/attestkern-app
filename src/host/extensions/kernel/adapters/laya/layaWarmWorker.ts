@@ -10,7 +10,7 @@ import { AppText } from '../../../../../apps/i18n/AppText.ts';
  *
  * ## 存活性管理（父进程不得被子进程挂住）
  *
- * 长驻子进程会**拖住 Node 的事件循环**：空闲时若句柄仍被引用，`omniharness exec` 结束却退不出去。
+ * 长驻子进程会**拖住 Node 的事件循环**：空闲时若句柄仍被引用，`attestkern exec` 结束却退不出去。
  * 故这里按需切换引用计数（实测有效：unref 后 Node 在 393ms 内自然退出）：
  * - 有在途请求 ⇒ `ref()`（保证响应送达前不离场）；
  * - 无在途请求 ⇒ `unref()`（父进程想走就走；stdin 关闭后 Python 侧 EOF 自然退出，不留孤儿）。

@@ -5,7 +5,7 @@
  * 回答三个问题：
  *   1. 这次出包会签吗？走 PFX 还是 Azure Trusted Signing？
  *   2. 发布者是否已声明（更新包校验与 SmartScreen 认人的比对目标）？
- *   3. 发布要求签名（`OMNI_SIGNING_REQUIRED=1`）却拿不到证书时，**在构建前**就判红。
+ *   3. 发布要求签名（`ATTESTKERN_SIGNING_REQUIRED=1`）却拿不到证书时，**在构建前**就判红。
  *
  * 用法：
  *   node scripts/signPlan.mts

@@ -43,7 +43,7 @@ test('rpc：无令牌时不附带 Authorization 头', async () => {
 
 test('fetchMetrics：附带 Authorization: Bearer 头', async () => {
   authToken.set('m-token');
-  const cap = stubFetch('# HELP omni_sessions 0\nomni_sessions 0\n');
+  const cap = stubFetch('# HELP attestkern_sessions 0\nattestkern_sessions 0\n');
   await new ApiClient().fetchMetrics();
   assert.strictEqual(cap.url, '/metrics');
   const headers3 = cap.init!.headers as Record<string, string>;

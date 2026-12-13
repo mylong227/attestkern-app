@@ -1,5 +1,5 @@
 /**
- * 深链路由器（`omniharness://open?workspace=...`）。
+ * 深链路由器（`attestkern://open?workspace=...`）。
  *
  * 职责：解析 URL、在就绪后切工作区、把原始 URL 转发给已加载的 UI。
  * 待处理 URL 由本类持有，`main.ts` 不再维护全局 `pendingDeepLink`。
@@ -82,7 +82,7 @@ export class DeepLinkRouter {
   public flush(): void {
     const window = this.deps.getWindow();
     if (window === null || this.pending === null) return;
-    window.webContents.send('omni:deepLink', this.pending);
+    window.webContents.send('attestkern:deepLink', this.pending);
     this.pending = null;
   }
 

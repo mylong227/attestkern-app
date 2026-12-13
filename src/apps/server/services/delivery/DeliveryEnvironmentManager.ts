@@ -18,7 +18,7 @@ export class DeliveryEnvironmentManager {
     const temporaryDirectory = join(this.directory, 'tmp', attemptId); mkdirSync(temporaryDirectory, { recursive: true });
     const port = await this.allocatePort(signal);
     const cache = join(this.directory, 'downloads'); mkdirSync(cache, { recursive: true });
-    return { temporaryDirectory, port, dependencyPolicy: policy, variables: { TEMP: temporaryDirectory, TMP: temporaryDirectory, TMPDIR: temporaryDirectory, PORT: String(port), OMNI_TASK_PORT: String(port), npm_config_cache: join(cache, 'npm'), YARN_CACHE_FOLDER: join(cache, 'yarn'), XDG_CACHE_HOME: join(cache, 'xdg') } };
+    return { temporaryDirectory, port, dependencyPolicy: policy, variables: { TEMP: temporaryDirectory, TMP: temporaryDirectory, TMPDIR: temporaryDirectory, PORT: String(port), ATTESTKERN_TASK_PORT: String(port), npm_config_cache: join(cache, 'npm'), YARN_CACHE_FOLDER: join(cache, 'yarn'), XDG_CACHE_HOME: join(cache, 'xdg') } };
   }
 
   public release(environment: DeliveryExecutionEnvironment): void { DeliveryEnvironmentManager.ports.delete(environment.port); }

@@ -174,8 +174,8 @@ export const EN_MISC: Record<string, string> = {
 
   // 系统通知 / 搜索分组 / 外部链接 / 代码块标题（2026-10-28 前端审计：这些此前绕过 t()）
   需要你的确认: 'Your confirmation is needed',
-  '有一个工具调用等待审批，请回到 OmniHarness 处理。':
-    'A tool call is awaiting approval; return to OmniHarness to handle it.',
+  '有一个工具调用等待审批，请回到 AttestKernel 处理。':
+    'A tool call is awaiting approval; return to AttestKernel to handle it.',
   需要你的回答: 'Your answer is needed',
   'Agent 正在等待你的回答。': 'The agent is waiting for your answer.',
   // 单槽排队与挂起恢复提示（2026-11-08 审计：审批/提问单槽占用不覆盖 + 恢复失败可见化）

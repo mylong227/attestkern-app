@@ -87,7 +87,7 @@ export const EN_TABS_AUDIT_CHANGES: Record<string, string> = {
   '正在体检…': 'Running health check…',
   '读取诊断数据失败：{msg}': 'Failed to read diagnostics: {msg}',
   '后台服务（daemon）': 'Background service (daemon)',
-  '未运行（`omniharness daemon start` 可后台常驻）。': 'Not running (`omniharness daemon start` keeps it running in the background).',
+  '未运行（`attestkern daemon start` 可后台常驻）。': 'Not running (`attestkern daemon start` keeps it running in the background).',
   '运行中 · PID {pid}': 'Running · PID {pid}',
   '内核健康（哨兵桥）': 'Kernel health (sentinel bridge)',
   '应用侧聚合：只报告本进程可观测的分区；未装配的分区显示「未配置」，不是故障。':
@@ -132,7 +132,7 @@ export const EN_TABS_AUDIT_CHANGES: Record<string, string> = {
   '可回滚快照': 'Rollback targets',
   '（无）': '(none)',
   '#{seq}（{count} 技能，{ts}）': '#{seq} ({count} skills, {ts})',
-  '回滚是治理动作，需显式确认：`omniharness evolution rollback --seq <N> --yes`': 'Rollback is a governance action and requires explicit confirmation: `omniharness evolution rollback --seq <N> --yes`',
+  '回滚是治理动作，需显式确认：`attestkern evolution rollback --seq <N> --yes`': 'Rollback is a governance action and requires explicit confirmation: `attestkern evolution rollback --seq <N> --yes`',
 
   // FileTab
   '还没有打开文件': 'No file opened yet',

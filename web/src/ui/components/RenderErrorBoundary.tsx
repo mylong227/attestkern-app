@@ -9,7 +9,7 @@
 //
 // 有边界之后：
 //   ① 页面不再空白 —— 错误消息 + 「重试」/「重新加载」按钮就在屏幕上；
-//   ② 现场写进 sessionStorage（`omni-last-render-error`，含组件栈），用户一句话就能把真因带回来；
+//   ② 现场写进 sessionStorage（`attestkern-last-render-error`，含组件栈），用户一句话就能把真因带回来；
 //   ③ 点「重试」可原地恢复渲染（清掉边界态重挂子树），不必丢掉当前会话。
 import * as React from 'react';
 import { t } from '../i18n/i18n.ts';
@@ -25,7 +25,7 @@ interface RenderErrorBoundaryState {
 }
 
 /** 现场留存键（sessionStorage：不跨标签页，避免旧错误干扰新会话）。 */
-const STORE_KEY = 'omni-last-render-error';
+const STORE_KEY = 'attestkern-last-render-error';
 
 /** 把现场写进 sessionStorage（隐私模式等失败一律忽略：诊断信息不该反过来弄崩页面）。 */
 function remember(error: Error, componentStack: string): void {

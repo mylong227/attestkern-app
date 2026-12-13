@@ -12,7 +12,7 @@ import type { AuditParseResult, AuditRecordDraft, AuditTokenUsage } from './audi
  * 消息内容为字符串或多段块（`text` / `tool_use` / `tool_result` / `thinking`）。
  *
  * 诚实边界：transcript **不记录**权限审批的"谁批准了什么"（只有 permission mode 字段），
- * 因此本解析器不会伪造审批记录；需要审批链时用 OmniHarness 自家审计日志。
+ * 因此本解析器不会伪造审批记录；需要审批链时用 AttestKernel 自家审计日志。
  */
 export class ClaudeCodeParser {
   /** 会话 id。 */

@@ -58,7 +58,7 @@ export class CliMcpCmds extends CliServerCmds {
       return 1;
     }
     process.stdout.write(
-      AppText.t('用法: omniharness mcp serve [--mcp-http-port N] | mcp list --server NAME=CMD | mcp call --server NAME=CMD --tool NAME [--args JSON] | ') +
+      AppText.t('用法: attestkern mcp serve [--mcp-http-port N] | mcp list --server NAME=CMD | mcp call --server NAME=CMD --tool NAME [--args JSON] | ') +
         'mcp auth --authorize-url URL --token-url URL --client-id ID --resource RESOURCE [--scope a,b]\n' +
         'mcp registry [QUERY] [--limit N]\n',
     );
@@ -82,7 +82,7 @@ export class CliMcpCmds extends CliServerCmds {
       resource === undefined
     ) {
       process.stdout.write(
-        AppText.t('用法: omniharness mcp auth --authorize-url URL --token-url URL --client-id ID --resource RESOURCE [--scope a,b] [--port N]\n'),
+        AppText.t('用法: attestkern mcp auth --authorize-url URL --token-url URL --client-id ID --resource RESOURCE [--scope a,b] [--port N]\n'),
       );
       return 2;
     }
@@ -204,7 +204,7 @@ export class CliMcpCmds extends CliServerCmds {
         context,
         gate,
         fallbackGate: gate,
-        serverInfo: { name: 'omniharness', version: '0.1.0' },
+        serverInfo: { name: 'attestkern', version: '0.1.0' },
         // 2026-07-28 MRTR：现代客户端调用 ask_user 时走 input_required 往返；
         // legacy 客户端由 handler 内部回落旧行为（UserResponder），不破坏旧 stdio。
         inputRequired: new McpAskUserInputHandler(),
@@ -217,7 +217,7 @@ export class CliMcpCmds extends CliServerCmds {
               ? `内置 2026-07-28 双栈：${result.detail}`
               : `手写回退：${result.detail}`;
         process.stderr.write(
-          `OmniHarness MCP 服务器已启动（stdio · ${suffix} · ` +
+          `AttestKernel MCP 服务器已启动（stdio · ${suffix} · ` +
             `协议 ${result.protocolVersions.join(', ')}）\n`,
         );
       },
@@ -251,7 +251,7 @@ export class CliMcpCmds extends CliServerCmds {
         tools: options.config.tools,
         context: options.context,
         gate: options.gate,
-        serverInfo: { name: 'omniharness', version: '0.1.0' },
+        serverInfo: { name: 'attestkern', version: '0.1.0' },
         inputRequired: new McpAskUserInputHandler(),
       },
       { host, port, path },
@@ -259,13 +259,13 @@ export class CliMcpCmds extends CliServerCmds {
     try {
       const address = await server.listen();
       process.stderr.write(
-        AppText.t(`OmniHarness MCP 服务器已启动（Streamable HTTP · `) +
+        AppText.t(`AttestKernel MCP 服务器已启动（Streamable HTTP · `) +
           `http://${address.host}:${address.port}${path} · ` +
           `协议 ${McpProtocol.SUPPORTED_VERSIONS.join(', ')}）\n`,
       );
     } catch (error) {
       process.stderr.write(
-        `[omniharness] ${error instanceof Error ? error.message : String(error)}\n`,
+        `[attestkern] ${error instanceof Error ? error.message : String(error)}\n`,
       );
       return 1;
     }
@@ -280,7 +280,7 @@ export class CliMcpCmds extends CliServerCmds {
   protected async runMcpList(args: readonly string[]): Promise<number> {
     const spec = this.flagValue(args, '--server');
     if (spec === undefined) {
-      process.stdout.write(AppText.t('用法: omniharness mcp list --server NAME=COMMAND | NAME=URL\n'));
+      process.stdout.write(AppText.t('用法: attestkern mcp list --server NAME=COMMAND | NAME=URL\n'));
       return 2;
     }
     // 客户端方向走官方 SDK 优先（协议协商 + 远端 url 支持）；失败回落手写并打到 stderr。
@@ -316,7 +316,7 @@ export class CliMcpCmds extends CliServerCmds {
     const tool = this.flagValue(args, '--tool');
     if (spec === undefined || tool === undefined) {
       process.stdout.write(
-        AppText.t('用法: omniharness mcp call --server NAME=COMMAND | NAME=URL --tool NAME [--args JSON]\n'),
+        AppText.t('用法: attestkern mcp call --server NAME=COMMAND | NAME=URL --tool NAME [--args JSON]\n'),
       );
       return 2;
     }

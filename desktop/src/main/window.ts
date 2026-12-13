@@ -11,7 +11,7 @@ import { DESKTOP_MESSAGES } from './i18n/messages.ts';
 /** 启动页（内联 data URL：不依赖 asar 内文件路径，规避 packaged `ERR_FILE_NOT_FOUND`）。 */
 const loadingHtml = (hint: string, lang: string): string =>
   `<!doctype html><html lang="${lang}"><head><meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" /><title>OmniHarness</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" /><title>AttestKernel</title>
 <style>
 :root{color-scheme:dark;--ink:#fdfcf9;--muted:#a9a39a;--bg:#16181d;--accent:#6f7bd8}
 *{box-sizing:border-box}html,body{height:100%;margin:0}
@@ -26,7 +26,7 @@ border-top-color:var(--accent);animation:spin .8s linear infinite}
 .title{font-size:15px;letter-spacing:.08em}.hint{font-size:12px;color:var(--muted)}
 @keyframes spin{to{transform:rotate(360deg)}}
 </style></head><body><div class="wrap"><div class="mark">Ω</div><div class="spinner"></div>
-<div class="title">OMNIHARNESS</div><div class="hint">${hint}</div></div></body></html>`;
+<div class="title">ATTESTKERN</div><div class="hint">${hint}</div></div></body></html>`;
 export interface MainWindowOptions {
   /** preload 绝对路径。 */
   readonly preload: string;
@@ -90,7 +90,7 @@ export function createMainWindow(options: MainWindowOptions): BrowserWindow {
     minWidth: config.minWidth,
     minHeight: config.minHeight,
     show: false,
-    title: 'OmniHarness',
+    title: 'AttestKernel',
     // 任务栏/窗口图标 = 项目标识（Ω 芯片）。Windows 传多尺寸 ICO：任务栏按 DPI
     // 直接取 16/20/24/32/48 帧，不会把 512 PNG 缩放成糊块；其它平台用 512 PNG。
     icon: resolveAppIconPath(__dirname, process.platform),

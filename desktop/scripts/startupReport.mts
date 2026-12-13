@@ -3,7 +3,7 @@
  * 桌面冷启动阶段报告（D1 度量工具，2026-10-25）。
  *
  * 读**真实用户日志**（无需启动 Electron）：
- *   `%APPDATA%/OmniHarness/logs/main-YYYY-MM-DD.log`
+ *   `%APPDATA%/AttestKernel/logs/main-YYYY-MM-DD.log`
  * 解析 `startup.phase phase=<name> elapsedMs=<n>` 与 `spawn harness` / `harness ready on`，
  * 打印相对 boot 的阶段耗时与相邻差值。
  *
@@ -28,8 +28,8 @@ const argOf = (name: string): string | undefined => {
 const logDir =
   argOf('dir') ??
   (process.env['APPDATA'] !== undefined
-    ? join(process.env['APPDATA'], 'OmniHarness', 'logs')
-    : join(homedir(), '.config', 'OmniHarness', 'logs'));
+    ? join(process.env['APPDATA'], 'AttestKernel', 'logs')
+    : join(homedir(), '.config', 'AttestKernel', 'logs'));
 
 let names: string[];
 try {

@@ -1,5 +1,5 @@
-appId: com.mylong227.omniharness
-productName: OmniHarness
+appId: com.mylong227.attestkern
+productName: AttestKernel
 copyright: Copyright © 2026 mylong227
 directories:
   output: release
@@ -36,9 +36,9 @@ electronFuses:
   onlyLoadAppFromAsar: true
   grantFileProtocolExtraPrivileges: false
 protocols:
-  - name: OmniHarness
+  - name: AttestKernel
     schemes:
-      - omniharness
+      - attestkern
 win:
   # 应用与安装包共用的多尺寸品牌图标（16–256 每档单独渲染，见 static/icon.svg）。
   icon: static/icon.ico
@@ -79,5 +79,5 @@ nsis:
 publish:
   - provider: github
     owner: mylong227
-    repo: omniharness-app
+    repo: attestkern-app
     releaseType: draft

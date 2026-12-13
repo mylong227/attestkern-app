@@ -13,8 +13,8 @@
  *
  * 用法：
  *   node scripts/vendorKernel.ts          # 缺省 vend 当前 package.json 钉的那个 tag
- *   OMNI_KERNEL_ROOT=D:\path\to\kernel OMNI_KERNEL_TAG=v0.1.0-alpha.7 node scripts/vendorKernel.ts
- *   OMNI_KERNEL_TARBALL=vendor\attestkern-kernel-0.1.0-alpha.63.tgz node scripts/vendorKernel.ts
+ *   ATTESTKERN_KERNEL_ROOT=D:\path\to\kernel ATTESTKERN_KERNEL_TAG=v0.1.0-alpha.7 node scripts/vendorKernel.ts
+ *   ATTESTKERN_KERNEL_TARBALL=vendor\attestkern-kernel-0.1.0-alpha.63.tgz node scripts/vendorKernel.ts
  *                                         # 已发布产物直取：跳过源码构建，只钉版/更新锁文件
  */
 import { createHash } from 'node:crypto';
@@ -45,7 +45,7 @@ function cpSyncLocal(from: string, to: string): void {
 }
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const kernelRoot = resolve(process.env.OMNI_KERNEL_ROOT ?? join(ROOT, '..', 'omniharness-kernel'));
+const kernelRoot = resolve(process.env.ATTESTKERN_KERNEL_ROOT ?? join(ROOT, '..', 'omniharness-kernel'));
 // 缺省 tag 从根 package.json 当前钉的 vendored tgz 文件名解析（self-consistent：
 // 「再 vendor 一次当前版本」永远可复现，不存在脚本缺省 tag 与实际钉版本漂移的缺陷类）。
 const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as {
@@ -59,7 +59,7 @@ const pinnedTag = (() => {
   if (m === null) throw new Error(`依赖不是 file:vendor/*.tgz 形态：${String(pkgDep)}`);
   return `v${m[1]!}`;
 })();
-const tag = (process.env.OMNI_KERNEL_TAG ?? pinnedTag).trim();
+const tag = (process.env.ATTESTKERN_KERNEL_TAG ?? pinnedTag).trim();
 const worktree = join(ROOT, '.tmp', 'kernel-vendor');
 const vendorDir = join(ROOT, 'vendor');
 
@@ -78,10 +78,10 @@ const run = (cmd: string, args: readonly string[], cwd: string): void => {
 
 // 已发布产物直取：tag 未推到源码远端时（alpha.62 起），用 `npm pack` 的结果替换
 // 「worktree → build → pack」三步，其余钉版/锁文件更新口径完全一致。
-const explicitTarball = process.env.OMNI_KERNEL_TARBALL?.trim();
+const explicitTarball = process.env.ATTESTKERN_KERNEL_TARBALL?.trim();
 if (explicitTarball !== undefined && explicitTarball !== '') {
   const source = resolve(explicitTarball);
-  if (!existsSync(source)) throw new Error(`OMNI_KERNEL_TARBALL 不存在：${source}`);
+  if (!existsSync(source)) throw new Error(`ATTESTKERN_KERNEL_TARBALL 不存在：${source}`);
   const name = basename(source);
   const matched = /^attestkern-kernel-(.+)\.tgz$/.exec(name);
   if (matched === null) throw new Error(`tarball 文件名必须是 attestkern-kernel-<version>.tgz：${name}`);

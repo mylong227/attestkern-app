@@ -27,13 +27,13 @@ export class ServerAuthGuard {
   public static readonly DEFAULT_HOST = '127.0.0.1';
 
   /** 令牌环境变量名。 */
-  public static readonly TOKEN_ENV = 'OMNI_SERVE_TOKEN';
+  public static readonly TOKEN_ENV = 'ATTESTKERN_SERVE_TOKEN';
 
   /** 浏览器同源静态资源/下载使用的会话 cookie 名（HttpOnly，避免把令牌暴露给 JS）。 */
-  public static readonly COOKIE_NAME = 'omni_serve_token';
+  public static readonly COOKIE_NAME = 'attestkern_serve_token';
 
   /** 绑定地址环境变量名。 */
-  public static readonly HOST_ENV = 'OMNI_SERVE_HOST';
+  public static readonly HOST_ENV = 'ATTESTKERN_SERVE_HOST';
 
   /** 期望的令牌（空串表示未启用鉴权）。 */
   private readonly token: string;

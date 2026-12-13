@@ -53,7 +53,7 @@ type AdapterPreset = ProviderPreset;
  */
 export class ArgParser {
   /**
-   * 收集非旗标的位置参数（回退为 prompt，如 `omniharness "fix bug"`）。
+   * 收集非旗标的位置参数（回退为 prompt，如 `attestkern "fix bug"`）。
    * @param argv 原始命令行参数。
    * @returns 位置参数列表（按出现顺序；旗标本身及其取值不计入）。
    */

@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, it } from 'vitest';
-import { createOmniHarness, defineModule, type OmniHarnessHandle } from '../src/apps/embed/createOmniHarness.ts';
+import { createAttestKernel, defineModule, type AttestKernelHandle } from '../src/apps/embed/createAttestKernel.ts';
 
 /**
  * 嵌入 API 自动判据（2026-11-06 审计 #24 修）：本仓旗舰对接面此前只有手工样例
@@ -8,7 +8,7 @@ import { createOmniHarness, defineModule, type OmniHarnessHandle } from '../src/
  * 自定义 RPC → 优雅关闭（close 后 fetch 必须失败，证明端口真的释放）。
  */
 
-let harness: OmniHarnessHandle | null = null;
+let harness: AttestKernelHandle | null = null;
 const token = 'e2e-token-0123456789abcdef';
 
 afterAll(async () => {
@@ -16,7 +16,7 @@ afterAll(async () => {
 });
 
 /** 带授权的 JSON-RPC 调用助手。 */
-async function rpc<T>(h: OmniHarnessHandle, method: string, params: Record<string, unknown> = {}): Promise<T> {
+async function rpc<T>(h: AttestKernelHandle, method: string, params: Record<string, unknown> = {}): Promise<T> {
   const origin = new URL(h.url!).origin;
   const res = await fetch(`${origin}/rpc`, {
     method: 'POST',
@@ -28,9 +28,9 @@ async function rpc<T>(h: OmniHarnessHandle, method: string, params: Record<strin
   return body.result as T;
 }
 
-describe('createOmniHarness（嵌入 API 生命周期）', () => {
+describe('createAttestKernel（嵌入 API 生命周期）', () => {
   it('boot → 自定义模块注册 → rpc.list 自描述 → 自定义 RPC → close 后端口释放', async () => {
-    harness = await createOmniHarness({
+    harness = await createAttestKernel({
       transport: { http: { port: 0, token } },
       modules: [
         defineModule({
@@ -71,7 +71,7 @@ describe('createOmniHarness（嵌入 API 生命周期）', () => {
       }),
     ).rejects.toThrow();
     // 关闭后再起一个同端口服务验证可复用（端口确实交还 OS）
-    const second = await createOmniHarness({ transport: { http: { port, token } } });
+    const second = await createAttestKernel({ transport: { http: { port, token } } });
     const list2 = await rpc<{ count: number }>(second, 'rpc.list');
     expect(list2.count).toBeGreaterThan(0);
     await second.close();

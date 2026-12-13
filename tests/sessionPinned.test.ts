@@ -23,7 +23,7 @@ interface ListRow {
 
 /** 造一个存档目录：两条真实会话（session_meta + user 事件）。 */
 function makeStore(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'omni-pin-'));
+  const dir = mkdtempSync(join(tmpdir(), 'attestkern-pin-'));
   for (const [id, label] of [
     ['s1', '甲'],
     ['s2', '乙'],

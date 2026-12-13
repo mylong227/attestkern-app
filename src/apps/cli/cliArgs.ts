@@ -110,7 +110,7 @@ export interface CliArgs {
    */
   guardPromptInjectionMode?: 'off' | 'shadow' | 'enforce' | undefined;
   /**
-   * 推理强度（#B6，来自配置文件 `reasoning` 或环境变量 `OMNIHARNESS_REASONING`；无 CLI 旗标）。
+   * 推理强度（#B6，来自配置文件 `reasoning` 或环境变量 `ATTESTKERN_REASONING`；无 CLI 旗标）。
    * 7 档与 `ENUM_VALUES.reasoning` 一致；此前该字段在 CLI 侧**完全缺失** ⇒ 文件/env 写入被静默丢弃。
    */
   reasoning?: 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max' | undefined;
@@ -168,7 +168,7 @@ export interface CliArgs {
   vaultHydrate?: boolean | undefined;
   /** F3 水合的凭据名（`--vault-hydrate-names a,b`）；省略时用内置默认名列表。 */
   vaultHydrateNames?: readonly string[] | undefined;
-  /** F3 保险库主密钥文件（`--vault-key-file`；主密钥优先取环境变量 `OMNIHARNESS_VAULT_KEY`）。 */
+  /** F3 保险库主密钥文件（`--vault-key-file`；主密钥优先取环境变量 `ATTESTKERN_VAULT_KEY`）。 */
   vaultKeyFile?: string | undefined;
   /** F3 密文 KV 后端（`--kv-adapter`，默认 json-file，与 `vault` 子命令同一默认）。 */
   kvAdapter?: 'memory' | 'json-file' | 'sqlite' | undefined;

@@ -24,7 +24,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const ENTRY = join(ROOT, 'dist', 'src', 'apps', 'cli', 'exec.js');
 const keep = process.argv.includes('--keep');
-const workspace = mkdtempSync(join(tmpdir(), 'omni-app-smoke-'));
+const workspace = mkdtempSync(join(tmpdir(), 'attestkern-app-smoke-'));
 
 const failures: string[] = [];
 /** 记录一条判据结果（失败不中断，最后统一退出）。 */
@@ -54,7 +54,7 @@ const child = spawn(
     '--model-router',
     '{"strategy":"round-robin","entries":[{"model":"mock","adapter":"mock"}]}',
   ],
-  { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, OMNI_NO_OPEN: '1' } },
+  { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, ATTESTKERN_NO_OPEN: '1' } },
 );
 
 let banner = '';
@@ -65,7 +65,7 @@ child.stdout.on('data', (chunk) => {
 child.stderr.on('data', (chunk) => process.stderr.write(chunk.toString('utf8')));
 
 // 2026-11-06 审计 P2 修：横幅等待此前在 try/finally **之外**——超时/serve 提前退出时
-// 顶层 reject 直接终止脚本，serve 子进程与临时工作区双双泄漏（孤儿进程 + omni-app-smoke-* 残目录）。
+// 顶层 reject 直接终止脚本，serve 子进程与临时工作区双双泄漏（孤儿进程 + attestkern-app-smoke-* 残目录）。
 // 现在整段收纳进 try/finally，任何失败路径都会走同一份清理。
 try {
   /** 横幅解析出的 UI 地址与一次性 token。 */
@@ -79,7 +79,7 @@ try {
   const uiUrl = await new Promise<BannerInfo>((resolvePromise, rejectPromise) => {
     const timer = setTimeout(() => rejectPromise(new Error('等待 serve 启动横幅超时')), 90_000);
     const tick = setInterval(() => {
-      const match = banner.match(/OmniHarness UI:\s*(https?:\/\/\S+\?token=([0-9a-fA-F]+))/u);
+      const match = banner.match(/AttestKernel UI:\s*(https?:\/\/\S+\?token=([0-9a-fA-F]+))/u);
       if (match !== null) {
         clearTimeout(timer);
         clearInterval(tick);

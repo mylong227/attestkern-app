@@ -10,7 +10,7 @@
 //
 // ① A 卡在显示时 B 卡到达 ⇒ A 保持不动 + 排队 toast；提问同纪律；
 // ② onerror 后推满 4s 宽限 ⇒ 必须用当前令牌重建 EventSource（实例数 +1，旧连接 closed）；
-// ③ omni:token-updated（401 横幅就地换令牌）⇒ 立即重建；unmount 后事件不再引发重建。
+// ③ attestkern:token-updated（401 横幅就地换令牌）⇒ 立即重建；unmount 后事件不再引发重建。
 //
 // 直跑（web 测试统一入口）：npm run web:test
 // @vitest-environment jsdom
@@ -60,7 +60,7 @@ function makeHost() {
   return { host: host as unknown as AppHost, state };
 }
 
-/** 本文件创建的控制器：omni:token-updated 是 window 级订阅，跨测试必须卸载（否则一次派发会
+/** 本文件创建的控制器：attestkern:token-updated 是 window 级订阅，跨测试必须卸载（否则一次派发会
  *  触发所有存活控制器同时重连，实例计数全乱）。 */
 const created: Array<InstanceType<typeof AppController>> = [];
 
@@ -142,7 +142,7 @@ test('宽限期满：必须用当前令牌重建 EventSource（旧连接 closed�
   assert.match(FakeEventSource.instances[1]!.url, /token=tok-1/);
 });
 
-test('omni:token-updated（401 横幅就地换令牌）⇒ 立即用新令牌重建；unmount 后不再响应', () => {
+test('attestkern:token-updated（401 横幅就地换令牌）⇒ 立即用新令牌重建；unmount 后不再响应', () => {
   globalAsAny.EventSource = FakeEventSource;
   FakeEventSource.instances = [];
   const { host } = makeHost();
@@ -151,12 +151,12 @@ test('omni:token-updated（401 横幅就地换令牌）⇒ 立即用新令牌重
   assert.equal(FakeEventSource.instances.length, 1);
 
   authToken.set('fresh-token');
-  window.dispatchEvent(new CustomEvent('omni:token-updated'));
+  window.dispatchEvent(new CustomEvent('attestkern:token-updated'));
   assert.equal(FakeEventSource.instances.length, 2, '换令牌必须立即重建 SSE 流');
   assert.match(FakeEventSource.instances[1]!.url, /token=fresh-token/);
 
   ctrl.unmount();
-  window.dispatchEvent(new CustomEvent('omni:token-updated'));
+  window.dispatchEvent(new CustomEvent('attestkern:token-updated'));
   assert.equal(FakeEventSource.instances.length, 2, 'unmount 后订阅必须已移除');
   assert.equal(FakeEventSource.instances[0]!.closed, true, 'unmount 必须关闭流');
 });

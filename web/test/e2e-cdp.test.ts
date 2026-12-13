@@ -9,13 +9,13 @@
 //   5. 操作回环：真实 CDP 键入 + 点击 send（Input.dispatchMouseEvent）→ 断言 clicks 触达 app（RPC turns.run）；
 //      再推假后端 SSE 事件驱动流式 → 断言 app 对回环产生反应（流式卡片出现）；
 //   6. 回环后再截图，断言状态已变（流式文本合入）。
-// 无浏览器时显式 skip（不伪装通过）；可用 OMNI_CHROME_PATH 指定浏览器。调试：OMNI_E2E_VERBOSE=1。
+// 无浏览器时显式 skip（不伪装通过）；可用 ATTESTKERN_CHROME_PATH 指定浏览器。调试：ATTESTKERN_E2E_VERBOSE=1。
 
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { join } from 'node:path';
 import { requireBrowser } from './browserSwitch.ts';
-import { makeOmniTemp, rmRfRetry } from './omniTemp.ts';
+import { makeAttestTemp, rmRfRetry } from './attestTemp.ts';
 import {
   findBrowser,
   serveStatic,
@@ -33,22 +33,22 @@ const STUB_NAME = '_e2e-stub-cdp.html';
 test('E1 CDP：截图 → 视觉核对 → 操作回环（本机 Chrome，无第三方依赖）', async (t) => {
   const browser = findBrowser();
   if (!browser) {
-    if (requireBrowser()) assert.fail('OMNI_REQUIRE_BROWSER=1 要求必须跑，但未找到本机 Chrome/Edge');
-    // 跳过原因：未找到本机 Chrome/Edge；设 OMNI_CHROME_PATH 指定浏览器可执行文件后重跑
+    if (requireBrowser()) assert.fail('ATTESTKERN_REQUIRE_BROWSER=1 要求必须跑，但未找到本机 Chrome/Edge');
+    // 跳过原因：未找到本机 Chrome/Edge；设 ATTESTKERN_CHROME_PATH 指定浏览器可执行文件后重跑
     //（vitest 的 t.skip 不收参数，原因保留在注释里）。
     t.skip();
     return;
   }
   if (typeof globalThis.WebSocket !== 'function') {
-    if (requireBrowser()) assert.fail('OMNI_REQUIRE_BROWSER=1 要求必须跑，但 Node 缺全局 WebSocket');
+    if (requireBrowser()) assert.fail('ATTESTKERN_REQUIRE_BROWSER=1 要求必须跑，但 Node 缺全局 WebSocket');
     // 跳过原因：Node 缺全局 WebSocket（需 Node >= 22）。
     t.skip();
     return;
   }
 
   const server = await serveStatic(WEB_ROOT_PATH, { [`/${STUB_NAME}`]: stubHtmlCdp() });
-  const userDataDir = makeOmniTemp('omni-cdp-ud-');
-  const shotDir = makeOmniTemp('omni-cdp-shots-');
+  const userDataDir = makeAttestTemp('attestkern-cdp-ud-');
+  const shotDir = makeAttestTemp('attestkern-cdp-shots-');
   let cdp;
   let proc;
   try {
@@ -110,7 +110,7 @@ test('E1 CDP：截图 → 视觉核对 → 操作回环（本机 Chrome，无第
     );
     assert.strictEqual(after, '正在分析…', 'E1 失败：回环后流式文本未合入（after=' + after + '）');
 
-    if (process.env.OMNI_E2E_VERBOSE === '1') {
+    if (process.env.ATTESTKERN_E2E_VERBOSE === '1') {
       console.error(`[e1-cdp] shots: ${shot1} (${len1}B), ${shot2} (${len2}B)`);
     }
   } finally {
@@ -119,8 +119,8 @@ test('E1 CDP：截图 → 视觉核对 → 操作回环（本机 Chrome，无第
     // ⇒ 只 `proc.kill()` 会留下浏览器 + 渲染/gpu 子进程（实测一次残留 10 个）。见 browserHarness.killChromeTree。
     killChromeTree(proc, userDataDir);
     await server.close();
-    // 带锁重试强删（omniTemp）：锁释放滞后时单次 rmSync 静默失败，是 Temp 19 GB 的成因之一；
-    // 仍失败的交给 omniTemp/生产 TmpSweep 按前缀兜底。
+    // 带锁重试强删（attestkernTemp）：锁释放滞后时单次 rmSync 静默失败，是 Temp 19 GB 的成因之一；
+    // 仍失败的交给 attestTemp/生产 TmpSweep 按前缀兜底。
     rmRfRetry(userDataDir);
     rmRfRetry(shotDir);
   }

@@ -21,7 +21,7 @@ import { spawnSync } from 'node:child_process';
  * @returns 仓库根（调用方负责清理）
  */
 const fixture = (withShadow: boolean): string => {
-  const root = mkdtempSync(join(tmpdir(), 'omni-shadow-'));
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-shadow-'));
   const kernel = join(root, 'node_modules', '@attestkern', 'kernel');
   mkdirSync(join(kernel, 'dist'), { recursive: true });
   writeFileSync(

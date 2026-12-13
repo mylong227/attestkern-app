@@ -20,7 +20,7 @@ import type { ModelPort, SubagentPortsShape } from '../src/host/kernel/contracts
 
 const owner = 'local-owner';
 function ledger() {
-  const root = mkdtempSync(join(tmpdir(), 'omni-collaboration-ledger-'));
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-collaboration-ledger-'));
   const store = new CollaborationStore(join(root, 'state.sqlite')), access = new CollaborationAccess(store);
   const budget = new CollaborationBudget(store, access, 'project');
   const plans = new CollaborationPlans(store, access, budget, 'project');
@@ -126,7 +126,7 @@ test('task allowance, repair allowance and corrupt ledger all fail closed', () =
 });
 
 test('an invalid SQLite file preserves its bytes and releases a failed host lease', () => {
-  const root = mkdtempSync(join(tmpdir(), 'omni-corrupt-sqlite-')), file = join(root, 'state.sqlite');
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-corrupt-sqlite-')), file = join(root, 'state.sqlite');
   writeFileSync(file, 'not a sqlite database');
   assert.throws(() => new CollaborationStore(file, true), /database/i);
   assert.throws(() => new CollaborationStore(file, true), /database/i);
@@ -182,7 +182,7 @@ async function ready(service: CollaborationService, id: string, status: string):
   }
 }
 test('two real repositories: pinned contract, separate candidates, acceptance, restart and legacy coexistence', { timeout: 300000 }, async () => {
-  const root = mkdtempSync(join(tmpdir(), 'omni-collaboration-git-')), a = repository(root, '接口 仓库'), b = repository(root, 'frontend'), reference = repository(root, 'reference');
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-collaboration-git-')), a = repository(root, '接口 仓库'), b = repository(root, 'frontend'), reference = repository(root, 'reference');
   const baselineA = a.git('rev-parse', 'HEAD'), baselineB = b.git('rev-parse', 'HEAD');
   const calls: string[] = [];
   const model: ModelPort = { name: 'controlled', generate: async () => ({ text: '{"findings":[]}', usage: { promptTokens: 10, completionTokens: 5, totalTokens: 15 } }) };
@@ -200,7 +200,7 @@ test('two real repositories: pinned contract, separate candidates, acceptance, r
     let state = await service.snapshot(owner); const [ra, rb, rr] = state.data.repositories;
     await service.dispatch(owner, { op: 'budget.configure', version: state.data.version, model: 'controlled', inputPrice: 1000000, outputPrice: 1000000 });
     state = await service.snapshot(owner);
-    const created = await service.dispatch(owner, { op: 'delivery.create', version: state.data.version, requestId: 'complete', goal: 'deliver two repositories', acceptance: ['a and b exist'], readRepositoryIds: [rr!.id], readFiles: { [rr!.id]: ['base.txt'] }, tasks: [spec('a', ra!.id), spec('b', rb!.id, [{ taskId: 'a', kind: 'contract' }])], jointChecks: [{ name: 'repository combination', command: 'node -e "const r=JSON.parse(process.env.OMNI_DELIVERY_REPOSITORIES); const f=require(\'node:fs\'),p=require(\'node:path\'); if(r.length!==2||!r.some(x=>f.existsSync(p.join(x.workspace,\'a.txt\')))||!r.some(x=>f.existsSync(p.join(x.workspace,\'b.txt\'))))process.exit(1)"', timeoutMs: 30000 }], budgetMicros: 1000000 });
+    const created = await service.dispatch(owner, { op: 'delivery.create', version: state.data.version, requestId: 'complete', goal: 'deliver two repositories', acceptance: ['a and b exist'], readRepositoryIds: [rr!.id], readFiles: { [rr!.id]: ['base.txt'] }, tasks: [spec('a', ra!.id), spec('b', rb!.id, [{ taskId: 'a', kind: 'contract' }])], jointChecks: [{ name: 'repository combination', command: 'node -e "const r=JSON.parse(process.env.ATTESTKERN_DELIVERY_REPOSITORIES); const f=require(\'node:fs\'),p=require(\'node:path\'); if(r.length!==2||!r.some(x=>f.existsSync(p.join(x.workspace,\'a.txt\')))||!r.some(x=>f.existsSync(p.join(x.workspace,\'b.txt\'))))process.exit(1)"', timeoutMs: 30000 }], budgetMicros: 1000000 });
     const order = created.snapshot.data.orders[0]!;
     writeFileSync(join(reference.path, 'base.txt'), 'updated-reference'); reference.git('add', '.'); reference.git('-c', 'user.name=Test', '-c', 'user.email=test@localhost', 'commit', '-m', 'reference advanced');
     await service.dispatch(owner, { op: 'delivery.start', id: order.id, orderVersion: order.version });
@@ -233,7 +233,7 @@ test('two real repositories: pinned contract, separate candidates, acceptance, r
 });
 
 test('automatic code repair reuses the failed workspace and charges diagnosis, execution and independent review', { timeout: 180000 }, async () => {
-  const root = mkdtempSync(join(tmpdir(), 'omni-repair-git-')), repo = repository(root, 'repo');
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-repair-git-')), repo = repository(root, 'repo');
   let attempts = 0; const workspaces: string[] = [];
   const model: ModelPort = { name: 'controlled', generate: async (request) => ({ text: JSON.stringify(JSON.stringify(request).includes('Classify failure evidence') ? { category: 'code', hypothesis: 'wrong file contents', observation: 'original check reads a.txt', files: ['a.txt'], verification: 'rerun original check and verify source unchanged' } : { findings: [] }), usage: { promptTokens: 2, completionTokens: 1, totalTokens: 3 } }) };
   const host = new DeliveryService(() => repo.path, async () => ({ workspaceRoot: repo.path } as SubagentPortsShape), (override) => ({ model: override ?? model, execute: async (workspace, sessionId) => {
@@ -259,7 +259,7 @@ test('automatic code repair reuses the failed workspace and charges diagnosis, e
 });
 
 test('revoking a running member aborts its attempt and preserves the workspace without further paid steps', { timeout: 120000 }, async () => {
-  const root = mkdtempSync(join(tmpdir(), 'omni-revoke-')), repo = repository(root, 'repo'); let workspace = '', paid = 0;
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-revoke-')), repo = repository(root, 'repo'); let workspace = '', paid = 0;
   const model: ModelPort = { name: 'controlled', generate: async () => { paid++; return { text: '{"findings":[]}', usage: { promptTokens: 2, completionTokens: 1, totalTokens: 3 } }; } };
   const host = new DeliveryService(() => repo.path, async () => ({ workspaceRoot: repo.path } as SubagentPortsShape), (override) => ({ model: override ?? model, execute: async (path, sessionId, _prompt, signal) => {
     await (override ?? model).generate({ messages: [], tools: [] }); workspace = path; writeFileSync(join(path, 'saved.txt'), 'preserve'); await delay(30000, undefined, { signal }); return { sessionId, steps: 1, events: [] };
@@ -282,7 +282,7 @@ test('revoking a running member aborts its attempt and preserves the workspace w
 });
 
 test('directory write permission is enforced after isolated execution and preserves the source repository', { timeout: 120000 }, async () => {
-  const root = mkdtempSync(join(tmpdir(), 'omni-path-scope-')), repo = repository(root, 'repo');
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-path-scope-')), repo = repository(root, 'repo');
   const model: ModelPort = { name: 'controlled', generate: async (request) => ({ text: JSON.stringify(request).includes('Classify failure evidence') ? '{}' : JSON.stringify({ findings: [] }), usage: { promptTokens: 2, completionTokens: 1, totalTokens: 3 } }) };
   const host = new DeliveryService(() => repo.path, async () => ({ workspaceRoot: repo.path } as SubagentPortsShape), (override) => ({ model: override ?? model, execute: async (workspace, sessionId) => { writeFileSync(join(workspace, 'outside.txt'), 'denied'); return { sessionId, steps: 1, events: [] }; } }), () => {}, join(root, 'data'));
   try {

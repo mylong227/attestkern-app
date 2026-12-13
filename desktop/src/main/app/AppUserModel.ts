@@ -4,7 +4,7 @@
  * ## 为什么（2026-11-29 用户截图「任务栏图标不是 logo icon」）
  *
  * Windows 的任务栏按钮按 AUMID 分组，并优先用「同一 AUMID 的起始菜单快捷方式」的图标。
- * 开发态用 `electron.exe` 跑，如果它和已安装产品共用 `com.mylong227.omniharness`，
+ * 开发态用 `electron.exe` 跑，如果它和已安装产品共用 `com.mylong227.attestkern`，
  * 那么仓里为开发测试建的 `Electron.lnk`（指向 electron.exe、图标是 Electron 的）就会
  * 把产品窗口的图标顶成 Electron 图标——与产品 exe 里嵌的 Ω 无关，重装也修不好。
  *

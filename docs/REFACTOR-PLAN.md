@@ -50,7 +50,7 @@
   knip 入 devDep + `knip.json` + `check:exports` 纳入 verify 链。ignoreIssues 仅 4 文件
   （kernel 生成物 / extensions 端口聚合桶 / enterprise LegacyOidcFlow 回退资产）。
 - **L9 全类别 ✅**（2026-11-22 批次十四）：类型 143→0（90 降级私有 + 3 删除 + 再导出清理）、
-  文件 5→0（脚本入口标记 entry，删 `src/omniError.ts`）、依赖 2→0（删 `zod` 与 MCP SDK）、
+  文件 5→0（脚本入口标记 entry，删 `src/attestkernError.ts`）、依赖 2→0（删 `zod` 与 MCP SDK）、
   删除自引用无消费的 cosmicWeb/resonantField 端口族；`knip` 全量闸 0 issue。
 - **W5 五资源钩子收编 ✅**（2026-11-22）：`useSessionResource` 升级为唯一取数核
   （pollMs / cacheTtlMs / resetKey / keepDataWhenDisabled + refreshing/settled/updatedAt），
@@ -150,7 +150,7 @@ settingsCatalog(0)、GraphTab(1)、FleetMode(1)、ContextMode(1)、ProofMode(3)�
 |---|---|---|---|---|
 | 1 | CompactionMarkerReader 清偿（内核 dist 已有同体 `kernel/context/compactionStateCodec.js`，只差 exports 一条深路径） | 删 app 件 192 行 | context 域 8→9 条深路径 | **零新代码**，纯内核记账（api:check/boundary:check/exportsClosure） |
 | 2 | ServeInstance | 229 | maintenance（桶已存在） | 无技术阻塞；**额外发现：app 内双副本**（§1.4-L3） |
-| 3 | MaintenanceRunner | 372 | maintenance（现只有 3 个底层件缺编排面） | 依赖 #2 先行；`ATTESTKERN_MAINTENANCE`/`OMNI_GC_*` env 解释层留 app，内核收纯 options |
+| 3 | MaintenanceRunner | 372 | maintenance（现只有 3 个底层件缺编排面） | 依赖 #2 先行；`ATTESTKERN_MAINTENANCE`/`ATTESTKERN_GC_*` env 解释层留 app，内核收纯 options |
 | 4 | GraphStore（WorkflowDef 定义持久化） | 145 | autonomy（26 文件运行面**唯独缺定义存储**） | 极小：workspaceRoot 已是注入参数 |
 | 5 | CliWorker + ExternalCliWorker + WindowsShim | 483 | worker（依赖的 ProcessTreeKiller 内核已承诺） | WindowsShim 有 windowsNativeSandbox 先例；二档优先 |
 | 6 | InjectionSelfCheck 计算部分 + 快照资产 | ~170 | security/eval | curated 快照需随内核 defaults 发布；doctorReport 渲染留 app |
@@ -162,7 +162,7 @@ settingsCatalog(0)、GraphTab(1)、FleetMode(1)、ContextMode(1)、ProofMode(3)�
   decisionEngineResolver、wasmSkillPack、doctorReport 契约（防 cli→server→cli 环）、protocolSchema、
   mcp registry 两件、daemon 端口四件、subagentPorts。
 - **上内核工作流已确认**：内核仓分支实现（过 AGENTS.md 宪法 + 17 门 verify）→ R 轮发 tag →
-  app `OMNI_KERNEL_TAG=… npm run kernel:vendor` → `npm ci` → `kernel:surface` → 改消费点 →
+  app `ATTESTKERN_KERNEL_TAG=… npm run kernel:vendor` → `npm ci` → `kernel:surface` → 改消费点 →
   删 extensions 件 → 登记表清条 → `kernel:check` 九条 + verify 全链。
 - **重叠区核查**：R22-R24（alpha.36）**没有**做 jsonlStorage eventsOf 缓存（app 缓偿项
   「等 R22 内核侧」落空，app 侧 sessionEventsCache/sessionScanCache 双缓存继续兜）；内核
@@ -273,7 +273,7 @@ servePortConflict/gcCommand/serveShutdown）改指 `src/host/extensions/kernel/u
 每项过内核 AGENTS.md 宪法 + 17 门 verify，随 R25 发 tag。
 
 ### K2：app 侧接收（例行四步 + 清偿）
-`OMNI_KERNEL_TAG=v0.1.0-alpha.38 npm run kernel:vendor` → `npm ci` → `npm run kernel:surface` →
+`ATTESTKERN_KERNEL_TAG=v0.1.0-alpha.38 npm run kernel:vendor` → `npm ci` → `npm run kernel:surface` →
 消费点改对接面（compactionMarkerReader 3 处：contextCompactionService/StudioService/StudioSnapshot；
 serveInstance 6 处；maintenanceRunner 2 处；graphStore 2 处）→ 删 extensions 对应件 →
 `extensions/README.md` 登记表清条（compactionMarkerReader 2026-11-11 条目终态）→

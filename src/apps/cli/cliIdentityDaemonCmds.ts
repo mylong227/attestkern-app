@@ -32,7 +32,7 @@ export class CliIdentityDaemonCmds extends CliBuildConfig {
     const sub = args[0];
     if (sub !== 'generate' && sub !== 'show' && sub !== 'sign' && sub !== 'verify') {
       process.stdout.write(
-        AppText.t('用法: omniharness identity <generate|show|sign|verify> [--private-key PKCS8_B64] [--runtime-id ID] [--payload STR] [--signature B64]\n'),
+        AppText.t('用法: attestkern identity <generate|show|sign|verify> [--private-key PKCS8_B64] [--runtime-id ID] [--payload STR] [--signature B64]\n'),
       );
       return 2;
     }
@@ -111,14 +111,14 @@ export class CliIdentityDaemonCmds extends CliBuildConfig {
     if (existing.running && existing.pid !== undefined) {
       process.stdout.write(
         `daemon 已在运行 (pid ${existing.pid})。访问令牌在它**当时启动**的输出里；` +
-          AppText.t('如已丢失，先 `omniharness daemon stop` 再 start（或启动前预设 OMNI_SERVE_TOKEN 固定令牌）。\n'),
+          AppText.t('如已丢失，先 `attestkern daemon stop` 再 start（或启动前预设 ATTESTKERN_SERVE_TOKEN 固定令牌）。\n'),
       );
       return 0;
     }
     // 令牌由 CLI 侧生成并经环境变量固定给子进程：serve 的 stdout 被丢弃（stdio: 'ignore'），
     // 若不这样，serve 自生成的令牌无人可见 ⇒ 打印的 UI 地址必然 401（2026-11-06 审计 P1）。
     const token = randomBytes(24).toString('hex');
-    const pid = controller.start(serveArgs, port, { OMNI_SERVE_TOKEN: token });
+    const pid = controller.start(serveArgs, port, { ATTESTKERN_SERVE_TOKEN: token });
     // **必须报实际绑定地址**，不能写 `localhost`：服务端默认只绑 `127.0.0.1`（`ServerAuthGuard.DEFAULT_HOST`，
     // 见其文件头"默认只绑回环"），而 Windows 上 `localhost` 常先解析到 `::1` ⇒ 用户/脚本拿到这个 URL 会
     // **间歇性拒连**（本仓 httpServer 判据踩过同一个坑：看着能用、偶发连不上，最难查的一类）。

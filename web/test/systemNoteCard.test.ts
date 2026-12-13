@@ -14,7 +14,7 @@
 //   3) 窄窗 390 不横向溢出。
 //
 // 直跑（先 npm run web:build）：node --test web/test/systemNoteCard.test.ts
-// 截图默认落 `.workbuddy/`（不入库），可用 OMNI_SYSTEM_NOTE_SHOT 覆盖。
+// 截图默认落 `.workbuddy/`（不入库），可用 ATTESTKERN_SYSTEM_NOTE_SHOT 覆盖。
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
@@ -175,7 +175,7 @@ test('注入注：压缩游标与工作流记忆各一行（无展开、透明�
     // —— 两种主题各留一屏（收起即全部，无展开态可截） ——
     // 主题必须**经真实偏好重载**再截图：直改 `<html data-theme>` 会被应用状态在下一帧覆盖，
     // 而"跟随系统"在 headless 里的取值随环境变（同一台机器两次跑可以一暗一亮），截图不能碰运气。
-    const baseShot = process.env.OMNI_SYSTEM_NOTE_SHOT || '.workbuddy/system-note-card.png';
+    const baseShot = process.env.ATTESTKERN_SYSTEM_NOTE_SHOT || '.workbuddy/system-note-card.png';
     const shotOf = (suffix: string): string => baseShot.replace(/\.png$/u, suffix + '.png');
     mkdirSync(dirname(baseShot), { recursive: true });
     for (const theme of ['dark', 'light'] as const) {
@@ -198,7 +198,7 @@ async function reopenWithTheme(cdp: CdpSession, theme: 'dark' | 'light'): Promis
   // 导航（不重载）⇒ data-theme 保持 boot 时的 system 值，截图主题就错了（2026-11-28 实测）。
   await cdp.evaluate("(function(){var back=Array.from(document.querySelectorAll('button')).find(function(b){return (b.textContent||'').trim()==='返回工作区';});if(back)back.click();return true;})()");
   if (!await cdp.waitFor("!!document.querySelector('.composer-input textarea')", 10000)) throw new Error('The visual fixture did not return to the conversation');
-  await cdp.evaluate(`localStorage.setItem('omni-theme', ${JSON.stringify(theme)})`);
+  await cdp.evaluate(`localStorage.setItem('attestkern-theme', ${JSON.stringify(theme)})`);
   await cdp.evaluate('location.reload()');
   await cdp.waitMounted();
   await prepareConversationStub(cdp);

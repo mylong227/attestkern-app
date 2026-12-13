@@ -50,7 +50,7 @@ export class TaskWorkspaceManager {
     });
   }
 
-  private branch(orderId: string, taskId: string, version: number): string { return 'omni-delivery/' + orderId + '/v' + version + '/' + taskId; }
+  private branch(orderId: string, taskId: string, version: number): string { return 'attestkern-delivery/' + orderId + '/v' + version + '/' + taskId; }
   private same(left: string, right: string): boolean {
     const normalize = (path: string): string => { const value = resolve(path).replaceAll('\\', '/'); return process.platform === 'win32' ? value.toLowerCase() : value; };
     return normalize(left) === normalize(right);

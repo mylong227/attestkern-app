@@ -89,7 +89,7 @@ export class TrayService {
   /**
    * 设置 busy 态（2026-11-06 实用性打磨）：切换托盘图标为带状态点的变体。
    *
-   * 信号源复用**既有通道**：Web 在回合开始/结束时经 `omni:setProgress`（value 2 / -1）
+   * 信号源复用**既有通道**：Web 在回合开始/结束时经 `attestkern:setProgress`（value 2 / -1）
    * 驱动任务栏进度——同一事件顺带切换托盘图标，无需新增 IPC 面。重复设置去重；
    * busy 变体缺失（旧包/开发态没生成）回退常规图标，绝不因装饰品抛错。
    * @param busy true = 有回合在跑（绿点变体）；false = 恢复常规图标。

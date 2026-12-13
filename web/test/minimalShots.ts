@@ -1,5 +1,5 @@
 // 极简层（minimal.css）视觉验证：stub 页 + CDP 双主题截图。
-// 用法：OMNI_CHROME_PATH=<chrome.exe> node web/test/minimalShots.mjs <输出目录>
+// 用法：ATTESTKERN_CHROME_PATH=<chrome.exe> node web/test/minimalShots.mjs <输出目录>
 import { mkdtempSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -9,17 +9,17 @@ import {
   WEB_ROOT_PATH,
 } from './browserHarness.ts';
 
-const outDir = process.argv[2] || join(tmpdir(), 'omni-minimal-shots');
+const outDir = process.argv[2] || join(tmpdir(), 'attestkern-minimal-shots');
 mkdirSync(outDir, { recursive: true });
 
 const browser = findBrowser();
 if (!browser) {
-  console.error('未找到浏览器，请设 OMNI_CHROME_PATH');
+  console.error('未找到浏览器，请设 ATTESTKERN_CHROME_PATH');
   process.exit(1);
 }
 
 const server = await serveStatic(WEB_ROOT_PATH, { '/_minimal-shots.html': stubHtmlCdp() });
-const userDataDir = mkdtempSync(join(tmpdir(), 'omni-shots-ud-'));
+const userDataDir = mkdtempSync(join(tmpdir(), 'attestkern-shots-ud-'));
 let cdp, proc;
 try {
   const port = await getFreePort();

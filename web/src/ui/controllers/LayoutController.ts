@@ -78,8 +78,8 @@ export class LayoutController {
           !Array.isArray(parsedEfforts);
         if (plain) this.host.patch({ effortsByModel: parsedEfforts as Record<string, string[]> });
       }
-      const cachedLeft = Number(localStorage.getItem('omni-left-width'));
-      const cachedRight = Number(localStorage.getItem('omni-right-width'));
+      const cachedLeft = Number(localStorage.getItem('attestkern-left-width'));
+      const cachedRight = Number(localStorage.getItem('attestkern-right-width'));
       if (cachedLeft >= 180 && cachedLeft <= 600) this.host.patch({ leftWidth: cachedLeft });
       if (cachedRight >= 180 && cachedRight <= 760) this.host.patch({ rightWidth: cachedRight });
       // 右栏收起态也是本机偏好：上次收着，这次就别再撑开（2026-10-07 用户反馈「右栏也要可收起」）。
@@ -157,7 +157,7 @@ export class LayoutController {
   public setLocale(l: Locale): void {
     applyLocale(l);
     // 标签页标题同步换语言（挂载首设见 AppController.mount → settings.applyConfigLocale）。
-    document.title = t('OmniHarness 工作台');
+    document.title = t('AttestKernel 工作台');
     this.host.patch({ locale: l });
   }
 
@@ -227,7 +227,7 @@ export class LayoutController {
     this.host.patch({ leftWidth: w });
     // localStorage 落盘 rAF 合并（2026-11-20 批次四 4.6）：拖拽中每个 mousemove 都会进来，
     // 同步写盘 + 整树 patch 已在 patch 侧；持久化每帧一次足够。
-    this.scheduleWidthPersist('omni-left-width', w);
+    this.scheduleWidthPersist('attestkern-left-width', w);
   }
 
   /**
@@ -237,7 +237,7 @@ export class LayoutController {
    */
   public onRightWidthChange(w: number): void {
     this.host.patch({ rightWidth: w });
-    this.scheduleWidthPersist('omni-right-width', w);
+    this.scheduleWidthPersist('attestkern-right-width', w);
   }
 
   /** 待落盘的宽度（键 → 值；rAF 合并一次性写）。 */

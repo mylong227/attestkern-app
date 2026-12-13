@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { Id } from '../../../host/kernel/util.ts';
 import type { RepoPathGuard } from './repoPathGuard.ts';
 
-/** diff 行内评论记录（锚定 文件 + 行号 + 侧别），持久化在工作区 .omni/diff-comments.json。 */
+/** diff 行内评论记录（锚定 文件 + 行号 + 侧别），持久化在工作区 .attestkern/diff-comments.json。 */
 export interface DiffCommentRecord {
   id: string;
   path: string;
@@ -23,8 +23,8 @@ export interface DiffCommentStoreOptions {
 }
 
 /**
- * 行内 diff 评论持久化：工作区级 JSON 文件（`.omni/diff-comments.json`），
- * 与 `.omni-checkpoints` 同一约定——藏在 `.omni/` 下，不污染用户仓库。
+ * 行内 diff 评论持久化：工作区级 JSON 文件（`.attestkern/diff-comments.json`），
+ * 与 `.attestkern-checkpoints` 同一约定——藏在 `.attestkern/` 下，不污染用户仓库。
  *
  * 读取失败 fail-open 到空态（不阻断 UI）；写入前对每条记录做结构校验，
  * 拒绝损坏行，避免半截数据污染列表。
@@ -95,10 +95,10 @@ export class DiffCommentStore {
 
   /**
    * 评论持久化文件路径（工作区级）。
-   * @returns `.omni/diff-comments.json` 的绝对路径。
+   * @returns `.attestkern/diff-comments.json` 的绝对路径。
    */
   private file(): string {
-    return join(this.options.workspaceRoot(), '.omni', 'diff-comments.json');
+    return join(this.options.workspaceRoot(), '.attestkern', 'diff-comments.json');
   }
 
   /**
@@ -130,7 +130,7 @@ export class DiffCommentStore {
   }
 
   /**
-   * 覆盖写入全部行内评论（自动创建 `.omni/` 目录）。
+   * 覆盖写入全部行内评论（自动创建 `.attestkern/` 目录）。
    * @param list 待写入的评论列表。
    * @returns 无返回值。
    */

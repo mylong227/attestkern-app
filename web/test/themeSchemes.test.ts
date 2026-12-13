@@ -108,7 +108,7 @@ async function readSchemeState(cdp: CdpSession): Promise<SchemeProbe> {
       attr: root.getAttribute('data-scheme'),
       accent: getComputedStyle(root).getPropertyValue('--accent').trim(),
       antPrimary: app ? getComputedStyle(app).getPropertyValue('--ant-color-primary').trim() : '',
-      stored: localStorage.getItem('omni-theme-scheme')
+      stored: localStorage.getItem('attestkern-theme-scheme')
     };
   })()`)) as SchemeProbe;
 }
@@ -123,8 +123,8 @@ for (const theme of ['dark', 'light'] as const) {
       // 直接改 DOM 属性骗得了 CSS 骗不了 React 状态（--ant-color-primary 仍是挂载主题）。
       // 所以先写 localStorage 再重载，让 app 以目标主题启动——与真实用户路径一致。
       await cdp.evaluate(`(function(){
-        localStorage.setItem('omni-theme', '${theme}');
-        localStorage.removeItem('omni-theme-scheme');
+        localStorage.setItem('attestkern-theme', '${theme}');
+        localStorage.removeItem('attestkern-theme-scheme');
         return true;
       })()`);
       await cdp.navigate((await cdp.evaluate('location.href')) as string);
@@ -193,7 +193,7 @@ for (const theme of ['dark', 'light'] as const) {
       assert.deepStrictEqual(violations, [], `${theme} 主题下方案切换不生效`);
 
       // 持久化回环：刷新后首帧脚本必须恢复同一方案（防"刷新闪回默认"）。
-      await cdp.evaluate("localStorage.setItem('omni-theme-scheme','moss'); true");
+      await cdp.evaluate("localStorage.setItem('attestkern-theme-scheme','moss'); true");
       await cdp.navigate((await cdp.evaluate('location.href')) as string);
       await cdp.waitFor("!!document.querySelector('.composer-input textarea')", 4000);
       const reloaded = await readSchemeState(cdp);

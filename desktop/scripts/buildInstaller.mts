@@ -31,8 +31,8 @@ if (!existsSync(prepackaged)) {
 // 把「外观已更新、侧车仍是旧 dist」的安装包发出去，安装版启动即失败。这里先做载荷一致性
 // 校验：与当前工作树不一致就拒绝打包，并明确告诉操作者该先跑哪条命令。
 const appRoot = resolve(root, '..');
-const backendRoot = (process.env['OMNI_BACKEND_ROOT'] ?? '').trim()
-  ? resolve((process.env['OMNI_BACKEND_ROOT'] ?? '').trim())
+const backendRoot = (process.env['ATTESTKERN_BACKEND_ROOT'] ?? '').trim()
+  ? resolve((process.env['ATTESTKERN_BACKEND_ROOT'] ?? '').trim())
   : appRoot;
 const payloadProblems = [
   ...PackagedPayloadCheck.inspectHarness(join(prepackaged, 'resources', 'harness'), {

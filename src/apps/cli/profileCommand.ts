@@ -5,7 +5,7 @@ import { AppText } from '../i18n/AppText.ts';
  * 从原 CliDataCmds 抽出，行为逐字节等价。`use` 把激活的 profile 名持久化到工作区配置，
  * 使后续 `serve` 默认收敛为该插件集。本类不依赖命令继承链，可独立测试。
  *
- * 用法: omniharness profile list | create <name> [--desc D] [--plugin P ...] | delete <name> | use <name>
+ * 用法: attestkern profile list | create <name> [--desc D] [--plugin P ...] | delete <name> | use <name>
  */
 
 import { join } from 'node:path';
@@ -15,7 +15,7 @@ import { CliArgReader } from './cliArgReader.ts';
 
 /** profile 用法提示。 */
 const USAGE =
-  AppText.t('用法: omniharness profile list | profile create <name> [--desc D] [--plugin P ...] | profile delete <name> | profile use <name>\n');
+  AppText.t('用法: attestkern profile list | profile create <name> [--desc D] [--plugin P ...] | profile delete <name> | profile use <name>\n');
 
 export class ProfileCommand {
   /**
@@ -74,7 +74,7 @@ export class ProfileCommand {
   private create(store: PluginProfileStore, reader: CliArgReader): number {
     const name = reader.at(1);
     if (name === undefined) {
-      process.stdout.write(AppText.t('用法: omniharness profile create <name> [--desc D] [--plugin P ...]\n'));
+      process.stdout.write(AppText.t('用法: attestkern profile create <name> [--desc D] [--plugin P ...]\n'));
       return 2;
     }
     const plugins = reader.values('--plugin');
@@ -97,7 +97,7 @@ export class ProfileCommand {
   private delete(store: PluginProfileStore, reader: CliArgReader): number {
     const name = reader.at(1);
     if (name === undefined) {
-      process.stdout.write(AppText.t('用法: omniharness profile delete <name>\n'));
+      process.stdout.write(AppText.t('用法: attestkern profile delete <name>\n'));
       return 2;
     }
     const removed = store.delete(PluginProfileStore.sanitizeProfileName(name));
@@ -117,7 +117,7 @@ export class ProfileCommand {
   private use(store: PluginProfileStore, wsRoot: string, reader: CliArgReader): number {
     const name = reader.at(1);
     if (name === undefined) {
-      process.stdout.write(AppText.t('用法: omniharness profile use <name>\n'));
+      process.stdout.write(AppText.t('用法: attestkern profile use <name>\n'));
       return 2;
     }
     const id = PluginProfileStore.sanitizeProfileName(name);

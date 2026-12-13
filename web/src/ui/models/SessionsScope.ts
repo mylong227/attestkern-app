@@ -8,7 +8,7 @@
 // 选择落 localStorage（本机偏好，不随项目走）；解析失败一律回落"当前项目"（fail-safe 默认）。
 
 /** localStorage 键（唯一，避免各处手写字符串）。 */
-const STORAGE_KEY = 'omni-sessions-scope';
+const STORAGE_KEY = 'attestkern-sessions-scope';
 
 /** 显示范围：`current` = 只看当前项目；`all` = 全部项目。 */
 export type SessionsScopeMode = 'current' | 'all';

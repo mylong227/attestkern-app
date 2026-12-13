@@ -33,7 +33,7 @@ export class ExecLocal extends CliDataCmds {
    * 分发**不依赖链顶**的子命令。
    *
    * 返回 `undefined` 表示"本层不认识这个命令"（调用方据此去加载链顶），**不是**错误——
-   * 未知命令最终会落到 agent 路径（本仓 `omniharness "任务描述"` 的既有设计）。
+   * 未知命令最终会落到 agent 路径（本仓 `attestkern "任务描述"` 的既有设计）。
    * @param argv 原始命令行参数（不含 node 与脚本入口）。
    * @returns 退出码；不归本层管时为 undefined。
    */

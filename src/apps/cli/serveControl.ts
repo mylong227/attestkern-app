@@ -5,7 +5,7 @@
  * `ServeShutdown` 收不到可捕获信号，可能丢最后一笔落盘并留下 MCP/后台子进程。
  * 桌面端通过 stdin 发 `{"type":"shutdown"}`，父进程崩溃时管道 EOF 也能触发收尾。
  *
- * 边界：只在 `OMNI_CONTROL_STDIO=1` 时启用；只接受父进程管道，不暴露网络面。
+ * 边界：只在 `ATTESTKERN_CONTROL_STDIO=1` 时启用；只接受父进程管道，不暴露网络面。
  */
 export class ServeControl {
   private constructor() {}
@@ -16,7 +16,7 @@ export class ServeControl {
    * @returns 无返回值。
    */
   public static attach(onShutdown: (reason: string) => void): void {
-    if (process.env['OMNI_CONTROL_STDIO'] !== '1') return;
+    if (process.env['ATTESTKERN_CONTROL_STDIO'] !== '1') return;
     process.stdin.setEncoding('utf8');
     process.stdin.resume();
     let buffer = '';

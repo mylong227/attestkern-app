@@ -3,7 +3,7 @@
  *
  * 背景：`serve` 目前只把 UI URL 打到 stdout，桌面端解析它既脆弱又会把 Token 带进日志。
  * 这里提供一个**不含 Token** 的原子就绪文件：绑定成功后写入 `{protocol,pid,host,port,...}`，
- * 客户端轮询它并再调 `/readyz` 确认应用就绪；Token 由客户端经 `OMNI_SERVE_TOKEN` 注入。
+ * 客户端轮询它并再调 `/readyz` 确认应用就绪；Token 由客户端经 `ATTESTKERN_SERVE_TOKEN` 注入。
  *
  * 边界：
  * - 文件只含非敏感信息（端口/pid/工作区/版本），**绝不写 Token**；

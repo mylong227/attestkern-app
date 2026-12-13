@@ -39,7 +39,7 @@ test('草稿库：按会话隔离，新会话态归入空串键，写空=删除'
 test('草稿库：localStorage 兜底（新实例可恢复）与上限淘汰', () => {
   const backing = installStorage();
   ComposerDraftStore.write('a', 'A');
-  assert.strictEqual(backing.get('omni-composer-drafts') !== undefined, true, '写入即落盘');
+  assert.strictEqual(backing.get('attestkern-composer-drafts') !== undefined, true, '写入即落盘');
   // 上限：写 34 条后最旧的被淘汰（上限 32）。
   for (let i = 0; i < 34; i++) ComposerDraftStore.write('t' + String(i), '草稿 ' + String(i));
   assert.strictEqual(ComposerDraftStore.read('t0'), '', '最旧条目被淘汰');
@@ -109,7 +109,7 @@ test('输入历史按天档：同天重启找回（装载）+ 写入即落盘带
   const clock = (): Date => now;
   const h = new ComposerHistory(storage, clock);
   h.push('上午发的');
-  const raw = backing.get('omni.inputHistory.2026-11-20');
+  const raw = backing.get('attestkern.inputHistory.2026-11-20');
   assert.ok(raw !== undefined && raw !== null, '写入即落盘且键带当天日期');
   const parsed = JSON.parse(raw) as { day: string; items: string[] };
   assert.strictEqual(parsed.day, '2026-11-20');
@@ -123,7 +123,7 @@ test('输入历史按天档：隔天载荷不装入 + 会话内跨零点清空�
   const { storage, backing } = storageStub();
   // 预置昨天的载荷：今天的新实例不得装入。
   backing.set(
-    'omni.inputHistory.2026-11-20',
+    'attestkern.inputHistory.2026-11-20',
     JSON.stringify({ day: '2026-11-20', items: ['昨天的旧任务语境'] }),
   );
   let now = new Date('2026-11-21T08:00:00');
@@ -136,13 +136,13 @@ test('输入历史按天档：隔天载荷不装入 + 会话内跨零点清空�
   h.push('跨零点后');
   assert.strictEqual(h.up(''), '跨零点后', '跨天滚动后只剩今天条目');
   assert.strictEqual(h.up(''), '跨零点后', '旧条目已清空，到顶停住');
-  const raw = backing.get('omni.inputHistory.2026-11-22');
+  const raw = backing.get('attestkern.inputHistory.2026-11-22');
   assert.ok(raw !== undefined && (JSON.parse(raw) as { items: string[] }).items.every((i) => i !== '跨零点前'), '新一天的落盘不含旧语境');
 });
 
 test('输入历史按天档：损坏载荷 fail-soft + 无通道纯内存', () => {
   const { storage } = storageStub();
-  storage.write('omni.inputHistory.2026-11-20', '{not json');
+  storage.write('attestkern.inputHistory.2026-11-20', '{not json');
   const clock = (): Date => new Date('2026-11-20T10:00:00');
   const h = new ComposerHistory(storage, clock);
   assert.strictEqual(h.up(''), null, '损坏载荷当空历史，不阻断输入框');

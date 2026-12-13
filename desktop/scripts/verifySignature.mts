@@ -11,13 +11,13 @@
  *
  * 默认是**报告模式**：alpha 期没有证书，未签名只告警、不判红，免得每次 `pack` 都被
  * 预期内的红卡住。发布流程用 `--require`（或 `npm run signing:check`）把「必须签名」
- * 变成硬门禁；`OMNI_SIGNING_REQUIRED=1` 则在更早的 `npm run dist` 前就阻断（见
+ * 变成硬门禁；`ATTESTKERN_SIGNING_REQUIRED=1` 则在更早的 `npm run dist` 前就阻断（见
  * `scripts/signPlan.mts`），两道闸的位置不同、目的相同。
  *
  * 用法：
  *   node scripts/verifySignature.mts                      # 报告模式
  *   node scripts/verifySignature.mts --require             # 未签名/无时间戳/发布者不符即红
- *   node scripts/verifySignature.mts --publisher OmniHarness
+ *   node scripts/verifySignature.mts --publisher AttestKernel
  *   node scripts/verifySignature.mts --dir release/win-unpacked --installer release/xxx.exe
  */
 import { existsSync, readdirSync, statSync } from 'node:fs';
@@ -46,7 +46,7 @@ const UNPACKED_TARGETS: readonly {
   readonly label: string;
   readonly product: boolean;
 }[] = Object.freeze([
-  Object.freeze({ path: 'OmniHarness.exe', label: '应用主程序', product: true }),
+  Object.freeze({ path: 'AttestKernel.exe', label: '应用主程序', product: true }),
   // 侧车 Node 是上游发行版（OpenJS 已签），我们只核验它没被替换。
   Object.freeze({ path: join('resources', 'harness', 'node.exe'), label: '侧车 Node 运行时', product: false }),
   // 内核原生 CLI 由本仓随包分发，签名覆盖范围与主程序一致。

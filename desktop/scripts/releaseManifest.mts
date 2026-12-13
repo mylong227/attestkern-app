@@ -17,16 +17,16 @@ const release = join(root, 'release');
 /**
  * 产品名单一真源 = electron-builder.yml 的 `productName`（NSIS 产物名由它决定，2026-11-20
  * 配置化集中：manifest 的 product 与安装包文件名不再各自硬编码）。
- * @returns 产品名（解析失败回落 OmniHarness）
+ * @returns 产品名（解析失败回落 AttestKernel）
  */
 function productNameOf(): string {
   try {
     const m = /^productName:\s*['"]?([^'"\r\n]+?)['"]?\s*$/m.exec(
       readFileSync(join(root, 'electron-builder.yml'), 'utf8'),
     );
-    return m?.[1]?.trim() ?? 'OmniHarness';
+    return m?.[1]?.trim() ?? 'AttestKernel';
   } catch {
-    return 'OmniHarness';
+    return 'AttestKernel';
   }
 }
 // 安装包文件名随版本走（electron-builder NSIS 缺省产物名 `${productName} Setup ${version}.exe`，
@@ -118,7 +118,7 @@ const manifest = {
     sha256: hash,
     sha256ManifestMatches: shaMatches,
     ...signatureFacts,
-    rollbackDir: 'OmniHarness.previous',
+    rollbackDir: 'AttestKernel.previous',
   },
   unpacked: {
     bytes: unpackedStats.bytes,

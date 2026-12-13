@@ -112,7 +112,7 @@ export function assertDirectory(path: string): string {
 /**
  * revealPath 白名单（2026-11-08 审计中危）：渲染层传来的路径必须落在白名单根的子树内——
  * 此前仅校验 string 即 `shell.openPath`，被攻陷的渲染层可让资源管理器打开任意目录并借
- * 成功/失败侧探目录存在性。白名单根 = 当前工作区（日志目录走语义化的 `omni:openLogs`，
+ * 成功/失败侧探目录存在性。白名单根 = 当前工作区（日志目录走语义化的 `attestkern:openLogs`，
  * 不经本通道）。
  * @param path 渲染层传入的路径（相对/绝对均可）。
  * @param roots 允许的根目录清单（至少一个；全部不允许时抛错）。

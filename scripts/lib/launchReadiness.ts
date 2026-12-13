@@ -69,9 +69,9 @@ export interface BrowserOpenCommand {
  * **不得自成一源**：devConfig 那一侧又镜像 `src/apps/cli/serveDefaults.ts` 的
  * `ServeDefaults.DEFAULT_SERVE_PORT`，一致性由 `tests/devAddressContract.test.ts` 钉死。
  *
- * 这里导出的是**默认值**（与 `OMNI_BACKEND_PORT` 无关，供判据核对"启动器与 serve 的缺省是否漂移"）；
+ * 这里导出的是**默认值**（与 `ATTESTKERN_BACKEND_PORT` 无关，供判据核对"启动器与 serve 的缺省是否漂移"）；
  * 启动器真正回落的值见 {@link resolveServePort}——它经 `resolveDevAddress(env)` 读
- * `OMNI_BACKEND_PORT`/`OMNI_DEV_HOST`，与 serve 的 `ServeDefaults.resolveDefaultPort` 同一口径，
+ * `ATTESTKERN_BACKEND_PORT`/`ATTESTKERN_DEV_HOST`，与 serve 的 `ServeDefaults.resolveDefaultPort` 同一口径，
  * 因此"一处设置两边生效"（`npm start` / `npm run dev` / vite 代理）。
  */
 export const DEFAULT_SERVE_PORT = DEV_DEFAULTS.backendPort;
@@ -87,7 +87,7 @@ const DEFAULT_TIMEOUT_MS = 180_000;
  *
  * 支持 `--port 9000` 与 `--port=9000` 两种写法（`serve` 自己两种都吃）；
  * 缺失 / 非数字 / 越界（≤0 或 >65535）一律回落到**本机实际生效的缺省端口**——
- * 即 `resolveDevAddress(env).backendPort`（`OMNI_BACKEND_PORT` 可覆盖，与 serve 的
+ * 即 `resolveDevAddress(env).backendPort`（`ATTESTKERN_BACKEND_PORT` 可覆盖，与 serve 的
  * `ServeDefaults.resolveDefaultPort` 同口径），而不是裸常量 {@link DEFAULT_SERVE_PORT}：
  * 否则设了环境变量时启动器会去探一个 serve 根本没监听的端口。
  * 宁可探错端口后给出可读超时提示，也不要在启动器里复刻一套旗标校验（那是第二份真相）。

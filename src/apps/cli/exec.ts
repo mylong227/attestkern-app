@@ -1,6 +1,6 @@
 import { AppText } from '../i18n/AppText.ts';
 /**
- * exec.ts —— OmniHarness CLI **薄入口**（冷启动优化后的进程入口）。
+ * exec.ts —— AttestKernel CLI **薄入口**（冷启动优化后的进程入口）。
  *
  * 动机（2026-09-04 实测，见 benchmark/efficiency_benchmark.mjs）：
  *   | 阶段                        | P50    |
@@ -39,13 +39,13 @@ export class Exec {
 
     // 快速路径 ①：版本查询 —— 零重模块加载
     if (argv.includes('--version') || argv.includes('-V')) {
-      process.stdout.write(`omniharness ${API_VERSION}\n`);
+      process.stdout.write(`attestkern ${API_VERSION}\n`);
       process.exitCode = 0;
       return;
     }
 
     // 快速路径 ②：显式求助 —— 零重模块加载（退出码与原先 parseArgs 失败路径一致，为 2）。
-    // 仅**裸**求助（`omniharness --help`）走这里；`<子命令> --help` 必须交给子命令自己的
+    // 仅**裸**求助（`attestkern --help`）走这里；`<子命令> --help` 必须交给子命令自己的
     // USAGE（gc/init/… 都有自己的用法页）——历史上被本快路径吞掉、错打主用法（2026-11 修）。
     const helpRequested = argv.some((flag) => HELP_FLAGS.has(flag));
     const hasSubcommand = argv[0] !== undefined && !argv[0].startsWith('-');
@@ -116,7 +116,7 @@ if (isEntry) {
   // 且护栏此时可能尚未安装——模块加载失败就属于这一类）。
   Exec.main().catch((error: unknown) => {
     const message = error instanceof Error ? error.message : String(error);
-    process.stderr.write(`omniharness: 启动失败：${message}\n`);
+    process.stderr.write(`attestkern: 启动失败：${message}\n`);
     process.exitCode = 1;
   });
 }

@@ -50,7 +50,7 @@ export interface HarnessHandle {
  * 构造 Harness 子进程环境。
  *
  * 关键：侧车是独立 `node.exe`，会读 `NODE_OPTIONS` 等；即使 Electron 关了 fuse 也管不到它。
- * 因此这里显式清洗危险变量，并只注入受控的 `OMNI_*`。
+ * 因此这里显式清洗危险变量，并只注入受控的 `ATTESTKERN_*`。
  * @param base 父进程环境。
  * @param extra 受控变量。
  * @returns 清洗后的环境。
@@ -141,11 +141,11 @@ export class HarnessSupervisor extends EventEmitter {
     );
     this.readyPath = readyPath;
     const env = buildHarnessEnv(process.env, {
-      OMNI_SERVE_TOKEN: token,
-      OMNI_READY_FILE: readyPath,
-      OMNI_CONTROL_STDIO: '1',
-      OMNI_NO_SERVE_INSTANCE: '1',
-      OMNI_NO_UI_URL: '1',
+      ATTESTKERN_SERVE_TOKEN: token,
+      ATTESTKERN_READY_FILE: readyPath,
+      ATTESTKERN_CONTROL_STDIO: '1',
+      ATTESTKERN_NO_SERVE_INSTANCE: '1',
+      ATTESTKERN_NO_UI_URL: '1',
       ATTESTKERN_EMBEDDING_CACHE_DIR: this.options.modelDir,
       ATTESTKERN_VEC_CACHE: this.options.vectorDir,
       NO_COLOR: '1',

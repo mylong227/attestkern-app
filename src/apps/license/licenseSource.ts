@@ -6,8 +6,8 @@
  * license 文本与验签公钥属**凭据**（像 token / 私钥），本仓既有纪律是凭据走 `credentialResolver`
  * 与环境变量、**不落进可提交的 config 文件**——配置段会被人复制进仓库，凭据不会（也不该）。
  * 故本模块读：
- * - `OMNI_LICENSE`（内联文本）或 `OMNI_LICENSE_FILE`（文件路径，二选一，后者优先）；
- * - `OMNI_LICENSE_PUBLIC_KEY`（`ssh-ed25519 …` 验签根）。
+ * - `ATTESTKERN_LICENSE`（内联文本）或 `ATTESTKERN_LICENSE_FILE`（文件路径，二选一，后者优先）；
+ * - `ATTESTKERN_LICENSE_PUBLIC_KEY`（`ssh-ed25519 …` 验签根）。
  *
  * ## 四条口径
  *
@@ -29,11 +29,11 @@ import { log } from '../../host/kernel/util.ts';
 import type { EntitlementObserver } from './featureEntitlements.ts';
 
 /** 内联 license 的环境变量名。 */
-const LICENSE_ENV_TEXT = 'OMNI_LICENSE';
+const LICENSE_ENV_TEXT = 'ATTESTKERN_LICENSE';
 /** license 文件路径的环境变量名（与内联同时存在时**优先**）。 */
-const LICENSE_ENV_FILE = 'OMNI_LICENSE_FILE';
+const LICENSE_ENV_FILE = 'ATTESTKERN_LICENSE_FILE';
 /** 验签公钥的环境变量名。 */
-const LICENSE_ENV_PUBLIC_KEY = 'OMNI_LICENSE_PUBLIC_KEY';
+const LICENSE_ENV_PUBLIC_KEY = 'ATTESTKERN_LICENSE_PUBLIC_KEY';
 
 /** license 文件字节上限（缺省 64 KiB）。 */
 const DEFAULT_MAX_LICENSE_BYTES = 64 * 1024;

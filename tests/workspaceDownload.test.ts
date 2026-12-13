@@ -3,7 +3,7 @@ import { mkdtemp, mkdir, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
-import { createOmniHarness } from '../src/apps/embed/createOmniHarness.ts';
+import { createAttestKernel } from '../src/apps/embed/createAttestKernel.ts';
 
 test('工作区下载正确处理中文、百分号和 RFC 5987 特殊字符，并保持路径边界', async () => {
   const root = await mkdtemp(join(tmpdir(), 'workspace-download-'));
@@ -17,7 +17,7 @@ test('工作区下载正确处理中文、百分号和 RFC 5987 特殊字符，�
   for (const [name, content] of fixtures) await writeFile(join(workspace, name), content);
   await writeFile(join(root, 'outside.txt'), 'outside-workspace');
   const token = 'local-download-test';
-  const harness = await createOmniHarness({ workspace, pluginsDir: join(root, 'empty-plugins'), transport: { http: { port: 0, token } } });
+  const harness = await createAttestKernel({ workspace, pluginsDir: join(root, 'empty-plugins'), transport: { http: { port: 0, token } } });
   try {
     for (const [name, content] of fixtures) {
       const response = await fetch(new URL('/files?path=' + encodeURIComponent(name), harness.url), { headers: { authorization: 'Bearer ' + token } });

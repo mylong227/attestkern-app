@@ -1,4 +1,4 @@
-/** OmniHarness 桌面主进程（Electron；按 Codex 官方 App 的 Electron + React/TS 形态）。 */
+/** AttestKernel 桌面主进程（Electron；按 Codex 官方 App 的 Electron + React/TS 形态）。 */
 import { app, BrowserWindow, globalShortcut, Notification, session, shell } from 'electron';
 import { existsSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -31,10 +31,10 @@ import { TrayService } from './tray.ts';
 import { UpdateService } from './updateService.ts';
 import { createMainWindow, loadHarness } from './window.ts';
 
-app.setName('OmniHarness');
+app.setName('AttestKernel');
 
 /**
- * 加载桌面配置（发布包文件 → 用户文件 → `OMNI_DESKTOP_CONFIG`）。
+ * 加载桌面配置（发布包文件 → 用户文件 → `ATTESTKERN_DESKTOP_CONFIG`）。
  *
  * 必须在 `app.setName` 之后（userData 路径取决于应用名）、`whenReady` 之前：
  * `app.getPath('userData')` 在主进程启动早期即可用。
@@ -44,7 +44,7 @@ const loadedConfig = loadDesktopConfig({
     ? join(process.resourcesPath, 'desktop.config.json')
     : join(app.getAppPath(), 'desktop.config.json'),
   userFile: join(app.getPath('userData'), 'desktop.config.json'),
-  envFile: (process.env['OMNI_DESKTOP_CONFIG'] ?? '').trim(),
+  envFile: (process.env['ATTESTKERN_DESKTOP_CONFIG'] ?? '').trim(),
 });
 const config: DesktopConfig = loadedConfig.config;
 
@@ -147,7 +147,7 @@ function quickCapture(): void {
   const target = context?.window ?? null;
   if (target === null || target.isDestroyed()) return;
   const send = (): void => {
-    if (!target.isDestroyed()) target.webContents.send('omni:quickCapture');
+    if (!target.isDestroyed()) target.webContents.send('attestkern:quickCapture');
   };
   if (target.webContents.isLoadingMainFrame()) {
     target.webContents.once('did-finish-load', send);
@@ -161,10 +161,10 @@ function run(): void {
   // 开发态用 `.dev` AUMID：与已安装产品分开分组，避免 dev 的 electron.exe 窗口按同 AUMID
   // 认领产品快捷方式（或反之）导致任务栏图标错成 Electron 图标（2026-11-29 实测）。
   app.setAppUserModelId(resolveAppUserModelId(config.app.appId, app.isPackaged));
-  if (process.env['OMNI_SMOKE'] === '1') {
+  if (process.env['ATTESTKERN_SMOKE'] === '1') {
     // 冒烟超时闸：默认 90s 内没跑到结论（侧车起不来 / UI 挂了）⇒ 退出码 2，绝不吊死调用方。
-    // `OMNI_SMOKE_TIMEOUT_MS` 供 CI / 慢机器放宽：首次冷启动要下载 Electron 运行时，90s 会踩线。
-    const smokeTimeoutMs = SmokeHarness.timeoutMs(process.env['OMNI_SMOKE_TIMEOUT_MS']);
+    // `ATTESTKERN_SMOKE_TIMEOUT_MS` 供 CI / 慢机器放宽：首次冷启动要下载 Electron 运行时，90s 会踩线。
+    const smokeTimeoutMs = SmokeHarness.timeoutMs(process.env['ATTESTKERN_SMOKE_TIMEOUT_MS']);
     setTimeout(() => {
       // 超时也要给出「卡在哪」：CI 上看不到窗口，没有这行就只能猜（2026-11-10 实测）。
       const win = context?.window ?? null;
@@ -172,7 +172,7 @@ function run(): void {
         win === null || win.isDestroyed() ? '(no window)' : DesktopLogger.redact(win.webContents.getURL());
       const sidecar = context?.supervisor?.getState() ?? '(not created)';
       process.stdout.write(
-        `[omni-smoke] TIMEOUT: ${Math.round(smokeTimeoutMs / 1000)}s 内未得出结论` +
+        `[attestkern-smoke] TIMEOUT: ${Math.round(smokeTimeoutMs / 1000)}s 内未得出结论` +
           `（sidecar=${sidecar} url=${url}）\n`,
       );
       void shutdownAndExit(context, 2);
@@ -301,7 +301,7 @@ async function bootstrap(): Promise<void> {
     (sessionId) => {
       const target = context?.window;
       if (target !== null && target !== undefined && !target.isDestroyed()) {
-        target.webContents.send('omni:notificationClick', sessionId);
+        target.webContents.send('attestkern:notificationClick', sessionId);
       }
     },
     config.notification,
@@ -471,7 +471,7 @@ async function bootstrap(): Promise<void> {
     window.webContents.once('did-finish-load', () => {
       startup.mark('ui.ready');
       deepLinks.flush();
-      if (process.env['OMNI_SMOKE'] === '1') void runSmoke(launch.hidden);
+      if (process.env['ATTESTKERN_SMOKE'] === '1') void runSmoke(launch.hidden);
     });
   } catch (error) {
     // 详情里带上侧车最近输出：只报「超时/退出码」等于让用户去猜（2026-11-14 用户报障）。
@@ -507,11 +507,11 @@ async function resolveWorkspace(
   if (remembered !== undefined && existsSync(remembered) && statSync(remembered).isDirectory()) {
     return remembered;
   }
-  if (process.env['OMNI_SMOKE'] === '1') {
+  if (process.env['ATTESTKERN_SMOKE'] === '1') {
     // 无人值守冒烟：原生目录选择框没人点，会一直挂到超时闸才退出（2026-11-10 CI 实测）。
     // 与其挂 300s 再报「TIMEOUT」，不如当场说清楚缺什么。
     process.stderr.write(
-      '[omni-smoke] missing --workspace: unattended smoke does not open a directory picker; pass the workspace directory explicitly\n',
+      '[attestkern-smoke] missing --workspace: unattended smoke does not open a directory picker; pass the workspace directory explicitly\n',
     );
     app.exit(2);
     return null;
@@ -765,7 +765,7 @@ function bindCrashHandler(supervisor: HarnessSupervisor): void {
 }
 
 /**
- * `OMNI_SMOKE=1` 冒烟入口：采集运行事实 → `SmokeHarness` 判定 → 落盘 JSON → 按结论退出
+ * `ATTESTKERN_SMOKE=1` 冒烟入口：采集运行事实 → `SmokeHarness` 判定 → 落盘 JSON → 按结论退出
  * （0 = 全过 / 1 = 有致命断言失败；90s 超时闸在 `run()` 里，退出码 2）。
  * @param hiddenLaunch 是否带 `--hidden` 启动（可见性按「预期隐藏」判定）。
  * @returns 无返回值。
@@ -805,7 +805,7 @@ async function runSmoke(hiddenLaunch: boolean): Promise<void> {
     protocolRegistered: app.isDefaultProtocolClient(config.app.protocol),
   });
   const out =
-    (process.env['OMNI_SMOKE_OUT'] ?? '').trim() ||
+    (process.env['ATTESTKERN_SMOKE_OUT'] ?? '').trim() ||
     join(app.getPath('userData'), 'smoke-result.json');
   try {
     writeFileSync(out, `${JSON.stringify(report, null, 2)}\n`, 'utf8');
@@ -814,9 +814,9 @@ async function runSmoke(hiddenLaunch: boolean): Promise<void> {
     ctx?.logger.write('main', `smoke result write failed: ${String(error)}`);
   }
   const line = `smoke ${report.pass ? 'PASS' : 'FAIL'} (${String(report.checks.length)} checks) -> ${out}`;
-  process.stdout.write(`[omni-smoke] ${line}\n`);
+  process.stdout.write(`[attestkern-smoke] ${line}\n`);
   for (const check of report.checks) {
-    if (!check.ok) process.stdout.write(`[omni-smoke]   ✗ ${check.name}: ${check.detail}\n`);
+    if (!check.ok) process.stdout.write(`[attestkern-smoke]   ✗ ${check.name}: ${check.detail}\n`);
   }
   ctx?.logger.write('main', line);
   setTimeout(() => { void shutdownAndExit(ctx, report.pass ? 0 : 1); }, 300);

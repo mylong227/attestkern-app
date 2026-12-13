@@ -5,7 +5,7 @@ import { AuditValues } from './auditValues.ts';
 import type { AuditParseResult, AuditRecordDraft, AuditTokenUsage } from './auditTypes.ts';
 
 /**
- * OmniHarness 自家会话（`~/.attestkern/sessions/*.jsonl`）的解析器。
+ * AttestKernel 自家会话（`~/.attestkern/sessions/*.jsonl`）的解析器。
  *
  * 事件形状（`SessionEvent`）：`{id,type,sessionId,timestamp,seq?,payload}`。本解析器只认
  * `EventType` 里的类型，未知类型记成 `other`（不丢证据、也不猜语义）。
@@ -15,7 +15,7 @@ import type { AuditParseResult, AuditRecordDraft, AuditTokenUsage } from './audi
  *   改掉"花了多少"就无法检出；
  * - `turn_diff` 的正文是 diff 头部（受字符上限），增删行数进 `meta` 与文件表。
  */
-export class OmniSessionParser {
+export class AttestSessionParser {
   /** 解析结果的可变累加器（每次 `parse` 重置）。 */
   private sessionId: string | null = null;
   /** 工作区。 */
@@ -38,7 +38,7 @@ export class OmniSessionParser {
   private unrecognized = 0;
 
   /**
-   * 解析一份 OmniHarness 会话 JSONL。
+   * 解析一份 AttestKernel 会话 JSONL。
    * @param text 文件全文。
    * @returns 解析结果（尚未编号、未上链）。
    * @throws Error 行数超上限时抛出。
@@ -68,7 +68,7 @@ export class OmniSessionParser {
       }
     }
     return {
-      format: 'omni',
+      format: 'attestkern',
       sessionId: this.sessionId,
       workspace: this.workspace,
       model: this.model,
@@ -91,13 +91,13 @@ export class OmniSessionParser {
    */
   private envelopeEvents(text: string): readonly unknown[] | null {
     const trimmed = text.trim();
-    if (!trimmed.startsWith('{') || !trimmed.includes('omniharness.session.v1')) {
+    if (!trimmed.startsWith('{') || !trimmed.includes('attestkern.session.v1')) {
       return null;
     }
     try {
       const parsed: unknown = JSON.parse(trimmed);
       const envelope = AuditValues.record(parsed);
-      if (envelope === null || envelope['format'] !== 'omniharness.session.v1') {
+      if (envelope === null || envelope['format'] !== 'attestkern.session.v1') {
         return null;
       }
       const events = envelope['events'];

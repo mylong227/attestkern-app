@@ -120,7 +120,7 @@ export class UpdateService {
     this.status = status;
     const window = this.getWindow();
     if (window !== null && !window.isDestroyed()) {
-      window.webContents.send('omni:updateStatus', status);
+      window.webContents.send('attestkern:updateStatus', status);
     }
   }
 }

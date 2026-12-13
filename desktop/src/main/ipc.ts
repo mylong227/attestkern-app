@@ -75,7 +75,7 @@ export interface IpcDeps {
  * @returns 无返回值。
  */
 export function registerIpc(deps: IpcDeps): void {
-  ipcMain.handle('omni:getInfo', (event) => {
+  ipcMain.handle('attestkern:getInfo', (event) => {
     assertTrusted(event, deps);
     return {
       appVersion: app.getVersion(),
@@ -86,18 +86,18 @@ export function registerIpc(deps: IpcDeps): void {
       openAtLogin: deps.openAtLogin(),
     };
   });
-  ipcMain.handle('omni:setLocale', (event, locale: unknown) => {
+  ipcMain.handle('attestkern:setLocale', (event, locale: unknown) => {
     assertTrusted(event, deps);
     if (locale !== 'zh-CN' && locale !== 'en-US') throw new Error('invalid locale');
     deps.setLocale(locale);
     return locale;
   });
-  ipcMain.handle('omni:showDiagnostics', (event) => {
+  ipcMain.handle('attestkern:showDiagnostics', (event) => {
     assertTrusted(event, deps);
     deps.showDiagnostics();
     return true;
   });
-  ipcMain.handle('omni:setProgress', (event, value: unknown) => {
+  ipcMain.handle('attestkern:setProgress', (event, value: unknown) => {
     assertTrusted(event, deps);
     if (typeof value !== 'number' || !Number.isFinite(value)) {
       throw new Error('invalid progress');
@@ -109,68 +109,68 @@ export function registerIpc(deps: IpcDeps): void {
     deps.setTrayBusy?.(progress === 2);
     return true;
   });
-  ipcMain.handle('omni:setCloseToTray', (event, enabled: unknown) => {
+  ipcMain.handle('attestkern:setCloseToTray', (event, enabled: unknown) => {
     assertTrusted(event, deps);
     if (typeof enabled !== 'boolean') throw new Error('invalid closeToTray');
     deps.setCloseToTray(enabled);
     return deps.closeToTray();
   });
-  ipcMain.handle('omni:setOpenAtLogin', (event, enabled: unknown) => {
+  ipcMain.handle('attestkern:setOpenAtLogin', (event, enabled: unknown) => {
     assertTrusted(event, deps);
     if (typeof enabled !== 'boolean') throw new Error('invalid openAtLogin');
     deps.setOpenAtLogin(enabled);
     return deps.openAtLogin();
   });
-  ipcMain.handle('omni:openLogs', async (event) => {
+  ipcMain.handle('attestkern:openLogs', async (event) => {
     assertTrusted(event, deps);
     await deps.openLogs();
   });
-  ipcMain.handle('omni:restartHarness', async (event) => {
+  ipcMain.handle('attestkern:restartHarness', async (event) => {
     assertTrusted(event, deps);
     await deps.restartHarness();
   });
-  ipcMain.handle('omni:revealPath', async (event, path: unknown) => {
+  ipcMain.handle('attestkern:revealPath', async (event, path: unknown) => {
     assertTrusted(event, deps);
     if (typeof path !== 'string') throw new Error('invalid path');
     // 白名单（2026-11-08 审计中危）：渲染层不可信——路径必须落在当前工作区子树内才允许
-    // 唤起系统文件管理器（日志目录走语义化的 omni:openLogs，不经本通道）。
+    // 唤起系统文件管理器（日志目录走语义化的 attestkern:openLogs，不经本通道）。
     await deps.revealPath(assertRevealPathInside(path, [deps.workspace()]));
   });
-  ipcMain.handle('omni:notify', (event, input: unknown) => {
+  ipcMain.handle('attestkern:notify', (event, input: unknown) => {
     assertTrusted(event, deps);
     return deps.notify(assertNotifyInput(input, deps.limits));
   });
-  ipcMain.handle('omni:checkForUpdates', async (event) => {
+  ipcMain.handle('attestkern:checkForUpdates', async (event) => {
     assertTrusted(event, deps);
     await deps.checkForUpdates();
   });
-  ipcMain.handle('omni:downloadUpdate', async (event) => {
+  ipcMain.handle('attestkern:downloadUpdate', async (event) => {
     assertTrusted(event, deps);
     await deps.downloadUpdate();
   });
-  ipcMain.handle('omni:installUpdate', async (event) => {
+  ipcMain.handle('attestkern:installUpdate', async (event) => {
     assertTrusted(event, deps);
     await deps.installUpdate();
   });
-  ipcMain.handle('omni:getUpdateStatus', (event) => {
+  ipcMain.handle('attestkern:getUpdateStatus', (event) => {
     assertTrusted(event, deps);
     return deps.updateStatus();
   });
   // 窗口控制（win32 隐藏系统标题栏后，UI 自绘标题条的三个动作；其它平台 harmless）：
   // 目标窗口一律从 sender 反查——不可能借道操控别的窗口；close 走正常 close 事件链，
   // 与「关闭到托盘」和 bounds 记忆行为保持一致。
-  ipcMain.handle('omni:win:minimize', (event) => {
+  ipcMain.handle('attestkern:win:minimize', (event) => {
     assertTrusted(event, deps);
     BrowserWindow.fromWebContents(event.sender)?.minimize();
   });
-  ipcMain.handle('omni:win:toggleMaximize', (event) => {
+  ipcMain.handle('attestkern:win:toggleMaximize', (event) => {
     assertTrusted(event, deps);
     const win = BrowserWindow.fromWebContents(event.sender);
     if (win === null || win.isDestroyed()) return;
     if (win.isMaximized()) win.unmaximize();
     else win.maximize();
   });
-  ipcMain.handle('omni:win:close', (event) => {
+  ipcMain.handle('attestkern:win:close', (event) => {
     assertTrusted(event, deps);
     BrowserWindow.fromWebContents(event.sender)?.close();
   });

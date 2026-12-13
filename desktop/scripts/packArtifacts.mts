@@ -7,7 +7,7 @@
  * script 里会变成「字符串拼参数 + 环境变量直读」，既不可测也不可读。
  *
  * 本脚本只做四件事：
- *   1. 解析签名配置（非法即抛）；`OMNI_SIGNING_REQUIRED=1` 且无证书 → **构建前阻断**；
+ *   1. 解析签名配置（非法即抛）；`ATTESTKERN_SIGNING_REQUIRED=1` 且无证书 → **构建前阻断**；
  *   2. 打印签名计划（未签名时明确写出 SmartScreen 后果，不静默）；
  *   3. 拼 electron-builder 参数（目标 dir/nsis + 发布策略 + 签名覆盖）；
  *   4. 以 `stdio: 'inherit'` 前台执行（日志直通，失败即非零退出）。

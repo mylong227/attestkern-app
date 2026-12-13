@@ -1,8 +1,8 @@
 {
-  "name": "@omniharness/app",
+  "name": "@attestkern/app",
   "version": "0.6.0-alpha.5",
   "private": true,
-  "description": "OmniHarness 独立应用：React 工作台（web/）+ Electron 桌面端（desktop/）+ 后端宿主（src/）",
+  "description": "AttestKernel 独立应用：React 工作台（web/）+ Electron 桌面端（desktop/）+ 后端宿主（src/）",
   "type": "module",
   "license": "Apache-2.0",
   "engines": {
@@ -24,7 +24,7 @@
     "CHANGELOG.md"
   ],
   "bin": {
-    "omniharness": "dist/src/apps/cli/exec.js"
+    "attestkern": "dist/src/apps/cli/exec.js"
   },
   "scripts": {
     "build": "node scripts/buildDist.ts",

@@ -68,7 +68,7 @@ for (const theme of ['light', 'dark'] as const) {
     try {
       const { cdp } = page;
       await cdp.evaluate(`(function(){
-        localStorage.setItem('omni-theme', '${theme}');
+        localStorage.setItem('attestkern-theme', '${theme}');
         return true;
       })()`);
       await cdp.navigate((await cdp.evaluate('location.href')) as string);

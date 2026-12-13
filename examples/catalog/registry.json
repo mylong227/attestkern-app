@@ -1,8 +1,8 @@
 {
   "_readme": [
-    "离线插件市场占位 catalog（omniharness plugin search/list/install 的数据源）。",
+    "离线插件市场占位 catalog（attestkern plugin search/list/install 的数据源）。",
     "结构：{ \"plugins\": [ PluginManifest + { downloadUrl? | localPath? } ] }",
-    "  - downloadUrl: 远端 zip（omniharness plugin install NAME 会下载安装）",
+    "  - downloadUrl: 远端 zip（attestkern plugin install NAME 会下载安装）",
     "  - localPath: 仓库相对路径的 zip（离线安装）",
     "条目示例（去掉注释字段后即合法）：",
     "  { \"name\": \"demo-tool\", \"version\": \"1.0.0\", \"description\": \"示例插件\",",

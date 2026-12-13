@@ -390,7 +390,7 @@ function consoleNavAside(props: {
       <div className="csl-brand">
         <BrandMark />
         <span className="csl-brand-text">
-          <span className="csl-brand-name">OmniHarness</span>
+          <span className="csl-brand-name">AttestKernel</span>
           <span className="csl-brand-sub">{t('工作台控制台')}</span>
         </span>
         <span className="csl-nav-close">

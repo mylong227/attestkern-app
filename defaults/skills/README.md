@@ -1,6 +1,6 @@
 ﻿# 随包出厂的技能集（defaults/skills/）
 
-本目录存放 **OmniHarness 自带**的技能，随 npm 包一起发布（`package.json` 的 `files` 已含 `defaults`）。
+本目录存放 **AttestKernel 自带**的技能，随 npm 包一起发布（`package.json` 的 `files` 已含 `defaults`）。
 
 ## 文件
 
@@ -16,14 +16,14 @@
 
 ```bash
 # 1) CLI：把技能包喂进去（可与配置文件内联的 skills 合并，同名以旗标为准）
-omniharness --skills defaults/skills/harness-core.json "帮我加一个新能力"
+attestkern --skills defaults/skills/harness-core.json "帮我加一个新能力"
 
 # 2) 配置文件：把 skills 数组内联进 attestkern.json 的 skills 键
 #    字段要求：name / description / instructions 非空，tags 可选（inline skills 数组或 --skills 文件）
 
 # 3) 评测（上游仓的 skill-routing-ab 脚本未切到本仓，以下两条仅上游适用）：
 # (上游) node evals/skill-routing-ab.mjs --gate
-# (上游) OMNI_SKILLS_FILE=… node evals/skill-routing-ab.mjs
+# (上游) ATTESTKERN_SKILLS_FILE=… node evals/skill-routing-ab.mjs
 ```
 
 ## 内容口径（诚实登记）

@@ -9,7 +9,7 @@ import { PendingRequests } from '../../../host/kernel/util.ts';
 import { rpcErrorCodeFor } from '../core/rpcErrorCodes.ts';
 
 /**
- * 「全部客户端断开」宽限期解析：显式入参 > env `OMNI_CLIENTS_GONE_GRACE_MS` > 缺省 10s；
+ * 「全部客户端断开」宽限期解析：显式入参 > env `ATTESTKERN_CLIENTS_GONE_GRACE_MS` > 缺省 10s；
  * 0 = 旧的同步立即语义（刷新会饿死挂起提问，仅供特殊部署显式选择）。
  * 模块级箭头常量：类方法数已顶上帝类闸，逃生门按口径用箭头常量。
  */
@@ -17,7 +17,7 @@ const resolveClientsGoneGraceMs = (explicit?: number): number => {
   if (typeof explicit === 'number' && Number.isFinite(explicit)) {
     return explicit > 0 ? Math.floor(explicit) : 0;
   }
-  const raw = process.env['OMNI_CLIENTS_GONE_GRACE_MS'];
+  const raw = process.env['ATTESTKERN_CLIENTS_GONE_GRACE_MS'];
   if (raw !== undefined && raw.trim() !== '') {
     const parsed = Number(raw);
     if (Number.isFinite(parsed)) {
@@ -130,7 +130,7 @@ export class HttpBridgeTransport implements Transport {
    * 提问/审批饿死——模型拿到占位答案继续跑，用户刷新回来卡片也没了（实测 sess_mvx7hrh6 同族
    * 报障的姊妹形态）。宽限期 + `question.pending`/`approval.pending` 恢复 RPC 共同构成断连恢复：
    * 刷新在宽限期内重连 → 客户端主动拉取挂起上行 → 卡片恢复，作答不丢。
-   * 生效值见模块级 `resolveClientsGoneGraceMs`（缺省 10s，env `OMNI_CLIENTS_GONE_GRACE_MS` 可调）。
+   * 生效值见模块级 `resolveClientsGoneGraceMs`（缺省 10s，env `ATTESTKERN_CLIENTS_GONE_GRACE_MS` 可调）。
    */
   /** 生效宽限期（单测可覆写为 0 = 旧的立即语义）。 */
   private readonly clientsGoneGraceMs: number;

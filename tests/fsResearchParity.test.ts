@@ -1,5 +1,5 @@
 /**
- * 文件调研底座差分等价（R36）：app JS 实现与 Rust 内核（omni_napi call ABI）在确定性
+ * 文件调研底座差分等价（R36）：app JS 实现与 Rust 内核（attestkern_napi call ABI）在确定性
  * fixture 树上逐字节一致——
  *  - `WorkspaceTree`（JS scan） vs `fs.scan_tree`：经服务公开 API 双路径对比（含深度与越界语义）；
  *  - `WorkspaceSearchService.searchFiles`（JS BFS） vs `fs.search_paths`：含命中排序与上限；

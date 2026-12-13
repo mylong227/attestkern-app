@@ -26,21 +26,21 @@
 ```text
 • no code signing certificate configured, signing is skipped  path=…\resources\harness\node.exe
 • no code signing certificate configured, signing is skipped  path=…\attestkern-cli.exe
-• no code signing certificate configured, signing is skipped  path=…\OmniHarness.exe
-• no code signing certificate configured, signing is skipped  path=release\OmniHarness Setup 0.6.0-alpha.2.exe
+• no code signing certificate configured, signing is skipped  path=…\AttestKernel.exe
+• no code signing certificate configured, signing is skipped  path=release\AttestKernel Setup 0.6.0-alpha.2.exe
 ```
 
 实测结论（`Get-AuthenticodeSignature` / `npm --prefix desktop run signing:check`）：
 
 | 文件 | Status（2026-11-29 出包时） | 说明 |
 | ---- | ------ | ---- |
-| `OmniHarness.exe` | `NotSigned` | 用户双击的主程序 |
-| `OmniHarness Setup <version>.exe` | `NotSigned` | 用户双击的安装包（SmartScreen 拦的就是它） |
+| `AttestKernel.exe` | `NotSigned` | 用户双击的主程序 |
+| `AttestKernel Setup <version>.exe` | `NotSigned` | 用户双击的安装包（SmartScreen 拦的就是它） |
 | `resources/harness/attestkern-cli.exe` | `NotSigned` | 内核原生 CLI，随包分发 |
 | `resources/harness/node.exe` | `Valid` | 上游 Node 发行版，OpenJS Foundation 已签（本仓只核验没被替换） |
 
 > 同日用自签名测试证书（§6.5）给前三个文件签过一轮：Status 变成 `UnknownError`、
-> 发布者 `CN=OmniHarness Development`、带 RFC3161 时间戳——即「已签名，但证书链不受信」。
+> 发布者 `CN=AttestKernel Development`、带 RFC3161 时间戳——即「已签名，但证书链不受信」。
 > 这是自签名路线的天花板，也说明签名链路本身通了（详见 §8 实测记录）。
 
 未签名的直接后果：Windows 首次运行弹「Windows 保护了你的电脑」，用户必须点
@@ -78,12 +78,12 @@
 
 | 位置 | 作用 |
 | ---- | ---- |
-| [`desktop/scripts/lib/signingConfig.mts`](../desktop/scripts/lib/signingConfig.mts) | 签名配置**单一真源**：`OMNI_SIGNING_MODE=auto\|none\|pfx\|store\|azure`，启动即校验（缺字段点名变量、多套凭据要求显式模式），翻成 electron-builder 的 CLI 覆盖参数 |
-| [`desktop/scripts/signPlan.mts`](../desktop/scripts/signPlan.mts) | `npm --prefix desktop run signing:plan`：不发包，只打印「这次会怎么签」；`OMNI_SIGNING_REQUIRED=1` 且无证书时报阻断 |
+| [`desktop/scripts/lib/signingConfig.mts`](../desktop/scripts/lib/signingConfig.mts) | 签名配置**单一真源**：`ATTESTKERN_SIGNING_MODE=auto\|none\|pfx\|store\|azure`，启动即校验（缺字段点名变量、多套凭据要求显式模式），翻成 electron-builder 的 CLI 覆盖参数 |
+| [`desktop/scripts/signPlan.mts`](../desktop/scripts/signPlan.mts) | `npm --prefix desktop run signing:plan`：不发包，只打印「这次会怎么签」；`ATTESTKERN_SIGNING_REQUIRED=1` 且无证书时报阻断 |
 | [`desktop/scripts/packArtifacts.mts`](../desktop/scripts/packArtifacts.mts) | `pack` / `dist` / `dist:ci` 的统一入口：先裁决签名（要求签名而无证书 → **构建前失败**），再执行 electron-builder |
 | [`desktop/scripts/verifySignature.mts`](../desktop/scripts/verifySignature.mts) | 签名核验门禁：应用 exe / 侧车 `node.exe` / `attestkern-cli.exe` / 安装包，逐项核 `Status=Valid`、RFC3161 时间戳、发布者一致；`npm --prefix desktop run signing:check` 是硬门禁（`--require`） |
 | [`desktop/scripts/releaseManifest.mts`](../desktop/scripts/releaseManifest.mts) | `RELEASE_MANIFEST.json` 的 `installer.signed` / `installer.signature` 记**真实采样事实**（取不到写 `null`，不再硬编码 `false`） |
-| `.github/workflows/verify.yml` | `desktop-package` 手动门把签名凭据从 repo secrets/vars 注入；`OMNI_SIGNING_REQUIRED=1` 时追加 `signing:check` |
+| `.github/workflows/verify.yml` | `desktop-package` 手动门把签名凭据从 repo secrets/vars 注入；`ATTESTKERN_SIGNING_REQUIRED=1` 时追加 `signing:check` |
 
 签名生效后额外收益：`app-update.yml` 带 `publisherName`，electron-updater 校验新安装包发布者一致
 （防更新通道被替换）。
@@ -114,8 +114,8 @@ pwsh -NoProfile -ExecutionPolicy Bypass `
   -File desktop/scripts/makeTestSigningCert.ps1 `
   -OutDir $signDir -Password '<口令>'
 # 产物：
-#   $signDir\omniharness-dev.pfx  证书 + 私钥（签名用）
-#   $signDir\omniharness-dev.cer  公钥证书（受管机器可预装受信根）
+#   $signDir\attestkern-dev.pfx  证书 + 私钥（签名用）
+#   $signDir\attestkern-dev.cer  公钥证书（受管机器可预装受信根）
 ```
 
 > 脚本用 .NET `CertificateRequest` 在进程内生成密钥：本机 `New-SelfSignedCertificate` 走
@@ -127,10 +127,10 @@ pwsh -NoProfile -ExecutionPolicy Bypass `
 用它签一次出包（`pfx` 模式，口令只走环境变量）：
 
 ```powershell
-$env:OMNI_SIGNING_MODE = 'pfx'
-$env:WIN_CSC_LINK = Join-Path $env:USERPROFILE '.attestkern-dev\signing\omniharness-dev.pfx'
+$env:ATTESTKERN_SIGNING_MODE = 'pfx'
+$env:WIN_CSC_LINK = Join-Path $env:USERPROFILE '.attestkern-dev\signing\attestkern-dev.pfx'
 $env:CSC_KEY_PASSWORD = '<口令>'
-$env:OMNI_SIGNING_PUBLISHER = 'OmniHarness Development'
+$env:ATTESTKERN_SIGNING_PUBLISHER = 'AttestKernel Development'
 npm run desktop:dist          # electron-builder 会给应用 exe / node.exe / attestkern-cli.exe / 安装包签名
 npm run desktop:signing:check # 本机未装受信根时输出 untrusted（≠ 未签名），装了则 Valid
 ```
@@ -145,9 +145,9 @@ npm run desktop:signing:check # 本机未装受信根时输出 untrusted（≠ �
 Get-ChildItem Cert:\CurrentUser\My | Format-Table Subject, NotAfter, Thumbprint
 
 # 2) 配置（Issued to 就是证书主题里那一段；发布者是更新校验的比对目标，通常同值）
-$env:OMNI_SIGNING_PUBLISHER = 'OmniHarness'
-$env:OMNI_SIGNING_CERT_SUBJECT = 'OmniHarness'
-$env:OMNI_SIGNING_REQUIRED = '1'      # 发布版：拿不到证书就不许出包
+$env:ATTESTKERN_SIGNING_PUBLISHER = 'AttestKernel'
+$env:ATTESTKERN_SIGNING_CERT_SUBJECT = 'AttestKernel'
+$env:ATTESTKERN_SIGNING_REQUIRED = '1'      # 发布版：拿不到证书就不许出包
 
 # 3) 先看计划，再出包，最后核验
 npm --prefix desktop run signing:plan
@@ -158,10 +158,10 @@ npm --prefix desktop run signing:check
 ### 6.2 Azure Artifact Signing（云签名）
 
 ```powershell
-$env:OMNI_SIGNING_AZURE_ENDPOINT = 'https://eus.codesigning.azure.net'
-$env:OMNI_SIGNING_AZURE_ACCOUNT  = '<Code Signing Account 名>'
-$env:OMNI_SIGNING_AZURE_PROFILE  = '<Certificate Profile 名>'
-$env:OMNI_SIGNING_PUBLISHER      = 'OmniHarness'
+$env:ATTESTKERN_SIGNING_AZURE_ENDPOINT = 'https://eus.codesigning.azure.net'
+$env:ATTESTKERN_SIGNING_AZURE_ACCOUNT  = '<Code Signing Account 名>'
+$env:ATTESTKERN_SIGNING_AZURE_PROFILE  = '<Certificate Profile 名>'
+$env:ATTESTKERN_SIGNING_PUBLISHER      = 'AttestKernel'
 $env:AZURE_TENANT_ID = '…'; $env:AZURE_CLIENT_ID = '…'; $env:AZURE_CLIENT_SECRET = '…'  # EnvironmentCredential
 npm run desktop:dist
 ```
@@ -172,9 +172,9 @@ CI 上要求凭据以服务主体（Service Principal）形式给出。
 ### 6.3 历史 PFX（仅已有证书）
 
 ```powershell
-$env:WIN_CSC_LINK = 'C:\certs\omni.pfx'      # 或 base64（CI 用 secret）
+$env:WIN_CSC_LINK = 'C:\certs\attestkern.pfx'      # 或 base64（CI 用 secret）
 $env:CSC_KEY_PASSWORD = '…'
-$env:OMNI_SIGNING_PUBLISHER = 'OmniHarness'
+$env:ATTESTKERN_SIGNING_PUBLISHER = 'AttestKernel'
 ```
 
 ### 6.4 CI（GitHub Actions）
@@ -183,7 +183,7 @@ $env:OMNI_SIGNING_PUBLISHER = 'OmniHarness'
 
 | 类型 | 名称 |
 | ---- | ---- |
-| Variables | `OMNI_SIGNING_MODE`、`OMNI_SIGNING_REQUIRED`、`OMNI_SIGNING_PUBLISHER`、`OMNI_SIGNING_CERT_SUBJECT`（或 `OMNI_SIGNING_AZURE_*` 三件） |
+| Variables | `ATTESTKERN_SIGNING_MODE`、`ATTESTKERN_SIGNING_REQUIRED`、`ATTESTKERN_SIGNING_PUBLISHER`、`ATTESTKERN_SIGNING_CERT_SUBJECT`（或 `ATTESTKERN_SIGNING_AZURE_*` 三件） |
 | Secrets | `WIN_CSC_LINK` + `CSC_KEY_PASSWORD`（pfx）或 `AZURE_TENANT_ID` + `AZURE_CLIENT_ID` + `AZURE_CLIENT_SECRET`（azure） |
 
 未配置时这些变量为空串（= 关闭），CI 仍产出 alpha 期未签名包，但日志会明确写出后果。
@@ -194,7 +194,7 @@ $env:OMNI_SIGNING_PUBLISHER = 'OmniHarness'
 
 1. 安装包未签名 → Windows 首次运行会弹「Windows 保护了你的电脑」；
 2. 操作：点 **更多信息** → **仍要运行**（仅当 SHA-256 与发布页一致）；
-3. 校验方式：`Get-FileHash 'OmniHarness Setup <version>.exe' -Algorithm SHA256`，与
+3. 校验方式：`Get-FileHash 'AttestKernel Setup <version>.exe' -Algorithm SHA256`，与
    `RELEASE_MANIFEST.json` 的 `installer.sha256` 比对（安装包旁边还有 `.sha256` 清单）；
 4. 不要关闭 SmartScreen、不要加白名单——签名上线后会自然消失。
 
@@ -204,10 +204,10 @@ $env:OMNI_SIGNING_PUBLISHER = 'OmniHarness'
   `应用主程序 NotSigned` / `内核原生 CLI NotSigned` / `安装包 NotSigned`，`node.exe Valid`（OpenJS），
   `--require` 下退出码 1；报告模式退出码 0 且打印 SmartScreen 说明。
 - ✅ **配置解析与采样解析有判据**：`desktop:test` 覆盖 auto/pfx/store/azure、冲突与缺字段、
-  `OMNI_SIGNING_REQUIRED` 阻断、Authenticode JSON 收窄、签名三态判定（54 条判据里的 10 条）。
+  `ATTESTKERN_SIGNING_REQUIRED` 阻断、Authenticode JSON 收窄、签名三态判定（54 条判据里的 10 条）。
 - ✅ **自签名链路实测（2026-11-29）**：`makeTestSigningCert.ps1` 生成 PFX/CER（生成物放在
   `%USERPROFILE%\.attestkern-dev\signing\`，不进仓库、不被 `.tmp` 清理扫掉）；用该 PFX 给
-  `OmniHarness.exe`、`attestkern-cli.exe`、重打后的安装包加签名并带 RFC3161 时间戳，`signing:check`
+  `AttestKernel.exe`、`attestkern-cli.exe`、重打后的安装包加签名并带 RFC3161 时间戳，`signing:check`
   判为 `untrusted`（已签名、链不受信）：报告模式退出码 0、`--require` 退出码 1。
   指纹 `A30C3ADB…`，有效期至 2029-11-29。
 - ⏸ **本机受信根未安装**：`certutil -addstore Root` / `X509Store` 导入都会弹 Windows 安全确认框，
@@ -226,9 +226,9 @@ $env:OMNI_SIGNING_PUBLISHER = 'OmniHarness'
 
 | 症状 | 原因与处理 |
 | ---- | ---------- |
-| `签名配置无效：…还缺 …` | 配置只填了一半；按报错点名的变量补齐，或显式 `OMNI_SIGNING_MODE=none` |
-| `签名配置无效：同时检测到多套签名凭据` | 机器上同时残留 PFX 与 token 证书；显式指定 `OMNI_SIGNING_MODE` |
-| `No code signing certificate configured. Provide certificateFile, certificateSha1, or certificateSubjectName.` | `store` 模式下 `OMNI_SIGNING_CERT_SUBJECT` 与证书「Issued to」不一致；用 `Get-ChildItem Cert:\CurrentUser\My` 核对 |
+| `签名配置无效：…还缺 …` | 配置只填了一半；按报错点名的变量补齐，或显式 `ATTESTKERN_SIGNING_MODE=none` |
+| `签名配置无效：同时检测到多套签名凭据` | 机器上同时残留 PFX 与 token 证书；显式指定 `ATTESTKERN_SIGNING_MODE` |
+| `No code signing certificate configured. Provide certificateFile, certificateSha1, or certificateSubjectName.` | `store` 模式下 `ATTESTKERN_SIGNING_CERT_SUBJECT` 与证书「Issued to」不一致；用 `Get-ChildItem Cert:\CurrentUser\My` 核对 |
 | 签名成功但 `signing:check` 报「缺少 RFC3161 时间戳」 | 时间戳服务器不可达（企业网络常见）；检查 `--config.win.signtoolOptions.rfc3161TimeStampServer` 或网络出口 |
 | 安装包已签，用户仍看到警告 | 信誉未累积（§3）；确认 Status=Valid 与发布者名正确后，只能等下载量 |
 | 签名成功但没有时间戳（`时间戳=无`） | TSA 不可达或超时；本机实测 190 MB 安装包走 DigiCert TSA 失败、走 Sectigo 成功。换 `--config.win.signtoolOptions.rfc3161TimeStampServer` 或换网络出口重试 |

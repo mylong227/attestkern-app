@@ -1,4 +1,4 @@
-# OmniHarness App 验证流水线：与本地 `npm run verify` 同一裁决链（含文档门禁）。
+# AttestKernel App 验证流水线：与本地 `npm run verify` 同一裁决链（含文档门禁）。
 # 真实桌面 GUI 冒烟（desktop-gui-smoke）与发布打包（desktop-package）都是 workflow_dispatch
 # 手动门——GUI 在 CI 上偶尔抖（窗口时序/显卡驱动），打包耗时且只在发版前需要。
 # 判据布局见 CONTRIBUTING.md。
@@ -102,10 +102,10 @@ jobs:
       - name: 真实桌面 GUI 冒烟
         shell: pwsh
         env:
-          OMNI_SMOKE_TIMEOUT_MS: '300000'
+          ATTESTKERN_SMOKE_TIMEOUT_MS: '300000'
         run: |
           # 无人值守：必须显式给工作区，否则会弹原生目录选择框，一直挂到超时闸才退出。
-          $ws = Join-Path $env:RUNNER_TEMP 'omni-smoke-ws'
+          $ws = Join-Path $env:RUNNER_TEMP 'attestkern-smoke-ws'
           New-Item -ItemType Directory -Force -Path $ws | Out-Null
           Push-Location desktop
           node scripts/smoke.mts --workspace $ws
@@ -149,13 +149,13 @@ jobs:
       # 路线、采购要求与变量清单见 docs/RELEASE-SIGNING.md。
       - name: 打 NSIS 安装包并校验载荷（stage + electron-builder --publish never + verify:package）
         env:
-          OMNI_SIGNING_MODE: ${{ vars.OMNI_SIGNING_MODE }}
-          OMNI_SIGNING_REQUIRED: ${{ vars.OMNI_SIGNING_REQUIRED }}
-          OMNI_SIGNING_PUBLISHER: ${{ vars.OMNI_SIGNING_PUBLISHER }}
-          OMNI_SIGNING_CERT_SUBJECT: ${{ vars.OMNI_SIGNING_CERT_SUBJECT }}
-          OMNI_SIGNING_AZURE_ENDPOINT: ${{ vars.OMNI_SIGNING_AZURE_ENDPOINT }}
-          OMNI_SIGNING_AZURE_ACCOUNT: ${{ vars.OMNI_SIGNING_AZURE_ACCOUNT }}
-          OMNI_SIGNING_AZURE_PROFILE: ${{ vars.OMNI_SIGNING_AZURE_PROFILE }}
+          ATTESTKERN_SIGNING_MODE: ${{ vars.ATTESTKERN_SIGNING_MODE }}
+          ATTESTKERN_SIGNING_REQUIRED: ${{ vars.ATTESTKERN_SIGNING_REQUIRED }}
+          ATTESTKERN_SIGNING_PUBLISHER: ${{ vars.ATTESTKERN_SIGNING_PUBLISHER }}
+          ATTESTKERN_SIGNING_CERT_SUBJECT: ${{ vars.ATTESTKERN_SIGNING_CERT_SUBJECT }}
+          ATTESTKERN_SIGNING_AZURE_ENDPOINT: ${{ vars.ATTESTKERN_SIGNING_AZURE_ENDPOINT }}
+          ATTESTKERN_SIGNING_AZURE_ACCOUNT: ${{ vars.ATTESTKERN_SIGNING_AZURE_ACCOUNT }}
+          ATTESTKERN_SIGNING_AZURE_PROFILE: ${{ vars.ATTESTKERN_SIGNING_AZURE_PROFILE }}
           WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
           CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
           AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
@@ -163,15 +163,15 @@ jobs:
           AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
         run: npm run desktop:dist:ci
 
-      # 签名是硬结论：`OMNI_SIGNING_REQUIRED=1` 的发布必须通过 Valid + 时间戳 + 发布者核验。
+      # 签名是硬结论：`ATTESTKERN_SIGNING_REQUIRED=1` 的发布必须通过 Valid + 时间戳 + 发布者核验。
       # 未要求签名的 alpha 包里这一步跳过（未签名已在 verify:package 的报告模式里显式登记）。
       - name: 签名核验（要求签名时：Valid + RFC3161 时间戳 + 发布者一致）
-        if: vars.OMNI_SIGNING_REQUIRED == '1'
+        if: vars.ATTESTKERN_SIGNING_REQUIRED == '1'
         run: npm --prefix desktop run signing:check
 
       - name: 上传安装包
         uses: actions/upload-artifact@v4
         with:
-          name: omni-desktop-installer
+          name: attestkern-desktop-installer
           path: desktop/release/*.exe
           if-no-files-found: error

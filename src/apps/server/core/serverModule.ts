@@ -12,7 +12,7 @@ export type RpcHandler = (params: Record<string, unknown>) => Promise<unknown>;
  * 经 `ctx.services` 取用共享协作者（配置/会话存档/运行时宿主/…）。模块**不做**装配
  * （协作者统一在 {@link ServerServices} 按原顺序构建），**不做**分发（AppServer 统一分发）。
  *
- * 内置模块见 `../modules/index.ts`；嵌入方经 `createOmniHarness({ modules })` 或
+ * 内置模块见 `../modules/index.ts`；嵌入方经 `createAttestKernel({ modules })` 或
  * `new AppServer({ ..., modules })` 追加自定义模块，与本表同权注册（同名冲突启动即抛错）。
  */
 export interface ServerModule {

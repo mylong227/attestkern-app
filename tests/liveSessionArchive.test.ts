@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { setTimeout as delay } from 'node:timers/promises';
 import { test } from 'vitest';
-import { createOmniHarness } from '../src/apps/embed/createOmniHarness.ts';
+import { createAttestKernel } from '../src/apps/embed/createAttestKernel.ts';
 import { JsonlStorage } from '../src/host/kernel/adapters-misc.ts';
 import type { ModelPort, ModelRequest, ModelOutput } from '../src/host/kernel/contracts.ts';
 
@@ -27,7 +27,7 @@ test('首次模型返回前列出全部运行中会话，完成落盘后不重�
   const root = mkdtempSync(join(tmpdir(), 'live-session-archive-'));
   const model = new HeldModel();
   const token = 'live-session-archive-test';
-  const harness = await createOmniHarness({
+  const harness = await createAttestKernel({
     workspace: root, model, storage: new JsonlStorage(join(root, 'sessions')),
     pluginsDir: join(root, 'empty-plugins'), transport: { http: { port: 0, token } },
   });

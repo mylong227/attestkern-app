@@ -135,7 +135,7 @@ export class CollaborationController {
   public export(): void {
     if (!this.state.snapshot) return;
     const url = URL.createObjectURL(new Blob([JSON.stringify(this.state.snapshot, null, 2)], { type: 'application/json' }));
-    const anchor = document.createElement('a'); anchor.href = url; anchor.download = 'omniharness-delivery.json'; anchor.click(); URL.revokeObjectURL(url);
+    const anchor = document.createElement('a'); anchor.href = url; anchor.download = 'attestkern-delivery.json'; anchor.click(); URL.revokeObjectURL(url);
   }
   public format(amount: number): string { return (amount / 1000000).toLocaleString(undefined, { maximumFractionDigits: 6 }); }
   private current(generation: number): boolean { return this.mounted && this.generation === generation; }

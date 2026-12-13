@@ -30,7 +30,7 @@ export const SETTINGS_FIELDS_RUNTIME: readonly SettingsField[] = [
       'seatbelt',
       'container',
     ],
-    hint: 'policy/restricted 只做进程内策略；windows-native 在 Windows 提供原生写隔离（需 omni-cli）；读/网络真隔离用 wsl-bwrap 或 container（需 Docker/Podman）',
+    hint: 'policy/restricted 只做进程内策略；windows-native 在 Windows 提供原生写隔离（需 attestkern-cli）；读/网络真隔离用 wsl-bwrap 或 container（需 Docker/Podman）',
     group: 'exec',
   },
   {

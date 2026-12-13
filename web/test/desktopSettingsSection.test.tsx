@@ -5,17 +5,17 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { DesktopSettingsSection } from '../src/ui/components/settings/DesktopSettingsSection.tsx';
 
 /** 删除全局桥。 */
-function clearOmni(): void {
-  delete (globalThis as { omni?: unknown }).omni;
+function clearAttestBridge(): void {
+  delete (globalThis as { attestkern?: unknown }).attestkern;
 }
 
 afterEach(() => {
   cleanup();
-  clearOmni();
+  clearAttestBridge();
 });
 
 /** 完整假桥（与 preload 形状一致）。 */
-function fakeOmni(calls: string[]): Record<string, unknown> {
+function fakeAttestBridge(calls: string[]): Record<string, unknown> {
   return {
     apiVersion: 3,
     getInfo: () =>
@@ -61,7 +61,7 @@ describe('DesktopSettingsSection', () => {
 
   test('桌面模式读取信息，开关透传并更新界面', async () => {
     const calls: string[] = [];
-    (globalThis as { omni?: unknown }).omni = fakeOmni(calls);
+    (globalThis as { attestkern?: unknown }).attestkern = fakeAttestBridge(calls);
     render(<DesktopSettingsSection />);
     expect(await screen.findByText('0.0.0-test')).toBeTruthy();
     const switches = screen.getAllByRole('switch');

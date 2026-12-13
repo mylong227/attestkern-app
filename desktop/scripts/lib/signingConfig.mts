@@ -27,7 +27,7 @@
  *     账户三件套由本类翻成 `--config.win.azureSignOptions.*`；
  *   · `none`：显式不签（alpha 期现状）。
  *
- * `OMNI_SIGNING_REQUIRED=1` 把「不签」从默认放行改成**构建前阻断**——发布流程要求签名时，
+ * `ATTESTKERN_SIGNING_REQUIRED=1` 把「不签」从默认放行改成**构建前阻断**——发布流程要求签名时，
  * 未签名产物直接产不出来，而不是产出来后在日志里留四行 skip。
  *
  * 安全口径：证书内容与口令**只经环境变量**流转，不进仓库、不进日志、不进错误信息；
@@ -54,7 +54,7 @@ export interface AzureSigningAccount {
 export interface SigningFacts {
   /** 解析后的模式。 */
   readonly mode: SigningMode;
-  /** 发布是否要求签名（`OMNI_SIGNING_REQUIRED`）。 */
+  /** 发布是否要求签名（`ATTESTKERN_SIGNING_REQUIRED`）。 */
   readonly required: boolean;
   /** 证书发布者（证书 Subject 里的一段，也写进 `app-update.yml` 供更新校验）。 */
   readonly publisherName: string | null;
@@ -74,7 +74,7 @@ export interface SigningFacts {
 interface SigningSignals {
   /** 是否检测到 PFX 凭据（`WIN_CSC_LINK` / `CSC_LINK`）。 */
   readonly hasPfx: boolean;
-  /** 证书存储里的匹配主题名（`OMNI_SIGNING_CERT_SUBJECT`）。 */
+  /** 证书存储里的匹配主题名（`ATTESTKERN_SIGNING_CERT_SUBJECT`）。 */
   readonly certificateSubject: string | null;
   /** Azure 账户字段齐备情况。 */
   readonly azureFields: {
@@ -143,11 +143,11 @@ export class SigningConfig {
   /** 环境变量名的单一来源（文档与错误信息都引用这里，禁止各处重复字面量）。 */
   public static readonly ENV = Object.freeze({
     /** 模式：`auto`（默认）/ `none` / `pfx` / `azure`。 */
-    mode: 'OMNI_SIGNING_MODE',
+    mode: 'ATTESTKERN_SIGNING_MODE',
     /** 发布是否要求签名：`1` 时未配置证书直接阻断构建。 */
-    required: 'OMNI_SIGNING_REQUIRED',
+    required: 'ATTESTKERN_SIGNING_REQUIRED',
     /** 证书发布者（写进 `app-update.yml`，更新包校验用）。 */
-    publisher: 'OMNI_SIGNING_PUBLISHER',
+    publisher: 'ATTESTKERN_SIGNING_PUBLISHER',
     /** PFX 凭据（electron-builder 原生读取；桌面版优先 WIN_ 前缀）。 */
     pfxLink: 'WIN_CSC_LINK',
     /** PFX 凭据的通用名（electron-builder 原生读取）。 */
@@ -157,13 +157,13 @@ export class SigningConfig {
     /** PFX 口令的通用名（electron-builder 原生读取）。 */
     pfxPasswordFallback: 'CSC_KEY_PASSWORD',
     /** 证书存储里的匹配主题名（USB token / 云 HSM 虚拟卡：证书已装进本机存储）。 */
-    certSubject: 'OMNI_SIGNING_CERT_SUBJECT',
+    certSubject: 'ATTESTKERN_SIGNING_CERT_SUBJECT',
     /** Azure Trusted Signing 端点。 */
-    azureEndpoint: 'OMNI_SIGNING_AZURE_ENDPOINT',
+    azureEndpoint: 'ATTESTKERN_SIGNING_AZURE_ENDPOINT',
     /** Azure Trusted Signing 代码签名账户名。 */
-    azureAccount: 'OMNI_SIGNING_AZURE_ACCOUNT',
+    azureAccount: 'ATTESTKERN_SIGNING_AZURE_ACCOUNT',
     /** Azure Trusted Signing 证书配置文件。 */
-    azureProfile: 'OMNI_SIGNING_AZURE_PROFILE',
+    azureProfile: 'ATTESTKERN_SIGNING_AZURE_PROFILE',
     /** Azure Identity EnvironmentCredential 三件（electron-builder 侧读取，本类只做齐备性提示）。 */
     azureTenant: 'AZURE_TENANT_ID',
     /** 同上：客户端 id。 */
@@ -338,7 +338,7 @@ export class SigningConfig {
     if (mode === 'none' || publisherName !== null) return;
     throw new Error(
       `${INVALID_PREFIX}：模式 ${mode} 需要 ${SigningConfig.ENV.publisher}（证书 Subject 里的一段，` +
-        `例如「OmniHarness」或「CN=Your Name, O=Your Org」）；它是更新包发布者校验的比对目标`,
+        `例如「AttestKernel」或「CN=Your Name, O=Your Org」）；它是更新包发布者校验的比对目标`,
     );
   }
 

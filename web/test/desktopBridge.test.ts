@@ -7,7 +7,7 @@ import {
   type DesktopUpdateStatus,
 } from '../src/core/desktop/DesktopBridge.ts';
 
-interface FakeOmni {
+interface FakeAttestBridge {
   apiVersion: number;
   getInfo: () => Promise<DesktopInfo>;
   setCloseToTray: (enabled: boolean) => Promise<boolean>;
@@ -27,12 +27,12 @@ interface FakeOmni {
 }
 
 /** 删除全局桥（每个用例后清理，避免污染）。 */
-function clearOmni(): void {
-  delete (globalThis as { omni?: unknown }).omni;
+function clearAttestBridge(): void {
+  delete (globalThis as { attestkern?: unknown }).attestkern;
 }
 
 /** 构造完整假桥。 */
-function fakeOmni(overrides: Partial<FakeOmni> = {}): FakeOmni {
+function fakeAttestBridge(overrides: Partial<FakeAttestBridge> = {}): FakeAttestBridge {
   return {
     apiVersion: 3,
     getInfo: () =>
@@ -60,28 +60,28 @@ function fakeOmni(overrides: Partial<FakeOmni> = {}): FakeOmni {
   };
 }
 
-afterEach(clearOmni);
+afterEach(clearAttestBridge);
 
 describe('DesktopBridge', () => {
-  test('浏览器环境没有 window.omni 时返回 null 且 notify 为 no-op', () => {
+  test('浏览器环境没有 window.attestkern 时返回 null 且 notify 为 no-op', () => {
     expect(desktopBridge()).toBeNull();
     expect(() => notifyDesktop({ title: 'x', body: 'y' })).not.toThrow();
   });
 
   test('结构不合法（版本/方法缺失）时 fail-safe 返回 null', () => {
-    (globalThis as { omni?: unknown }).omni = { apiVersion: 3, notify: () => Promise.resolve() };
+    (globalThis as { attestkern?: unknown }).attestkern = { apiVersion: 3, notify: () => Promise.resolve() };
     expect(desktopBridge()).toBeNull();
   });
 
   test('pathForFile：preload 提供时按能力透出，缺失时不声明（可选面）', () => {
-    (globalThis as { omni?: unknown }).omni = fakeOmni({
+    (globalThis as { attestkern?: unknown }).attestkern = fakeAttestBridge({
       pathForFile: (file: File) => `D:\\dl\\${file.name}`,
     });
     const withPath = desktopBridge();
     expect(withPath?.pathForFile).toBeTypeOf('function');
     expect(withPath?.pathForFile?.(new File(['x'], 'a.txt'))).toBe('D:\\dl\\a.txt');
 
-    (globalThis as { omni?: unknown }).omni = fakeOmni();
+    (globalThis as { attestkern?: unknown }).attestkern = fakeAttestBridge();
     const withoutPath = desktopBridge();
     expect(withoutPath?.pathForFile).toBeUndefined();
   });
@@ -89,7 +89,7 @@ describe('DesktopBridge', () => {
   test('合法桥：notify 透传输入，订阅函数可取消', async () => {
     const calls: DesktopNotifyInput[] = [];
     let unsubscribeCount = 0;
-    const fake = fakeOmni({
+    const fake = fakeAttestBridge({
       notify: (input) => {
         calls.push(input);
         return Promise.resolve(true);
@@ -101,7 +101,7 @@ describe('DesktopBridge', () => {
         unsubscribeCount += 1;
       },
     });
-    (globalThis as { omni?: unknown }).omni = fake;
+    (globalThis as { attestkern?: unknown }).attestkern = fake;
     const bridge = desktopBridge();
     expect(bridge).not.toBeNull();
     notifyDesktop({ title: 't', body: 'b', sessionId: 's' });
@@ -116,7 +116,7 @@ describe('DesktopBridge', () => {
 
   test('桌面设置/更新方法透传', async () => {
     const calls: string[] = [];
-    (globalThis as { omni?: unknown }).omni = fakeOmni({
+    (globalThis as { attestkern?: unknown }).attestkern = fakeAttestBridge({
       setCloseToTray: (enabled) => {
         calls.push(`close:${enabled}`);
         return Promise.resolve(enabled);

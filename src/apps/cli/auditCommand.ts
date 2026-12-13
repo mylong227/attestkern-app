@@ -3,7 +3,7 @@ import { AppText } from '../i18n/AppText.ts';
  * audit 子命令（AuditCommand）——三条能力，共用一个入口：
  *
  * 1. `audit export`：导出落盘审计日志，或生成带哈希链校验的合规报告（原有行为，逐字节保持）；
- * 2. `audit report <file|dir>`：把**任意受支持的会话文件**（OmniHarness JSONL / Claude Code
+ * 2. `audit report <file|dir>`：把**任意受支持的会话文件**（AttestKernel JSONL / Claude Code
  *    transcript / Codex rollout / ACP 转录）转成自包含审计报告（HTML / Markdown / JSON）；
  * 3. `audit verify <report>`：复核报告哈希链（HTML / Markdown / JSON 都认）。
  *
@@ -28,14 +28,14 @@ import { CliArgReader } from './cliArgReader.ts';
 /** 用法提示（`audit` 三种形态的完整说明）。 */
 const USAGE =
   AppText.t('用法:\n') +
-  '  omniharness audit export [--audit-dir DIR | --audit-file PATH] [--since ISO] [--until ISO]\n' +
+  '  attestkern audit export [--audit-dir DIR | --audit-file PATH] [--since ISO] [--until ISO]\n' +
   '                          [--type T] [--session S] [--actor A] [--format json|table|csv]\n' +
   '                          [--out FILE] [--limit N] [--compliance]\n' +
-  '  omniharness audit report <FILE|DIR...> [--format html|md|json] [--out PATH]\n' +
-  '                          [--title TEXT] [--source-format omni|claude-code|codex|acp]\n' +
+  '  attestkern audit report <FILE|DIR...> [--format html|md|json] [--out PATH]\n' +
+  '                          [--title TEXT] [--source-format attestkern|claude-code|codex|acp]\n' +
   '                          [--strict] [--redact off|paths|secrets|all]\n' +
-  '  omniharness audit verify <REPORT...> [--json]\n' +
-  AppText.t('  omniharness audit <FILE|DIR...>            # report 的简写\n') +
+  '  attestkern audit verify <REPORT...> [--json]\n' +
+  AppText.t('  attestkern audit <FILE|DIR...>            # report 的简写\n') +
   '\n' +
   AppText.t('  --strict  任一输入存在未识别的来源条目时以退出码 1 失败（缺省只在报告里显示「未识别 N」）。\n') +
   AppText.t('  --redact  脱敏模式（缺省 off，证据保真优先）：paths 遮绝对路径（保留末两段+哈希）、\n') +
@@ -120,7 +120,7 @@ export class AuditCommand {
     const parsed = this.positionalsOf(rest, EXPORT_VALUE_FLAGS, EXPORT_BOOL_FLAGS);
     if (parsed.unknown.length > 0 || parsed.paths.length > 0) {
       process.stderr.write(
-        `[omniharness] audit export 不认识这些参数：${parsed.unknown.join(' ')}\n`,
+        `[attestkern] audit export 不认识这些参数：${parsed.unknown.join(' ')}\n`,
       );
       process.stdout.write(USAGE);
       return 2;
@@ -144,7 +144,7 @@ export class AuditCommand {
     const parsed = this.positionalsOf(rest, REPORT_VALUE_FLAGS, REPORT_BOOL_FLAGS);
     if (parsed.unknown.length > 0) {
       process.stderr.write(
-        `[omniharness] audit report 不认识的旗标：${parsed.unknown.join(' ')}\n`,
+        `[attestkern] audit report 不认识的旗标：${parsed.unknown.join(' ')}\n`,
       );
       process.stdout.write(USAGE);
       return 2;
@@ -157,19 +157,19 @@ export class AuditCommand {
     const out = reader.value('--out') ?? null;
     const format = this.resolveFormat(reader.value('--format'), out);
     if (format === null) {
-      process.stderr.write(AppText.t('[omniharness] --format 只支持 html / md / json\n'));
+      process.stderr.write(AppText.t('[attestkern] --format 只支持 html / md / json\n'));
       return 2;
     }
     const sourceFormat = this.resolveSourceFormat(reader.value('--source-format'));
     if (sourceFormat === 'invalid') {
       process.stderr.write(
-        AppText.t('[omniharness] --source-format 只支持 omni / claude-code / codex / acp\n'),
+        AppText.t('[attestkern] --source-format 只支持 attestkern / claude-code / codex / acp\n'),
       );
       return 2;
     }
     const redact = this.resolveRedact(reader.value('--redact'));
     if (redact === 'invalid') {
-      process.stderr.write(AppText.t('[omniharness] --redact 只支持 off / paths / secrets / all\n'));
+      process.stderr.write(AppText.t('[attestkern] --redact 只支持 off / paths / secrets / all\n'));
       return 2;
     }
     try {
@@ -183,7 +183,7 @@ export class AuditCommand {
         redact,
       });
     } catch (error) {
-      process.stderr.write(`[omniharness] 审计报告生成失败：${this.messageOf(error)}\n`);
+      process.stderr.write(`[attestkern] 审计报告生成失败：${this.messageOf(error)}\n`);
       return 1;
     }
   }
@@ -197,7 +197,7 @@ export class AuditCommand {
     const parsed = this.positionalsOf(rest, [], VERIFY_BOOL_FLAGS);
     if (parsed.unknown.length > 0) {
       process.stderr.write(
-        `[omniharness] audit verify 不认识的旗标：${parsed.unknown.join(' ')}\n`,
+        `[attestkern] audit verify 不认识的旗标：${parsed.unknown.join(' ')}\n`,
       );
       return 2;
     }
@@ -208,7 +208,7 @@ export class AuditCommand {
     try {
       return this.tool.verify(parsed.paths, rest.includes('--json'));
     } catch (error) {
-      process.stderr.write(`[omniharness] 审计报告复核失败：${this.messageOf(error)}\n`);
+      process.stderr.write(`[attestkern] 审计报告复核失败：${this.messageOf(error)}\n`);
       return 1;
     }
   }
@@ -244,7 +244,7 @@ export class AuditCommand {
     if (raw === undefined) {
       return null;
     }
-    return raw === 'omni' || raw === 'claude-code' || raw === 'codex' || raw === 'acp'
+    return raw === 'attestkern' || raw === 'claude-code' || raw === 'codex' || raw === 'acp'
       ? raw
       : 'invalid';
   }
@@ -310,12 +310,12 @@ export class AuditCommand {
   }
 
   /**
-   * 构造审计 sink：--audit-file 优先，其次 --audit-dir 或 env OMNI_AUDIT_DIR，均无则 no-op。
+   * 构造审计 sink：--audit-file 优先，其次 --audit-dir 或 env ATTESTKERN_AUDIT_DIR，均无则 no-op。
    * @param reader 参数读取器（在去掉 `audit export` 后的参数上）。
    * @returns 审计 sink；`--audit-hmac-key` / env `ATTESTKERN_AUDIT_HMAC_KEY` 给出时链升级为 HMAC 防篡改模式。
    */
   private buildSink(reader: CliArgReader): AuditSink {
-    const auditDir = reader.value('--audit-dir') ?? process.env['OMNI_AUDIT_DIR'];
+    const auditDir = reader.value('--audit-dir') ?? process.env['ATTESTKERN_AUDIT_DIR'];
     const auditFile = reader.value('--audit-file');
     // 密钥只从旗标/环境变量取，绝不落盘（进日志/配置文件会让 HMAC 形同虚设）。
     // exactOptionalPropertyTypes：未配置时不产出显式 undefined 键。
@@ -377,12 +377,12 @@ export class AuditCommand {
     const report = AuditExporter.buildComplianceReport(
       events,
       query,
-      { generatedBy: 'omniharness' },
+      { generatedBy: 'attestkern' },
       chain,
     );
     if (chain.ok === false) {
       process.stderr.write(
-        `[omniharness] 审计哈希链校验失败：${chain.reason ?? AppText.t('未知原因')}（断裂处 seq=${String(chain.brokenAt)}）\n` +
+        `[attestkern] 审计哈希链校验失败：${chain.reason ?? AppText.t('未知原因')}（断裂处 seq=${String(chain.brokenAt)}）\n` +
           AppText.t(`              该报告不可作为合规证据，请核查审计日志完整性。\n`),
       );
     }

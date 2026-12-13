@@ -22,7 +22,7 @@ function event(index: number, content: string): SessionEvent {
 }
 
 test('ProofSignerService：本机 Ed25519 签名可被本机信任根复核', async () => {
-  const home = mkdtempSync(join(tmpdir(), 'omni-sign-'));
+  const home = mkdtempSync(join(tmpdir(), 'attestkern-sign-'));
   const previous = process.env['ATTESTKERN_HOME'];
   process.env['ATTESTKERN_HOME'] = home;
   try {
@@ -42,7 +42,7 @@ test('ProofSignerService：本机 Ed25519 签名可被本机信任根复核', as
 });
 
 test('ProofService：配置本机签名器后 state=signed 且 SIGNATURE 真正通过', async () => {
-  const home = mkdtempSync(join(tmpdir(), 'omni-sign-'));
+  const home = mkdtempSync(join(tmpdir(), 'attestkern-sign-'));
   const previous = process.env['ATTESTKERN_HOME'];
   process.env['ATTESTKERN_HOME'] = home;
   try {
@@ -70,7 +70,7 @@ test('ProofService：配置本机签名器后 state=signed 且 SIGNATURE 真正�
 });
 
 test('ProofVerifier：本机签名包在 trustStore 下 signatureChecked=true', async () => {
-  const home = mkdtempSync(join(tmpdir(), 'omni-sign-'));
+  const home = mkdtempSync(join(tmpdir(), 'attestkern-sign-'));
   const previous = process.env['ATTESTKERN_HOME'];
   process.env['ATTESTKERN_HOME'] = home;
   try {

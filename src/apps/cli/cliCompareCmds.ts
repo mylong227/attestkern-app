@@ -23,7 +23,7 @@ export class CliCompareCmds extends CliDataCmds {
     const prompt = this.flagValue(args, '--prompt');
     if (prompt === undefined) {
       process.stdout.write(
-        AppText.t('用法: omniharness compare --prompt "任务" --adapter-a mock --adapter-b openai [--base-url-b URL --api-key-b KEY --model-b M]\n'),
+        AppText.t('用法: attestkern compare --prompt "任务" --adapter-a mock --adapter-b openai [--base-url-b URL --api-key-b KEY --model-b M]\n'),
       );
       return 2;
     }

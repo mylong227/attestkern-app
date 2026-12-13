@@ -72,7 +72,7 @@ const SKIP_DIRS = new Set([
   '.venv',
   '__pycache__',
   '.attestkern',
-  '.omni-worktrees',
+  '.attestkern-worktrees',
 ]);
 
 /**

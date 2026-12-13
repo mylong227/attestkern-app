@@ -17,10 +17,10 @@ interface EmbedHarness {
   url: string;
   close(): Promise<void>;
 }
-const { createOmniHarness } = (await import(
+const { createAttestKernel } = (await import(
   new URL('../../dist/src/index.js', import.meta.url).href
 )) as {
-  createOmniHarness: (options: {
+  createAttestKernel: (options: {
     transport: { http: { port: number; token: string } };
   }) => Promise<EmbedHarness>;
 };
@@ -49,7 +49,7 @@ function quantile(sorted: number[], q: number): number {
   return lowValue + (highValue - lowValue) * (pos - lo);
 }
 
-const harness = await createOmniHarness({ transport: { http: { port: 0, token: TOKEN } } });
+const harness = await createAttestKernel({ transport: { http: { port: 0, token: TOKEN } } });
 try {
   const origin = new URL(harness.url).origin;
   console.log('[hammer] 宿主已起：' + origin + '（并发 ' + CONCURRENCY + ' × ' + ROUNDS + ' 轮 × ' + METHODS.length + ' 方法）');

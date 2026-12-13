@@ -10,7 +10,7 @@
  * cliBuildConfig / argParser / cliFlagTable 等装配层模块——一旦引入，bundle 会被
  * 整个 CLI 世界拖大，`上游判据 auditBinDeps.test.ts（本仓未随迁）` 与体积判据都会红。
  *
- * 旗标与退出码语义与 `omniharness audit` 完全一致（同一 {@link AuditCommand} 实现，
+ * 旗标与退出码语义与 `attestkern audit` 完全一致（同一 {@link AuditCommand} 实现，
  * 契约见 docs/audit/EXIT_CODES.md）；`--help` 顶部多打一行 Node 版本门槛（P1 风险项：
  * engines.node ≥ 22.14 挡人，要让它在第一屏可见）。
  */
@@ -38,14 +38,14 @@ export class AuditBin {
   public static async main(): Promise<void> {
     const argv = process.argv.slice(2);
     if (argv.includes('--version') || argv.includes('-V')) {
-      process.stdout.write(`omniharness audit ${API_VERSION}\n`);
+      process.stdout.write(`attestkern audit ${API_VERSION}\n`);
       process.exitCode = 0;
       return;
     }
     if (argv.length === 0 || argv.some((flag) => flag === '--help' || flag === '-h')) {
       // 头部先打，AuditCommand 的 USAGE 随后打印——版本门槛因此出现在 --help 顶部。
       process.stdout.write(
-        `omniharness audit（独立出证入口）· 需要 Node ${AUDIT_NODE_REQUIRE}（当前 ${process.version}）\n\n`,
+        `attestkern audit（独立出证入口）· 需要 Node ${AUDIT_NODE_REQUIRE}（当前 ${process.version}）\n\n`,
       );
     }
     const code = await new AuditCommand().run(argv);
@@ -59,7 +59,7 @@ const isEntry =
 if (isEntry) {
   AuditBin.main().catch((error: unknown) => {
     const message = error instanceof Error ? error.message : String(error);
-    process.stderr.write(`omniharness audit: 启动失败：${message}\n`);
+    process.stderr.write(`attestkern audit: 启动失败：${message}\n`);
     process.exitCode = 1;
   });
 }

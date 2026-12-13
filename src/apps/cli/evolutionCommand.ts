@@ -1,6 +1,6 @@
 import { AppText } from '../i18n/AppText.ts';
 ﻿/**
- * evolution 子命令（S7）：`omniharness evolution status|cycle|rollback`。
+ * evolution 子命令（S7）：`attestkern evolution status|cycle|rollback`。
  *
  * ## 职责边界（为什么这样切）
  *
@@ -39,12 +39,12 @@ const DEFAULT_LEDGER_DIR = join('.attestkern', 'evolution');
 
 /** 用法提示。 */
 const USAGE =
-  AppText.t('用法: omniharness evolution status [--workspace DIR] [--dir REL] [--json]\n') +
-  '      omniharness evolution history [--workspace DIR] [--dir REL] [--json]\n' +
-  AppText.t('      omniharness evolution cycle --yes [其他 CLI 旗标…]\n') +
-  '      omniharness evolution lineage [--skill A --skill B] [--pack NAME] [--out FILE] [--sign-key FILE] [--json]\n' +
-  '      omniharness evolution lineage --verify FILE [--trust <ssh-ed25519 …>] [--json]\n' +
-  '      omniharness evolution rollback --seq N --yes [--out FILE] [--workspace DIR] [--dir REL]\n' +
+  AppText.t('用法: attestkern evolution status [--workspace DIR] [--dir REL] [--json]\n') +
+  '      attestkern evolution history [--workspace DIR] [--dir REL] [--json]\n' +
+  AppText.t('      attestkern evolution cycle --yes [其他 CLI 旗标…]\n') +
+  '      attestkern evolution lineage [--skill A --skill B] [--pack NAME] [--out FILE] [--sign-key FILE] [--json]\n' +
+  '      attestkern evolution lineage --verify FILE [--trust <ssh-ed25519 …>] [--json]\n' +
+  '      attestkern evolution rollback --seq N --yes [--out FILE] [--workspace DIR] [--dir REL]\n' +
   AppText.t('说明: status/history/lineage 只读；cycle / rollback 会改动状态，必须显式 --yes。\n');
 
 /**
@@ -364,7 +364,7 @@ export class EvolutionCommand {
     } else {
       process.stdout.write(
         `已回滚到快照 seq=${plan.seq}：还原 ${plan.skills.length} 条技能 → ${out}\n` +
-          AppText.t('  用 `omniharness --skills ') +
+          AppText.t('  用 `attestkern --skills ') +
           out +
           AppText.t(' …` 把它接回下一次会话。\n'),
       );

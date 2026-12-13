@@ -371,7 +371,7 @@ export class ServerServices {
         options.traceSessionExists === undefined
           ? this.sessionTraceExists(sessionId)
           : options.traceSessionExists(sessionId),
-      logError: (message) => process.stderr.write(`[omniharness] ${message}\n`),
+      logError: (message) => process.stderr.write(`[attestkern] ${message}\n`),
     });
     // ── 原 AppServer（叶） ──
     // 工作区根以 getter 注入：支持运行时 workspace.switch 后服务仍取到最新根。

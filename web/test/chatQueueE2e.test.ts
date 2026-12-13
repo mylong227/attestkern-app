@@ -123,7 +123,7 @@ test(
       '<head>',
       '<head><script>' +
         'window.__RPC_OVERRIDES__={"turns.interject":{ok:true,action:"steered",queued:true}};' +
-        'try{localStorage.setItem("omni-chat-mode","steer")}catch(e){}' +
+        'try{localStorage.setItem("attestkern-chat-mode","steer")}catch(e){}' +
         '</script>',
     );
     const page = await openStubSession(t, { ...VIEWPORT, html });

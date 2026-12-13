@@ -21,8 +21,8 @@
 //      `--virtual-time-budget` 无关，故去掉虚拟时间后行为不变。
 //
 // 覆盖关键路径一条：**发任务 → 审批 → 流式 → 产物 → 回合收敛**。
-// 未找到浏览器时**显式 skip**（不伪装成通过）；可用 OMNI_CHROME_PATH 指定可执行文件。
-// 调试开关：OMNI_E2E_VERBOSE=1 打印浏览器 stderr 与诊断；OMNI_E2E_TIMEOUT_MS 覆盖单次浏览器超时。
+// 未找到浏览器时**显式 skip**（不伪装成通过）；可用 ATTESTKERN_CHROME_PATH 指定可执行文件。
+// 调试开关：ATTESTKERN_E2E_VERBOSE=1 打印浏览器 stderr 与诊断；ATTESTKERN_E2E_TIMEOUT_MS 覆盖单次浏览器超时。
 //
 // 两处易踩的坑（都曾让本用例长期红着，2026-09-19 定位）：
 //   ① 「流式文本合入」断言的是 `textContent` 严格相等。渲染走 markdown 管线时，markdown-it 的
@@ -41,7 +41,7 @@ import { test } from 'vitest';
 import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { makeOmniTemp } from './omniTemp.ts';
+import { makeAttestTemp } from './attestTemp.ts';
 import { requireBrowser } from './browserSwitch.ts';
 import {
   findBrowser,
@@ -204,7 +204,7 @@ function stubHtml() {
  * Chrome 154 / Windows 上「exit 0 + 零输出」，而 headless 本身完全正常（CDP 路线可渲染/截图/求值）。
  *
  * 超时口径：stub 场景自己把结果写进 `#e2e-result`（失败分支也会写：`scenario().catch(...).then(finish)`），
- * 故这里按**墙钟**轮询该元素出现，超时才算「浏览器/页面没起来」。`OMNI_E2E_TIMEOUT_MS` 覆盖超时。
+ * 故这里按**墙钟**轮询该元素出现，超时才算「浏览器/页面没起来」。`ATTESTKERN_E2E_TIMEOUT_MS` 覆盖超时。
  *
  * @param {string} browser 浏览器可执行文件
  * @param {string} url 页面地址
@@ -212,7 +212,7 @@ function stubHtml() {
  * @returns {Promise<{dom:string, stderr:string, status:number|null}>} 结果载荷文本与诊断信息
  */
 async function dumpDom(browser: string, url: string, userDataDir: string) {
-  const timeoutMs = Number(process.env.OMNI_E2E_TIMEOUT_MS || 60_000);
+  const timeoutMs = Number(process.env.ATTESTKERN_E2E_TIMEOUT_MS || 60_000);
   const port = await getFreePort();
   const child = launchChromeForCdp(browser, url, userDataDir, port);
   let stderr = '';
@@ -265,7 +265,7 @@ function parseResult(dom: string): { steps: E2eStep[]; diag: Record<string, unkn
   if (m === null) {
     assert.ok(
       m,
-      '未能在页面里找到 e2e 结果标记（场景可能在写结果前就崩了；用 OMNI_E2E_VERBOSE=1 看浏览器 stderr）',
+      '未能在页面里找到 e2e 结果标记（场景可能在写结果前就崩了；用 ATTESTKERN_E2E_VERBOSE=1 看浏览器 stderr）',
     );
   }
   const json = Buffer.from(m[1], 'base64').toString('utf8');
@@ -276,18 +276,18 @@ function parseResult(dom: string): { steps: E2eStep[]; diag: Record<string, unkn
 test('UI e2e：发任务 → 审批 → 流式 → 产物（headless 浏览器 + 假后端）', async (t) => {
   const browser = findBrowser();
   if (!browser) {
-    if (requireBrowser()) assert.fail('OMNI_REQUIRE_BROWSER=1 要求必须跑，但未找到本机 Chrome/Edge');
-    // 跳过原因：未找到本机 Chrome/Edge；设 OMNI_CHROME_PATH 指定浏览器可执行文件后重跑
+    if (requireBrowser()) assert.fail('ATTESTKERN_REQUIRE_BROWSER=1 要求必须跑，但未找到本机 Chrome/Edge');
+    // 跳过原因：未找到本机 Chrome/Edge；设 ATTESTKERN_CHROME_PATH 指定浏览器可执行文件后重跑
     //（vitest 的 t.skip 不收参数，原因保留在注释里）。
     t.skip();
     return;
   }
 
   const server = await serveStatic(WEB_ROOT, { [`/${STUB_NAME}`]: stubHtml() });
-  const userDataDir = makeOmniTemp('omni-e2e-ud-');
+  const userDataDir = makeAttestTemp('attestkern-e2e-ud-');
   try {
     const { dom, stderr, status } = await dumpDom(browser, `http://${DEV_HOST}:${server.port}/${STUB_NAME}`, userDataDir);
-    if (process.env.OMNI_E2E_VERBOSE === '1') {
+    if (process.env.ATTESTKERN_E2E_VERBOSE === '1') {
       console.error(`[e2e] browser=${browser} status=${status} domLen=${dom.length}`);
       console.error(`[e2e] stderr tail:\n${stderr.slice(-1500)}`);
     }

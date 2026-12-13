@@ -25,7 +25,7 @@ export type { AppServerOptions } from './appServerState.ts';
  *     生命周期（`loadPlugins` / `setPluginsReady` / `applyPluginProfile` / `shutdown` / `effectiveWorkspace`）。
  *
  * 嵌入方追加自定义模块：`new AppServer({ ..., modules: [defineModule(...)] })`
- * 或经 `createOmniHarness({ modules })`；与本表同权注册，同名冲突启动即抛错。
+ * 或经 `createAttestKernel({ modules })`；与本表同权注册，同名冲突启动即抛错。
  */
 export class AppServer {
   /** 共享服务门面（协作者 + 运行态 + 跨域操作）。 */

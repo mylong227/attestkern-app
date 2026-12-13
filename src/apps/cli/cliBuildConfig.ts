@@ -191,13 +191,13 @@ export class CliBuildConfig extends CliCredentialBuild {
   }
 
   /**
-   * 构造审计 sink：--audit-dir / --audit-file 或 env OMNI_AUDIT_DIR 指定落盘位置；未指定则 no-op（不写审计）。
+   * 构造审计 sink：--audit-dir / --audit-file 或 env ATTESTKERN_AUDIT_DIR 指定落盘位置；未指定则 no-op（不写审计）。
    * @param args 完整命令行参数列表（读取 --audit-dir / --audit-file / --audit-hmac-key）。
    * @returns 审计 sink；--audit-file 优先于目录级配置；`--audit-hmac-key` / env `ATTESTKERN_AUDIT_HMAC_KEY`
    *   给出时链升级为 HMAC 防篡改模式（裸 SHA256 只能检测中间篡改，不能阻止整链重算）。
    */
   protected createAudit(args: readonly string[]): AuditSink {
-    const auditDir = this.flagValue(args, '--audit-dir') ?? process.env['OMNI_AUDIT_DIR'];
+    const auditDir = this.flagValue(args, '--audit-dir') ?? process.env['ATTESTKERN_AUDIT_DIR'];
     const auditFile = this.flagValue(args, '--audit-file');
     // 密钥只从旗标/环境变量取，绝不落盘（进日志/配置文件会让 HMAC 形同虚设）。
     // exactOptionalPropertyTypes：未配置时不产出显式 undefined 键。
@@ -230,7 +230,7 @@ export class CliBuildConfig extends CliCredentialBuild {
     // SEC-02：把白名单标记给工具层，shell 策略据此拦截 curl/wget 等带外通道。
     const previousAllow = process.env['ATTESTKERN_NETWORK_ALLOW'];
     process.env['ATTESTKERN_NETWORK_ALLOW'] = allowed.join(',');
-    process.stderr.write(`[omniharness] 网络外联策略已启用，仅放行: ${allowed.join(', ')}\n`);
+    process.stderr.write(`[attestkern] 网络外联策略已启用，仅放行: ${allowed.join(', ')}\n`);
     return () => {
       globalThis.fetch = original;
       if (previousAllow === undefined) delete process.env['ATTESTKERN_NETWORK_ALLOW'];
@@ -299,7 +299,7 @@ export class CliBuildConfig extends CliCredentialBuild {
       // ⚠️ 此处 `??` 实际不可达：CliArgs.maxSteps 非可选，缺省值由 argParser 的 CliDefaults 决定——两处必须同步改。
       maxSteps: args.maxSteps ?? 0,
       // (#B6) 推理强度：此前该键**只由服务端**透传，CLI 路径缺映射 ⇒ `attestkern.json` 的 `reasoning`
-      // 与 `OMNIHARNESS_REASONING` 在 CLI 上被静默丢弃（I5a 抓出的第十处「声明未接线」）。此处补齐。
+      // 与 `ATTESTKERN_REASONING` 在 CLI 上被静默丢弃（I5a 抓出的第十处「声明未接线」）。此处补齐。
       reasoning: args.reasoning,
       // V2.1（A3/B4）：模型重试 / 熔断 / 回合 token 预算 / 成本预算 / 护栏 / 自验证 / 决策引擎
       // ——「未显式配置 = 缺省关闭/观测档」语义的分段装配，见 {@link budgetGuardSection}。
@@ -358,7 +358,7 @@ export class CliBuildConfig extends CliCredentialBuild {
                 warnedUnconfigured.add(key);
                 process.stderr.write(
                   AppText.t(
-                    '[omniharness] 模型路由条目 {model}（{adapter}）缺凭据：已用占位模型启动，配置好后即可使用（不会阻塞启动）。\n',
+                    '[attestkern] 模型路由条目 {model}（{adapter}）缺凭据：已用占位模型启动，配置好后即可使用（不会阻塞启动）。\n',
                     { model: info.model, adapter: info.adapter },
                   ),
                 );
@@ -376,7 +376,7 @@ export class CliBuildConfig extends CliCredentialBuild {
       fragments: DefaultPromptFragments.codingAgent(),
     });
     await this.bridgeMcpServers(args, config);
-    AppText.setLocale(process.env.OMNI_LOCALE === 'en' ? 'en' : 'zh');
+    AppText.setLocale(process.env.ATTESTKERN_LOCALE === 'en' ? 'en' : 'zh');
     return config;
   }
 

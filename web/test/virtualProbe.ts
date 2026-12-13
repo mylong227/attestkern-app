@@ -1,4 +1,4 @@
-// 逐块真实高度 —— 真机探针（无第三方依赖，真实浏览器）：把 OmniHarness Web UI 在一台真 Chrome 里
+// 逐块真实高度 —— 真机探针（无第三方依赖，真实浏览器）：把 AttestKernel Web UI 在一台真 Chrome 里
 // 推成一個「长短不一」的长会话，验证：
 //   1) 虚拟窗口确实生效（data-rendered-count 远小于 data-total-count，DOM 里只挂有限个 .sw-block）；
 //   2) 滚动条总高来自「真实高度累加」而非 index×估算（scrollHeight 与 N×88 明显不同）；
@@ -8,7 +8,7 @@
 // 这是探针而非门禁：发现异常也 exit 0；找不到浏览器则打印 SKIP 并 exit 0。
 // 路线与 responsiveProbe.mjs 完全同源（复用 ./browserHarness.mjs）。
 // 用法：node web/test/virtualProbe.mjs
-// 环境变量：OMNI_CHROME_PATH 指定浏览器；OMNI_PROBE_WS 直连既有 CDP page target。
+// 环境变量：ATTESTKERN_CHROME_PATH 指定浏览器；ATTESTKERN_PROBE_WS 直连既有 CDP page target。
 
 import { mkdtempSync, rmSync } from 'node:fs';
 import { spawn } from 'node:child_process';
@@ -70,16 +70,16 @@ async function main() {
   const browser = findBrowser();
   if (!browser) {
     process.stdout.write('SKIP: browser not found\n');
-    // OMNI_REQUIRE_BROWSER=1：探针也不得静默跳过（CI 的 web job 已置该开关）。
+    // ATTESTKERN_REQUIRE_BROWSER=1：探针也不得静默跳过（CI 的 web job 已置该开关）。
     return requireBrowser() ? 1 : 0;
   }
   if (typeof globalThis.WebSocket !== 'function') {
     process.stdout.write('SKIP: Node 缺全局 WebSocket（需 Node >= 22）\n');
     return requireBrowser() ? 1 : 0;
   }
-  const externalWs = process.env.OMNI_PROBE_WS || '';
+  const externalWs = process.env.ATTESTKERN_PROBE_WS || '';
   const server = await serveStatic(WEB_ROOT_PATH, { [`/${STUB_NAME}`]: stubHtmlCdp() });
-  const userDataDir = mkdtempSync(join(tmpdir(), 'omni-virtual-ud-'));
+  const userDataDir = mkdtempSync(join(tmpdir(), 'attestkern-virtual-ud-'));
   let cdp;
   let proc;
   let port = 0;
@@ -98,7 +98,7 @@ async function main() {
       }
       try {
         proc.on('error', () => {});
-        wsUrl = await waitForPageWs(port, STUB_NAME, Number(process.env.OMNI_PROBE_WAIT_MS || 12000));
+        wsUrl = await waitForPageWs(port, STUB_NAME, Number(process.env.ATTESTKERN_PROBE_WAIT_MS || 12000));
       } catch (err) {
         // 只读 message（非 Error 时回退到 err 本身，与原实现一致）。
         emit({ kind: 'error', message: '无法启动浏览器：' + String((err && (err as Error).message) || err) });

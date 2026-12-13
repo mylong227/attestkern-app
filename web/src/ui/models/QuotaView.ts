@@ -102,7 +102,7 @@ export class QuotaView {
   /**
    * 来源说明文案。
    * 必须出现且措辞明确：这些数字来自**本地日内预算**，不是厂商账户余额——
-   * OmniHarness 不代持厂商账单，用户若误以为是账户余额会做出错误的成本判断。
+   * AttestKernel 不代持厂商账单，用户若误以为是账户余额会做出错误的成本判断。
    */
   public get sourceLabel(): string {
     return t('按本地日内 token 预算计算（非厂商账户余额）');

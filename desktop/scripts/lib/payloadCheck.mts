@@ -15,7 +15,7 @@
  *
  * ## 载荷清单
  *
- *   · `package.json` / `dist/src/apps/cli/exec.js`：后端根（`OMNI_BACKEND_ROOT`，缺省=应用根）；
+ *   · `package.json` / `dist/src/apps/cli/exec.js`：后端根（`ATTESTKERN_BACKEND_ROOT`，缺省=应用根）；
  *   · `web/dist/index.html`：应用根的前端产物；
  *   · `dist/main.cjs` + `dist/icon.*`：`app.asar` 内的桌面壳产物。
  *
@@ -159,7 +159,7 @@ export class PackagedPayloadCheck {
     }
     const dependencies = PackagedPayloadCheck.dependenciesOf(pkg);
     return {
-      product: 'OmniHarness',
+      product: 'AttestKernel',
       version: typeof pkg['version'] === 'string' ? pkg['version'] : 'unknown',
       kernel:
         typeof dependencies['@attestkern/kernel'] === 'string'
@@ -316,7 +316,7 @@ export class PackagedPayloadCheck {
     const files = raw['files'];
     const gitRecord = (git !== null && typeof git === 'object' ? git : {}) as Record<string, unknown>;
     return {
-      product: typeof raw['product'] === 'string' ? raw['product'] : 'OmniHarness',
+      product: typeof raw['product'] === 'string' ? raw['product'] : 'AttestKernel',
       version: typeof raw['version'] === 'string' ? raw['version'] : 'unknown',
       kernel: typeof raw['kernel'] === 'string' ? raw['kernel'] : null,
       builtAt: typeof raw['builtAt'] === 'string' ? raw['builtAt'] : '',

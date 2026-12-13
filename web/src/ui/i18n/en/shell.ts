@@ -1,7 +1,7 @@
 // en 词条分片：外壳（App/AppController/控制器/Toast/Dialog/ApiClient/Router）。键 = 中文原文（与 t() 的键逐字一致，含 {name} 占位符）。
 export const EN_SHELL: Record<string, string> = {
   // index.html 静态 <title> 的接管文案（AppController.mount / LayoutController.setLocale）
-  'OmniHarness 工作台': 'OmniHarness Workbench',
+  'AttestKernel 工作台': 'AttestKernel Workbench',
   // TitlebarStrip.tsx（桌面一体化标题条）
   '最小化': 'Minimize',
   '最小化窗口': 'Minimize window',

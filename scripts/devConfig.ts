@@ -5,15 +5,15 @@
  *
  * vite.config 的 proxy 目标、devAll/startAll 起的 serve 端口、就绪探针 URL、测试夹具的回环地址
  * 曾经各自写死 `8787` / `5173` / `127.0.0.1`——两边默认值只是"碰巧一致"：设了
- * `OMNI_BACKEND_PORT=9000` 时 vite 代理到 9000、serve 仍在 CLI 默认 8787，开发回路直接断裂。
+ * `ATTESTKERN_BACKEND_PORT=9000` 时 vite 代理到 9000、serve 仍在 CLI 默认 8787，开发回路直接断裂。
  * 现在所有消费者都从这里取值，环境变量只在这里解释一次。
  *
  * ## 环境变量（全部可选）
  *
- *   · `OMNI_BACKEND_PORT`：后端 serve 端口（后端侧同读它，见 `src/apps/cli/serveDefaults.ts`）；
- *   · `OMNI_UI_PORT`：Vite dev server 端口（别名 `OMNI_FRONTEND_PORT`——devAll 旧文档用名，收编）；
- *   · `OMNI_DEV_HOST`：回环主机（代理目标 / 就绪探针 / 测试夹具监听）。后端自身的绑定地址
- *     仍由 `OMNI_SERVE_HOST`（ServerAuthGuard）管理——那是"产品绑在哪"，这里是"开发工具连哪"。
+ *   · `ATTESTKERN_BACKEND_PORT`：后端 serve 端口（后端侧同读它，见 `src/apps/cli/serveDefaults.ts`）；
+ *   · `ATTESTKERN_UI_PORT`：Vite dev server 端口（别名 `ATTESTKERN_FRONTEND_PORT`——devAll 旧文档用名，收编）；
+ *   · `ATTESTKERN_DEV_HOST`：回环主机（代理目标 / 就绪探针 / 测试夹具监听）。后端自身的绑定地址
+ *     仍由 `ATTESTKERN_SERVE_HOST`（ServerAuthGuard）管理——那是"产品绑在哪"，这里是"开发工具连哪"。
  *
  * ## 与后端默认值的关系
  *
@@ -66,12 +66,12 @@ export function resolveDevAddress(
     const parsed = Number.parseInt(String(raw ?? '').trim(), 10);
     return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
   };
-  const backendPort = readPort(env['OMNI_BACKEND_PORT'] ?? '', DEV_DEFAULTS.backendPort);
+  const backendPort = readPort(env['ATTESTKERN_BACKEND_PORT'] ?? '', DEV_DEFAULTS.backendPort);
   const uiPort = readPort(
-    env['OMNI_UI_PORT'] ?? env['OMNI_FRONTEND_PORT'] ?? '',
+    env['ATTESTKERN_UI_PORT'] ?? env['ATTESTKERN_FRONTEND_PORT'] ?? '',
     DEV_DEFAULTS.uiPort,
   );
-  const host = String(env['OMNI_DEV_HOST'] ?? '').trim() || DEV_DEFAULTS.host;
+  const host = String(env['ATTESTKERN_DEV_HOST'] ?? '').trim() || DEV_DEFAULTS.host;
   return {
     backendPort,
     uiPort,

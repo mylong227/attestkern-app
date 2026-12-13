@@ -27,9 +27,9 @@ export class SessionCommand {
     if (sub !== 'list' && sub !== 'export' && sub !== 'import') {
       process.stdout.write(
         AppText.t('用法:\n') +
-          '  omniharness session list [--storage-dir DIR]\n' +
-          '  omniharness session export <sessionId> [--storage-dir DIR] [--out FILE] [--format omni|claude-code]\n' +
-          '  omniharness session import <FILE> [--storage-dir DIR]\n',
+          '  attestkern session list [--storage-dir DIR]\n' +
+          '  attestkern session export <sessionId> [--storage-dir DIR] [--out FILE] [--format attestkern|claude-code]\n' +
+          '  attestkern session import <FILE> [--storage-dir DIR]\n',
       );
       return 2;
     }
@@ -57,8 +57,8 @@ export class SessionCommand {
   }
 
   /**
-   * `session export <id> [--out FILE] [--format omni|claude-code]`：
-   * 把会话事件导出为可搬运文件（omni 信封无损 / claude-code 最小文本投影）。
+   * `session export <id> [--out FILE] [--format attestkern|claude-code]`：
+   * 把会话事件导出为可搬运文件（attestkern 信封无损 / claude-code 最小文本投影）。
    * @param args 子命令参数（不含 `export`）。
    * @returns 进程退出码：缺会话 id 为 2；会话不存在或写盘失败为 1。
    */
@@ -67,13 +67,13 @@ export class SessionCommand {
     const sessionId = reader.at(0);
     if (sessionId === undefined || sessionId.trim() === '') {
       process.stdout.write(
-        AppText.t('用法: omniharness session export <sessionId> [--out FILE] [--format omni|claude-code]\n'),
+        AppText.t('用法: attestkern session export <sessionId> [--out FILE] [--format attestkern|claude-code]\n'),
       );
       return 2;
     }
-    const format = reader.value('--format') ?? 'omni';
-    if (format !== 'omni' && format !== 'claude-code') {
-      process.stderr.write(`✗ 未知导出格式 "${format}"（只支持 omni / claude-code）\n`);
+    const format = reader.value('--format') ?? 'attestkern';
+    if (format !== 'attestkern' && format !== 'claude-code') {
+      process.stderr.write(`✗ 未知导出格式 "${format}"（只支持 attestkern / claude-code）\n`);
       return 2;
     }
     const dir = SessionStorageLocation.resolve(process.cwd(), reader.value('--storage-dir'));
@@ -106,7 +106,7 @@ export class SessionCommand {
   }
 
   /**
-   * `session import <FILE>`：导入可搬运会话文件为**新会话**（自动识别 omni / claude-code 形态）。
+   * `session import <FILE>`：导入可搬运会话文件为**新会话**（自动识别 attestkern / claude-code 形态）。
    * @param args 子命令参数（不含 `import`）。
    * @returns 进程退出码：缺文件参数为 2；读文件/解析/落盘失败为 1。
    */
@@ -114,7 +114,7 @@ export class SessionCommand {
     const reader = new CliArgReader(args);
     const file = reader.at(0);
     if (file === undefined || file.trim() === '') {
-      process.stdout.write(AppText.t('用法: omniharness session import <FILE> [--storage-dir DIR]\n'));
+      process.stdout.write(AppText.t('用法: attestkern session import <FILE> [--storage-dir DIR]\n'));
       return 2;
     }
     let text: string;

@@ -141,7 +141,7 @@ export class AuditHtmlRenderer {
       `<div class="sub">${AppText.t('创世')} <code>${AuditFormatting.escapeHtml(integrity.genesis)}</code> · ${AppText.t('记录数')} ${AuditFormatting.number(integrity.count)} · ${AppText.t('输入文件 SHA-256')} <code>${AuditFormatting.escapeHtml(report.source.sha256)}</code></div>`,
       `<p><button id="oh-verify">${AppText.t('在本页复核')}</button></p>`,
       `<p class="muted" id="oh-verify-result">${AppText.t('正在重算哈希链…')}</p>`,
-      `<p class="muted">${AppText.t('页内按钮复核的是载荷链；文件级完整性（含本页展示层）请用 <code>omniharness audit verify &lt;本文件&gt;</code>。')}</p>`,
+      `<p class="muted">${AppText.t('页内按钮复核的是载荷链；文件级完整性（含本页展示层）请用 <code>attestkern audit verify &lt;本文件&gt;</code>。')}</p>`,
       `<details><summary>${AppText.t('复核算法（可与第三方实现逐字节对照）')}</summary><pre>${AppText.t('规范化：对象键按 UTF-16 码元升序；省略 undefined；数组保持顺序。')}`,
       AppText.t('哈希：hash_n = SHA-256(prev_n + "\\n" + canonical(record_n))；prev_1 = 64 个 "0"。'),
       AppText.t('链头：最后一条的 hash；空链时为创世哈希。'),

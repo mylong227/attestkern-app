@@ -402,7 +402,7 @@ export class SessionController {
   private static markFirstPage(startedAt: number, events: number): void {
     if (startedAt === 0 || typeof performance === 'undefined') return;
     try {
-      performance.measure('omni.thread.firstPage', {
+      performance.measure('attestkern.thread.firstPage', {
         start: startedAt,
         end: performance.now(),
         detail: { events },

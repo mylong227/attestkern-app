@@ -1,4 +1,4 @@
-// 视觉探针（无第三方依赖，真实 Chrome + CDP）：把 OmniHarness Web 工作台在**两套主题 × 两档视口**
+// 视觉探针（无第三方依赖，真实 Chrome + CDP）：把 AttestKernel Web 工作台在**两套主题 × 两档视口**
 // 下渲染成 PNG，存档到 web/archive/，供设计评审与"有没有变脏"的肉眼复核。
 //
 // 为什么必须有它（而不是只看单测）：
@@ -17,7 +17,7 @@
 //
 // 这是探针而非门禁：异常也 exit 0；找不到浏览器/受限沙箱起不来则打印 SKIP 并 exit 0。
 // 用法：node web/test/visualProbe.mjs [--panes=tools,metrics] [--themes=dark] [--widths=1280]
-// 环境变量：OMNI_CHROME_PATH 指定浏览器；OMNI_PROBE_WS 直连既有 CDP page target。
+// 环境变量：ATTESTKERN_CHROME_PATH 指定浏览器；ATTESTKERN_PROBE_WS 直连既有 CDP page target。
 
 import { mkdtempSync, rmSync, mkdirSync, existsSync } from 'node:fs';
 import { spawn } from 'node:child_process';
@@ -69,7 +69,7 @@ function probeResults() {
   const base = Date.UTC(2026, 5, 6, 9, 30, 0);
   const iso = (minutesAgo: number) => new Date(base - minutesAgo * 60000).toISOString();
   return {
-    'config.get': { modelAdapter: 'probe', model: 'probe-large', reasoning: 'medium', approval: 'ask', sandbox: 'policy', escalation: 'deny', autoApprove: false, workspace: 'D:\\deepseek\\omniharness', providerKeys: { probe: 'sk-****1234' } },
+    'config.get': { modelAdapter: 'probe', model: 'probe-large', reasoning: 'medium', approval: 'ask', sandbox: 'policy', escalation: 'deny', autoApprove: false, workspace: 'D:\\deepseek\\attestkern', providerKeys: { probe: 'sk-****1234' } },
     // 侧栏文件树：字段必须是 `type`（`FsNode.type`）。2026-10-29 修：这份夹具长期写成 `kind`，
     // 于是 `TreeNode`/现在的 `FileTree` 都把它当文件节点、树看起来"没渲染"——夹具字段名错，
     // 不是渲染缺陷（与 model.catalog 同一条口径）。
@@ -128,8 +128,8 @@ function probeResults() {
     },
     // workspace.list → { current, workspaces: string[] }（**不是**对象数组）。
     'workspace.list': {
-      current: 'D:\\deepseek\\omniharness',
-      workspaces: ['D:\\deepseek\\omniharness', 'D:\\deepseek\\other-project'],
+      current: 'D:\\deepseek\\attestkern',
+      workspaces: ['D:\\deepseek\\attestkern', 'D:\\deepseek\\other-project'],
     },
     // sessions.list → { dir, sessions: [{ sessionId, label, turns, updatedAt, … }] }。
     // 2026-11-06：带 workspace 是真实形状（UI 按项目分组）；probe-s1 带 `pinned`，其分组与
@@ -137,9 +137,9 @@ function probeResults() {
     'sessions.list': {
       dir: '~/.attestkern/sessions',
       sessions: [
-        { sessionId: 'probe-s1', label: '打磨工作台视觉层', turns: 12, updatedAt: iso(4), workspace: 'D:\\deepseek\\omniharness', pinned: true },
-        { sessionId: 'probe-s2', label: '接入新的权限档位校验', turns: 6, updatedAt: iso(90), workspace: 'D:\\deepseek\\omniharness' },
-        { sessionId: 'probe-s3', label: '排查长会话滚动跳动', turns: 21, updatedAt: iso(60 * 26), workspace: 'D:\\deepseek\\omniharness' },
+        { sessionId: 'probe-s1', label: '打磨工作台视觉层', turns: 12, updatedAt: iso(4), workspace: 'D:\\deepseek\\attestkern', pinned: true },
+        { sessionId: 'probe-s2', label: '接入新的权限档位校验', turns: 6, updatedAt: iso(90), workspace: 'D:\\deepseek\\attestkern' },
+        { sessionId: 'probe-s3', label: '排查长会话滚动跳动', turns: 21, updatedAt: iso(60 * 26), workspace: 'D:\\deepseek\\attestkern' },
         { sessionId: 'probe-s4', label: '写审计链的端到端回归', turns: 4, updatedAt: iso(60 * 50), workspace: 'D:\\deepseek\\other-project' },
       ],
     },
@@ -916,7 +916,7 @@ async function main() {
   const browser = findBrowser();
   if (!browser) {
     process.stdout.write('SKIP: browser not found\n');
-    // OMNI_REQUIRE_BROWSER=1：探针也不得静默跳过（CI 的 web job 已置该开关）。
+    // ATTESTKERN_REQUIRE_BROWSER=1：探针也不得静默跳过（CI 的 web job 已置该开关）。
     return requireBrowser() ? 1 : 0;
   }
   if (typeof globalThis.WebSocket !== 'function') {
@@ -939,9 +939,9 @@ async function main() {
         .split(',')
         .filter((s) => s !== '')
     : null;
-  const externalWs = process.env.OMNI_PROBE_WS || '';
+  const externalWs = process.env.ATTESTKERN_PROBE_WS || '';
   const server = await serveStatic(WEB_ROOT_PATH, { [`/${STUB_NAME}`]: stubHtmlWithProbeData() });
-  const userDataDir = mkdtempSync(join(tmpdir(), 'omni-visual-ud-'));
+  const userDataDir = mkdtempSync(join(tmpdir(), 'attestkern-visual-ud-'));
   const stamp = Date.now();
   const shots = [];
   const failures = [];
@@ -961,7 +961,7 @@ async function main() {
       }
       try {
         proc.on('error', () => {});
-        wsUrl = await waitForPageWs(port, STUB_NAME, Number(process.env.OMNI_PROBE_WAIT_MS || 12000));
+        wsUrl = await waitForPageWs(port, STUB_NAME, Number(process.env.ATTESTKERN_PROBE_WAIT_MS || 12000));
       } catch (err) {
         emit({ kind: 'error', message: '无法启动浏览器：' + String((err && (err as Error).message) || err) });
         return 0;
@@ -1034,9 +1034,9 @@ async function main() {
             }
           } else {
             // 对话主体图：滚到出现工具簇的位置（首屏更有信息量）。
-            // `OMNI_PROBE_SCROLL=top` 改为停在顶部——用来复核「第一条用户消息 / 空态首屏」
+            // `ATTESTKERN_PROBE_SCROLL=top` 改为停在顶部——用来复核「第一条用户消息 / 空态首屏」
             // 这类只在滚动位置 0 才看得见的观感（默认位置会把它滚出视口）。
-            const atTop = process.env.OMNI_PROBE_SCROLL === 'top';
+            const atTop = process.env.ATTESTKERN_PROBE_SCROLL === 'top';
             await cdp.evaluate(
               atTop
                 ? "(function(){ var s=document.querySelector('.stream'); if(s){ s.scrollTop = 0; s.dispatchEvent(new Event('scroll')); } })()"

@@ -1,6 +1,6 @@
 /**
- * GUI 冒烟启动器（真实桌面会话专用）：带 `OMNI_SMOKE=1` 拉起 Electron，
- * 结论由主进程判定并经退出码回传（0 = 全过 / 1 = 断言失败 / 2 = 冒烟超时（默认 90s，OMNI_SMOKE_TIMEOUT_MS 可放宽））。
+ * GUI 冒烟启动器（真实桌面会话专用）：带 `ATTESTKERN_SMOKE=1` 拉起 Electron，
+ * 结论由主进程判定并经退出码回传（0 = 全过 / 1 = 断言失败 / 2 = 冒烟超时（默认 90s，ATTESTKERN_SMOKE_TIMEOUT_MS 可放宽））。
  *
  * 为什么不经 `npm start`：`npm start` 会先跑一次构建再启动，且不透传环境变量语义；
  * 本脚本假定 `npm run build` 已完成（或开发态直接可用），把额外 CLI 参数原样透传给应用
@@ -16,7 +16,7 @@ if (!existsSync(electronCli)) {
   process.exit(1);
 }
 
-const env: NodeJS.ProcessEnv = { ...process.env, OMNI_SMOKE: '1' };
+const env: NodeJS.ProcessEnv = { ...process.env, ATTESTKERN_SMOKE: '1' };
 // 受限/自动化会话可能带 `ELECTRON_RUN_AS_NODE=1`（Electron 会退化成纯 Node，不建 GUI）。
 // 冒烟要验的正是**真实桌面窗口**，故显式摘掉；普通桌面会话本来就没有这个变量。
 delete env.ELECTRON_RUN_AS_NODE;

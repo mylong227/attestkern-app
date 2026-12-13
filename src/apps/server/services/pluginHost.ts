@@ -124,7 +124,7 @@ export class PluginHost {
       container.register(ServiceKeys.sandbox, config.sandbox);
       container.register(ServiceKeys.approvals, config.approvals);
       // 权限白名单（2026-10-27 审计收口）：默认只授非危险权限；危险能力须
-      // OMNI_PLUGIN_PERMISSIONS 显式授予。声明超白名单的插件在 register 阶段被拒。
+      // ATTESTKERN_PLUGIN_PERMISSIONS 显式授予。声明超白名单的插件在 register 阶段被拒。
       const manager = new PluginManager(container, PluginHostPermissions.resolve());
       // RPC 保留面（2026-11）：内置方法名提供器可能在宿主构造后才登记，惰性注入。
       if (this.reservedRpcProvider !== undefined) {

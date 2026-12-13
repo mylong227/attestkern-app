@@ -28,11 +28,11 @@ export { defineModule };
 export type { ServerModule };
 
 /**
- * createOmniHarness —— 嵌入方「3 行跑起来」的唯一入口（2026-11 模块化重构的对外门面）。
+ * createAttestKernel —— 嵌入方「3 行跑起来」的唯一入口（2026-11 模块化重构的对外门面）。
  *
  * ```ts
- * import { createOmniHarness } from '@omniharness/app';
- * const harness = await createOmniHarness({ transport: { http: { port: 0 } } });
+ * import { createAttestKernel } from '@attestkern/app';
+ * const harness = await createAttestKernel({ transport: { http: { port: 0 } } });
  * console.log(harness.url);            // http://127.0.0.1:<port>/?token=…
  * await harness.run();                 // 常驻（http 或 stdio）
  * ```
@@ -42,7 +42,7 @@ export type { ServerModule };
  * 自定义能力经 `modules: [defineModule({ name, register(ctx) { ctx.rpc(...) } })]`
  * 与内置 92 个 RPC 同权注册（同名冲突启动即抛错）。
  */
-export interface OmniHarnessInput {
+export interface AttestKernelInput {
   /** 工作区根（缺省 `process.cwd()`）。 */
   readonly workspace?: string;
   /** 模型端口（缺省 `MockModel`：脚本化应答，零凭据可跑）。 */
@@ -85,8 +85,8 @@ export interface OmniHarnessInput {
   readonly config?: ResolvedConfig;
 }
 
-/** createOmniHarness 的句柄：常驻与收尾。 */
-export interface OmniHarnessHandle {
+/** createAttestKernel 的句柄：常驻与收尾。 */
+export interface AttestKernelHandle {
   readonly app: AppServer;
   /** http 模式：带 token 的工作台地址（stdio 模式 undefined）。 */
   readonly url: string | undefined;
@@ -110,7 +110,7 @@ type TransportMode =
     };
 
 /** 解析传输模式（有 onMessage 的对象视为注入的 Transport；否则视为 http 规格容器）。 */
-function resolveTransport(input: OmniHarnessInput): TransportMode {
+function resolveTransport(input: AttestKernelInput): TransportMode {
   const t = input.transport;
   if (t === undefined || t === 'stdio') return { kind: 'stdio' };
   const candidate = t as Partial<Transport>;
@@ -147,11 +147,11 @@ function makeLineTransport(): { transport: Transport; dispose: () => void } {
 }
 
 /**
- * 装配一个完整 OmniHarness 服务端（配置 → AppServer → 传输）。
- * @param input 见 {@link OmniHarnessInput}。
+ * 装配一个完整 AttestKernel 服务端（配置 → AppServer → 传输）。
+ * @param input 见 {@link AttestKernelInput}。
  * @returns 句柄（run/close）。
  */
-export async function createOmniHarness(input: OmniHarnessInput = {}): Promise<OmniHarnessHandle> {
+export async function createAttestKernel(input: AttestKernelInput = {}): Promise<AttestKernelHandle> {
   const workspaceRoot = resolve(input.config?.workspaceRoot ?? input.workspace ?? process.cwd());
   const pluginsDir = input.pluginsDir ?? join(AttestHome.dir(), 'plugins');
   const mode = resolveTransport(input);
@@ -206,7 +206,7 @@ export async function createOmniHarness(input: OmniHarnessInput = {}): Promise<O
     app.setPluginsReady(
       app.loadPlugins().catch((error: unknown) => {
         process.stderr.write(
-          `[omniharness] 插件加载失败（后台继续，插件工具可能缺失）：${
+          `[attestkern] 插件加载失败（后台继续，插件工具可能缺失）：${
             error instanceof Error ? error.message : String(error)
           }\n`,
         );

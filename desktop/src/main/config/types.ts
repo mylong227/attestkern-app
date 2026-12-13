@@ -96,11 +96,11 @@ export interface DesktopNotificationConfig {
 
 /** IPC 入参上限（渲染层不可信）。 */
 export interface DesktopIpcConfig {
-  /** `omni:notify` 标题上限。 */
+  /** `attestkern:notify` 标题上限。 */
   readonly notifyTitleMax: number;
-  /** `omni:notify` 正文上限。 */
+  /** `attestkern:notify` 正文上限。 */
   readonly notifyBodyMax: number;
-  /** `omni:notify` 会话 id 上限。 */
+  /** `attestkern:notify` 会话 id 上限。 */
   readonly notifySessionIdMax: number;
 }
 
@@ -236,6 +236,6 @@ export interface LoadDesktopConfigOptions {
   readonly builtinFile?: string;
   /** 用户级覆盖路径（通常是 `userData/desktop.config.json`）。 */
   readonly userFile?: string;
-  /** `OMNI_DESKTOP_CONFIG` 指定的最后一份覆盖文件。 */
+  /** `ATTESTKERN_DESKTOP_CONFIG` 指定的最后一份覆盖文件。 */
   readonly envFile?: string;
 }

@@ -12,11 +12,11 @@ import { AppText } from '../i18n/AppText.ts';
  * ## 设计（默认安全，接管必须显式）
  *
  * 1. `probe()`：跨平台、零依赖——直接问占用者的 `/healthz`（本服务自己的健康面已带 `pid`）。
- *    能解析出 `{status:'ok', pid}` 即判定为**另一个 OmniHarness serve**；有响应但不符合该形状
+ *    能解析出 `{status:'ok', pid}` 即判定为**另一个 AttestKernel serve**；有响应但不符合该形状
  *    即判定为**非本程序的占用者**；连不上即**端口空闲**。
  * 2. `advice()`：把三条出路一次讲清（换端口 / 停掉那个 PID / `--take-port` 显式接管）。
  *    对"非本程序占用者"**不提供**接管——那是别人的进程，本程序无权杀。
- * 3. `takeOver()`：**只在确认是 OmniHarness serve 且拿到正整数 PID 时**才终止它，并等端口真正释放。
+ * 3. `takeOver()`：**只在确认是 AttestKernel serve 且拿到正整数 PID 时**才终止它，并等端口真正释放。
  *    默认**不**启用；由 `--take-port` 显式请求。
  *
  * 三者都是纯逻辑 + 可注入依赖（fetch / kill / 等待），因此判据不必真起服务就能覆盖分类与拒绝路径；
@@ -26,15 +26,15 @@ import { AppText } from '../i18n/AppText.ts';
 import { ServeInstance, type ServeInstanceRecord } from '../../host/kernel/maintenance.ts';
 
 /** 端口占用者分类。 */
-type PortHolderKind = 'free' | 'omni' | 'foreign';
+type PortHolderKind = 'free' | 'attestkern' | 'foreign';
 
 /** 端口占用者信息。 */
 export interface PortHolder {
-  /** `free` 无人占用 ｜ `omni` 是另一个 OmniHarness serve ｜ `foreign` 是别的程序。 */
+  /** `free` 无人占用 ｜ `attestkern` 是另一个 AttestKernel serve ｜ `foreign` 是别的程序。 */
   readonly kind: PortHolderKind;
-  /** 占用者 PID（仅 `omni` 时有值）。 */
+  /** 占用者 PID（仅 `attestkern` 时有值）。 */
   readonly pid?: number | undefined;
-  /** 占用者已运行秒数（仅 `omni` 时有值，来自健康体）。 */
+  /** 占用者已运行秒数（仅 `attestkern` 时有值，来自健康体）。 */
   readonly uptimeSeconds?: number | undefined;
   /** 人可读的补充说明（诊断/判据用，不参与判定）。 */
   readonly detail: string;
@@ -100,7 +100,7 @@ export class ServePortConflict {
     if (body['status'] === 'ok' && typeof pid === 'number' && Number.isInteger(pid) && pid > 0) {
       const uptime = body['uptimeSeconds'];
       return {
-        kind: 'omni',
+        kind: 'attestkern',
         pid,
         uptimeSeconds: typeof uptime === 'number' ? uptime : undefined,
         detail: `健康体自述 pid=${String(pid)}`,
@@ -127,8 +127,8 @@ export class ServePortConflict {
     record?: ServeInstanceRecord | undefined,
   ): string {
     const head =
-      holder.kind === 'omni'
-        ? `端口 ${String(port)} 已被**另一个 OmniHarness serve** 占用` +
+      holder.kind === 'attestkern'
+        ? `端口 ${String(port)} 已被**另一个 AttestKernel serve** 占用` +
           `（PID ${String(holder.pid ?? '?')}${
             holder.uptimeSeconds === undefined
               ? ''
@@ -138,26 +138,26 @@ export class ServePortConflict {
     const lines = [head];
     if (record !== undefined) {
       const described = ServeInstance.describe(record);
-      if (holder.kind === 'omni' && holder.pid !== undefined && record.pid !== holder.pid) {
+      if (holder.kind === 'attestkern' && holder.pid !== undefined && record.pid !== holder.pid) {
         lines.push(
           `  ⚠️ 实例记录与健康体**不一致**：记录 ${described}，健康体说占用者是 PID ${String(holder.pid)}` +
             AppText.t('（以健康体为准；记录文件可能属于更早的实例）'),
         );
-      } else if (holder.kind === 'omni') {
+      } else if (holder.kind === 'attestkern') {
         lines.push(`  实例记录：${described}`);
       } else {
         lines.push(
           `  该端口留有实例记录：${described}（但健康体表明占用者不是本程序 ⇒ 以健康体为准）`,
         );
       }
-    } else if (holder.kind === 'omni') {
+    } else if (holder.kind === 'attestkern') {
       lines.push(AppText.t('  该实例没有留下记录文件（旧版本启动，或记录已被清理）'));
     }
     lines.push(AppText.t('三条出路：'));
     lines.push(
-      `  ① 换端口启动：omniharness serve --port ${String(port + 1)}（或 npm start -- --port ${String(port + 1)}）`,
+      `  ① 换端口启动：attestkern serve --port ${String(port + 1)}（或 npm start -- --port ${String(port + 1)}）`,
     );
-    if (holder.kind === 'omni' && holder.pid !== undefined) {
+    if (holder.kind === 'attestkern' && holder.pid !== undefined) {
       lines.push(
         `  ② 停掉那个旧服务：${
           process.platform === 'win32'
@@ -166,8 +166,8 @@ export class ServePortConflict {
         }`,
       );
       lines.push(
-        AppText.t(`  ③ 让本次启动直接接管：omniharness serve --take-port`) +
-          AppText.t(`（**仅当占用者确认是 OmniHarness serve 时**才终止它；本程序不会杀别的进程）`),
+        AppText.t(`  ③ 让本次启动直接接管：attestkern serve --take-port`) +
+          AppText.t(`（**仅当占用者确认是 AttestKernel serve 时**才终止它；本程序不会杀别的进程）`),
       );
     } else {
       lines.push(AppText.t('  ② 找出占用者并让它让路（本程序不会终止非自己的进程）'));
@@ -183,9 +183,9 @@ export class ServePortConflict {
   }
 
   /**
-   * 显式接管：**仅在确认是 OmniHarness serve 且拿到正整数 PID 时**终止它，并等端口真正释放。
+   * 显式接管：**仅在确认是 AttestKernel serve 且拿到正整数 PID 时**终止它，并等端口真正释放。
    *
-   * fail-closed：分类不是 `omni`、或缺 PID、或 PID 非法 ⇒ 直接返回 false 且**不调用 kill**。
+   * fail-closed：分类不是 `attestkern`、或缺 PID、或 PID 非法 ⇒ 直接返回 false 且**不调用 kill**。
    * （判据会用一个"杀手间谍"验证这一点：任何"顺手杀掉别人进程"的实现都会当场红。）
    *
    * @param port 目标端口。
@@ -198,7 +198,7 @@ export class ServePortConflict {
     holder: PortHolder,
     deps: ServePortConflictDeps = {},
   ): Promise<boolean> {
-    if (holder.kind !== 'omni') {
+    if (holder.kind !== 'attestkern') {
       return false;
     }
     const pid = holder.pid;

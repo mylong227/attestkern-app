@@ -9,7 +9,7 @@
 // 用法：node web/test/composerProbe.mjs [--focus]
 
 import { requireBrowser } from './browserSwitch.ts';
-import { makeOmniTemp, rmRfRetry } from './omniTemp.ts';
+import { makeAttestTemp, rmRfRetry } from './attestTemp.ts';
 import {
   findBrowser,
   serveStatic,
@@ -213,7 +213,7 @@ async function main() {
     return requireBrowser() ? 1 : 0;
   }
   const server = await serveStatic(WEB_ROOT_PATH, { [`/${STUB_NAME}`]: stubHtmlCdp() });
-  const userDataDir = makeOmniTemp('omni-composer-ud-');
+  const userDataDir = makeAttestTemp('attestkern-composer-ud-');
   let cdp;
   let proc;
   let exitCode = 0;
@@ -228,7 +228,7 @@ async function main() {
       emit({ kind: 'launch-fallback', used: 'launchChromeNoPipe' });
       proc = launchChromeNoPipe(browser, url, userDataDir, port);
     }
-    const wsUrl = await waitForPageWs(port, STUB_NAME, Number(process.env.OMNI_PROBE_WAIT_MS || 12000));
+    const wsUrl = await waitForPageWs(port, STUB_NAME, Number(process.env.ATTESTKERN_PROBE_WAIT_MS || 12000));
     cdp = new CdpSession(wsUrl);
     const mounted = await cdp.waitMounted(1200);
     if (!mounted) throw new Error('app 未挂载：无法测量');

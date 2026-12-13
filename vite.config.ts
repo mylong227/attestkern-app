@@ -8,8 +8,8 @@
 // 两条路径共用同一份 `web/index.html` 作为入口。
 //
 // 开发回路地址（端口/主机/origin）唯一事实源是 `scripts/devConfig.ts`：
-// `OMNI_BACKEND_PORT` / `OMNI_UI_PORT`|`OMNI_FRONTEND_PORT` / `OMNI_DEV_HOST` 可覆盖。
-// 后端不在本机/默认端口时，用 `OMNI_BACKEND_ORIGIN` 直接给整条 origin（优先级最高）。
+// `ATTESTKERN_BACKEND_PORT` / `ATTESTKERN_UI_PORT`|`ATTESTKERN_FRONTEND_PORT` / `ATTESTKERN_DEV_HOST` 可覆盖。
+// 后端不在本机/默认端口时，用 `ATTESTKERN_BACKEND_ORIGIN` 直接给整条 origin（优先级最高）。
 
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
@@ -18,8 +18,8 @@ import { resolveDevAddress } from './scripts/devConfig.ts';
 
 const dev = resolveDevAddress();
 
-/** 代理目标：显式 `OMNI_BACKEND_ORIGIN` 优先，否则按 devConfig 解析。 */
-const backendOrigin = (process.env['OMNI_BACKEND_ORIGIN'] ?? '').trim() || dev.backendOrigin;
+/** 代理目标：显式 `ATTESTKERN_BACKEND_ORIGIN` 优先，否则按 devConfig 解析。 */
+const backendOrigin = (process.env['ATTESTKERN_BACKEND_ORIGIN'] ?? '').trim() || dev.backendOrigin;
 
 export default defineConfig({
   root: resolve(import.meta.dirname, 'web'),

@@ -3,9 +3,9 @@ import type { DesktopConfig } from './types.ts';
 
 export const DEFAULT_DESKTOP_CONFIG: DesktopConfig = {
   app: {
-    appId: 'com.mylong227.omniharness',
-    protocol: 'omniharness',
-    repositoryUrl: 'https://github.com/mylong227/omniharness-app',
+    appId: 'com.mylong227.attestkern',
+    protocol: 'attestkern',
+    repositoryUrl: 'https://github.com/mylong227/attestkern-app',
     language: 'system',
     quickCaptureShortcut: 'CommandOrControl+Shift+Space',
   },
@@ -66,7 +66,7 @@ export const DEFAULT_DESKTOP_CONFIG: DesktopConfig = {
       // unsafe-inline 让 CSP 对注入脚本不设防——同源 localStorage/sessionStorage 里的服务端
       // 令牌可被一锅端。哈希与产物由 `desktop/scripts/test.mts` 的 CSP 门禁判据钉死：
       // web/index.html（及 web/dist 产物）的内联脚本哈希变化 ⇒ desktop:test 直接红。
-      scriptSrc: ["'self'", "'sha256-xGZ5bcutV1RqO2FYMshTMrQD4Z2lz4NdTg/vVe2WXv8='"],
+      scriptSrc: ["'self'", "'sha256-+bULOVLVnEWk2rOtwskrSVCU+AO3l4i6sDe0xWxWhZI='"],
       // style-src 保留 unsafe-inline：antd v6 的 cssinjs 运行时注入 <style> 标签，哈希白名单
       // 不可行（样式块内容随机）；样式注入的攻击面远小于脚本，接受并在此登记。
       styleSrc: ["'self'", "'unsafe-inline'"],
@@ -85,5 +85,5 @@ export const DEFAULT_DESKTOP_CONFIG: DesktopConfig = {
       frameAncestors: ["'none'"],
     },
   },
-  tray: { iconSize: 16, tooltip: 'OmniHarness' },
+  tray: { iconSize: 16, tooltip: 'AttestKernel' },
 };

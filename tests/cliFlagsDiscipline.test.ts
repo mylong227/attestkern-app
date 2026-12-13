@@ -13,7 +13,7 @@ import cliHelp from '../defaults/cliHelp.json' with { type: 'json' };
  * ① 源码里读到的每个旗标（reader.value/has、flagValue、includes 直读）都必须 ∈ 三张登记表
  *    （FLAG_TABLE ∪ VALUE_FLAGS ∪ KNOWN_EXTRA_FLAGS ∪ HELP_FLAGS）——「读取必须被认识」；
  * ② KNOWN_EXTRA_FLAGS 里登记的名字必须在源码里有真实读取——防它腐化成「什么都放行」的白名单；
- * ③ cliHelp.json 的每条 `omniharness <cmd> …` 命令条目必须真的有分发入口——帮助不再许诺幽灵命令。
+ * ③ cliHelp.json 的每条 `attestkern <cmd> …` 命令条目必须真的有分发入口——帮助不再许诺幽灵命令。
  */
 
 /** 旗标的三张登记表 + 求助快捷键（exec.ts 快路径自读）。 */
@@ -90,7 +90,7 @@ describe('CLI 旗标注册纪律（双向核对）', () => {
     // agent 路径兜底（不带子命令 = 直接给 prompt），不是命令；exec 的 schema 在 `sdk` 下。
     const entries = (cliHelp as { commands?: { usage: string }[] }).commands ?? [];
     const ghosts = entries
-      .map((c) => /omniharness\s+([a-z][a-z0-9]*)/.exec(c.usage)?.[1])
+      .map((c) => /attestkern\s+([a-z][a-z0-9]*)/.exec(c.usage)?.[1])
       .filter((cmd): cmd is string => cmd !== undefined)
       .filter((cmd) => !dispatched.has(cmd));
     expect(

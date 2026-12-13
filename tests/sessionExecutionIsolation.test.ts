@@ -7,7 +7,7 @@ import { TurnOrchestration } from '../src/apps/server/core/turnOrchestration.ts'
 import { SessionRewindService } from '../src/apps/server/services/session/sessionRewindService.ts';
 import type { Agent } from '../src/host/kernel/core.ts';
 import type { SessionEvent } from '../src/host/kernel/contracts.ts';
-import { createOmniHarness } from '../src/apps/embed/createOmniHarness.ts';
+import { createAttestKernel } from '../src/apps/embed/createAttestKernel.ts';
 import { resolve } from 'node:path';
 
 function deferred<T>() {
@@ -124,7 +124,7 @@ test('回退等待历史期间持有会话锁，成功和异常均释放', async
 
 test('真实宿主接受客户端新 id 并续跑同一历史，旧创建入口仍创建新会话', async () => {
   const token = 'session-isolation-test-token';
-  const harness = await createOmniHarness({
+  const harness = await createAttestKernel({
     workspace: resolve(import.meta.dirname, '..'),
     pluginsDir: resolve(import.meta.dirname, '../.test-empty-plugins'),
     transport: { http: { port: 0, token } },

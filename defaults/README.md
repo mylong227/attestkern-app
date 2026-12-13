@@ -16,7 +16,7 @@ fail-closed——安全默认档读不到时静默退化等于「护栏看着还
 
 | 文件                    | 内容                                 | 消费方                                  |
 | ----------------------- | ------------------------------------ | --------------------------------------- |
-| `cliHelp.json`          | `omniharness --help` 的文案          | `src/apps/cli/cliHelp.ts`（读本目录）   |
+| `cliHelp.json`          | `attestkern --help` 的文案          | `src/apps/cli/cliHelp.ts`（读本目录）   |
 | `skills/harness-core.json` | 随包技能包                        | `cliSkillFlags`（读本目录）             |
 
 另外 `../examples/catalog/registry.json` 是离线插件市场 catalog（`createRegistry` 消费，
@@ -27,15 +27,15 @@ fail-closed——安全默认档读不到时静默退化等于「护栏看着还
 
 ## `cliHelp.json`
 
-`omniharness --help` 的文案。原先它是 `argParser.printUsage()` 里的一段字符串数组，于是帮助成了 CLI 表面的
+`attestkern --help` 的文案。原先它是 `argParser.printUsage()` 里的一段字符串数组，于是帮助成了 CLI 表面的
 **第三份副本**（旗标名/枚举取值在 `cliFlagTable`、`cliEnums` 各一份），并且**已经漂移**：
 帮助写 `--storage-adapter memory|jsonl`，而解析期白名单是 `memory|jsonl|sqlite`。
 
 ```json
 {
-  "title": "OmniHarness exec",
-  "usageLine": "用法: omniharness exec --prompt \"任务\" [选项]",
-  "commands": [{ "usage": "omniharness server [选项]", "description": "启动 JSON-RPC stdio 服务" }],
+  "title": "AttestKernel exec",
+  "usageLine": "用法: attestkern exec --prompt \"任务\" [选项]",
+  "commands": [{ "usage": "attestkern server [选项]", "description": "启动 JSON-RPC stdio 服务" }],
   "optionsTitle": "选项:",
   "options": [
     { "spec": "--storage-adapter {{storageAdapters}}", "description": "存储端口（默认 jsonl…）" }

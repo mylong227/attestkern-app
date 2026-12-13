@@ -1,5 +1,5 @@
 /**
- * GUI 冒烟验收（2026-10-27，`OMNI_SMOKE=1` 时在真实桌面会话跑一轮可断言的检查）。
+ * GUI 冒烟验收（2026-10-27，`ATTESTKERN_SMOKE=1` 时在真实桌面会话跑一轮可断言的检查）。
  *
  * ## 为什么需要它
  *
@@ -21,7 +21,7 @@
  * 2. `window.visible`：窗口可见（`--hidden` 启动时按预期隐藏判定，不算失败）；
  * 3. `harness.ready`：侧车在跑且端点可述；
  * 4. `ui.origin`：UI 确实加载自 harness 回环端点（而非启动页/错误页）；
- * 5. `ui.mounted`：React 根节点已挂载 + preload 桥 `window.omni.apiVersion === 3`。
+ * 5. `ui.mounted`：React 根节点已挂载 + preload 桥 `window.attestkern.apiVersion === 3`。
  *
  * 观测（只记录不判死——托盘图标/系统通知/协议注册依赖环境，受限会话合法地可能缺失）：
  * `tray` / `notifications` / `protocol`。
@@ -143,7 +143,7 @@ export class SmokeHarness {
   public static readonly SMOKE_TIMEOUT_MAX_MS = 600_000;
 
   /**
-   * 解析冒烟超时闸（`OMNI_SMOKE_TIMEOUT_MS`）。
+   * 解析冒烟超时闸（`ATTESTKERN_SMOKE_TIMEOUT_MS`）。
    *
    * 为什么不写死 90s：CI 首次冷启动要先下载 Electron 运行时，90s 会踩线，
    * 冒烟就以「超时」而非「真实断言失败」判死（2026-11-10 CI 实测）。
@@ -163,5 +163,5 @@ export class SmokeHarness {
 
   /** 渲染层探针脚本（`webContents.executeJavaScript` 用；返回 root 挂载 + 桥版本）。 */
   public static readonly DOM_PROBE =
-    "(function(){ return { root: document.querySelector('#root') !== null, bridgeVersion: (window.omni && window.omni.apiVersion) || 0 }; })()";
+    "(function(){ return { root: document.querySelector('#root') !== null, bridgeVersion: (window.attestkern && window.attestkern.apiVersion) || 0 }; })()";
 }

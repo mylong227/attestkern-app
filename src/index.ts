@@ -241,11 +241,11 @@ export type {
 
 
 
-// @public 嵌入入口（2026-11 模块化重构）：3 行起一个完整 OmniHarness 服务端
-export { createOmniHarness } from './apps/embed/createOmniHarness.ts';
+// @public 嵌入入口（2026-11 模块化重构）：3 行起一个完整 AttestKernel 服务端
+export { createAttestKernel } from './apps/embed/createAttestKernel.ts';
 export type {
-  OmniHarnessHandle,
-  OmniHarnessInput,
-} from './apps/embed/createOmniHarness.ts';
-export { defineModule } from './apps/embed/createOmniHarness.ts';
-export type { ServerModule } from './apps/embed/createOmniHarness.ts';
+  AttestKernelHandle,
+  AttestKernelInput,
+} from './apps/embed/createAttestKernel.ts';
+export { defineModule } from './apps/embed/createAttestKernel.ts';
+export type { ServerModule } from './apps/embed/createAttestKernel.ts';

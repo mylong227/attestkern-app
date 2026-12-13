@@ -4,7 +4,7 @@
 
 | 文件 | 说明 |
 | ---- | ---- |
-| `attestkern-kernel-0.1.0-alpha.63.tgz` | 取自 npm registry 的 `@attestkern/kernel@0.1.0-alpha.63` 发布包（含 `native/win32-x64` 原生产物）；该版完成 `@omniharness/kernel` → `@attestkern/kernel` 改名 |
+| `attestkern-kernel-0.1.0-alpha.63.tgz` | 取自 npm registry 的 `@attestkern/kernel@0.1.0-alpha.63` 发布包（含 `native/win32-x64` 原生产物）；该版完成 `@attestkern/kernel` → `@attestkern/kernel` 改名 |
 
 ## 重新生成
 
@@ -19,7 +19,7 @@ npm run kernel:check     # 9 条判据（含生成物不漂移 / 已承诺能力
 
 `kernel:vendor` 会同时更新根 `package.json` 的 `file:` 路径与 `package-lock.json` 的
 `integrity`；不要手工改 tarball 或只改其中一处——`kernel:check` 会逐字节比对。
-升其它版本时用 `OMNI_KERNEL_TAG=v0.1.0-alpha.X npm run kernel:vendor` 显式覆盖。
+升其它版本时用 `ATTESTKERN_KERNEL_TAG=v0.1.0-alpha.X npm run kernel:vendor` 显式覆盖。
 
 **alpha.62 起走已发布包**：内核发布 tag 不再推送到源码远端时，直接取 registry 产物：
 
@@ -32,13 +32,13 @@ npm run kernel:surface && npm run typecheck && npm run kernel:check
 
 ## 版本史
 
-- **alpha.63**（当前）：项目改名 `@omniharness/kernel` → `@attestkern/kernel`（公开符号 `AttestKernel` / `AttestError` / `AttestConfig` / `AttestRuntime` / `AttestHome`，环境变量 `ATTESTKERN_*`，用户目录 `~/.attestkern`，配置 `attestkern.json`，原生件 `attestkern_napi.node` / `attestkern-cli`，不保留别名）；A2A 官方 1.0、MCP 固定 2026-07-28；`Runtime.createRuntime` 异步化。首个以新包名发布的版本。
+- **alpha.63**（当前）：项目改名 `@attestkern/kernel` → `@attestkern/kernel`（公开符号 `AttestKernel` / `AttestError` / `AttestConfig` / `AttestRuntime` / `AttestHome`，环境变量 `ATTESTKERN_*`，用户目录 `~/.attestkern`，配置 `attestkern.json`，原生件 `attestkern_napi.node` / `attestkern-cli`，不保留别名）；A2A 官方 1.0、MCP 固定 2026-07-28；`Runtime.createRuntime` 异步化。首个以新包名发布的版本。
 - **alpha.59**：工作流逐任务绑定，前台/后台/交互 Shell 的宿主环境透传；保留 master 的 Rust 修正与既有原生二进制。
 - **alpha.58**：为现有 WorkflowRunner 增加逐任务执行绑定；独立工作树可安全并行，重试、取消和回滚仍由原执行器管理。
 - **alpha.57**：执行器为文本和工具参数增量附加会话标识，修复多窗口并行混流；Responses 请求传递输出令牌上限。
 
 - **alpha.48**：模型路由条目支持 `provider` / `baseUrl` / `apiKey` / `apiKeyEnv`，
-  并新增 `OmniHarnessConfig.unconfiguredModel` 宿主占位工厂——**缺凭据时 `serve` 先起来、
+  并新增 `AttestConfig.unconfiguredModel` 宿主占位工厂——**缺凭据时 `serve` 先起来、
   再到设置页补配置**，不再在装配期 fail-closed 退出。tarball 由源码 tag 构建并核对 SHA-512；
   原生件沿用上一版 Windows 构建产物（本次未改 Rust）。
 
@@ -105,7 +105,7 @@ npm run kernel:surface && npm run typecheck && npm run kernel:check
   （finalize 兜底请求保留主请求工具前缀 / 缓存读数逐步入账，探针实测旧口径低估 1.99× /
   gapMs 分因面）+ 内存上界收口（磁盘嵌入镜像 256 MiB 字节预算、watcher 峰值哨兵）+
   内部缓存一致性三项 + 会话级前缀计量器（跨回合/resume 同实例）与零凭据稳定性探针；
-  alpha.26（M93）：工具暴露稳定杠杆 `OMNI_TOOL_EXPOSURE=monotonic`（显式第三模式，缺省仍
+  alpha.26（M93）：工具暴露稳定杠杆 `ATTESTKERN_TOOL_EXPOSURE=monotonic`（显式第三模式，缺省仍
   `plan`；A/B 实测 tools 前缀复用 0.8197→1，窗口退出不再灾难性重写）+ 三轮 review 收口。
   均为内核内部面，应用消费面零变化：`kernel:surface` 19 域再生成「无变化」、公共根导出面
   60/60；本仓 typecheck×3 + `kernel:check` 九条复绿（284 源文件 / 290 处包导入 / 原生内核实载）。
@@ -117,7 +117,7 @@ npm run kernel:surface && npm run typecheck && npm run kernel:check
   `FILE_WRITE_TOOL_NAMES` / 压缩保真 / 拆分基准）；应用消费面零变化，随 alpha.24 一并以 tag
   `v0.1.0-alpha.24` 收口。
 - **alpha.22**：应用侧深度适配三项——`FileConfig` 增 `toolCache`/`capflow` 文件面；
-  `SubagentTreePort`/`SubagentTree` + `OmniHarnessConfig.subagentTree` 注入（编排器写父子/调用映射）；
+  `SubagentTreePort`/`SubagentTree` + `AttestConfig.subagentTree` 注入（编排器写父子/调用映射）；
   `CompactionState` 增 `audit`/`signals` 并以 ` evidence=<base64url-json>` 持久化（旧游标兼容）。
   alpha.22 另含信任闸分类修复（`capflow` 权威键 / `toolCache` 安全键）。公共根导出面仍 60/60；
   本仓 19 域新增 `SubagentTree` 一个消费符号，`kernel:check` 九条复绿
@@ -142,7 +142,7 @@ npm run kernel:surface && npm run typecheck && npm run kernel:check
   `kernel:check` 增第 9 条「已承诺能力无同名副本」；M32 影子清零终盘：第 9 条修复两处漏检
   （curated 键拼接成目录 / 再导出桶未解析）后删除 `SessionGc` / `TmpSweep` /
   `SessionStorageLocation` / `IsolationLadderFactory` / `SdkPreferredMcpConnector`，
-  改经 `@omniharness/kernel/maintenance` / `/sandbox` / `/mcp` 子路径消费
+  改经 `@attestkern/kernel/maintenance` / `/sandbox` / `/mcp` 子路径消费
   （tarball 版本不变——alpha.14 本就承诺这些 curated 子路径）。
 - **alpha.13**：内核 M29——审计 canonical 收敛 `kernel/receipts/jcs.js` 单一真源
   （app 侧 `auditCanonical.ts` 退役，golden 四例钉死）。

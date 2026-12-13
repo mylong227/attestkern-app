@@ -41,7 +41,7 @@ export interface QuotaStatus {
   /**
    * 数据来源标注：恒为 `local-budget`。
    * 面板必须显示该来源——这些数字来自本地 token 预算与本地用量记录，
-   * **不是**厂商账户余额（OmniHarness 不持有厂商凭据之外的账户信息）。
+   * **不是**厂商账户余额（AttestKernel 不持有厂商凭据之外的账户信息）。
    */
   readonly source: 'local-budget';
 }

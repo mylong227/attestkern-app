@@ -6,7 +6,7 @@ import { AcpTranscriptParser } from './acpTranscriptParser.ts';
 import { AuditSourceDetector } from './auditSourceDetector.ts';
 import { ClaudeCodeParser } from './claudeCodeParser.ts';
 import { CodexSessionParser } from './codexSessionParser.ts';
-import { OmniSessionParser } from './omniSessionParser.ts';
+import { AttestSessionParser } from './attestSessionParser.ts';
 import type { AuditLoadedSource, AuditParseResult, AuditSourceFormat } from './auditTypes.ts';
 import { AUDIT_SOURCE_MAX_BYTES, AUDIT_SOURCE_MAX_FILES } from '../../apps/server/services/appLimits.ts';
 
@@ -92,8 +92,8 @@ export class AuditSourceLoader {
     const resolved = format ?? this.detector.detect(text);
     if (resolved === null) {
       throw new Error(
-        `无法识别 ${path} 的会话格式。支持：OmniHarness JSONL / Claude Code transcript / Codex rollout / ACP 转录。` +
-          AppText.t('若确认格式可用 `--source-format omni|claude-code|codex|acp` 显式指定。'),
+        `无法识别 ${path} 的会话格式。支持：AttestKernel JSONL / Claude Code transcript / Codex rollout / ACP 转录。` +
+          AppText.t('若确认格式可用 `--source-format attestkern|claude-code|codex|acp` 显式指定。'),
       );
     }
     const result = this.parse(resolved, text);
@@ -109,8 +109,8 @@ export class AuditSourceLoader {
    */
   private parse(format: AuditSourceFormat, text: string): AuditParseResult {
     switch (format) {
-      case 'omni':
-        return new OmniSessionParser().parse(text);
+      case 'attestkern':
+        return new AttestSessionParser().parse(text);
       case 'claude-code':
         return new ClaudeCodeParser().parse(text);
       case 'codex':

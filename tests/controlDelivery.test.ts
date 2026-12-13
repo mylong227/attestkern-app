@@ -24,7 +24,7 @@ function event(index: number, content: string): SessionEvent {
 
 /** 在临时工作区里准备 patch 文件。 */
 function withPatchWorkspace(run: (root: string) => void): void {
-  const root = mkdtempSync(join(tmpdir(), 'omni-patch-'));
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-patch-'));
   try {
     mkdirSync(join(root, '.attestkern', 'subagent-patches'), { recursive: true });
     run(root);
@@ -135,7 +135,7 @@ test('ProofVerifier：非包对象 / 缺字段返回 bundle_invalid，不抛异�
 });
 
 test('FleetPatchApplier：确认后在临时 git 工作区应用完整补丁', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'omni-apply-'));
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-apply-'));
   try {
     execFileSync('git', ['init', '-q'], { cwd: root });
     execFileSync('git', ['config', 'user.email', 'test@example.com'], { cwd: root });

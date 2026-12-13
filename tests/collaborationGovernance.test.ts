@@ -48,7 +48,7 @@ test('schema 2 migrates to organizations without discarding ledger price history
 });
 
 test('directory scopes deny unapproved reads and writes while write paths remain readable', () => {
-  const root = mkdtempSync(join(tmpdir(), 'omni-directory-policy-')), store = storeAt(root);
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-directory-policy-')), store = storeAt(root);
   try {
     addProjectRepository(store, root);
     const access = new CollaborationAccess(store, 'project');
@@ -61,7 +61,7 @@ test('directory scopes deny unapproved reads and writes while write paths remain
 });
 
 test('organization create, ownership transfer and soft deletion preserve history under the new owner', () => {
-  const root = mkdtempSync(join(tmpdir(), 'omni-organization-lifecycle-')), store = storeAt(root);
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-organization-lifecycle-')), store = storeAt(root);
   try {
     addProjectRepository(store, root);
     const access = new CollaborationAccess(store, 'project'), organizations = new CollaborationOrganizations(store, access, 'project');
@@ -79,7 +79,7 @@ test('organization create, ownership transfer and soft deletion preserve history
 });
 
 test('price versions, strict capability, range estimate and settled differences remain auditable', () => {
-  const root = mkdtempSync(join(tmpdir(), 'omni-budget-version-')), store = storeAt(root);
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-budget-version-')), store = storeAt(root);
   try {
     addProjectRepository(store, root);
     const access = new CollaborationAccess(store, 'project'), budget = new CollaborationBudget(store, access, 'project'), plans = new CollaborationPlans(store, access, budget, 'project');
@@ -101,7 +101,7 @@ test('price versions, strict capability, range estimate and settled differences 
 });
 
 test('signed GitHub failure events update only the current commit, deduplicate delivery ids and queue authorized repair', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'omni-webhook-')), store = storeAt(root);
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-webhook-')), store = storeAt(root);
   try {
     addProjectRepository(store, root);
     const org = store.read().organizations[0]!, order = orderRecord(org.id), pull = pullRecord(order.id);
@@ -129,7 +129,7 @@ test('signed GitHub failure events update only the current commit, deduplicate d
 });
 
 test('member gateway exposes only the signed webhook route without the workstation token', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'omni-webhook-gateway-')), store = storeAt(root), access = new CollaborationAccess(store, 'project');
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-webhook-gateway-')), store = storeAt(root), access = new CollaborationAccess(store, 'project');
   mkdirSync(join(root, 'web')); writeFileSync(join(root, 'web', 'index.html'), '<div id="root"></div>');
   let received = '';
   const gateway = new CollaborationTeamGateway(access, async () => ({ snapshot: {} as never }), async (event, delivery, signature, body) => { received = [event, delivery, signature, body.toString('utf8')].join(':'); return { accepted: true }; });

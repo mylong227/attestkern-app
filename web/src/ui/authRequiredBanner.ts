@@ -1,15 +1,15 @@
 /**
  * 授权失效横幅（2026-11-06 审计 P2 引入；2026-11-08 升级为可就地换令牌）：监听
- * `omni:auth-required`（ApiClient 在 HTTP 401 时派发），在页面顶部挂一条不可关闭的提示。
+ * `attestkern:auth-required`（ApiClient 在 HTTP 401 时派发），在页面顶部挂一条不可关闭的提示。
  *
  * 就地换令牌（本升级）：服务端重启令牌轮换后，旧页面**没有任何**拿到新令牌的通道——
  * EventSource 会拿旧 `?token=` 无限重试、RPC 全线 401，用户只能整页重开。现在横幅内置一个
- * 令牌输入框：粘贴新令牌 → `authToken.set()` 覆盖 → 派发 `omni:token-updated`（AppController
+ * 令牌输入框：粘贴新令牌 → `authToken.set()` 覆盖 → 派发 `attestkern:token-updated`（AppController
  * 收到后用新令牌重建 SSE 流）→ 横幅收起。RPC 侧无需重载：下一次请求 resolve() 即取新令牌。
  *
  * 为什么放 ui/ 而不是 core/：core 无 DOM 是既定约定（Router 都做了 `typeof window` 守卫）；
  * 本模块创建元素、挂载表单——是 UI 呈现，不属于服务层。事件协议不变：core 派发
- * `omni:auth-required`，本模块消费；向上的 `omni:token-updated` 由 AppController 消费。
+ * `attestkern:auth-required`，本模块消费；向上的 `attestkern:token-updated` 由 AppController 消费。
  *
  * 为什么不进 React 状态树：401 可能在**任何**控制器路径发生（含 App 尚未挂载完成的早期请求），
  * DOM 级单例最简单且幂等（重复事件只挂一次横幅）；样式内联对齐 minimal 主题的警示色。
@@ -31,10 +31,10 @@ let tokenInput: HTMLInputElement | null = null;
 export function installAuthRequiredBanner(): void {
   if (installed || typeof window === 'undefined') return;
   installed = true;
-  window.addEventListener('omni:auth-required', () => {
-    if (document.getElementById('omni-auth-banner') !== null) return;
+  window.addEventListener('attestkern:auth-required', () => {
+    if (document.getElementById('attestkern-auth-banner') !== null) return;
     const banner = document.createElement('div');
-    banner.id = 'omni-auth-banner';
+    banner.id = 'attestkern-auth-banner';
     banner.setAttribute('role', 'alert');
     banner.style.cssText = [
       'position:fixed',
@@ -56,7 +56,7 @@ export function installAuthRequiredBanner(): void {
 
     const text = document.createElement('span');
     // 文案过 t()（2026-11-17 i18n 收口）：这是掉线即见的全局横幅，en 界面下不该冒出中文。
-    // t() 读取当前语言并随 omni:locale-changed 动态切换——横幅是重建型 DOM（每次 401 重建），
+    // t() 读取当前语言并随 attestkern:locale-changed 动态切换——横幅是重建型 DOM（每次 401 重建），
     // 切语言后下一次 401 自然落新语言，无需额外订阅。
     text.textContent = t('需要授权：访问令牌缺失或已失效（服务端可能已重启）。');
 
@@ -81,7 +81,7 @@ export function installAuthRequiredBanner(): void {
       banner.remove();
       tokenInput = null;
       // AppController 收到后重建 SSE 流（新令牌）；RPC 侧下一次请求即用新令牌。
-      window.dispatchEvent(new CustomEvent('omni:token-updated'));
+      window.dispatchEvent(new CustomEvent('attestkern:token-updated'));
     };
     submit.addEventListener('click', applyToken);
     tokenInput.addEventListener('keydown', (e) => {
@@ -104,6 +104,6 @@ export function installAuthRequiredBanner(): void {
  * @returns 无返回值。
  */
 export function dismissAuthBanner(): void {
-  document.getElementById('omni-auth-banner')?.remove();
+  document.getElementById('attestkern-auth-banner')?.remove();
   tokenInput = null;
 }

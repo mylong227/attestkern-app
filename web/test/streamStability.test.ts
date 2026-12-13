@@ -72,19 +72,19 @@ test('SSE 徽标三态（重连中不闪红）+ .ev 不得再有入场动画', {
 
   const browser = findBrowser();
   if (browser === null) {
-    if (requireBrowser()) assert.fail('OMNI_REQUIRE_BROWSER=1 要求必须跑，但未找到本机 Chrome/Edge');
-    t.skip(); // 未找到本机 Chrome/Edge；设 OMNI_CHROME_PATH 后重跑
+    if (requireBrowser()) assert.fail('ATTESTKERN_REQUIRE_BROWSER=1 要求必须跑，但未找到本机 Chrome/Edge');
+    t.skip(); // 未找到本机 Chrome/Edge；设 ATTESTKERN_CHROME_PATH 后重跑
     return;
   }
   if (typeof globalThis.WebSocket !== 'function') {
-    if (requireBrowser()) assert.fail('OMNI_REQUIRE_BROWSER=1 要求必须跑，但 Node 缺全局 WebSocket');
+    if (requireBrowser()) assert.fail('ATTESTKERN_REQUIRE_BROWSER=1 要求必须跑，但 Node 缺全局 WebSocket');
     t.skip(); // Node 缺全局 WebSocket（需 Node ≥22）
     return;
   }
 
   // serveStatic 在 browserHarness.ts 中未标类型（返回推断为 unknown），按本地句柄口径收窄
   const server = (await serveStatic(WEB_ROOT_PATH, { [`/${STUB}`]: stubHtmlCdp() })) as StaticServerHandle;
-  const userDataDir = mkdtempSync(join(tmpdir(), 'omni-badge-'));
+  const userDataDir = mkdtempSync(join(tmpdir(), 'attestkern-badge-'));
   const cdpPort = await getFreePort();
   const proc = launchChromeForCdp(browser, `http://127.0.0.1:${server.port}/${STUB}`, userDataDir, cdpPort);
   let cdp;

@@ -206,7 +206,7 @@ export function DiagnosticsTab(): ReactElement {
         <div className="detail-h">{t('后台服务（daemon）')}</div>
         {daemon === null || !daemon.running ? (
           // 未运行是**合法状态**，不是错误：如实说"未运行"，不显示成故障也不显示成正常。
-          <p className="hint">{t('未运行（`omniharness daemon start` 可后台常驻）。')}</p>
+          <p className="hint">{t('未运行（`attestkern daemon start` 可后台常驻）。')}</p>
         ) : (
           // `I18nParams` 的取值类型是 `string | number`，而 `daemon.pid` 是
           // `number | undefined`（类型上未运行时就可能缺失）⇒ 必须显式窄化（原为 TS2322）。

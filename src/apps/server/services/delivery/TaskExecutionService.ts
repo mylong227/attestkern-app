@@ -68,7 +68,7 @@ export class TaskExecutionService {
           const upstream = DeliveryOrderState.task(fresh, dependency);
           const artifact = upstream.attempts.at(-1)?.artifact;
           if (artifact === undefined || !['ready', 'integrated'].includes(upstream.status)) throw new Error(AppText.t('上游成果不可消费：') + dependency);
-          await this.git.run(workspace, ['-c', 'user.name=OmniHarness', '-c', 'user.email=omniharness@localhost', 'merge', '--no-edit', artifact], controller.signal);
+          await this.git.run(workspace, ['-c', 'user.name=AttestKernel', '-c', 'user.email=attestkern@localhost', 'merge', '--no-edit', artifact], controller.signal);
         }
         attemptId = randomUUID();
         const id = attemptId;

@@ -172,7 +172,7 @@ export class SignatureInspector {
     for (const candidate of scratchDirs) {
       try {
         mkdirSync(candidate, { recursive: true });
-        return mkdtempSync(join(candidate, 'omni-signature-'));
+        return mkdtempSync(join(candidate, 'attestkern-signature-'));
       } catch {
         attempted.push(candidate);
       }

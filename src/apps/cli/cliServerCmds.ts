@@ -76,7 +76,7 @@ export class CliServerCmds extends CliIdentityDaemonCmds {
     const { AppServer } = await import('../server/core/appServer.ts');
     const app = new AppServer({
       config,
-      locale: process.env.OMNI_LOCALE === 'en' ? 'en' : 'zh',
+      locale: process.env.ATTESTKERN_LOCALE === 'en' ? 'en' : 'zh',
       transport,
       pluginsDir,
       workspaceRoot: process.cwd(),
@@ -348,7 +348,7 @@ export class CliServerCmds extends CliIdentityDaemonCmds {
    * 行为：
    *  · 正常绑定 ⇒ `{ok:true, port}`；
    *  · `EADDRINUSE` ⇒ 问占用者的 `/healthz`（跨平台、零依赖），把三条出路打在 stderr 上：
-   *    换端口 / 停掉那个 PID / `--take-port` **显式**接管（仅当占用者确认是 OmniHarness serve）；
+   *    换端口 / 停掉那个 PID / `--take-port` **显式**接管（仅当占用者确认是 AttestKernel serve）；
    *  · `--take-port` 且确认是自己人 ⇒ 终止它、等端口释放、重试一次绑定；仍失败则如实报错。
    * 其他监听错误（如 `EACCES`）原样上抛，不在这里吞。
    *
@@ -373,19 +373,19 @@ export class CliServerCmds extends CliIdentityDaemonCmds {
       }
       const holder = await ServePortConflict.probe(port);
       process.stderr.write(
-        `omniharness: 启动失败：${error instanceof Error ? error.message : String(error)}\n`,
+        `attestkern: 启动失败：${error instanceof Error ? error.message : String(error)}\n`,
       );
       const recordPath = ServeInstance.pathFor(port);
       const cleaned = ServeInstance.sweep(recordPath);
       if (cleaned.swept && cleaned.record !== null) {
         process.stderr.write(
-          `[omniharness] 已清理陈旧实例记录（${ServeInstance.describe(cleaned.record)}）：该进程已不在。\n`,
+          `[attestkern] 已清理陈旧实例记录（${ServeInstance.describe(cleaned.record)}）：该进程已不在。\n`,
         );
       }
       process.stderr.write(
         `${ServePortConflict.advice(port, holder, ServeInstance.read(recordPath) ?? undefined)}\n`,
       );
-      if (!takePort || holder.kind !== 'omni') {
+      if (!takePort || holder.kind !== 'attestkern') {
         return { ok: false, code: 1 };
       }
       process.stderr.write(`--take-port：正在终止占用者 PID ${String(holder.pid ?? '?')}…\n`);
@@ -491,10 +491,10 @@ export class CliServerCmds extends CliIdentityDaemonCmds {
         ? ArgParser.toWindowsPath(explicitConfig)
         : configFile.find(wsRoot);
     if (explicitConfig === undefined && foundConfig === undefined) {
-      // 注意口径：`omniharness init` 写的是**用户级**配置（这里已经被读到了）；
+      // 注意口径：`attestkern init` 写的是**用户级**配置（这里已经被读到了）；
       // 本提示只针对「项目级」缺省——别再把它指给 init（那永远消不掉这条提示，2026-11-06 审计）。
       process.stderr.write(
-        `[omniharness] 未在 ${wsRoot} 找到项目级 attestkern.json；` +
+        `[attestkern] 未在 ${wsRoot} 找到项目级 attestkern.json；` +
           AppText.t('将只用用户级（~/.attestkern/attestkern.json）与内置默认。\n'),
       );
       process.stderr.write(
@@ -608,7 +608,7 @@ export class CliServerCmds extends CliIdentityDaemonCmds {
       await this.applyPluginProfile(app, pluginProfile, wsRoot);
     })().catch((error: unknown) => {
       process.stderr.write(
-        `[omniharness] 插件加载/Profile 应用失败（后台继续，插件工具可能缺失）：${
+        `[attestkern] 插件加载/Profile 应用失败（后台继续，插件工具可能缺失）：${
           error instanceof Error ? error.message : String(error)
         }\n`,
       );
@@ -657,7 +657,7 @@ export class CliServerCmds extends CliIdentityDaemonCmds {
       (process.env[ServerAuthGuard.HOST_ENV] ?? '').trim() || ServerAuthGuard.DEFAULT_HOST;
     const configuredToken = (process.env[ServerAuthGuard.TOKEN_ENV] ?? '').trim();
     // 回环默认也生成临时令牌：浏览器用打印出的 `?token=` 首屏换取 HttpOnly cookie，
-    // 之后的 RPC/SSE/静态资源/下载都带同一会话；非回环仍必须显式配 OMNI_SERVE_TOKEN。
+    // 之后的 RPC/SSE/静态资源/下载都带同一会话；非回环仍必须显式配 ATTESTKERN_SERVE_TOKEN。
     const serveToken =
       configuredToken !== ''
         ? configuredToken
@@ -682,14 +682,14 @@ export class CliServerCmds extends CliIdentityDaemonCmds {
     const port = this.flagNumber(serveArgs, '--port') ?? ServeDefaults.resolveDefaultPort();
     // 桌面模式跳过 serve-*.pid：桌面有自己的单实例与 ready 文件，且 --port 0 时
     // sweep(pathFor(0)) 与 announce(实际端口) 的路径并不一致（见 desktop 方案 P0）。
-    const manageInstance = process.env['OMNI_NO_SERVE_INSTANCE'] !== '1';
+    const manageInstance = process.env['ATTESTKERN_NO_SERVE_INSTANCE'] !== '1';
     // 启动即清扫本端口的**陈旧**实例记录（进程已不在 ⇒ 删掉并如实说明）：
     // 这是"陈旧实例可识别"的自愈面——记录不会长期撒谎，也不会在下次冲突提示里冒充当前占用者。
     if (manageInstance) {
       const stale = ServeInstance.sweep(ServeInstance.pathFor(port));
       if (stale.swept && stale.record !== null) {
         process.stderr.write(
-          `[omniharness] 已清理陈旧实例记录（${ServeInstance.describe(stale.record)}）：该进程已不在。\n`,
+          `[attestkern] 已清理陈旧实例记录（${ServeInstance.describe(stale.record)}）：该进程已不在。\n`,
         );
       }
     }

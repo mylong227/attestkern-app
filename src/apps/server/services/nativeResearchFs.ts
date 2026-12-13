@@ -140,7 +140,7 @@ const LIST_IGNORED_DIRS: ReadonlySet<string> = new Set([
   '.nuxt',
   '.cache',
   '.attestkern',
-  '.omni-worktrees',
+  '.attestkern-worktrees',
   'eval-data',
   'third-party',
 ]);

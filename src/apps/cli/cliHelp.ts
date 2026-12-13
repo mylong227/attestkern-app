@@ -67,7 +67,7 @@ interface HelpEntry {
 }
 
 /**
- * CLI 帮助渲染器（`omniharness --help`）。
+ * CLI 帮助渲染器（`attestkern --help`）。
  *
  * ## 为什么要有这个类（用户指令：帮助文本也不该硬写在代码里）
  *
@@ -87,12 +87,12 @@ interface HelpEntry {
 class CliHelp {
   /** 标题行。 */
   private readonly title: string;
-  /** 用法行（`用法: omniharness exec …`）。 */
+  /** 用法行（`用法: attestkern exec …`）。 */
   private readonly usageLine: string;
   /**
    * 「快速开始」段（可缺省；2026-10-08 易用性轮新增）。
    *
-   * 动机：`omniharness`（无参数）与 `--help` 打印的是**同一份 100+ 行参考手册**——
+   * 动机：`attestkern`（无参数）与 `--help` 打印的是**同一份 100+ 行参考手册**——
    * 第一次用的人看到的是一堵旗标墙，而他要的只是"从哪开始"。本段把四条最短路径
    * （起工作台 / 跑一次任务 / 零额度试跑 / 环境诊断）放在**最前面**，参考手册原样留在下面。
    * 文案同样在 `defaults/cliHelp.json`（改文案不改代码）。

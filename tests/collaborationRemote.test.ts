@@ -38,7 +38,7 @@ class RepairFixtureExecution extends RemoteFixtureExecution {
   public override start(_actor: string, id: string, _version: number): CollaborationOrder { return this.order(id); }
 }
 test('repair diagnoses environment failures, deduplicates linked work and preserves accepted history and root limits', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'omni-repair-')), store = new CollaborationStore(join(root, 'state.sqlite')), access = new CollaborationAccess(store);
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-repair-')), store = new CollaborationStore(join(root, 'state.sqlite')), access = new CollaborationAccess(store);
   const git = new RemoteFixtureGit(join(root, 'indices')), repos = new CollaborationRepositories(store, access, git, 'project'), budget = new CollaborationBudget(store, access, 'project'), plans = new CollaborationPlans(store, access, budget, 'project');
   let category = 'environment', diagnoses = 0;
   const execution = new RepairFixtureExecution(store, access, budget, repos, git, (model) => ({ model: model ?? { name: 'controlled', generate: async () => { diagnoses++; return { text: JSON.stringify({ category, hypothesis: 'single cause', observation: 'retry the original check', files: ['a.ts'], verification: 'original checks plus safety case' }), usage: { promptTokens: 1, completionTokens: 1, totalTokens: 2 } }; } }, execute: async () => { throw new Error('No execution permitted in diagnosis'); } }), async () => { throw new Error('No project needed'); }, 'project');
@@ -62,7 +62,7 @@ test('repair diagnoses environment failures, deduplicates linked work and preser
   } finally { store.close(); }
 });
 test('lost PR creation response reconciles one PR, preserves manual body, blocks stale head and reconciles lost merge', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'omni-remote-')), store = new CollaborationStore(join(root, 'state.sqlite')), access = new CollaborationAccess(store);
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-remote-')), store = new CollaborationStore(join(root, 'state.sqlite')), access = new CollaborationAccess(store);
   const git = new RemoteFixtureGit(join(root, 'indices')), repos = new CollaborationRepositories(store, access, git, 'project'), budget = new CollaborationBudget(store, access, 'project');
   const plans = new CollaborationPlans(store, access, budget, 'project');
   store.change((state) => { state.repositories.push({ id: 'repo', projectId: 'project', organizationId: 'default-organization', name: 'repo', path: '/repo', target: 'main', checks: [], active: true, remote: { owner: 'test', repository: 'repo' } }); state.projectOrganizations['project'] = 'default-organization'; state.organizations[0]!.projectIds.push('project'); state.organizations[0]!.repositoryIds.push('repo'); state.members[0]!.memberships[0]!.repositoryIds.push('repo'); });
@@ -75,7 +75,7 @@ test('lost PR creation response reconciles one PR, preserves manual body, blocks
     const json = (value: unknown, status = 200): Response => new Response(JSON.stringify(value), { status });
     if (path === '/repos/test/repo') return json({ permissions: { push: true } });
     if (path.endsWith('/git/ref/heads/main')) return json({ object: { sha: base } });
-    if (path.includes('/git/ref/heads/omni-delivery/')) return git.published ? json({ object: { sha: git.published } }) : json({}, 404);
+    if (path.includes('/git/ref/heads/attestkern-delivery/')) return git.published ? json({ object: { sha: git.published } }) : json({}, 404);
     if (path.endsWith('/pulls') && method === 'GET') return json(pull ? [{ ...pull, base: { ref: target, sha: base }, head: { sha: liveHead } }] : []);
     if (path.endsWith('/pulls') && method === 'POST') {
       creates++; const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
@@ -98,7 +98,7 @@ test('lost PR creation response reconciles one PR, preserves manual body, blocks
     await assert.rejects(remote.publish(owner, preview.id, preview.snapshot, { push: true, create: true, ready: false }), /Response lost/);
     assert.equal(store.read().pullRequests[0]!.status, 'unknown');
     await remote.publish(owner, preview.id, preview.snapshot, { push: true, create: true, ready: false });
-    assert.equal(creates, 1); assert.match(String(pull!['body']), /Human details/); assert.equal(String(pull!['body']).split('<!-- omni:begin -->').length, 2);
+    assert.equal(creates, 1); assert.match(String(pull!['body']), /Human details/); assert.equal(String(pull!['body']).split('<!-- attestkern:begin -->').length, 2);
     liveHead = 'c'.repeat(40); await remote.sync(owner, preview.id);
     assert.equal(store.read().pullRequests[0]!.checks, 'unknown'); await assert.rejects(remote.merge(owner, preview.id, head, true), /Current commit/); assert.equal(merges, 0);
     liveHead = head; target = 'other'; await assert.rejects(remote.merge(owner, preview.id, head, true), /Current commit/); assert.equal(merges, 0);

@@ -23,7 +23,7 @@ import { CliArgReader } from './cliArgReader.ts';
 
 /** 用法提示。 */
 const USAGE =
-  AppText.t('用法: omniharness trace read --session ID [--limit N] [--kind K] ') +
+  AppText.t('用法: attestkern trace read --session ID [--limit N] [--kind K] ') +
   '[--storage-dir DIR] [--json]\n';
 
 /**
@@ -96,7 +96,7 @@ export class TraceCommand {
     const request: TraceReadRequest = { session, ...this.filterOf(reader) };
     const result = service.read(request);
     if (result.error !== undefined) {
-      this.writeError(`[omniharness] trace 读取失败: ${result.error}\n`);
+      this.writeError(`[attestkern] trace 读取失败: ${result.error}\n`);
       return 1;
     }
     this.render(result, args.includes('--json'));

@@ -14,7 +14,7 @@
  * 2. **台账读不出来就直说**：服务端 `available:false` ⇒ 显示原因，**不显示空列表**
  *    （空列表会被误读成"没有晋升记录"）；
  * 3. **回滚是显式动作**：本面板只**列出**可回滚快照锚点并提示命令入口；
- *    真正回滚走 `omniharness evolution rollback --seq N --yes`——治理动作不能在 UI 上一点就改历史
+ *    真正回滚走 `attestkern evolution rollback --seq N --yes`——治理动作不能在 UI 上一点就改历史
  *    （与 `rollback` tab 的会话检查点回滚是两回事：那是会话级，这是**进化台账**级）。
  *
  * @returns 治理面板节点
@@ -156,7 +156,7 @@ function RollbackTargets(props: {
         </ul>
       )}
       <p className="hint">
-        {t('回滚是治理动作，需显式确认：`omniharness evolution rollback --seq <N> --yes`')}
+        {t('回滚是治理动作，需显式确认：`attestkern evolution rollback --seq <N> --yes`')}
       </p>
     </section>
   );

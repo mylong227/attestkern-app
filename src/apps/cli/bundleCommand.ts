@@ -7,7 +7,7 @@ import { AppText } from '../i18n/AppText.ts';
  * `unpack` 还原插件到 pluginsDir 并写出补丁层（config 覆盖），使「用户覆盖层叠在 base 之上」真正可用。
  * `createRegistry` 由命令继承链以工厂函数注入，从而本类不依赖继承链。
  *
- * 用法: omniharness bundle pack <profileName> [--key-file K] [--out-dir D] [--dir P] | unpack <path.ohb> [--key-file K] [--dir P]
+ * 用法: attestkern bundle pack <profileName> [--key-file K] [--out-dir D] [--dir P] | unpack <path.ohb> [--key-file K] [--dir P]
  */
 
 import { join } from 'node:path';
@@ -28,16 +28,16 @@ import type { PluginRegistryFactory } from './pluginCommand.ts';
 
 /** bundle 用法提示。 */
 const USAGE =
-  AppText.t('用法: omniharness bundle pack <profileName> [--key-file K] [--out-dir D] [--dir P] | bundle unpack <path.ohb> [--key-file K] [--dir P] | bundle source list|sync --source DIR --trust KEY [--loose]\n');
+  AppText.t('用法: attestkern bundle pack <profileName> [--key-file K] [--out-dir D] [--dir P] | bundle unpack <path.ohb> [--key-file K] [--dir P] | bundle source list|sync --source DIR --trust KEY [--loose]\n');
 
 /** `bundle source` 用法提示（G2 私有技能源）。 */
 /** `bundle grade` 用法提示（H1 分级）。 */
 const GRADE_USAGE =
-  AppText.t('用法: omniharness bundle grade <path.ohb> [--declare process,fs-write] [--sandbox-level LEVEL]\n') +
+  AppText.t('用法: attestkern bundle grade <path.ohb> [--declare process,fs-write] [--sandbox-level LEVEL]\n') +
   AppText.t('说明: 产出 A/B/C 评级（评级即门禁输出）；C ⇒ 退出码 1（不可安装）。\n');
 
 const SOURCE_USAGE =
-  AppText.t('用法: omniharness bundle source list|sync --source DIR --trust <ssh-ed25519 …> [--trust …] [--loose]\n') +
+  AppText.t('用法: attestkern bundle source list|sync --source DIR --trust <ssh-ed25519 …> [--trust …] [--loose]\n') +
   AppText.t('说明: 缺省严格档——无 Ed25519 签名的包一律拒；--loose 才收无签名包（标注 community）。\n');
 
 export class BundleCommand {
@@ -297,7 +297,7 @@ export class BundleCommand {
     const name = reader.at(1);
     if (name === undefined) {
       process.stdout.write(
-        AppText.t('用法: omniharness bundle pack <profileName> [--key-file K] [--out-dir D] [--dir P]\n'),
+        AppText.t('用法: attestkern bundle pack <profileName> [--key-file K] [--out-dir D] [--dir P]\n'),
       );
       return 2;
     }
@@ -339,7 +339,7 @@ export class BundleCommand {
   private async unpack(reader: CliArgReader, wsRoot: string, pluginsDir: string): Promise<number> {
     const path = reader.at(1);
     if (path === undefined) {
-      process.stdout.write(AppText.t('用法: omniharness bundle unpack <path.ohb> [--key-file K] [--dir P]\n'));
+      process.stdout.write(AppText.t('用法: attestkern bundle unpack <path.ohb> [--key-file K] [--dir P]\n'));
       return 2;
     }
     const keyFile = reader.value('--key-file');

@@ -9,7 +9,7 @@ import type { AuditSourceFormat } from './auditTypes.ts';
  * "看起来对、实际是别的格式"静默产出空报告——比明确拒绝更糟。
  *
  * 识别顺序有理由：ACP 的 JSON-RPC 特征最独特；Codex 有 `response_item` / `event_msg`
- * 这类独有类型；最后才在 Omni 与 Claude Code 之间按 `payload` / `message` 区分
+ * 这类独有类型；最后才在 Attest 与 Claude Code 之间按 `payload` / `message` 区分
  * （两者都有 `user` / `assistant` / `system` 类型名）。
  */
 export class AuditSourceDetector {
@@ -19,8 +19,8 @@ export class AuditSourceDetector {
   /** Codex 独有的顶层类型。 */
   private static readonly CODEX_TYPES = ['response_item', 'event_msg', 'turn_context', 'compacted'];
 
-  /** OmniHarness 的事件类型（与 `EventType` 同口径）。 */
-  private static readonly OMNI_TYPES = [
+  /** AttestKernel 的事件类型（与 `EventType` 同口径）。 */
+  private static readonly ATTESTKERN_TYPES = [
     'user',
     'assistant',
     'reasoning',
@@ -43,7 +43,7 @@ export class AuditSourceDetector {
   public detect(text: string): AuditSourceFormat | null {
     const envelope = this.envelopeOf(text);
     if (envelope !== null) {
-      return 'omni';
+      return 'attestkern';
     }
     for (const line of this.sample(text)) {
       const format = this.detectLine(line);
@@ -67,7 +67,7 @@ export class AuditSourceDetector {
     try {
       const parsed: unknown = JSON.parse(trimmed);
       const record = AuditValues.record(parsed);
-      return record !== null && record['format'] === 'omniharness.session.v1' ? record : null;
+      return record !== null && record['format'] === 'attestkern.session.v1' ? record : null;
     } catch {
       return null;
     }
@@ -101,7 +101,7 @@ export class AuditSourceDetector {
         return 'codex';
       }
       if (payload['workspace'] !== undefined || payload['model'] !== undefined) {
-        return 'omni';
+        return 'attestkern';
       }
     }
     if (type === 'summary' && AuditValues.stringField(line, 'summary') !== null) {
@@ -110,8 +110,8 @@ export class AuditSourceDetector {
     if (AuditValues.record(line['message']) !== null) {
       return 'claude-code';
     }
-    if (payload !== null && AuditSourceDetector.OMNI_TYPES.indexOf(type) >= 0) {
-      return 'omni';
+    if (payload !== null && AuditSourceDetector.ATTESTKERN_TYPES.indexOf(type) >= 0) {
+      return 'attestkern';
     }
     return null;
   }

@@ -1,141 +1,141 @@
 {
-  "title": "OmniHarness exec",
-  "usageLine": "用法: omniharness exec --prompt \"任务\" [选项]",
+  "title": "AttestKernel exec",
+  "usageLine": "用法: attestkern exec --prompt \"任务\" [选项]",
   "quickStart": [
     "快速开始（新手只看这五行；完整命令与旗标见下表）:",
     "  起工作台    npm start                      构建并启动；**复制打印出的带 token 的 URL** 打开（裸地址 401）",
-    "  跑一次任务  omniharness \"列出当前目录的 .md 文件并总结\"",
-    "  零额度试跑  omniharness --mock \"你好\"          不配 API Key 也能跑（脚本化响应，离线可用）",
-    "  一键初始化  omniharness init                 选厂商+填 Key，自动写 ~/.attestkern/attestkern.json",
-    "  环境诊断    omniharness doctor                 构建 / 沙箱 / 配置 / 端口一次看全（--probe-model 加测模型连通）"
+    "  跑一次任务  attestkern \"列出当前目录的 .md 文件并总结\"",
+    "  零额度试跑  attestkern --mock \"你好\"          不配 API Key 也能跑（脚本化响应，离线可用）",
+    "  一键初始化  attestkern init                 选厂商+填 Key，自动写 ~/.attestkern/attestkern.json",
+    "  环境诊断    attestkern doctor                 构建 / 沙箱 / 配置 / 端口一次看全（--probe-model 加测模型连通）"
   ],
   "commands": [
     {
-      "usage": "omniharness server [选项]",
+      "usage": "attestkern server [选项]",
       "description": "启动 JSON-RPC stdio 服务"
     },
     {
-      "usage": "omniharness init [--provider ID] [--api-key KEY] [--model NAME] [--workspace P] [--force] [--print]",
+      "usage": "attestkern init [--provider ID] [--api-key KEY] [--model NAME] [--workspace P] [--force] [--print]",
       "description": "一键初始化：选厂商→填 Key→写用户级 ~/.attestkern/attestkern.json（TTY 下交互式；--print 只预览不落盘）"
     },
     {
-      "usage": "omniharness serve [选项]",
+      "usage": "attestkern serve [选项]",
       "description": "启动 HTTP UI 服务（--port N，--auto-approve 跳过审批弹窗）"
     },
     {
-      "usage": "omniharness gc [--dry-run]",
+      "usage": "attestkern gc [--dry-run]",
       "description": "手动维护巡检：临时目录 / 陈旧 serve 实例记录 / 会话保留策略 / 半截临时文件（--dry-run 只报告不删除；serve 启动与周期巡检共用同一实现）"
     },
     {
-      "usage": "omniharness doctor [--config PATH] [--probe-model]",
+      "usage": "attestkern doctor [--config PATH] [--probe-model]",
       "description": "环境诊断：Node / 配置文件（含用户级） / 沙箱后端 / 构建产物 / 缺省端口 / 插件目录（--probe-model 加测当前厂商连通性，发一次真实请求；失败只记 info 不改退出码）"
     },
     {
-      "usage": "omniharness mcp serve [--mcp-http-port N] [--mcp-http-host H] [--mcp-http-path P]",
+      "usage": "attestkern mcp serve [--mcp-http-port N] [--mcp-http-host H] [--mcp-http-path P]",
       "description": "暴露本地工具集（默认 stdio；给 --mcp-http-port 则走 Streamable HTTP）"
     },
     {
-      "usage": "omniharness mcp list --server NAME=CMD",
+      "usage": "attestkern mcp list --server NAME=CMD",
       "description": "列出外部 MCP 服务器的工具"
     },
     {
-      "usage": "omniharness mcp call --server NAME=CMD --tool T [--args JSON]",
+      "usage": "attestkern mcp call --server NAME=CMD --tool T [--args JSON]",
       "description": "调用外部 MCP 工具"
     },
     {
-      "usage": "omniharness trace read --session ID [--limit N] [--kind K] [--storage-dir DIR] [--json]",
+      "usage": "attestkern trace read --session ID [--limit N] [--kind K] [--storage-dir DIR] [--json]",
       "description": "只读自省会话 trace（T4.5：冻结条目，不可借道改历史）"
     },
     {
-      "usage": "omniharness sdk call --url ws://HOST:PORT/ws --method NAME [--params JSON]",
+      "usage": "attestkern sdk call --url ws://HOST:PORT/ws --method NAME [--params JSON]",
       "description": "用本仓 TypeScript SDK 客户端连 app-server 发一次 JSON-RPC（sdk ping 打 config.get）"
     },
     {
-      "usage": "omniharness kv get|set|del|list [--key K] [--value V] [--prefix P] [--kv-file PATH]",
+      "usage": "attestkern kv get|set|del|list [--key K] [--value V] [--prefix P] [--kv-file PATH]",
       "description": "通用键值存储"
     },
     {
-      "usage": "omniharness vault get|set|del|list [--name N] [--value V] [--vault-backend crypto|env] [--vault-key-file PATH]",
+      "usage": "attestkern vault get|set|del|list [--name N] [--value V] [--vault-backend crypto|env] [--vault-key-file PATH]",
       "description": "凭据保险库（AES-256-GCM）"
     },
     {
-      "usage": "omniharness profile list|create <name> [--desc D] [--plugin P ...]|delete <name>|use <name>",
+      "usage": "attestkern profile list|create <name> [--desc D] [--plugin P ...]|delete <name>|use <name>",
       "description": "插件集 Profile（#G-E/P5.1，命名插件组合，一条命令切换编码/研究模式）"
     },
     {
-      "usage": "omniharness bundle pack <profileName> [--key-file K] [--out-dir D] | bundle unpack <path.ohb> [--key-file K]",
+      "usage": "attestkern bundle pack <profileName> [--key-file K] [--out-dir D] | bundle unpack <path.ohb> [--key-file K]",
       "description": "Bundle 发布单元（#G-E 5.2/5.3，可 patch 插件叠层 + 纯 TS zip + 可选 HMAC 签名）"
     },
     {
-      "usage": "omniharness native info|ping|tools|approval|session-submit|context|tool-call|bench",
+      "usage": "attestkern native info|ping|tools|approval|session-submit|context|tool-call|bench",
       "description": "进程内直调 Rust 内核（FFI 下沉，需 原生内核随包预编译（无需构建））"
     },
     {
-      "usage": "omniharness goal \"<目标描述>\" [--goal-max-iterations N]",
+      "usage": "attestkern goal \"<目标描述>\" [--goal-max-iterations N]",
       "description": "自主目标循环（#S30，多轮自主推进直到达成或达上限）"
     },
     {
-      "usage": "omniharness session list [--storage-dir DIR] | session export <id> [--out FILE] [--format omni|claude-code] | session import <FILE>",
-      "description": "会话列表与跨机器搬运（U3）：export 产出 omni 无损信封或 claude-code 最小文本投影；import 自动识别格式、生成新会话（workspace 归导入方）"
+      "usage": "attestkern session list [--storage-dir DIR] | session export <id> [--out FILE] [--format attestkern|claude-code] | session import <FILE>",
+      "description": "会话列表与跨机器搬运（U3）：export 产出 attestkern 无损信封或 claude-code 最小文本投影；import 自动识别格式、生成新会话（workspace 归导入方）"
     },
     {
-      "usage": "omniharness model probe [--model-adapter X] [--base-url U] [--api-key K] [--model M] [--json]",
+      "usage": "attestkern model probe [--model-adapter X] [--base-url U] [--api-key K] [--model M] [--json]",
       "description": "模型能力探针（U2-4）：对配置链装配的模型端口跑受控小请求（工具调用/并行工具/JSON/推理档位/流式），产出能力卡；存在 fail/error 项时退出码 1"
     },
     {
-      "usage": "omniharness workflow --file workflow.json [--resume-run <runId>]",
+      "usage": "attestkern workflow --file workflow.json [--resume-run <runId>]",
       "description": "DAG 工作流编排（#S31，多步依赖并发，前序产出注入后续；步骤可用 when 声明受控条件；运行落盘 <workspace>/.attestkern/graph-runs/，--resume-run 续跑：已完成步骤复用产出、其余重跑）"
     },
     {
-      "usage": "omniharness lsp <definition|references|hover|status> --file PATH --line N --col N [--lsp \"server cmd\"]",
+      "usage": "attestkern lsp <definition|references|hover|status> --file PATH --line N --col N [--lsp \"server cmd\"]",
       "description": "LSP 代码导航（#S32，需自备语言服务器，如 typescript-language-server --stdio）"
     },
     {
-      "usage": "omniharness identity <generate|show|sign|verify> [--private-key PKCS8_B64] [--runtime-id ID] [--payload STR] [--signature B64]",
+      "usage": "attestkern identity <generate|show|sign|verify> [--private-key PKCS8_B64] [--runtime-id ID] [--payload STR] [--signature B64]",
       "description": "Agent 密码学身份（#S33，Ed25519 仅 node:crypto；签名/验签会话产物）"
     },
     {
-      "usage": "omniharness tui [demo]",
+      "usage": "attestkern tui [demo]",
       "description": "纯 ANSI 交互式终端 UI（#S35，需 TTY；demo 用回声驱动演示事件流渲染）"
     },
     {
-      "usage": "omniharness acp [--acp-permission client|auto]",
+      "usage": "attestkern acp [--acp-permission client|auto]",
       "description": "ACP v1 编辑器入口（JSON-RPC over stdio）：initialize / session/new|load|prompt / session/cancel / 工具与计划事件 / 权限请求"
     },
     {
-      "usage": "omniharness mcp auth [--port N]",
+      "usage": "attestkern mcp auth [--port N]",
       "description": "MCP OAuth 回环登录（拿授权码换令牌；中间态落 AttestHome）"
     },
     {
-      "usage": "omniharness mcp registry list|call [--limit N]",
+      "usage": "attestkern mcp registry list|call [--limit N]",
       "description": "查询/调用插件注册表"
     },
     {
-      "usage": "omniharness bundle source|grade [--dir D] …",
+      "usage": "attestkern bundle source|grade [--dir D] …",
       "description": "bundle 源清单与质量评级（见 bundle --help）"
     },
     {
-      "usage": "omniharness compare …",
+      "usage": "attestkern compare …",
       "description": "双模型对照评测（离线自测族，见 compare --help）"
     },
     {
-      "usage": "omniharness evolution status|history|lineage|rollback|cycle [--yes]",
+      "usage": "attestkern evolution status|history|lineage|rollback|cycle [--yes]",
       "description": "进化晋升台账：查询 / 血缘 / 回滚 / 促升（回滚需 --yes）"
     },
     {
-      "usage": "omniharness capability list|metadata|install [--allow-unsigned]",
+      "usage": "attestkern capability list|metadata|install [--allow-unsigned]",
       "description": "能力包安装与元数据（缺签名默认拒绝）"
     },
     {
-      "usage": "omniharness license status [--license F] [--license-public-key K]",
+      "usage": "attestkern license status [--license F] [--license-public-key K]",
       "description": "授权状态校验"
     },
     {
-      "usage": "omniharness schema",
+      "usage": "attestkern schema",
       "description": "导出 RPC 协议 schema（对外契约单一来源）"
     },
     {
-      "usage": "omniharness plugin load|list|search|install|remove [--allow-all]",
+      "usage": "attestkern plugin load|list|search|install|remove [--allow-all]",
       "description": "插件装载与管理（--allow-all 跳过签名确认）"
     }
   ],
@@ -151,7 +151,7 @@
     },
     {
       "spec": "--reasoning {{reasonings}}",
-      "description": "推理强度（#B6）：与 attestkern.json reasoning / OMNIHARNESS_REASONING 同源，argv 后出现者生效"
+      "description": "推理强度（#B6）：与 attestkern.json reasoning / ATTESTKERN_REASONING 同源，argv 后出现者生效"
     },
     {
       "spec": "--mock",
@@ -175,7 +175,7 @@
     },
     {
       "spec": "--prompt TEXT",
-      "description": "任务提示词（等价于位置参数 `omniharness \"任务\"`；resume/fork 模式必须显式给出）"
+      "description": "任务提示词（等价于位置参数 `attestkern \"任务\"`；resume/fork 模式必须显式给出）"
     },
     {
       "spec": "--model NAME",
@@ -239,7 +239,7 @@
     },
     {
       "spec": "--acp-permission {{acpPermissionModes}}",
-      "description": "ACP（`omniharness acp`）权限策略：client=写类工具向编辑器发 session/request_permission；auto=全部自动放行"
+      "description": "ACP（`attestkern acp`）权限策略：client=写类工具向编辑器发 session/request_permission；auto=全部自动放行"
     },
     {
       "spec": "--approval {{approvals}}",
@@ -251,7 +251,7 @@
     },
     {
       "spec": "--sandbox {{sandboxProfiles}}",
-      "description": "沙箱多后端（默认 policy=开箱默认拦截危险命令+工作区外路径；restricted=强化策略；passthrough=全放行；OS 级后端本环境 fail-closed；landlock=内核路径 ACL，需 Linux 内核 ≥5.13 且启用 Landlock LSM，并经 OMNI_LANDLOCK_HELPER 指向的 helper 施加规则，缺一即 fail-closed；命名空间隔离请用 unshare，用户态沙箱请用 bwrap；container=可选容器档（Docker/Podman，只读根+默认断网+workspace rw 挂载，需外部运行时与镜像，缺任一即 fail-closed，非默认、不是 microVM）；`doctor` 打印各后端本机真机可达性）"
+      "description": "沙箱多后端（默认 policy=开箱默认拦截危险命令+工作区外路径；restricted=强化策略；passthrough=全放行；OS 级后端本环境 fail-closed；landlock=内核路径 ACL，需 Linux 内核 ≥5.13 且启用 Landlock LSM，并经 ATTESTKERN_LANDLOCK_HELPER 指向的 helper 施加规则，缺一即 fail-closed；命名空间隔离请用 unshare，用户态沙箱请用 bwrap；container=可选容器档（Docker/Podman，只读根+默认断网+workspace rw 挂载，需外部运行时与镜像，缺任一即 fail-closed，非默认、不是 microVM）；`doctor` 打印各后端本机真机可达性）"
     },
     {
       "spec": "--network-allow host1,host2",
@@ -275,7 +275,7 @@
     },
     {
       "spec": "audit report <FILE|DIR...> [--format html|md|json]",
-      "description": "会话出证：读 OmniHarness / Claude Code / Codex / ACP 会话，生成自带哈希链的报告"
+      "description": "会话出证：读 AttestKernel / Claude Code / Codex / ACP 会话，生成自带哈希链的报告"
     },
     {
       "spec": "audit verify <REPORT...> [--json]",

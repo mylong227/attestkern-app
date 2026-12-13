@@ -5,7 +5,7 @@ import { AppText } from '../i18n/AppText.ts';
  * 从原 CliDataCmds 抽出，行为逐字节等价。`createRegistry` 由命令继承链以工厂函数注入，
  * 从而本类不依赖继承链，可独立测试。
  *
- * 用法: omniharness plugin load --file PATH [--allow PERM ...] [--allow-all] | list | search [QUERY] | install <name> | remove <name>
+ * 用法: attestkern plugin load --file PATH [--allow PERM ...] [--allow-all] | list | search [QUERY] | install <name> | remove <name>
  */
 
 import { resolve } from 'node:path';
@@ -29,7 +29,7 @@ export type PluginRegistryFactory = (
 
 /** plugin 用法提示。 */
 const USAGE =
-  AppText.t('用法: omniharness plugin load --file PATH [--allow PERM ...] | plugin list | plugin search [QUERY] | plugin install <name> | plugin remove <name>\n');
+  AppText.t('用法: attestkern plugin load --file PATH [--allow PERM ...] | plugin list | plugin search [QUERY] | plugin install <name> | plugin remove <name>\n');
 
 export class PluginCommand {
   /** 注入的注册表工厂（load/install 等动作经它解析插件源）。 */
@@ -79,7 +79,7 @@ export class PluginCommand {
     const file = reader.value('--file');
     if (file === undefined) {
       process.stdout.write(
-        AppText.t('用法: omniharness plugin load --file PATH [--allow PERM ...] [--allow-all]\n'),
+        AppText.t('用法: attestkern plugin load --file PATH [--allow PERM ...] [--allow-all]\n'),
       );
       return 2;
     }
@@ -161,7 +161,7 @@ export class PluginCommand {
   private async pluginInstall(args: readonly string[], reader: CliArgReader): Promise<number> {
     const name = reader.at(1);
     if (name === undefined) {
-      process.stdout.write(AppText.t('用法: omniharness plugin install <name> [--dir DIR]\n'));
+      process.stdout.write(AppText.t('用法: attestkern plugin install <name> [--dir DIR]\n'));
       return 2;
     }
     try {
@@ -186,7 +186,7 @@ export class PluginCommand {
   private async pluginRemove(args: readonly string[], reader: CliArgReader): Promise<number> {
     const name = reader.at(1);
     if (name === undefined) {
-      process.stdout.write(AppText.t('用法: omniharness plugin remove <name> [--dir DIR]\n'));
+      process.stdout.write(AppText.t('用法: attestkern plugin remove <name> [--dir DIR]\n'));
       return 2;
     }
     try {

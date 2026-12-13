@@ -11,7 +11,7 @@ import { test } from 'vitest';
 import { WorkspaceTree } from '../src/apps/server/services/workspaceTree.ts';
 
 test('WorkspaceTree.exists：文件 true；缺失/目录/越界/空路径 false', () => {
-  const root = mkdtempSync(join(tmpdir(), 'omni-tree-'));
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-tree-'));
   try {
     writeFileSync(join(root, 'keep.ts'), 'x');
     mkdirSync(join(root, 'dir'));

@@ -4,7 +4,7 @@
  * 此前宿主把白名单设成 `ALL_PERMISSIONS` 全集——`meta.permissions` 形同虚设：市场安装的
  * 插件天然拿到 `proc.exec` / `env.write` 等危险能力。改为**默认只授非危险权限**
  * （fs.read / net.connect / env.read / store.read），危险能力必须由操作者经
- * `OMNI_PLUGIN_PERMISSIONS` 环境变量显式授予（逗号分隔权限名，或 `all` 全开）。
+ * `ATTESTKERN_PLUGIN_PERMISSIONS` 环境变量显式授予（逗号分隔权限名，或 `all` 全开）。
  */
 import { ALL_PERMISSIONS, DANGEROUS_PERMISSIONS, Permission } from '../../../host/kernel/plugin.ts';
 import type { PluginPermission as AppPluginPermission } from '../../../host/kernel/plugin.ts';
@@ -12,7 +12,7 @@ import { PermissionGate } from '../../../host/kernel/plugin.ts';
 import { log } from '../../../host/kernel/util.ts';
 
 /** 宿主权限白名单的环境变量名（逗号分隔的额外授权，或 `all`）。 */
-const PLUGIN_PERMISSIONS_ENV = 'OMNI_PLUGIN_PERMISSIONS';
+const PLUGIN_PERMISSIONS_ENV = 'ATTESTKERN_PLUGIN_PERMISSIONS';
 
 /**
  * 插件宿主权限白名单解析器（构造 `PermissionGate` 的唯一入口）。

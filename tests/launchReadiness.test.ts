@@ -22,9 +22,9 @@ test('resolveServePort：--port 旗标最高优先（空格与 = 两种写法）
 });
 
 test('resolveServePort：无旗标时读环境变量，再回落 devConfig 缺省', () => {
-  assert.equal(launch.resolveServePort([], { OMNI_BACKEND_PORT: '8901' }), 8901);
+  assert.equal(launch.resolveServePort([], { ATTESTKERN_BACKEND_PORT: '8901' }), 8901);
   assert.equal(launch.resolveServePort([], {}), DEV_DEFAULTS.backendPort);
-  assert.equal(launch.resolveServePort([], { OMNI_BACKEND_PORT: 'garbage' }), DEV_DEFAULTS.backendPort);
+  assert.equal(launch.resolveServePort([], { ATTESTKERN_BACKEND_PORT: 'garbage' }), DEV_DEFAULTS.backendPort);
 });
 
 test('classifyReadyProbe：五分类 fail-closed，观测不可信时绝不判就绪', () => {

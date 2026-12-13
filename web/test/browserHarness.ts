@@ -5,7 +5,7 @@
 // 本文件在其上新增 **CDP 路线**：用 Node 22 内置全局 `WebSocket` 直连 Chrome DevTools Protocol，
 // 做「截图 → 视觉核对 → 操作回环」一例（E1 的可证伪验收）。
 //
-// 无浏览器时调用方应显式 skip（不伪装通过）；可用 OMNI_CHROME_PATH 指定可执行文件。
+// 无浏览器时调用方应显式 skip（不伪装通过）；可用 ATTESTKERN_CHROME_PATH 指定可执行文件。
 
 import { spawn, execFileSync } from 'node:child_process';
 import { createServer } from 'node:http';
@@ -19,7 +19,7 @@ import { resolveDevAddress } from '../../scripts/devConfig.ts';
 /** 测试夹具监听/连接的回环主机。 */
 const DEV_HOST = resolveDevAddress().host;
 import { requireBrowser } from './browserSwitch.ts';
-import { makeOmniTemp, rmRfRetry } from './omniTemp.ts';
+import { makeAttestTemp, rmRfRetry } from './attestTemp.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const WEB_ROOT = resolve(HERE, '..');
@@ -40,7 +40,7 @@ export function archiveDir(): string {
 
 /** 候选浏览器可执行文件（env 覆盖优先；Windows / macOS / Linux 三平台）。 */
 const BROWSER_CANDIDATES: (string | undefined)[] = [
-  process.env.OMNI_CHROME_PATH,
+  process.env.ATTESTKERN_CHROME_PATH,
   process.platform === 'win32' ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : '',
   process.platform === 'win32' ? 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe' : '',
   process.platform === 'win32' && process.env.LOCALAPPDATA
@@ -60,13 +60,13 @@ const BROWSER_CANDIDATES: (string | undefined)[] = [
 /**
  * 选择本机可用浏览器；无则 null。
  *
- * `OMNI_BROWSER_NONE=1` 是**测试钩子**（2026-10-11）：本机永远有 Chrome 时，"没有浏览器"这条分支
- * 从来跑不到 ⇒ `OMNI_REQUIRE_BROWSER` 开关的**失败路径**等于没验过。钩子让判据能端到端构造该场景
+ * `ATTESTKERN_BROWSER_NONE=1` 是**测试钩子**（2026-10-11）：本机永远有 Chrome 时，"没有浏览器"这条分支
+ * 从来跑不到 ⇒ `ATTESTKERN_REQUIRE_BROWSER` 开关的**失败路径**等于没验过。钩子让判据能端到端构造该场景
  * （见 `web/test/browserSwitch.test.mjs` ④：关掉开关应 skip、打开开关必须失败）。
  * @returns 可执行文件绝对路径或 null
  */
 export function findBrowser() {
-  if (process.env.OMNI_BROWSER_NONE === '1') {
+  if (process.env.ATTESTKERN_BROWSER_NONE === '1') {
     return null;
   }
   for (const candidate of BROWSER_CANDIDATES) {
@@ -846,14 +846,14 @@ export async function openStubSession(
   const browser = findBrowser();
   if (browser === null) {
     if (requireBrowser()) {
-      throw new Error('OMNI_REQUIRE_BROWSER=1 要求必须跑，但未找到本机 Chrome/Edge');
+      throw new Error('ATTESTKERN_REQUIRE_BROWSER=1 要求必须跑，但未找到本机 Chrome/Edge');
     }
-    t.skip('未找到本机 Chrome/Edge；设 OMNI_CHROME_PATH 后重跑');
+    t.skip('未找到本机 Chrome/Edge；设 ATTESTKERN_CHROME_PATH 后重跑');
     return null;
   }
   if (typeof globalThis.WebSocket !== 'function') {
     if (requireBrowser()) {
-      throw new Error('OMNI_REQUIRE_BROWSER=1 要求必须跑，但 Node 缺全局 WebSocket');
+      throw new Error('ATTESTKERN_REQUIRE_BROWSER=1 要求必须跑，但 Node 缺全局 WebSocket');
     }
     t.skip('Node 缺全局 WebSocket（需 Node ≥22）');
     return null;
@@ -865,15 +865,15 @@ export async function openStubSession(
   const waitFor = options.waitFor ?? '.composer-input textarea';
   const hash = options.hash ?? '';
   const server = await serveStatic(WEB_ROOT, { [`/${stub}`]: html });
-  const userDataDir = makeOmniTemp('omni-cdp-');
+  const userDataDir = makeAttestTemp('attestkern-cdp-');
   const cdpPort = await getFreePort();
   const proc = launchChromeForCdp(browser, `http://${DEV_HOST}:${server.port}/${stub}`, userDataDir, cdpPort);
   /** 收干净：浏览器整树 + 静态服务 + 临时 profile。 @returns {Promise<void>} 无 */
   const cleanup = async () => {
     killChromeTree(proc, userDataDir);
     await server.close();
-    // 带锁重试强删（omniTemp）：锁释放滞后时单次 rmSync 静默失败（Temp 19 GB 成因之一）；
-    // 仍失败的交给 omniTemp/生产 TmpSweep 按前缀兜底。
+    // 带锁重试强删（attestkernTemp）：锁释放滞后时单次 rmSync 静默失败（Temp 19 GB 成因之一）；
+    // 仍失败的交给 attestTemp/生产 TmpSweep 按前缀兜底。
     rmRfRetry(userDataDir);
   };
   let cdp: CdpSession | undefined;

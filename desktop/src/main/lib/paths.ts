@@ -9,12 +9,12 @@
  * 本仓库自带完整后端（`src/` + `dist/`），UI 的 `/rpc`、`/events`、`/files`、`/healthz` 与
  * 桌面侧车都由它提供。但「后端在哪」保留成外部输入，用于两种真实场景：
  *
- *   · 联调/回滚：指向另一份后端工作树（如上游 `omniharness`）验证兼容性；
- *   · 未来切到内核宿主：用 `OMNI_HARNESS_ENTRY` 指向新的宿主入口，桌面壳不用改。
+ *   · 联调/回滚：指向另一份后端工作树（如上游 `attestkern`）验证兼容性；
+ *   · 未来切到内核宿主：用 `ATTESTKERN_HARNESS_ENTRY` 指向新的宿主入口，桌面壳不用改。
  *
- *   · `OMNI_BACKEND_ROOT`：后端工作树根（含 `dist/src/apps/cli/exec.js`、`defaults/`、`native/`）；
+ *   · `ATTESTKERN_BACKEND_ROOT`：后端工作树根（含 `dist/src/apps/cli/exec.js`、`defaults/`、`native/`）；
  *     缺省 = 本仓库根（`desktop/` 的上一级）；
- *   · `OMNI_HARNESS_ENTRY`：直接指定侧车入口（优先级最高）。
+ *   · `ATTESTKERN_HARNESS_ENTRY`：直接指定侧车入口（优先级最高）。
  */
 import { app } from 'electron';
 import { join, resolve } from 'node:path';
@@ -25,11 +25,11 @@ const envValue = (name: string): string => (process.env[name] ?? '').trim();
 /**
  * 后端工作树根目录（承载 CLI 侧车与静态资源）。
  *
- * 优先级：`OMNI_BACKEND_ROOT` → 打包态 `resources/harness` → 开发态本仓库根。
+ * 优先级：`ATTESTKERN_BACKEND_ROOT` → 打包态 `resources/harness` → 开发态本仓库根。
  * @returns 绝对路径。
  */
 export function backendRoot(): string {
-  const configured = envValue('OMNI_BACKEND_ROOT');
+  const configured = envValue('ATTESTKERN_BACKEND_ROOT');
   if (configured !== '') return resolve(configured);
   return app.isPackaged
     ? resolve(process.resourcesPath, 'harness')
@@ -48,11 +48,11 @@ export function harnessRoot(): string {
 /**
  * Harness CLI 入口。
  *
- * 优先级：`OMNI_HARNESS_ENTRY` → `<backendRoot>/dist/src/apps/cli/exec.js`。
+ * 优先级：`ATTESTKERN_HARNESS_ENTRY` → `<backendRoot>/dist/src/apps/cli/exec.js`。
  * @returns 入口脚本绝对路径。
  */
 export function harnessEntry(): string {
-  const configured = envValue('OMNI_HARNESS_ENTRY');
+  const configured = envValue('ATTESTKERN_HARNESS_ENTRY');
   if (configured !== '') return resolve(configured);
   return join(backendRoot(), 'dist', 'src', 'apps', 'cli', 'exec.js');
 }
@@ -60,14 +60,14 @@ export function harnessEntry(): string {
 /**
  * Node 解释器。
  *
- * 开发态优先 `OMNI_NODE_BIN`，否则使用 PATH 里的 `node`；打包态固定 `<backendRoot>/node.exe`。
+ * 开发态优先 `ATTESTKERN_NODE_BIN`，否则使用 PATH 里的 `node`；打包态固定 `<backendRoot>/node.exe`。
  * @returns 可执行文件路径/命令。
  */
 export function nodeBinary(): string {
   if (app.isPackaged) {
     return join(backendRoot(), process.platform === 'win32' ? 'node.exe' : 'node');
   }
-  const configured = envValue('OMNI_NODE_BIN');
+  const configured = envValue('ATTESTKERN_NODE_BIN');
   return configured !== '' ? configured : 'node';
 }
 

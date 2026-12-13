@@ -132,7 +132,7 @@ export class InitCommand {
           : AppText.t('落盘为明文（当前平台无系统级加密；请保证本机文件权限）');
       process.stdout.write(`  Key 已存入 providerKeys.${preset.id}（${secrecy}；本机文件勿提交仓库）\n`);
     }
-    process.stdout.write(AppText.t('\n下一步：\n  omniharness serve        起工作台\n  omniharness "任务描述"    跑一次任务\n'));
+    process.stdout.write(AppText.t('\n下一步：\n  attestkern serve        起工作台\n  attestkern "任务描述"    跑一次任务\n'));
     return 0;
   }
 
@@ -163,7 +163,7 @@ export class InitCommand {
   }
 
   /** 用法文本。 */
-  private static readonly USAGE = AppText.t(`用法: omniharness init [选项]
+  private static readonly USAGE = AppText.t(`用法: attestkern init [选项]
 
 一键初始化：选厂商 → 填 Key → 写入用户级 ~/.attestkern/attestkern.json（合并，不覆盖其它字段）。
 TTY 下不带参数运行即交互式；脚本/CI 用旗标直达。

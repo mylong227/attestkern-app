@@ -12,7 +12,7 @@
 // 中栏**不溢出**；并附**正对照**（把修复前的几何强加回去，断言同一测量**必须变红**）——
 // 否则"绿"可能只是因为判据量错了地方。
 //
-// 无浏览器时按 `OMNI_REQUIRE_BROWSER` 决定 skip 还是失败（缺环境不得静默变绿）。
+// 无浏览器时按 `ATTESTKERN_REQUIRE_BROWSER` 决定 skip 还是失败（缺环境不得静默变绿）。
 
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
@@ -28,7 +28,7 @@ import {
   WEB_ROOT_PATH,
 } from './browserHarness.ts';
 import { skipReasonFor } from './browserSwitch.ts';
-import { makeOmniTemp, rmRfRetry } from './omniTemp.ts';
+import { makeAttestTemp, rmRfRetry } from './attestTemp.ts';
 
 const STUB_NAME = '_narrow-reflow-stub.html';
 const HEIGHT = 900;
@@ -168,11 +168,11 @@ test('F8：1000/1280 窄视口 + 两栏展开时，中栏不得横向溢出（�
     return;
   }
   const browser = found;
-  assert.ok(browser !== null, 'OMNI_REQUIRE_BROWSER=1 时必须有浏览器');
+  assert.ok(browser !== null, 'ATTESTKERN_REQUIRE_BROWSER=1 时必须有浏览器');
 
   // serveStatic 在 browserHarness.ts 中未标类型（返回推断为 unknown），按本地句柄口径收窄
   const server = (await serveStatic(WEB_ROOT_PATH, { [`/${STUB_NAME}`]: stubHtmlCdp() })) as StaticServerHandle;
-  const userDataDir = makeOmniTemp('omni-f8-ud-');
+  const userDataDir = makeAttestTemp('attestkern-f8-ud-');
   let cdp;
   let proc;
   try {
@@ -266,7 +266,7 @@ test('F8：1000/1280 窄视口 + 两栏展开时，中栏不得横向溢出（�
     } catch {
       /* 同上 */
     }
-    // 带锁重试强删（omniTemp）：Chrome 锁释放滞后时单次 rmSync 会静默失败（Temp 19 GB 成因之一）。
+    // 带锁重试强删（attestkernTemp）：Chrome 锁释放滞后时单次 rmSync 会静默失败（Temp 19 GB 成因之一）。
     try {
       rmRfRetry(userDataDir);
     } catch {

@@ -22,7 +22,7 @@ import { CliCompareCmds } from './cliCompareCmds.ts';
 export class CliNativeCmds extends CliCompareCmds {
   /**
    * native：FFI 下沉（#65）——Node 进程内直调 Rust 内核（N-API / .node）。
-   * 用法: omniharness native info|ping|tools|approval|session-submit|context|tool-call|bench
+   * 用法: attestkern native info|ping|tools|approval|session-submit|context|tool-call|bench
    * @param args 子命令参数（首 token 为子动作，其余按动作解析 --name/--args 等）。
    * @returns 进程退出码：操作失败为 1，用法错误为 2，成功为 0。
    */
@@ -99,7 +99,7 @@ export class CliNativeCmds extends CliCompareCmds {
       return 1;
     }
     process.stdout.write(
-      AppText.t('用法: omniharness native info|ping|tools|approval --name N [--args JSON] | session-submit --submission JSON | context | tool-call --name N [--args JSON] [--call-id ID] | bench [--iterations N]\n'),
+      AppText.t('用法: attestkern native info|ping|tools|approval --name N [--args JSON] | session-submit --submission JSON | context | tool-call --name N [--args JSON] [--call-id ID] | bench [--iterations N]\n'),
     );
     return 2;
   }
@@ -172,7 +172,7 @@ export class CliNativeCmds extends CliCompareCmds {
       throw new Error(AppText.t('原生内核不可用，无法基准（原生内核随包预编译；本仓无 native:build 脚本）'));
     }
     const command = 'echo bench-ffi';
-    const omniCli = this.findOmniCli();
+    const attestkernCli = this.findOmniCli();
 
     // native in-process（N-API 直调，Rust 内核内 spawn 受限进程）
     const nativeStart = process.hrtime.bigint();
@@ -184,7 +184,7 @@ export class CliNativeCmds extends CliCompareCmds {
     // 旧方式：TS 直接 spawn attestkern-cli sandbox run（每调用一个子进程）
     const subStart = process.hrtime.bigint();
     for (let i = 0; i < iterations; i += 1) {
-      execFileSync(omniCli, ['sandbox', 'run', '--command', command], { stdio: 'ignore' });
+      execFileSync(attestkernCli, ['sandbox', 'run', '--command', command], { stdio: 'ignore' });
     }
     const subNs = Number(process.hrtime.bigint() - subStart);
 
@@ -198,7 +198,7 @@ export class CliNativeCmds extends CliCompareCmds {
           subprocessMsPerOp: Number((subPerOp / 1e6).toFixed(3)),
           nativeMsPerOp: Number((nativePerOp / 1e6).toFixed(3)),
           speedup: Number((subPerOp / nativePerOp).toFixed(2)),
-          omniCli,
+          attestkernCli,
         },
         null,
         2,
@@ -209,7 +209,7 @@ export class CliNativeCmds extends CliCompareCmds {
 
   /**
    * lsp：代码导航（#S32，LSP stdio 桥接）。
-   * 用法: omniharness lsp <definition|references|hover|status> --file PATH --line N --col N [--lsp "server cmd"]
+   * 用法: attestkern lsp <definition|references|hover|status> --file PATH --line N --col N [--lsp "server cmd"]
    * 语言服务器由用户自备（无第三方依赖铁律下不内嵌），用 --lsp "cmd args" 指定（如 --lsp "typescript-language-server --stdio"）。
    * @param args 子命令参数（首 token 为子动作，--file/--line/--col 定位，--lsp 指定服务器启动命令）。
    * @returns 进程退出码：用法错误为 2，LSP 未配置或调用失败为 1，成功为 0。
@@ -218,7 +218,7 @@ export class CliNativeCmds extends CliCompareCmds {
     const sub = args[0];
     if (sub !== 'definition' && sub !== 'references' && sub !== 'hover' && sub !== 'status') {
       process.stdout.write(
-        AppText.t('用法: omniharness lsp <definition|references|hover|status> --file PATH --line N --col N [--lsp "server cmd"]\n'),
+        AppText.t('用法: attestkern lsp <definition|references|hover|status> --file PATH --line N --col N [--lsp "server cmd"]\n'),
       );
       return 2;
     }
@@ -240,7 +240,7 @@ export class CliNativeCmds extends CliCompareCmds {
     const col = this.flagNumber(args, '--col');
     if (file === undefined || line === undefined || col === undefined) {
       process.stdout.write(
-        AppText.t('用法: omniharness lsp <definition|references|hover> --file PATH --line N --col N [--lsp "server cmd"]\n'),
+        AppText.t('用法: attestkern lsp <definition|references|hover> --file PATH --line N --col N [--lsp "server cmd"]\n'),
       );
       return 2;
     }

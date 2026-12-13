@@ -49,7 +49,7 @@ export function installMenu(actions: MenuActions): void {
     ...(isMac
       ? [
           {
-            label: 'OmniHarness',
+            label: 'AttestKernel',
             submenu: [
               { role: 'about' as const },
               { type: 'separator' as const },

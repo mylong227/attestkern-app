@@ -109,7 +109,7 @@ export interface AppServerOptions {
   /**
    * 凭据保险库（`vault.list` / `vault.set` / `vault.delete` 的后端；2026-10-11 Web 交付项）。
    *
-   * 注入而非自建：主密钥来源（`OMNIHARNESS_VAULT_KEY` / 密钥文件）与底层 KV 由组合根决定；
+   * 注入而非自建：主密钥来源（`ATTESTKERN_VAULT_KEY` / 密钥文件）与底层 KV 由组合根决定；
    * 服务端自建会在**无主密钥**时随机生成内存密钥（既读不到既有密文，还可能凭空落一个新密钥文件）。
    * 未注入时三条 RPC 一律回 `{ok:false, reason:'vault 未接线…'}`，**不**装作"保险库是空的"。
    */

@@ -19,13 +19,13 @@
       -OutDir .tmp/signing -Password '<口令>' -TrustLocal
 
   产物（`.tmp/` 已在 .gitignore 内，切勿提交、切勿发布）：
-    .tmp/signing/omniharness-dev.pfx   证书 + 私钥（签名用）
-    .tmp/signing/omniharness-dev.cer   公钥证书（导入受信根用）
+    .tmp/signing/attestkern-dev.pfx   证书 + 私钥（签名用）
+    .tmp/signing/attestkern-dev.cer   公钥证书（导入受信根用）
 #>
 param(
   [Parameter(Mandatory = $true)][string]$OutDir,
   [Parameter(Mandatory = $true)][string]$Password,
-  [string]$Subject = 'CN=OmniHarness Development, O=OmniHarness',
+  [string]$Subject = 'CN=AttestKernel Development, O=AttestKernel',
   [int]$Years = 3,
   [switch]$InstallToStores
 )
@@ -34,8 +34,8 @@ $ErrorActionPreference = 'Stop'
 
 $outFull = [IO.Path]::GetFullPath((Join-Path (Get-Location) $OutDir))
 New-Item -ItemType Directory -Force -Path $outFull | Out-Null
-$pfxPath = Join-Path $outFull 'omniharness-dev.pfx'
-$cerPath = Join-Path $outFull 'omniharness-dev.cer'
+$pfxPath = Join-Path $outFull 'attestkern-dev.pfx'
+$cerPath = Join-Path $outFull 'attestkern-dev.cer'
 
 # 1) 进程内生成密钥与自签名证书（不落 CSP 容器、不走证书注册 COM）。
 $rsa = [System.Security.Cryptography.RSA]::Create(3072)

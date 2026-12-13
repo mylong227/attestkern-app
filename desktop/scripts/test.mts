@@ -142,7 +142,7 @@ test('HarnessSupervisor：并发 start 共用一次启动，并发 stop 不丢�
     "import { createServer } from 'node:http';",
     "import { writeFileSync } from 'node:fs';",
     "const server = createServer((_req, res) => { res.writeHead(200); res.end('ok'); });",
-    "server.listen(0, '127.0.0.1', () => writeFileSync(process.env.OMNI_READY_FILE, JSON.stringify({ protocol:1, pid:process.pid, host:'127.0.0.1', port:server.address().port, workspace:process.cwd(), apiVersion:'test', harnessVersion:'test', startedAt:new Date().toISOString() })));",
+    "server.listen(0, '127.0.0.1', () => writeFileSync(process.env.ATTESTKERN_READY_FILE, JSON.stringify({ protocol:1, pid:process.pid, host:'127.0.0.1', port:server.address().port, workspace:process.cwd(), apiVersion:'test', harnessVersion:'test', startedAt:new Date().toISOString() })));",
     "process.stdin.on('data', () => process.exit(0));",
     "setTimeout(() => process.exit(2), 5000).unref();",
   ].join('\n'));
@@ -195,7 +195,7 @@ test('DesktopI18n：system 解析 + 中英词条完整 + 占位符替换', () =>
   assert.equal(en.t('menu.file'), 'File');
   assert.equal(
     en.t('dialog.updateAvailableMessage', { version: '0.2.1' }),
-    'OmniHarness 0.2.1 is available',
+    'AttestKernel 0.2.1 is available',
   );
   assert.equal(DEFAULT_DESKTOP_CONFIG.app.language, 'system');
   assert.equal(DEFAULT_DESKTOP_CONFIG.update.channel, 'latest');
@@ -266,14 +266,14 @@ test('StartupMarker：固定阶段格式（供 startupReport 解析）', () => {
 
 test('DeepLinkRouter：协议/workspace 解析 + 就绪前排队', async () => {
   assert.equal(
-    DeepLinkRouter.workspaceOf('omniharness://open?workspace=D%3A%5Cws', 'omniharness'),
+    DeepLinkRouter.workspaceOf('attestkern://open?workspace=D%3A%5Cws', 'attestkern'),
     'D:\\ws',
   );
-  assert.equal(DeepLinkRouter.workspaceOf('https://example.com/?workspace=x', 'omniharness'), null);
-  assert.equal(DeepLinkRouter.workspaceOf('not a url', 'omniharness'), null);
+  assert.equal(DeepLinkRouter.workspaceOf('https://example.com/?workspace=x', 'attestkern'), null);
+  assert.equal(DeepLinkRouter.workspaceOf('not a url', 'attestkern'), null);
   let switched = '';
   const router = new DeepLinkRouter({
-    protocol: 'omniharness',
+    protocol: 'attestkern',
     uiReadyTimeoutMs: 10,
     getWindow: () => null,
     isReady: () => false,
@@ -281,7 +281,7 @@ test('DeepLinkRouter：协议/workspace 解析 + 就绪前排队', async () => {
       switched = path;
     },
   });
-  await router.handle('omniharness://open?workspace=D%3A%5Cws');
+  await router.handle('attestkern://open?workspace=D%3A%5Cws');
   assert.equal(switched, '', '未就绪时不得切工作区');
   router.flush();
 });
@@ -543,14 +543,14 @@ test('SmokeHarness：--hidden 启动时按「预期隐藏」判定可见性；�
 });
 
 test('SmokeHarness：DOM 探针脚本可执行且含桥版本判定', () => {
-  // 纯 jsdom 级执行：探针在缺 window.omni 时必须报 bridgeVersion=0（而不是抛错）。
+  // 纯 jsdom 级执行：探针在缺 window.attestkern 时必须报 bridgeVersion=0（而不是抛错）。
   // 探针在渲染层里用全局 document；测试用 Function 参数显式注入同一形态。
   const fakeDocument = { querySelector: () => null };
   const probe = SmokeHarness.DOM_PROBE;
   assert.ok(probe.includes('apiVersion'), '探针必须检查桥版本');
   const fn = new Function('window', 'document', `return ${probe};`);
-  assert.deepEqual(fn({ omni: undefined }, fakeDocument), { root: false, bridgeVersion: 0 });
-  assert.deepEqual(fn({ omni: { apiVersion: 3 } }, { querySelector: () => ({ id: 'root' }) }), {
+  assert.deepEqual(fn({ attestkern: undefined }, fakeDocument), { root: false, bridgeVersion: 0 });
+  assert.deepEqual(fn({ attestkern: { apiVersion: 3 } }, { querySelector: () => ({ id: 'root' }) }), {
     root: true,
     bridgeVersion: 3,
   });
@@ -577,8 +577,8 @@ test('parseLaunchArgs: workspace / inline / hidden / deep link', () => {
     deepLink: null,
   });
   assert.equal(
-    parseLaunchArgs(['electron', '.', 'omniharness://open?workspace=x']).deepLink,
-    'omniharness://open?workspace=x',
+    parseLaunchArgs(['electron', '.', 'attestkern://open?workspace=x']).deepLink,
+    'attestkern://open?workspace=x',
   );
 });
 
@@ -609,14 +609,14 @@ test('buildHarnessEnv: strips dangerous vars and injects controlled vars', () =>
       ELECTRON_RUN_AS_NODE: '1',
       PATH: 'C:\\Windows',
     },
-    { OMNI_SERVE_TOKEN: 't', OMNI_NO_UI_URL: '1' },
+    { ATTESTKERN_SERVE_TOKEN: 't', ATTESTKERN_NO_UI_URL: '1' },
   );
   assert.equal(env['NODE_OPTIONS'], undefined);
   assert.equal(env['NODE_PATH'], undefined);
   assert.equal(env['NODE_EXTRA_CA_CERTS'], undefined);
   assert.equal(env['ELECTRON_RUN_AS_NODE'], undefined);
-  assert.equal(env['OMNI_SERVE_TOKEN'], 't');
-  assert.equal(env['OMNI_NO_UI_URL'], '1');
+  assert.equal(env['ATTESTKERN_SERVE_TOKEN'], 't');
+  assert.equal(env['ATTESTKERN_NO_UI_URL'], '1');
 });
 
 test('品牌图标：PNG 为 512×512，ICO 为多尺寸 Windows 图标', () => {
@@ -658,8 +658,8 @@ test('AppUserModelID：产品态用 appId，开发态加 .dev（免得 dev 窗�
   // 2026-11-29 用户截图：任务栏显示 Electron 图标。根因是开发态 electron.exe 与已安装产品
   // 共用同一 AUMID，而起始菜单里留着一条指向 electron.exe 的旧 Electron.lnk ⇒ Windows 按
   // 「同 AUMID 的快捷方式图标」渲染。产品态必须保持原 appId（快捷方式/通知/更新都依赖它）。
-  assert.equal(resolveAppUserModelId('com.mylong227.omniharness', true), 'com.mylong227.omniharness');
-  assert.equal(resolveAppUserModelId('com.mylong227.omniharness', false), 'com.mylong227.omniharness.dev');
+  assert.equal(resolveAppUserModelId('com.mylong227.attestkern', true), 'com.mylong227.attestkern');
+  assert.equal(resolveAppUserModelId('com.mylong227.attestkern', false), 'com.mylong227.attestkern.dev');
   assert.equal(resolveAppUserModelId('  com.acme.app  ', false), 'com.acme.app.dev');
   const main = readFileSync(join(process.cwd(), 'src', 'main', 'main.ts'), 'utf8');
   assert.match(
@@ -673,11 +673,11 @@ test('HarnessStartFailure：详情带侧车最近输出，非本类异常保持�
   const failure = new HarnessStartFailure('等待 Harness 就绪超时（30000ms）', [
     '',
     '工作区: D:\\ws',
-    'omniharness: 启动失败：配置错误',
+    'attestkern: 启动失败：配置错误',
   ]);
   const detail = HarnessStartFailure.describe(failure, 'Harness 最近输出');
   assert.match(detail, /等待 Harness 就绪超时/u);
-  assert.match(detail, /Harness 最近输出：\n工作区: D:\\ws\nomniharness: 启动失败/u);
+  assert.match(detail, /Harness 最近输出：\n工作区: D:\\ws\nattestkern: 启动失败/u);
   assert.equal(HarnessStartFailure.reasonOf(failure), '等待 Harness 就绪超时（30000ms）');
   // 无输出 / 非本类异常：只回原因，不凭空造输出块。
   assert.equal(HarnessStartFailure.describe(new HarnessStartFailure('boom', []), '输出'), 'boom');
@@ -691,7 +691,7 @@ test('HarnessStartFailure：详情带侧车最近输出，非本类异常保持�
 });
 
 test('PackagedPayloadCheck：载荷与当前工作树逐字节比对，能识别旧包/缺 BUILD_INFO', () => {
-  const fixture = mkScratch('omni-payload-');
+  const fixture = mkScratch('attestkern-payload-');
   const backend = join(fixture, 'backend');
   const payload = join(fixture, 'payload');
   try {
@@ -766,7 +766,7 @@ test('安装向导品牌素材：BMP 尺寸与位深符合 NSIS 要求，页面�
   for (const macro of ['customWelcomePage', 'customFinishPage', 'customUnWelcomePage']) {
     assert.match(include, new RegExp(`!macro ${macro}\\b`, 'u'), `installer.nsh 缺少 ${macro}`);
   }
-  assert.match(include, /LangString OMNI_WELCOME_TEXT 2052/u, '欢迎页必须有中文文案');
+  assert.match(include, /LangString ATTESTKERN_WELCOME_TEXT 2052/u, '欢迎页必须有中文文案');
 
   const config = readFileSync(join(process.cwd(), 'electron-builder.yml'), 'utf8');
   for (const path of ['installer/installer.nsh', 'installer/installerSidebar.bmp', 'installer/installerHeader.bmp']) {
@@ -820,20 +820,20 @@ test('TrayService busy 态：切图 / 去重 / 回落 / destroy 复位', () => {
   const tray = new TrayService(
     iconPath,
     trayActions(),
-    { iconSize: 16, tooltip: 'OmniHarness' },
+    { iconSize: 16, tooltip: 'AttestKernel' },
     { t: (key: string) => key },
   );
   assert.equal(tray.create(), true);
   assert.equal(state.created, 1);
   assert.match(state.lastTray!.image.path, /icon\.png$/u);
   assert.deepEqual(state.lastTray!.image.resized, { width: 16, height: 16 });
-  assert.deepEqual(state.tooltips, ['OmniHarness'], '常态悬停提示 = 配置文案');
+  assert.deepEqual(state.tooltips, ['AttestKernel'], '常态悬停提示 = 配置文案');
 
   tray.setBusy(true);
   assert.equal(state.images.length, 1, 'busy=true 必须换图');
   assert.match(state.images[0]!.path, /icon-busy\.png$/u);
   assert.deepEqual(state.images[0]!.resized, { width: 16, height: 16 });
-  assert.equal(state.tooltips[1]!, 'OmniHarness · tray.busy', 'busy 悬停提示补一句「回合进行中」');
+  assert.equal(state.tooltips[1]!, 'AttestKernel · tray.busy', 'busy 悬停提示补一句「回合进行中」');
 
   tray.setBusy(true);
   assert.equal(state.images.length, 1, '重复设置同一状态不得反复重绘');
@@ -842,7 +842,7 @@ test('TrayService busy 态：切图 / 去重 / 回落 / destroy 复位', () => {
   tray.setBusy(false);
   assert.equal(state.images.length, 2);
   assert.match(state.images[1]!.path, /icon\.png$/u);
-  assert.equal(state.tooltips[2]!, 'OmniHarness', '收尾恢复常态提示');
+  assert.equal(state.tooltips[2]!, 'AttestKernel', '收尾恢复常态提示');
 
   tray.destroy();
   assert.equal(state.destroyed, 1);
@@ -856,38 +856,38 @@ test('TrayService busy 态：创建时已在跑 ⇒ 直接以 busy 变体起盘'
   const tray = new TrayService(
     join(process.cwd(), 'static', 'icon.png'),
     trayActions(),
-    { iconSize: 16, tooltip: 'OmniHarness' },
+    { iconSize: 16, tooltip: 'AttestKernel' },
     { t: (key: string) => key },
   );
   tray.setBusy(true); // 托盘尚未创建：只记状态
   assert.equal(tray.create(), true);
   assert.match(state.lastTray!.image.path, /icon-busy\.png$/u, '慢启动时创建必须直接显示 busy 态');
-  assert.deepEqual(state.tooltips, ['OmniHarness · tray.busy'], '创建即 busy 时提示也要带状态');
+  assert.deepEqual(state.tooltips, ['AttestKernel · tray.busy'], '创建即 busy 时提示也要带状态');
 });
 
 test('TrayService busy 态：变体缺失 ⇒ 回退常规图标，不抛错', () => {
   const state = resetElectronMock();
-  const dir = mkScratch('omni-tray-');
+  const dir = mkScratch('attestkern-tray-');
   try {
     const iconPath = join(dir, 'icon.png');
     copyFileSync(join(process.cwd(), 'static', 'icon.png'), iconPath);
     const tray = new TrayService(
       iconPath,
       trayActions(),
-      { iconSize: 16, tooltip: 'OmniHarness' },
+      { iconSize: 16, tooltip: 'AttestKernel' },
       { t: (key: string) => key },
     );
     assert.equal(tray.create(), true);
     tray.setBusy(true);
     assert.equal(state.images.length, 1);
     assert.match(state.images[0]!.path, /icon\.png$/u, 'busy 变体缺失必须回退常规图标');
-    assert.equal(state.tooltips[1]!, 'OmniHarness · tray.busy', '图标回退不影响提示里的状态');
+    assert.equal(state.tooltips[1]!, 'AttestKernel · tray.busy', '图标回退不影响提示里的状态');
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
 });
 
-test('托盘 busy 接线：omni:setProgress 的 2 / -1 驱动 setBusy，主进程注入托盘服务', () => {
+test('托盘 busy 接线：attestkern:setProgress 的 2 / -1 驱动 setBusy，主进程注入托盘服务', () => {
   const ipc = readFileSync(join(process.cwd(), 'src', 'main', 'ipc.ts'), 'utf8');
   assert.match(ipc, /deps\.setTrayBusy\?\.\(progress === 2\)/u, 'setProgress 必须复用为托盘 busy 信号');
   const main = readFileSync(join(process.cwd(), 'src', 'main', 'main.ts'), 'utf8');
@@ -915,7 +915,7 @@ test('快速提问接线：主进程注册全局键 + 托盘/菜单入口 + prel
     '菜单 accelerator 与全局注册同源（desktop.config）',
   );
   const preload = readFileSync(join(process.cwd(), 'src', 'preload', 'preload.ts'), 'utf8');
-  assert.match(preload, /onQuickCapture:[\s\S]*omni:quickCapture/u);
+  assert.match(preload, /onQuickCapture:[\s\S]*attestkern:quickCapture/u);
   const bridge = readFileSync(
     join(process.cwd(), '..', 'web', 'src', 'core', 'desktop', 'DesktopBridge.ts'),
     'utf8',
@@ -923,13 +923,13 @@ test('快速提问接线：主进程注册全局键 + 托盘/菜单入口 + prel
   assert.match(bridge, /onQuickCapture\?\(listener: \(\) => void\)/u);
 });
 
-test('parseLaunchArgs: 深链协议可配置（不再硬编码 omniharness）', () => {
+test('parseLaunchArgs: 深链协议可配置（不再硬编码 attestkern）', () => {
   assert.equal(
-    parseLaunchArgs(['electron', '.', 'omni-test://open?workspace=x'], 'omni-test').deepLink,
-    'omni-test://open?workspace=x',
+    parseLaunchArgs(['electron', '.', 'attestkern-test://open?workspace=x'], 'attestkern-test').deepLink,
+    'attestkern-test://open?workspace=x',
   );
   assert.equal(
-    parseLaunchArgs(['electron', '.', 'omniharness://open?workspace=x'], 'omni-test').deepLink,
+    parseLaunchArgs(['electron', '.', 'attestkern://open?workspace=x'], 'attestkern-test').deepLink,
     null,
   );
 });
@@ -1126,7 +1126,7 @@ test('ipcGuards.trustRejection：sender / 主 frame / origin 三重校验（2026
 });
 
 test('ipcGuards.assertRevealPathInside：revealPath 白名单（仅工作区子树）', () => {
-  const root = mkScratch('omni-guard-');
+  const root = mkScratch('attestkern-guard-');
   try {
     mkdirSync(join(root, 'sub'), { recursive: true });
     assert.equal(
@@ -1136,7 +1136,7 @@ test('ipcGuards.assertRevealPathInside：revealPath 白名单（仅工作区子�
     );
     assert.equal(assertRevealPathInside(root, [root]), root, '根本身放行');
     assert.throws(
-      () => assertRevealPathInside(join(root, '..', 'omni-guard-outside'), [root]),
+      () => assertRevealPathInside(join(root, '..', 'attestkern-guard-outside'), [root]),
       /允许的目录子树/,
       '子树外（兄弟目录）拒绝',
     );
@@ -1234,41 +1234,41 @@ test('SigningConfig：未配置凭据 ⇒ none，不阻断且明确写出 SmartS
 
 test('SigningConfig：auto + PFX 凭据 ⇒ pfx，覆盖参数只补发布者（证书与口令走 electron-builder 原生 env）', () => {
   const config = SigningConfig.fromEnv({
-    WIN_CSC_LINK: 'C:/certs/omni.pfx',
+    WIN_CSC_LINK: 'C:/certs/attestkern.pfx',
     CSC_KEY_PASSWORD: 'not-logged',
-    OMNI_SIGNING_PUBLISHER: 'OmniHarness',
+    ATTESTKERN_SIGNING_PUBLISHER: 'AttestKernel',
   });
   assert.equal(config.mode, 'pfx');
   assert.deepEqual([...config.electronBuilderOverrides()], [
-    '--config.win.signtoolOptions.publisherName=OmniHarness',
+    '--config.win.signtoolOptions.publisherName=AttestKernel',
   ]);
   assert.match(config.summary(), /PFX/u);
   assert.match(config.summary(), /口令=已设置/u);
   // 证书内容/口令绝不进日志：摘要里只允许出现变量名与「已设置」。
   assert.doesNotMatch(config.summary(), /not-logged/u);
-  assert.doesNotMatch(config.summary(), /omni\.pfx/u);
+  assert.doesNotMatch(config.summary(), /attestkern\.pfx/u);
 });
 
 test('SigningConfig：auto + 证书存储主题 ⇒ store（USB token / 云 HSM 虚拟卡路线）', () => {
   const config = SigningConfig.fromEnv({
-    OMNI_SIGNING_CERT_SUBJECT: 'OmniHarness Labs',
-    OMNI_SIGNING_PUBLISHER: 'OmniHarness Labs',
+    ATTESTKERN_SIGNING_CERT_SUBJECT: 'AttestKernel Labs',
+    ATTESTKERN_SIGNING_PUBLISHER: 'AttestKernel Labs',
   });
   assert.equal(config.mode, 'store');
-  assert.equal(config.certificateSubject, 'OmniHarness Labs');
+  assert.equal(config.certificateSubject, 'AttestKernel Labs');
   assert.deepEqual([...config.electronBuilderOverrides()], [
-    '--config.win.signtoolOptions.publisherName=OmniHarness Labs',
-    '--config.win.signtoolOptions.certificateSubjectName=OmniHarness Labs',
+    '--config.win.signtoolOptions.publisherName=AttestKernel Labs',
+    '--config.win.signtoolOptions.certificateSubjectName=AttestKernel Labs',
   ]);
   assert.match(config.summary(), /证书存储/u);
 });
 
 test('SigningConfig：azure 三件套 ⇒ 翻成 win.azureSignOptions 四项覆盖参数', () => {
   const config = SigningConfig.fromEnv({
-    OMNI_SIGNING_AZURE_ENDPOINT: 'https://eus.codesigning.azure.net',
-    OMNI_SIGNING_AZURE_ACCOUNT: 'omni-signing',
-    OMNI_SIGNING_AZURE_PROFILE: 'omni-public',
-    OMNI_SIGNING_PUBLISHER: 'OmniHarness',
+    ATTESTKERN_SIGNING_AZURE_ENDPOINT: 'https://eus.codesigning.azure.net',
+    ATTESTKERN_SIGNING_AZURE_ACCOUNT: 'attestkern-signing',
+    ATTESTKERN_SIGNING_AZURE_PROFILE: 'attestkern-public',
+    ATTESTKERN_SIGNING_PUBLISHER: 'AttestKernel',
     AZURE_TENANT_ID: 'tenant',
     AZURE_CLIENT_ID: 'client',
     AZURE_CLIENT_SECRET: 'secret',
@@ -1277,8 +1277,8 @@ test('SigningConfig：azure 三件套 ⇒ 翻成 win.azureSignOptions 四项覆�
   const overrides = [...config.electronBuilderOverrides()];
   assert.equal(overrides.length, 4);
   assert.ok(overrides.includes('--config.win.azureSignOptions.endpoint=https://eus.codesigning.azure.net'));
-  assert.ok(overrides.includes('--config.win.azureSignOptions.certificateProfileName=omni-public'));
-  assert.ok(overrides.includes('--config.win.azureSignOptions.publisherName=OmniHarness'));
+  assert.ok(overrides.includes('--config.win.azureSignOptions.certificateProfileName=attestkern-public'));
+  assert.ok(overrides.includes('--config.win.azureSignOptions.publisherName=AttestKernel'));
   // Azure 模式下不与 signtoolOptions 混用（electron-builder 见到 azureSignOptions 即选 Azure 管理器）。
   assert.equal(overrides.some((item) => item.includes('signtoolOptions')), false);
   assert.match(config.summary(), /环境凭据齐备/u);
@@ -1286,31 +1286,31 @@ test('SigningConfig：azure 三件套 ⇒ 翻成 win.azureSignOptions 四项覆�
 
 test('SigningConfig：非法组合 fail-fast（缺字段点名变量、多套凭据要显式模式、缺发布者）', () => {
   assert.throws(
-    () => SigningConfig.fromEnv({ OMNI_SIGNING_MODE: 'azure', OMNI_SIGNING_AZURE_ENDPOINT: 'e' }),
+    () => SigningConfig.fromEnv({ ATTESTKERN_SIGNING_MODE: 'azure', ATTESTKERN_SIGNING_AZURE_ENDPOINT: 'e' }),
     /Azure Artifact Signing 还缺/u,
   );
   assert.throws(
-    () => SigningConfig.fromEnv({ WIN_CSC_LINK: 'x.pfx', OMNI_SIGNING_CERT_SUBJECT: 'y' }),
+    () => SigningConfig.fromEnv({ WIN_CSC_LINK: 'x.pfx', ATTESTKERN_SIGNING_CERT_SUBJECT: 'y' }),
     /多套签名凭据/u,
   );
-  assert.throws(() => SigningConfig.fromEnv({ OMNI_SIGNING_MODE: 'pfx' }), /WIN_CSC_LINK/u);
-  assert.throws(() => SigningConfig.fromEnv({ OMNI_SIGNING_MODE: 'store' }), /OMNI_SIGNING_CERT_SUBJECT/u);
-  assert.throws(() => SigningConfig.fromEnv({ OMNI_SIGNING_MODE: 'signtool' }), /只接受 auto/u);
-  assert.throws(() => SigningConfig.fromEnv({ OMNI_SIGNING_REQUIRED: 'maybe' }), /只接受 0\/1/u);
-  assert.throws(() => SigningConfig.fromEnv({ WIN_CSC_LINK: 'x.pfx' }), /OMNI_SIGNING_PUBLISHER/u);
+  assert.throws(() => SigningConfig.fromEnv({ ATTESTKERN_SIGNING_MODE: 'pfx' }), /WIN_CSC_LINK/u);
+  assert.throws(() => SigningConfig.fromEnv({ ATTESTKERN_SIGNING_MODE: 'store' }), /ATTESTKERN_SIGNING_CERT_SUBJECT/u);
+  assert.throws(() => SigningConfig.fromEnv({ ATTESTKERN_SIGNING_MODE: 'signtool' }), /只接受 auto/u);
+  assert.throws(() => SigningConfig.fromEnv({ ATTESTKERN_SIGNING_REQUIRED: 'maybe' }), /只接受 0\/1/u);
+  assert.throws(() => SigningConfig.fromEnv({ WIN_CSC_LINK: 'x.pfx' }), /ATTESTKERN_SIGNING_PUBLISHER/u);
 });
 
-test('SigningConfig：OMNI_SIGNING_REQUIRED=1 且无证书 ⇒ 构建前阻断（不产出静默未签名包）', () => {
-  const config = SigningConfig.fromEnv({ OMNI_SIGNING_REQUIRED: '1' });
+test('SigningConfig：ATTESTKERN_SIGNING_REQUIRED=1 且无证书 ⇒ 构建前阻断（不产出静默未签名包）', () => {
+  const config = SigningConfig.fromEnv({ ATTESTKERN_SIGNING_REQUIRED: '1' });
   const reason = config.blockedReason();
   assert.notEqual(reason, null);
   assert.match(String(reason), /SmartScreen/u);
   assert.match(config.summary(), /⛔/u);
   // 有证书时不阻断，且 required 只影响「没有证书」这一种情形。
   const signed = SigningConfig.fromEnv({
-    OMNI_SIGNING_REQUIRED: '1',
+    ATTESTKERN_SIGNING_REQUIRED: '1',
     WIN_CSC_LINK: 'x.pfx',
-    OMNI_SIGNING_PUBLISHER: 'OmniHarness',
+    ATTESTKERN_SIGNING_PUBLISHER: 'AttestKernel',
   });
   assert.equal(signed.blockedReason(), null);
 });
@@ -1320,11 +1320,11 @@ test('SignatureInspector.parse：数组/单对象/BOM 都能收窄，缺关键�
     '\uFEFF' +
     JSON.stringify([
       {
-        path: 'C:/app/OmniHarness.exe',
+        path: 'C:/app/AttestKernel.exe',
         status: 'Valid',
         statusMessage: 'ok',
         signatureType: 'Authenticode',
-        subject: 'CN=OmniHarness Labs, O=OmniHarness',
+        subject: 'CN=AttestKernel Labs, O=AttestKernel',
         issuer: 'CN=Trusted CA',
         thumbprint: 'ABCDEF',
         timestamped: true,
@@ -1335,7 +1335,7 @@ test('SignatureInspector.parse：数组/单对象/BOM 都能收窄，缺关键�
   assert.equal(rows.length, 1);
   assert.equal(rows[0]?.status, 'Valid');
   assert.equal(rows[0]?.timestamped, true);
-  assert.equal(rows[0]?.subject, 'CN=OmniHarness Labs, O=OmniHarness');
+  assert.equal(rows[0]?.subject, 'CN=AttestKernel Labs, O=AttestKernel');
 
   // PowerShell 单元素数组会被 ConvertTo-Json 降级成对象。
   const single = SignatureInspector.parse(
@@ -1355,12 +1355,12 @@ const { SignatureVerdictPolicy } = await import('./lib/signatureVerdict.mts');
 /** 造一条签名事实（默认 = 受信、带时间戳、发布者匹配）。 */
 function factsOf(patch: Partial<SignatureFacts>): SignatureFacts {
   return Object.freeze({
-    path: 'C:/app/OmniHarness.exe',
+    path: 'C:/app/AttestKernel.exe',
     status: 'Valid',
     statusMessage: 'ok',
     signatureType: 'Authenticode',
-    subject: 'CN=OmniHarness Development, O=OmniHarness',
-    issuer: 'CN=OmniHarness Development',
+    subject: 'CN=AttestKernel Development, O=AttestKernel',
+    issuer: 'CN=AttestKernel Development',
     thumbprint: 'ABC123',
     timestamped: true,
     notAfter: '2029-11-29T00:00:00Z',
@@ -1369,7 +1369,7 @@ function factsOf(patch: Partial<SignatureFacts>): SignatureFacts {
 }
 
 test('SignatureVerdictPolicy：受信 Valid + 时间戳 + 发布者匹配才通过；缺时间戳在发布门禁下判红', () => {
-  const strict = { requireSigned: true, publisher: 'OmniHarness' };
+  const strict = { requireSigned: true, publisher: 'AttestKernel' };
   const ok = SignatureVerdictPolicy.judge(factsOf({}), strict);
   assert.equal(ok.kind, 'valid');
   assert.equal(ok.ok, true);
@@ -1389,7 +1389,7 @@ test('SignatureVerdictPolicy：受信 Valid + 时间戳 + 发布者匹配才通�
 test('SignatureVerdictPolicy：自签名（UnknownError + 有签名者）判为 untrusted，不是「未签名」', () => {
   const verdict = SignatureVerdictPolicy.judge(
     factsOf({ status: 'UnknownError', signatureType: 'Authenticode', timestamped: true }),
-    { requireSigned: true, publisher: 'OmniHarness' },
+    { requireSigned: true, publisher: 'AttestKernel' },
   );
   assert.equal(verdict.kind, 'untrusted');
   assert.equal(verdict.ok, false);
@@ -1412,6 +1412,6 @@ test('SignatureVerdictPolicy：发布者不符要给出期望与实际（更新�
   assert.equal(verdict.kind, 'valid');
   assert.equal(verdict.ok, false);
   assert.match(String(verdict.problems[0]), /发布者不符.*Somebody Else Ltd/u);
-  assert.equal(SignatureVerdictPolicy.matchesPublisher('CN=OmniHarness Development', 'omniharness'), true);
-  assert.equal(SignatureVerdictPolicy.matchesPublisher(null, 'OmniHarness'), false);
+  assert.equal(SignatureVerdictPolicy.matchesPublisher('CN=AttestKernel Development', 'attestkern'), true);
+  assert.equal(SignatureVerdictPolicy.matchesPublisher(null, 'AttestKernel'), false);
 });

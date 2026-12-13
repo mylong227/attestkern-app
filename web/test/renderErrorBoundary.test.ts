@@ -10,7 +10,7 @@
 //
 // 用内存路由把构建产物里的 `SessionPanel.js` 换成一进函数就抛错的版本（**只改测试夹具，不改产品代码**）：
 //   ① `#root` 必须非空（页面不空白）；② 必须出现 `.crash-panel`，且含「界面渲染出错」+ 注入消息 +
-//   **组件栈（位置：… SessionPanel …）**；③ 现场必须写进 `sessionStorage['omni-last-render-error']`；
+//   **组件栈（位置：… SessionPanel …）**；③ 现场必须写进 `sessionStorage['attestkern-last-render-error']`；
 //   ④ 点「重试」后仍在降级面板（不白屏）。对照组（未注入）：边界不得误报，输入区正常挂载。
 //
 // **性能约束**：`npm run web:test` 并行跑 23 个文件，真机 CDP 用例一多就会互相争抢（实测本文件
@@ -23,7 +23,7 @@ import { test } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { makeOmniTemp, rmRfRetry } from './omniTemp.ts';
+import { makeAttestTemp, rmRfRetry } from './attestTemp.ts';
 import { requireBrowser } from './browserSwitch.ts';
 import {
   findBrowser,
@@ -136,7 +136,7 @@ function readCrash(cdp: CdpSession): Promise<CrashMetrics> {
     var panel = document.querySelector('.crash-panel');
     var root = document.getElementById('root');
     var stored = null;
-    try { stored = sessionStorage.getItem('omni-last-render-error'); } catch (e) { stored = 'ERR:' + e.message; }
+    try { stored = sessionStorage.getItem('attestkern-last-render-error'); } catch (e) { stored = 'ERR:' + e.message; }
     return {
       rootLen: root ? root.innerHTML.length : -1,
       hasPanel: !!panel,
@@ -152,12 +152,12 @@ function readCrash(cdp: CdpSession): Promise<CrashMetrics> {
 test('渲染期抛错 → 降级为可读面板（含组件栈、不整页空白）；对照组不误报', { timeout: 120_000 }, async (t) => {
   const browser = findBrowser();
   if (browser === null) {
-    if (requireBrowser()) assert.fail('OMNI_REQUIRE_BROWSER=1 要求必须跑，但未找到本机 Chrome/Edge');
-    t.skip(); // 未找到本机 Chrome/Edge；设 OMNI_CHROME_PATH 后重跑
+    if (requireBrowser()) assert.fail('ATTESTKERN_REQUIRE_BROWSER=1 要求必须跑，但未找到本机 Chrome/Edge');
+    t.skip(); // 未找到本机 Chrome/Edge；设 ATTESTKERN_CHROME_PATH 后重跑
     return;
   }
   if (typeof globalThis.WebSocket !== 'function') {
-    if (requireBrowser()) assert.fail('OMNI_REQUIRE_BROWSER=1 要求必须跑，但 Node 缺全局 WebSocket');
+    if (requireBrowser()) assert.fail('ATTESTKERN_REQUIRE_BROWSER=1 要求必须跑，但 Node 缺全局 WebSocket');
     t.skip(); // Node 缺全局 WebSocket（需 Node ≥22）
     return;
   }
@@ -178,7 +178,7 @@ test('渲染期抛错 → 降级为可读面板（含组件栈、不整页空白
     [`/${CRASH_PAGE}`]: html,
     [crash.url]: crash.code,
   })) as StaticServerHandle;
-  const userDataDir = makeOmniTemp('omni-crash-');
+  const userDataDir = makeAttestTemp('attestkern-crash-');
   const port = await getFreePort();
   const proc = launchChromeForCdp(
     browser,
@@ -222,7 +222,7 @@ test('渲染期抛错 → 降级为可读面板（含组件栈、不整页空白
     await controlServer.close();
     await crashServer.close();
     // 带锁重试强删：Chrome 锁释放滞后，单次 rmSync 常静默失败（Temp 19 GB 的直接成因之一）；
-    // 最终仍失败的交给 omniTemp 清扫与生产侧 TmpSweep 兜底——此处绝不抛。
+    // 最终仍失败的交给 attestkernTemp 清扫与生产侧 TmpSweep 兜底——此处绝不抛。
     rmRfRetry(userDataDir);
   }
 });

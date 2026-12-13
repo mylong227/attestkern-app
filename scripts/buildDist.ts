@@ -24,7 +24,7 @@
  *   "没有进程占用 dist"——被占用时不存在既原子又成功的做法（Windows 语义）。
  * - 陈旧文件清理失败（被占用）会**如实列出并让本脚本以 1 退出**：因为"tsc 只写不删"会让旧产物
  *   长期留在 dist 里（`dist/tests/unit/*.test.js` 通配会跑**已删除的幽灵用例**，看着绿其实跑的是旧代码）。
- *   要消掉它：停掉占用 dist 的进程（如 `omniharness serve`）后重跑，或设 `OMNI_ALLOW_STALE_DIST=1`
+ *   要消掉它：停掉占用 dist 的进程（如 `attestkern serve`）后重跑，或设 `ATTESTKERN_ALLOW_STALE_DIST=1`
  *   显式接受（该环境变量只跳过"退出码"，不跳过警告）。
  */
 import {
@@ -47,7 +47,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const TARGET = join(ROOT, 'dist');
 const STAGING = join(ROOT, 'dist.next');
 const BACKUP = join(ROOT, 'dist.old');
-const ALLOW_STALE = process.env['OMNI_ALLOW_STALE_DIST'] === '1';
+const ALLOW_STALE = process.env['ATTESTKERN_ALLOW_STALE_DIST'] === '1';
 
 // 构建/测试共享租约：同一工作区内 build 与 vitest 互斥，避免 dist 换入窗口里另一个
 // 进程 spawn `dist/src/...` 看到半成品（2026-10-26 实测的假红来源）。
@@ -171,8 +171,8 @@ if (!swapped) {
     if (failed.length > 20) process.stderr.write(`    …共 ${String(failed.length)} 个\n`);
     process.stderr.write(
       '[build] 危害：`dist/tests/unit/*.test.js` 通配会跑**已删除的幽灵用例**（看着绿，跑的是旧代码）。\n' +
-        '[build] 处置：停掉占用 dist 的进程（例如 `omniharness serve`）后重跑；' +
-        '确要接受则设 OMNI_ALLOW_STALE_DIST=1。\n',
+        '[build] 处置：停掉占用 dist 的进程（例如 `attestkern serve`）后重跑；' +
+        '确要接受则设 ATTESTKERN_ALLOW_STALE_DIST=1。\n',
     );
     if (!ALLOW_STALE) {
       tryRemove(STAGING);

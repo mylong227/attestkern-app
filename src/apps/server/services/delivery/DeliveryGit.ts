@@ -6,7 +6,7 @@ import { AsyncChildProcess, SecretRedactor } from '../../../../host/kernel/util.
 
 /** Git operations use explicit directories and temporary indices. */
 export class DeliveryGit {
-  private readonly excludes = ['.attestkern', '.omni-storage', 'node_modules'].flatMap((name) => [':(exclude,glob)**/' + name, ':(exclude,glob)**/' + name + '/**']).concat([':(exclude,glob)**/.env', ':(exclude,glob)**/.env.local']);
+  private readonly excludes = ['.attestkern', '.attestkern-storage', 'node_modules'].flatMap((name) => [':(exclude,glob)**/' + name, ':(exclude,glob)**/' + name + '/**']).concat([':(exclude,glob)**/.env', ':(exclude,glob)**/.env.local']);
   private queue: Promise<unknown> = Promise.resolve();
 
   public constructor(private readonly temp: string) { mkdirSync(temp, { recursive: true }); }
@@ -57,11 +57,11 @@ export class DeliveryGit {
 
   public async seal(cwd: string, revision: string, message: string, branch: string, signal?: AbortSignal): Promise<string> {
     const ref = 'refs/heads/' + branch;
-    if (!branch.startsWith('omni-delivery/') || await this.run(cwd, ['symbolic-ref', 'HEAD'], signal) !== ref) throw new Error(AppText.t('工作树分支归属已变化'));
+    if (!branch.startsWith('attestkern-delivery/') || await this.run(cwd, ['symbolic-ref', 'HEAD'], signal) !== ref) throw new Error(AppText.t('工作树分支归属已变化'));
     const parent = await this.run(cwd, ['rev-parse', ref], signal);
     if (await this.revision(cwd, signal) !== revision) throw new Error(AppText.t('代码已变化，请重新验证和评审'));
     const parentTree = await this.run(cwd, ['rev-parse', parent + '^{tree}'], signal);
-    const commit = parentTree === revision ? parent : await this.run(cwd, ['-c', 'user.name=OmniHarness', '-c', 'user.email=omniharness@localhost', 'commit-tree', revision, '-p', parent, '-m', message], signal);
+    const commit = parentTree === revision ? parent : await this.run(cwd, ['-c', 'user.name=AttestKernel', '-c', 'user.email=attestkern@localhost', 'commit-tree', revision, '-p', parent, '-m', message], signal);
     await this.run(cwd, ['update-ref', ref, commit, parent], signal);
     if (await this.run(cwd, ['symbolic-ref', 'HEAD'], signal) !== ref) throw new Error(AppText.t('保存过程中工作树分支被切换，已保留改动'));
     await this.run(cwd, ['read-tree', revision], signal);

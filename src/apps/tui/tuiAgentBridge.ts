@@ -1,6 +1,6 @@
 import { AppText } from '../i18n/AppText.ts';
 /**
- * TUI ↔ Agent 桥（#S35 收口）——把 `omniharness tui` 从「回声 stub」接到真实任务回路上。
+ * TUI ↔ Agent 桥（#S35 收口）——把 `attestkern tui` 从「回声 stub」接到真实任务回路上。
  *
  * ## 断点在哪、怎么接
  *

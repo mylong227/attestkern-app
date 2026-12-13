@@ -30,7 +30,7 @@ export class AuditReportVerifier {
    * @returns 校验结果。
    */
   public verify(report: AuditReport): AuditChainVerification {
-    if (report.schema !== 'omniharness.audit.report/v1') {
+    if (report.schema !== 'attestkern.audit.report/v1') {
       return { ok: false, brokenAt: null, reason: 'schema' };
     }
     if (report.integrity.algorithm !== 'sha256') {

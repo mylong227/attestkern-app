@@ -50,8 +50,8 @@ export class CliAuthCmds {
     if (sub === 'login') return await this.runAuthLogin(args.slice(1));
     if (sub === 'callback') return await this.runAuthCallback(args.slice(1));
     process.stdout.write(
-      AppText.t('用法: omniharness auth login --issuer URL --client-id ID [--client-secret S] [--redirect-uri URI] [--scope S]\n') +
-        '      omniharness auth callback --code C --state S\n',
+      AppText.t('用法: attestkern auth login --issuer URL --client-id ID [--client-secret S] [--redirect-uri URI] [--scope S]\n') +
+        '      attestkern auth callback --code C --state S\n',
     );
     return 2;
   }
@@ -105,7 +105,7 @@ export class CliAuthCmds {
     process.stdout.write(
       `请在浏览器打开以下地址完成登录（登录后回调将携带 ?code=...&state=${state}）：\n\n${authUrl}\n\n` +
         `中间态已写入 ${statePath}；拿到 code 后执行：\n` +
-        `  omniharness auth callback --code <CODE> --state ${state}\n`,
+        `  attestkern auth callback --code <CODE> --state ${state}\n`,
     );
     return 0;
   }

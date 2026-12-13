@@ -5,6 +5,12 @@
 
 ## [Unreleased]
 
+- **项目整体改名为 AttestKernel（与内核命名对齐，破坏性）**：包名 `@attestkern/app` /
+  `@attestkern/app-desktop`，CLI `attestkern`，桌面 appId `com.mylong227.attestkern`、深链
+  `attestkern://`、exe/快捷方式 `AttestKernel`；应用级环境变量统一 `ATTESTKERN_*`；preload
+  桥 `window.attestkern`、IPC/事件前缀、localStorage/sessionStorage 键、日志与指标前缀、
+  会话导出与审计 schema 标识全部换名。GitHub 仓库改名为 `mylong227/attestkern-app`。
+  旧 CLI 命令、深链、`OMNI_*` 环境变量、旧本机 UI 偏好与旧会话导出格式不再兼容。
 - **升级内核到 `@attestkern/kernel@0.1.0-alpha.63`（破坏性改名）**：包名、公开符号
   （`AttestKernel` / `AttestError` / `AttestConfig` / `AttestRuntime` / `AttestHome` /
   `AttestCliLocator` / `AttestAuditBundleWriter`）、环境变量前缀 `ATTESTKERN_*`、用户目录

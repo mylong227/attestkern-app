@@ -66,7 +66,7 @@ export class IntegrationService {
         const conflicts = await this.git.run(candidate.workspace, ['diff', '--name-only', '--diff-filter=U'], controller.signal);
         if (conflicts !== '') throw new Error(AppText.t('候选工作区仍有冲突，请解决并提交后重新集成：') + candidate.workspace);
         for (const task of order.tasks) {
-          await this.git.run(candidate.workspace, ['-c', 'user.name=OmniHarness', '-c', 'user.email=omniharness@localhost', 'merge', '--no-edit', task.attempts.at(-1)!.artifact!], controller.signal);
+          await this.git.run(candidate.workspace, ['-c', 'user.name=AttestKernel', '-c', 'user.email=attestkern@localhost', 'merge', '--no-edit', task.attempts.at(-1)!.artifact!], controller.signal);
         }
       });
       const attemptId = 'integration_' + randomUUID();

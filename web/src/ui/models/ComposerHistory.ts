@@ -8,7 +8,7 @@
 // 不再丢），跨天自动清空——「旧任务语境不带进新的一天」的原设计精神保留。存储通道构造注入
 // （node 判据传桩）；缺省单例接 localStorage，不可用（隐私模式/quota）静默退回内存态。
 
-/** 持久化通道（注入以便 node 直测；键 = omni.inputHistory.<YYYY-MM-DD>，值 = {day, items}）。 */
+/** 持久化通道（注入以便 node 直测；键 = attestkern.inputHistory.<YYYY-MM-DD>，值 = {day, items}）。 */
 export interface HistoryStorage {
   /** 读键值；无该键返回 null。 */
   read(key: string): string | null;
@@ -20,7 +20,7 @@ export interface HistoryStorage {
 const MAX_ITEMS = 50;
 
 /** 存储键前缀（后缀为当天日期键）。 */
-const STORAGE_PREFIX = 'omni.inputHistory.';
+const STORAGE_PREFIX = 'attestkern.inputHistory.';
 
 /** 存储载荷形状（带日期键，装载时据此拒绝隔天数据）。 */
 interface StoredHistory {

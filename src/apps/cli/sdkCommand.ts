@@ -5,7 +5,7 @@ import { AppText } from '../i18n/AppText.ts';
  * 事故口径（2026-09-19 入口可达性审计）：`src/contracts/sdk/sdkClient.ts`（JSON-RPC 客户端）与
  * `src/contracts/sdk/webSocketSdkSocket.ts`（WebSocket 传输）有实现、有单测，却**没有任何生产入口**
  * ——生成的 SDK 与外部消费方拿不到可用连接路径。本命令补上入口：
- * `omniharness sdk call --url ws://127.0.0.1:8787/ws --method model.catalog`。
+ * `attestkern sdk call --url ws://127.0.0.1:8787/ws --method model.catalog`。
  *
  * 与「生成 SDK 文本」（`schema` 子命令）的分工：那个产出代码，本命令**真的连上去打一发**，
  * 是「SDK 能力在真实传输上可用」的可执行证据。
@@ -16,8 +16,8 @@ import { CliArgReader } from './cliArgReader.ts';
 
 /** 用法提示。 */
 const USAGE =
-  AppText.t('用法: omniharness sdk call --url ws://HOST:PORT/ws --method NAME [--params JSON] [--timeout MS]\n') +
-  '      omniharness sdk ping --url ws://HOST:PORT/ws\n';
+  AppText.t('用法: attestkern sdk call --url ws://HOST:PORT/ws --method NAME [--params JSON] [--timeout MS]\n') +
+  '      attestkern sdk ping --url ws://HOST:PORT/ws\n';
 
 /**
  * `sdk ping` 打的服务端方法。
@@ -72,7 +72,7 @@ export class SdkCommand {
       return 0;
     } catch (error) {
       process.stderr.write(
-        `[omniharness] SDK 调用失败: ${error instanceof Error ? error.message : String(error)}\n`,
+        `[attestkern] SDK 调用失败: ${error instanceof Error ? error.message : String(error)}\n`,
       );
       return 1;
     }

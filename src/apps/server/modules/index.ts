@@ -26,7 +26,7 @@ import { workspaceModule } from './workspace.ts';
  * AppServer 内置模块清单 —— 117 个 RPC 方法（21 个域模块）的**唯一**注册出处（parity 快照测试钉住）。
  *
  * 加新能力 = 在本目录新建一个模块文件（或往同域模块里加 `ctx.rpc`），再在此登记一行。
- * 嵌入方经 `createOmniHarness({ modules })` / `new AppServer({ modules })` 追加的模块
+ * 嵌入方经 `createAttestKernel({ modules })` / `new AppServer({ modules })` 追加的模块
  * 与本表同权注册；任何同名冲突在启动期抛错（fail-closed，见 registerModules）。
  */
 export function coreModules(): readonly ServerModule[] {

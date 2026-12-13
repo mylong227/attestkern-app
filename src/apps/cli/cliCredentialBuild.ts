@@ -23,7 +23,7 @@ interface CredentialHydrationArgs {
   readonly vaultHydrate?: boolean | undefined;
   /** 要水合的凭据名（缺省用内建默认集）。 */
   readonly vaultHydrateNames?: readonly string[] | undefined;
-  /** 保险库主密钥文件（`--vault-key-file`；主密钥优先取 OMNIHARNESS_VAULT_KEY）。 */
+  /** 保险库主密钥文件（`--vault-key-file`；主密钥优先取 ATTESTKERN_VAULT_KEY）。 */
   readonly vaultKeyFile?: string | undefined;
   /** KV 后端（密文落盘位置）。 */
   readonly kvAdapter?: 'memory' | 'json-file' | 'sqlite' | undefined;
@@ -45,8 +45,8 @@ export class CliCredentialBuild {
    * 注入进去只会得到一个"能用但永远读空"的保险库（写下的密文进程一退就永久读不回）。
    * 现在默认密钥文件把这个 footgun 去掉了，于是可以正常接线，启动横幅也如实报**密钥来源**。
    *
-   * 优先级：`OMNIHARNESS_VAULT_KEY` > `--vault-key-file` > 默认密钥文件。
-   * 显式关闭：`OMNIHARNESS_VAULT=0`（不建任何密钥文件；Web 端如实显示"未接线"）。
+   * 优先级：`ATTESTKERN_VAULT_KEY` > `--vault-key-file` > 默认密钥文件。
+   * 显式关闭：`ATTESTKERN_VAULT=0`（不建任何密钥文件；Web 端如实显示"未接线"）。
    *
    * @param args 已解析参数（取 `vaultKeyFile` / `kvAdapter` / `kvFile`）。
    * @returns 凭据端口；被显式关闭时为 undefined。
@@ -54,7 +54,7 @@ export class CliCredentialBuild {
   protected async buildServeVault(args: CredentialHydrationArgs): Promise<VaultPort | undefined> {
     if (VaultKeyDefaults.disabledByEnv()) {
       process.stderr.write(
-        AppText.t('ℹ️ 凭据保险库已按 OMNIHARNESS_VAULT=0 关闭（Web 端会如实显示未接线，且不会创建密钥文件）\n'),
+        AppText.t('ℹ️ 凭据保险库已按 ATTESTKERN_VAULT=0 关闭（Web 端会如实显示未接线，且不会创建密钥文件）\n'),
       );
       return undefined;
     }
@@ -80,7 +80,7 @@ export class CliCredentialBuild {
    * 二选一」，否则跳过——而 `buildServeVault` 已随默认密钥文件（`VaultKeyDefaults`）默认接线，
    * 于是同一进程里出现两种口径：`serve` 能读写保险库，`--vault-hydrate` 却一句「缺少主密钥
    * 来源」跳过了事（实测：保险库里就存着 `OPENAI_API_KEY` 也照样跳过）。现在两边共用同一套
-   * 主密钥来源解析；`OMNIHARNESS_VAULT=0` 一并跳过。
+   * 主密钥来源解析；`ATTESTKERN_VAULT=0` 一并跳过。
    *
    * @param args 水合参数子集（vaultHydrate / vaultHydrateNames / vaultKeyFile / kvAdapter / kvFile）。
    * @returns 实际被水合的凭据名列表（未开启水合、保险库被关闭或无命中时为空）。
@@ -92,7 +92,7 @@ export class CliCredentialBuild {
     }
     if (VaultKeyDefaults.disabledByEnv()) {
       process.stderr.write(
-        AppText.t('ℹ️ --vault-hydrate 已按 OMNIHARNESS_VAULT=0 跳过（该开关关闭了整个凭据保险库）\n'),
+        AppText.t('ℹ️ --vault-hydrate 已按 ATTESTKERN_VAULT=0 跳过（该开关关闭了整个凭据保险库）\n'),
       );
       return [];
     }

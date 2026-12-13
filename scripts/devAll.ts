@@ -27,9 +27,9 @@
  *
  * 端口约定（2026-10-30 收口，看板 §182）：**全部走 `scripts/devConfig.ts` 唯一事实源**——
  *   · 默认值：后端 8787 / Vite 5173（devConfig 的 DEV_DEFAULTS，与后端 serveDefaults 互为镜像）；
- *   · 环境变量：`OMNI_BACKEND_PORT`（后端端口，serve 与 vite 代理同读）、
- *     `OMNI_UI_PORT`（Vite dev server 端口；旧名 `OMNI_FRONTEND_PORT` 仍认）；
- *   · 透传的 `--port N`（给 serve）优先级最高：本脚本会把它同步进 `OMNI_BACKEND_PORT`，
+ *   · 环境变量：`ATTESTKERN_BACKEND_PORT`（后端端口，serve 与 vite 代理同读）、
+ *     `ATTESTKERN_UI_PORT`（Vite dev server 端口；旧名 `ATTESTKERN_FRONTEND_PORT` 仍认）；
+ *   · 透传的 `--port N`（给 serve）优先级最高：本脚本会把它同步进 `ATTESTKERN_BACKEND_PORT`，
  *     保证 vite 代理指向**实际监听**的端口——此前两边默认值各自写死，环境变量只改一边就断裂。
  */
 import { spawn, spawnSync } from 'node:child_process';
@@ -60,12 +60,12 @@ const userPort = serveArgs.includes('--port')
   ? (serveArgs[serveArgs.indexOf('--port') + 1] ?? '')
   : (serveArgs.find((a) => a.startsWith('--port='))?.slice('--port='.length) ?? '');
 const dev = resolveDevAddress(
-  userPort !== '' ? { ...process.env, OMNI_BACKEND_PORT: userPort } : process.env,
+  userPort !== '' ? { ...process.env, ATTESTKERN_BACKEND_PORT: userPort } : process.env,
 );
 const finalServeArgs =
   userPort !== '' ? serveArgs : ['--port', String(dev.backendPort), ...serveArgs];
-process.env.OMNI_BACKEND_PORT = String(dev.backendPort);
-process.env.OMNI_UI_PORT = String(dev.uiPort);
+process.env.ATTESTKERN_BACKEND_PORT = String(dev.backendPort);
+process.env.ATTESTKERN_UI_PORT = String(dev.uiPort);
 process.stdout.write(
   `\n▶ 后端 http://${dev.host}:${String(dev.backendPort)} · Vite http://${dev.host}:${String(dev.uiPort)}（地址来源 scripts/devConfig.ts）\n`,
 );

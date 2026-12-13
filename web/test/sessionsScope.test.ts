@@ -28,16 +28,16 @@ function withStorage(initial?: Record<string, string>) {
 test('缺省/非法值一律回落「当前项目」（fail-safe 默认）', () => {
   withStorage();
   assert.strictEqual(SessionsScope.read(), 'current');
-  withStorage({ 'omni-sessions-scope': 'bogus' });
+  withStorage({ 'attestkern-sessions-scope': 'bogus' });
   assert.strictEqual(SessionsScope.read(), 'current');
-  withStorage({ 'omni-sessions-scope': 'all' });
+  withStorage({ 'attestkern-sessions-scope': 'all' });
   assert.strictEqual(SessionsScope.read(), 'all');
 });
 
 test('写回 → 读回一致；翻转在两个模式间来回', () => {
   const store = withStorage();
   SessionsScope.write('all');
-  assert.strictEqual(store.get('omni-sessions-scope'), 'all');
+  assert.strictEqual(store.get('attestkern-sessions-scope'), 'all');
   assert.strictEqual(SessionsScope.read(), 'all');
   assert.strictEqual(SessionsScope.toggle('all'), 'current');
   assert.strictEqual(SessionsScope.toggle('current'), 'all');

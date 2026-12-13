@@ -141,7 +141,7 @@ export interface AppState {
   rightOpen: boolean;
   /**
    * 右栏（代码查看器）在**桌面端**是否收起（窄屏不走它，走 `rightOpen` 抽屉）。
-   * 本机偏好持久化在 localStorage `omni-right-collapsed`（见 LayoutController）。
+   * 本机偏好持久化在 localStorage `attestkern-right-collapsed`（见 LayoutController）。
    */
   rightCollapsed: boolean;
   /**
@@ -376,10 +376,10 @@ export class AppController {
       }),
     };
     this.commands = this.buildCommands();
-    // 全局未处理 rejection 的用户可见出口（main.ts 派发 `omni:unhandled-rejection`）：
+    // 全局未处理 rejection 的用户可见出口（main.ts 派发 `attestkern:unhandled-rejection`）：
     // 节流到 10s 一条，防连环失败刷屏；只报首条原因，全量在控制台。
     this.lastRejectionToastAt = 0;
-    window.addEventListener('omni:unhandled-rejection', (ev) => {
+    window.addEventListener('attestkern:unhandled-rejection', (ev) => {
       const message = (ev as CustomEvent<string>).detail ?? '';
       const now = Date.now();
       if (now - this.lastRejectionToastAt < 10_000) return;
@@ -408,7 +408,7 @@ export class AppController {
     this.refreshModelPricing();
     this.children.layout.initTheme();
     // 标签页标题也随语言走（index.html 里的静态 <title> 是中文，这里接管为 t() 文案）。
-    document.title = t('OmniHarness 工作台');
+    document.title = t('AttestKernel 工作台');
     this.services.api
       .config.getConfig()
       .then((c) => {
@@ -533,7 +533,7 @@ export class AppController {
     }
     notifyDesktop({
       title: t('需要你的确认'),
-      body: t('有一个工具调用等待审批，请回到 OmniHarness 处理。'),
+      body: t('有一个工具调用等待审批，请回到 AttestKernel 处理。'),
       ...(typeof params['threadId'] === 'string' ? { sessionId: params['threadId'] } : {}),
     });
   }
@@ -605,11 +605,11 @@ export class AppController {
     };
     stream.onMessage = (msg: SseEnvelope) => this.routeStreamMessage(msg);
     stream.connect();
-    // 就地换令牌（2026-11-08 审计）：401 横幅提交新令牌后派发 omni:token-updated——这里用
+    // 就地换令牌（2026-11-08 审计）：401 横幅提交新令牌后派发 attestkern:token-updated——这里用
     // 新令牌重建 SSE 流。订阅随 desktopUnsubscribes 统一卸载（unmount 幂等）。
     const onTokenUpdated = (): void => this.services.stream.reconnect();
-    window.addEventListener('omni:token-updated', onTokenUpdated);
-    this.desktopUnsubscribes.push(() => window.removeEventListener('omni:token-updated', onTokenUpdated));
+    window.addEventListener('attestkern:token-updated', onTokenUpdated);
+    this.desktopUnsubscribes.push(() => window.removeEventListener('attestkern:token-updated', onTokenUpdated));
     this.keyHandler = (e: KeyboardEvent) => {
       // 「?」速查（2026-11-17 粘性批次）：非输入焦点按 ? 开合快捷键速查浮层。
       // ? 是 Shift+/，不需要 ctrl/meta；输入焦点内让给正文（问号照打）。

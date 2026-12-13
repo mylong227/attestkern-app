@@ -57,7 +57,7 @@ export interface AuditRecord {
 export type AuditRecordDraft = Omit<AuditRecord, 'seq'>;
 
 /** 支持的会话来源格式。 */
-export type AuditSourceFormat = 'omni' | 'claude-code' | 'codex' | 'acp';
+export type AuditSourceFormat = 'attestkern' | 'claude-code' | 'codex' | 'acp';
 
 /** 报告来源（一份报告对应一个输入会话文件）。 */
 interface AuditSourceInfo {
@@ -157,9 +157,9 @@ interface AuditIntegrity {
 
 /** 一份完整的审计报告（也是 HTML/Markdown 里内嵌的载荷）。 */
 export interface AuditReport {
-  readonly schema: 'omniharness.audit.report/v1';
+  readonly schema: 'attestkern.audit.report/v1';
   readonly generatedAt: string;
-  readonly generator: { readonly name: 'omniharness'; readonly version: string };
+  readonly generator: { readonly name: 'attestkern'; readonly version: string };
   readonly title: string;
   readonly source: AuditSourceInfo;
   readonly summary: AuditSummary;

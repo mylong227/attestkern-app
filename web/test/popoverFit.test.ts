@@ -20,7 +20,7 @@
 // **性能约束**：`npm run web:test` 并行跑 23 个文件，真机 CDP 用例一多就互相争抢（实测「每例各起
 // Chrome」的写法在并行档里被挤过 30s 预算）⇒ 本文件复用**一次 Chrome 启动 + 一个服务器**，多处导航。
 //
-// 无浏览器时显式 skip（不伪装通过）；可用 OMNI_CHROME_PATH 指定。
+// 无浏览器时显式 skip（不伪装通过）；可用 ATTESTKERN_CHROME_PATH 指定。
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -125,13 +125,13 @@ async function openAddMenu(cdp: CdpSession): Promise<FitMeasure | null> {
 test('输入区弹层：三档视口下完整可见 + 形状不符时降级展示（不卸载工作台）', { timeout: 120_000 }, async (t) => {
   const browser = findBrowser();
   if (browser === null) {
-    if (requireBrowser()) assert.fail('OMNI_REQUIRE_BROWSER=1 要求必须跑，但未找到本机 Chrome/Edge');
+    if (requireBrowser()) assert.fail('ATTESTKERN_REQUIRE_BROWSER=1 要求必须跑，但未找到本机 Chrome/Edge');
     // vitest 2 的 TaskContext.skip 类型签名不收 message 实参（运行时会忽略多余参数），保留提示文案。
-    (t.skip as (message?: string) => void)('未找到本机 Chrome/Edge；设 OMNI_CHROME_PATH 后重跑');
+    (t.skip as (message?: string) => void)('未找到本机 Chrome/Edge；设 ATTESTKERN_CHROME_PATH 后重跑');
     return;
   }
   if (typeof globalThis.WebSocket !== 'function') {
-    if (requireBrowser()) assert.fail('OMNI_REQUIRE_BROWSER=1 要求必须跑，但 Node 缺全局 WebSocket');
+    if (requireBrowser()) assert.fail('ATTESTKERN_REQUIRE_BROWSER=1 要求必须跑，但 Node 缺全局 WebSocket');
     // 同上：类型签名不收 message，运行时忽略多余参数。
     (t.skip as (message?: string) => void)('Node 缺全局 WebSocket（需 Node ≥22）');
     return;
@@ -159,7 +159,7 @@ test('输入区弹层：三档视口下完整可见 + 形状不符时降级展�
     [`/${FIT_PAGE}`]: baseHtml,
     [`/${DEGRADE_PAGE}`]: degradeHtml,
   })) as StaticServer;
-  const userDataDir = mkdtempSync(join(tmpdir(), 'omni-popfit-'));
+  const userDataDir = mkdtempSync(join(tmpdir(), 'attestkern-popfit-'));
   const cdpPort = await getFreePort();
   const proc = launchChromeForCdp(browser, `http://127.0.0.1:${server.port}/${FIT_PAGE}`, userDataDir, cdpPort);
   let cdp;
@@ -189,7 +189,7 @@ test('输入区弹层：三档视口下完整可见 + 形状不符时降级展�
         overflow.sw <= overflow.iw + 0.5,
         `${width}px：文档横向溢出（scrollWidth=${overflow.sw} > innerWidth=${overflow.iw}）`,
       );
-      if (process.env['OMNI_E2E_VERBOSE'] === '1') {
+      if (process.env['ATTESTKERN_E2E_VERBOSE'] === '1') {
         console.error(`[popover-fit] ${width}px 通过`);
       }
     }

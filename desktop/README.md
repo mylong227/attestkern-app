@@ -1,4 +1,4 @@
-# OmniHarness Desktop（Electron + React/TS）
+# AttestKernel Desktop（Electron + React/TS）
 
 按 **Codex 官方桌面 App 的同构方式**实现：Electron 主进程 + 沙箱渲染层（现有 React 工作台）+
 独立 Node Harness 侧车。主界面是 WebView（与 Codex App 一样），不是原生控件。
@@ -12,7 +12,7 @@
 desktop/
   src/main/           # Electron 主进程（生命周期/工作区/菜单/日志/安全/侧车）
   src/main/lib/       # 纯逻辑：args / ready 契约 / 路径
-  src/preload/        # contextBridge：只暴露 window.omni 最小桥
+  src/preload/        # contextBridge：只暴露 window.attestkern 最小桥
   src/main/harnessSupervisor.ts  # spawn node.exe serve --port 0 / ready / 优雅停
   src/main/ipcGuards.ts    # IPC 安全守卫纯逻辑（sender/frame/origin、notify、revealPath 白名单）
   static/icon.svg     # 项目 Ω 标志源文件
@@ -30,7 +30,7 @@ desktop/
 ```text
 Electron main（受信）
   ├─ BrowserWindow（sandbox/contextIsolation/无 Node）
-  │    └─ preload（window.omni 最小桥）
+  │    └─ preload（window.attestkern 最小桥）
   ├─ HarnessSupervisor
   │    └─ node.exe <backendRoot>/dist/src/apps/cli/exec.js serve --port 0 --workspace <ws>
   │         └─ HTTP/SSE 127.0.0.1:<port>（Bearer + HttpOnly Cookie）
@@ -38,8 +38,8 @@ Electron main（受信）
 ```
 
 **后端就在本仓库根**（`dist/` + `web/dist` + `native/` + `defaults/`）：`backendRoot` 缺省解析为
-`desktop/` 的上一级；需要联调/回滚到另一份后端时用 `OMNI_BACKEND_ROOT` 指过去，
-侧车入口也可用 `OMNI_HARNESS_ENTRY` 直接指定。解析逻辑集中在 `src/main/lib/paths.ts`。
+`desktop/` 的上一级；需要联调/回滚到另一份后端时用 `ATTESTKERN_BACKEND_ROOT` 指过去，
+侧车入口也可用 `ATTESTKERN_HARNESS_ENTRY` 直接指定。解析逻辑集中在 `src/main/lib/paths.ts`。
 
 ## 2. 前置
 
@@ -50,7 +50,7 @@ Electron main（受信）
 cd ..                  # 应用根
 npm run build          # 后端 → dist/
 npm run build:web      # 前端 → web/dist/
-# 后端想用另一份工作树时再加：$env:OMNI_BACKEND_ROOT = 'D:\deepseek\omniharness'
+# 后端想用另一份工作树时再加：$env:ATTESTKERN_BACKEND_ROOT = 'D:\deepseek\attestkern'
 ```
 
 ## 3. 开发运行
@@ -60,7 +60,7 @@ cd desktop
 npm install
 npm start
 # 指定工作区（不弹目录选择框）：
-npm start -- --workspace D:\deepseek\omniharness
+npm start -- --workspace D:\deepseek\attestkern
 ```
 
 `npm start` = `npm run build && electron .`：构建主进程/preload 后启动 Electron。
@@ -88,10 +88,10 @@ npm run dist    # NSIS 安装包（按签名配置自动签名；无证书则未
 
 `stage` 会：
 
-- 从**后端根**（`OMNI_BACKEND_ROOT`，缺省 = 应用根）复制 `dist`、`defaults`、`native`、
+- 从**后端根**（`ATTESTKERN_BACKEND_ROOT`，缺省 = 应用根）复制 `dist`、`defaults`、`native`、
   `vendor`、`package.json`、`package-lock.json`（`vendor/` 是 `npm ci` 解析 `file:` 内核
   依赖的前提，缺了 stage 内安装直接失败）；`web/dist` 同样来自应用根；
-- 复制当前 `node.exe`（或 `OMNI_NODE_BIN`）；
+- 复制当前 `node.exe`（或 `ATTESTKERN_NODE_BIN`）；
 - `npm ci --omit=dev --ignore-scripts` 后删除前端库（React/KaTeX/highlight 已打进 `web/dist`）
   与 ONNX/transformers 重型可选包；
 - 断言 `web/dist/index.html`、`native/attestkern_napi.node`、`dist/src/apps/cli/exec.js` 存在。
@@ -168,7 +168,7 @@ npm run signing:check    # 硬门禁：Valid + RFC3161 时间戳 + 发布者一�
 - 配置单一真源在 `scripts/lib/signingConfig.mts`，四种模式：`none` / `pfx` / `store`（USB token、
   云 HSM 虚拟卡——2023-06 后新证书的现实形态）/ `azure`（Microsoft Artifact Signing）；
   环境变量清单见 [../docs/RELEASE-SIGNING.md](../docs/RELEASE-SIGNING.md)。
-- `OMNI_SIGNING_REQUIRED=1` 时，`packArtifacts` 在**出包前**阻断「要求签名但没有证书」；
+- `ATTESTKERN_SIGNING_REQUIRED=1` 时，`packArtifacts` 在**出包前**阻断「要求签名但没有证书」；
   `verify:package` 末尾自动跑签名核验（报告模式），`signing:check` 是发布用的硬门禁。
 - 签名事实进 `RELEASE_MANIFEST.json`（`installer.signed` + `installer.signature`），不再硬编码
   `signed:false`；签名后 `app-update.yml` 带 `publisherName`，更新包校验发布者一致。
@@ -182,11 +182,11 @@ npm run signing:check    # 硬门禁：Valid + RFC3161 时间戳 + 发布者一�
 ### 布局
 
 ```text
-OmniHarness/
-  OmniHarness.exe
+AttestKernel/
+  AttestKernel.exe
   resources/
     app.asar                 # Electron main/preload
-    desktop.config.json      # 发布默认配置（可被 userData/OMNI_DESKTOP_CONFIG 覆盖）
+    desktop.config.json      # 发布默认配置（可被 userData/ATTESTKERN_DESKTOP_CONFIG 覆盖）
     harness/
       node.exe
       dist/ web/ defaults/ native/ vendor/
@@ -206,8 +206,8 @@ CSP/权限、路径目录名）都集中在配置里，**不再散落在主进�
 
 1. 代码内置默认值（`src/main/config/defaults.ts` 的 `DEFAULT_DESKTOP_CONFIG`，缺文件也能启动）；
 2. 发布包/开发树内置 `desktop.config.json`（打包后位于 `resources/desktop.config.json`）；
-3. 用户覆盖 `%APPDATA%/OmniHarness/desktop.config.json`；
-4. `OMNI_DESKTOP_CONFIG=<path>` 指定的最后一份覆盖文件。
+3. 用户覆盖 `%APPDATA%/AttestKernel/desktop.config.json`；
+4. `ATTESTKERN_DESKTOP_CONFIG=<path>` 指定的最后一份覆盖文件。
 
 非法值（类型错/越界/非回环主机/非法 CSP token）会**回落默认并写告警到主进程日志**，
 不会静默采纳。发布包内置配置与代码默认值逐字段相等，`desktop/scripts/test.mts` 会核对防漂移。
@@ -218,7 +218,7 @@ CSP/权限、路径目录名）都集中在配置里，**不再散落在主进�
 | --- | --- | --- |
 | `desktop.config.json`（本文件所述） | **仅手改 + 发布包内置**——没有任何程序写入者 | 部署/运维级 |
 | `userData/desktop.json`（DesktopStateStore） | 应用运行时 IPC（关闭到托盘 / 开机启动 / 窗口 bounds / 缩放 / 最近工作区） | 用户运行时偏好 |
-| `~/.omniharness/omniharness.json` | 设置页 / CLI / 手改（内核 configStore 单一写路径） | 内核行为 |
+| `~/.attestkern/attestkern.json` | 设置页 / CLI / 手改（内核 configStore 单一写路径） | 内核行为 |
 
 示例（只写要改的字段即可）：
 
@@ -277,17 +277,17 @@ npm --prefix desktop run startup:report
 npm --prefix desktop run startup:report -- --budget-ms=5000
 ```
 
-日志目录默认 `%APPDATA%/OmniHarness/logs`；可用 `--dir=<path>` 指定。
+日志目录默认 `%APPDATA%/AttestKernel/logs`；可用 `--dir=<path>` 指定。
 
 ## 5. 安全基线
 
 - 渲染层：`sandbox: true`、`contextIsolation: true`、`nodeIntegration: false`、`webviewTag: false`。
-- preload 只暴露 `window.omni`（getInfo/工作区/日志/外链/重启/通知/更新/深链订阅/退出），
+- preload 只暴露 `window.attestkern`（getInfo/工作区/日志/外链/重启/通知/更新/深链订阅/退出），
   IPC 校验 sender + 主 frame + harness origin；通知/更新参数再做结构/长度校验。
 - CSP 由主进程注入；导航/窗口打开/权限白名单；外链只允许 http(s)/mailto。
 - 侧车环境清洗：删除 `NODE_OPTIONS`/`NODE_PATH`/`NODE_EXTRA_CA_CERTS`/`ELECTRON_RUN_AS_NODE`。
-- Token：32 字节、仅内存；`OMNI_SERVE_TOKEN` 注入；`OMNI_NO_UI_URL=1` 抑制侧车横幅；日志脱敏。
-- Harness：`--port 0`、`OMNI_READY_FILE`、`OMNI_CONTROL_STDIO`、`OMNI_NO_SERVE_INSTANCE=1`。
+- Token：32 字节、仅内存；`ATTESTKERN_SERVE_TOKEN` 注入；`ATTESTKERN_NO_UI_URL=1` 抑制侧车横幅；日志脱敏。
+- Harness：`--port 0`、`ATTESTKERN_READY_FILE`、`ATTESTKERN_CONTROL_STDIO`、`ATTESTKERN_NO_SERVE_INSTANCE=1`。
 
 ## 6. 桌面能力（已接线）
 
@@ -295,8 +295,8 @@ npm --prefix desktop run startup:report -- --budget-ms=5000
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
 | 托盘       | `TrayService`：显示/打开工作区/日志/检查更新/关闭到托盘/开机启动/退出                                                                       |
 | 关闭到托盘 | 默认开；托盘不存在时自动不拦截关闭，避免“隐藏后找不回来”                                                                                    |
-| 原生通知   | 审批/提问/回合完成时由 UI 调 `window.omni.notify`；窗口聚焦时主进程自动不打扰；点击通知聚焦会话                                             |
-| 深链       | 注册 `omniharness://`；支持 `open?workspace=...&session=...`；第二实例/`open-url` 转发给 UI                                                 |
+| 原生通知   | 审批/提问/回合完成时由 UI 调 `window.attestkern.notify`；窗口聚焦时主进程自动不打扰；点击通知聚焦会话                                             |
+| 深链       | 注册 `attestkern://`；支持 `open?workspace=...&session=...`；第二实例/`open-url` 转发给 UI                                                 |
 | 单实例     | 第二实例聚焦已有窗口，并处理 `--workspace`/深链                                                                                             |
 | 开机启动   | `app.setLoginItemSettings`（Windows/macOS）；Linux 暂不伪装支持                                                                             |
 | 自动更新   | `electron-updater` + GitHub Releases；菜单/托盘/设置面板“检查更新”，下载后确认安装；安装前优雅停 Harness                                    |
@@ -304,7 +304,7 @@ npm --prefix desktop run startup:report -- --budget-ms=5000
 | 项目/线程  | 中栏「项目 / 线程」面包屑；左栏项目行显示线程数，支持项目内新建线程与在文件管理器中打开目录                                                 |
 | 活动       | 活动面板聚合当前状态、待审批/提问、变更摘要与最近事件，可跳转 Trace/工具/变更                                                               |
 | 技能       | 技能目录面板（搜索）+ 输入框 `/` 触发选择器；`skills.list` 只回名称/描述/标签                                                               |
-| 自动化     | 自动化面板 + `automations.*` RPC；任务持久化到 `~/.omniharness/routines.json`（与 CLI daemon 共享 RoutineScheduler 调度核心，M30 统一；旧 automations.json 首启自动迁移）|
+| 自动化     | 自动化面板 + `automations.*` RPC；任务持久化到 `~/.attestkern/routines.json`（与 CLI daemon 共享 RoutineScheduler 调度核心，M30 统一；旧 automations.json 首启自动迁移）|
 | 窗口状态   | 保存 bounds，恢复时校验可见屏幕；多显示器/DPI 变化兜底                                                                                      |
 | 渲染层自愈 | UI 加载失败/渲染进程崩溃（abnormal-exit/oom/memory-eviction）自动用当前句柄重载（窗口内限次，`recovery` 配置）；耗尽后弹「重试/退出」对话框 |
 | 日志       | 主进程/Harness 分文件、脱敏、环形缓冲；菜单/托盘可打开目录                                                                                  |
@@ -331,15 +331,15 @@ GUI 级验证（窗口、CSP、菜单、IPC）需要在真实桌面跑；本会�
 ### 7.1 GUI 冒烟验收（真实桌面会话，2026-10-27 起）
 
 受限执行环境（无图形会话）里 Electron 起不来（STATUS_BREAKPOINT），GUI 级断言此前只能靠
-人工、从未跑过。现在主进程内置**冒烟入口**：`OMNI_SMOKE=1` 时 UI 加载完成后自动采集运行
+人工、从未跑过。现在主进程内置**冒烟入口**：`ATTESTKERN_SMOKE=1` 时 UI 加载完成后自动采集运行
 事实（窗口可见性 / 侧车端点 / UI 加载来源 / React 根挂载 / preload 桥版本），判定结果落盘
 `userData/smoke-result.json` 并以退出码回传：
 
 ```powershell
 cd desktop
-npm run smoke                       # 退出码 0=全过 / 1=断言失败 / 2=超时（默认 90s，OMNI_SMOKE_TIMEOUT_MS 可放宽）
-npm run smoke -- --workspace D:\deepseek\omniharness   # 免首次目录选择框
-$env:OMNI_SMOKE_OUT='D:\tmp\smoke.json'; npm run smoke # 指定结果落盘位置
+npm run smoke                       # 退出码 0=全过 / 1=断言失败 / 2=超时（默认 90s，ATTESTKERN_SMOKE_TIMEOUT_MS 可放宽）
+npm run smoke -- --workspace D:\deepseek\attestkern   # 免首次目录选择框
+$env:ATTESTKERN_SMOKE_OUT='D:\tmp\smoke.json'; npm run smoke # 指定结果落盘位置
 ```
 
 判定逻辑（致命 5 项 + 观测 3 项）在 `src/main/app/SmokeHarness.ts`，**零 electron 依赖**、
@@ -354,8 +354,8 @@ $env:OMNI_SMOKE_OUT='D:\tmp\smoke.json'; npm run smoke # 指定结果落盘位�
 2. **安装包** ⏸ 剩余外部条件项（非代码遗留）：**代码签名链路已就绪**（2026-11-29：配置单源 +
    出包前阻断 + 签名核验门禁 + 清单记真实签名事实，见 §4.0.2），剩下的只是证书采购/实名核验
    与真签名实跑——签名成功路径要等证书到位才能回填结论。N-1 升级实跑需要两个历史版本的真实
-   安装环境，同属发布运维（publish 已指本仓 omniharness-app，releaseManifest 按版本推导；
-   2026-11-20 收口）。卸载保留 `~/.omniharness` 与高 DPI 验收随下次出包一并核对。
+   安装环境，同属发布运维（publish 已指本仓 attestkern-app，releaseManifest 按版本推导；
+   2026-11-20 收口）。卸载保留 `~/.attestkern` 与高 DPI 验收随下次出包一并核对。
 3. **安全复核余项** ✅ 接受项终态：script-src 哈希白名单与 `revealPath` 工作区白名单已就位
    （2026-11-08）；CSP 的 style-src unsafe-inline 替代方案受 antd cssinjs 限制，已登记为
    **接受项**（非待办）——Renderer 权限白名单细化同批完成（notifications + clipboard-
@@ -393,7 +393,7 @@ $env:OMNI_SMOKE_OUT='D:\tmp\smoke.json'; npm run smoke # 指定结果落盘位�
   重试一次，仍失败就把日志里的 spawn 行与时间点一起报出来。安装后首次启动可能因 Defender
   扫描新 exe 达到 30s+（本机实测 33.6s），默认超时已放到 60s。
 
-**任务栏图标不是 Ω**：Windows 会按 **AppUserModelID**（`com.mylong227.omniharness`）在开始菜单
+**任务栏图标不是 Ω**：Windows 会按 **AppUserModelID**（`com.mylong227.attestkern`）在开始菜单
 里找对应快捷方式，并用**快捷方式的图标**。如果机器上还留着同 AUMID 的其它快捷方式——例如
 测试桌面端时给开发用 `electron.exe` 建过 `Electron.lnk`（图标是 Electron 默认原子）——任务栏
 就会显示它。处置：删掉多余快捷方式，重启 Explorer（任务栏）后重新启动应用；安装器现在会在
@@ -401,18 +401,18 @@ $env:OMNI_SMOKE_OUT='D:\tmp\smoke.json'; npm run smoke # 指定结果落盘位�
 开始菜单快捷方式。
 
 2026-11-29 实测复现与加固（用户截图「任务栏显示图标不是 logo icon」）：本机 `Electron.lnk`
-（target = `desktop\node_modules\electron\dist\electron.exe`）与 `OmniHarness.lnk` **共用**产品
-AUMID，Windows 取到了前者的 Electron 图标；删掉它之后只剩 `OmniHarness.lnk`（图标=exe 内嵌 Ω）。
+（target = `desktop\node_modules\electron\dist\electron.exe`）与 `AttestKernel.lnk` **共用**产品
+AUMID，Windows 取到了前者的 Electron 图标；删掉它之后只剩 `AttestKernel.lnk`（图标=exe 内嵌 Ω）。
 两处加固：
 
-- 开发态改用独立 AUMID（`com.mylong227.omniharness.dev`，见
+- 开发态改用独立 AUMID（`com.mylong227.attestkern.dev`，见
   [`src/main/app/AppUserModel.ts`](src/main/app/AppUserModel.ts)）：dev 窗口与产品快捷方式
   永远不互相认领，产品态 AUMID 保持不变（快捷方式/通知/更新通道都依赖它）。
-- 排查一条命令（PowerShell）：列出所有快捷方式里 AUMID 等于产品 id 的项，非 `OmniHarness.exe`
+- 排查一条命令（PowerShell）：列出所有快捷方式里 AUMID 等于产品 id 的项，非 `AttestKernel.exe`
   的一律删掉：
 
 ```powershell
-$id = 'com.mylong227.omniharness'
+$id = 'com.mylong227.attestkern'
 $shell = New-Object -ComObject Shell.Application
 $sh = New-Object -ComObject WScript.Shell
 $dirs = @("$env:APPDATA\Microsoft\Windows\Start Menu\Programs",
@@ -422,7 +422,7 @@ Get-ChildItem $dirs -Filter *.lnk -Recurse -ErrorAction SilentlyContinue | ForEa
   $aumid = $shell.Namespace($_.DirectoryName).ParseName($_.Name).ExtendedProperty('System.AppUserModel.ID')
   if ($aumid -eq $id) {
     $target = $sh.CreateShortcut($_.FullName).TargetPath
-    if ($target -notlike '*OmniHarness.exe') { "冲突：$($_.FullName) -> $target" }
+    if ($target -notlike '*AttestKernel.exe') { "冲突：$($_.FullName) -> $target" }
   }
 }
 ```

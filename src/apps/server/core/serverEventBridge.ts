@@ -46,7 +46,7 @@ export interface ServerEventBridgeDeps {
   readonly audit?: AuditSink | undefined;
   /**
    * 审批上行等待上限（毫秒；`0` = 不限时）。缺省 120s，可用
-   * `OMNI_APPROVAL_UPLINK_TIMEOUT_MS` 覆盖。
+   * `ATTESTKERN_APPROVAL_UPLINK_TIMEOUT_MS` 覆盖。
    *
    * 为什么必须有上限（2026-09-22 修，审计 P2）：此前 `requestApproval` 只登记 resolver 后**死等**，
    * 而客户端可随时消失（关页面 / 网络断）。UI 档 `approval=ask` 下一次工具调用即让回合**永久挂起**：
@@ -56,7 +56,7 @@ export interface ServerEventBridgeDeps {
   readonly approvalTimeoutMs?: number | undefined;
   /**
    * 提问上行等待上限（毫秒；`0` = 不限时）。缺省 300s，可用
-   * `OMNI_QUESTION_UPLINK_TIMEOUT_MS` 覆盖。语义同审批超时：到点即 fail-soft 收尾。
+   * `ATTESTKERN_QUESTION_UPLINK_TIMEOUT_MS` 覆盖。语义同审批超时：到点即 fail-soft 收尾。
    */
   readonly questionTimeoutMs?: number | undefined;
 }
@@ -422,7 +422,7 @@ export class ServerEventBridge {
   }
 
   /**
-   * 审批上行超时解析：显式入参 > env `OMNI_APPROVAL_UPLINK_TIMEOUT_MS` > 缺省 120s；
+   * 审批上行超时解析：显式入参 > env `ATTESTKERN_APPROVAL_UPLINK_TIMEOUT_MS` > 缺省 120s；
    * `0`/负数/非有限表示**不限时**（保留旧行为，供确实需要人工长时间决策的部署显式选择）。
    * @param explicit 显式入参（毫秒）
    * @returns 生效超时毫秒数（0 = 不限时）
@@ -431,7 +431,7 @@ export class ServerEventBridge {
     if (typeof explicit === 'number' && Number.isFinite(explicit)) {
       return explicit > 0 ? Math.floor(explicit) : 0;
     }
-    const raw = process.env['OMNI_APPROVAL_UPLINK_TIMEOUT_MS'];
+    const raw = process.env['ATTESTKERN_APPROVAL_UPLINK_TIMEOUT_MS'];
     if (raw !== undefined && raw.trim() !== '') {
       const parsed = Number(raw);
       if (Number.isFinite(parsed)) {
@@ -442,7 +442,7 @@ export class ServerEventBridge {
   }
 
   /**
-   * 提问上行超时解析：显式入参 > env `OMNI_QUESTION_UPLINK_TIMEOUT_MS` > 缺省 300s；
+   * 提问上行超时解析：显式入参 > env `ATTESTKERN_QUESTION_UPLINK_TIMEOUT_MS` > 缺省 300s；
    * `0`/负数/非有限表示**不限时**（供确实需要人工长时间作答的部署显式选择）。
    * @param explicit 显式入参（毫秒）
    * @returns 生效超时毫秒数（0 = 不限时）
@@ -451,7 +451,7 @@ export class ServerEventBridge {
     if (typeof explicit === 'number' && Number.isFinite(explicit)) {
       return explicit > 0 ? Math.floor(explicit) : 0;
     }
-    const raw = process.env['OMNI_QUESTION_UPLINK_TIMEOUT_MS'];
+    const raw = process.env['ATTESTKERN_QUESTION_UPLINK_TIMEOUT_MS'];
     if (raw !== undefined && raw.trim() !== '') {
       const parsed = Number(raw);
       if (Number.isFinite(parsed)) {

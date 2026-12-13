@@ -8,14 +8,14 @@ import { AppText } from '../i18n/AppText.ts';
  * `keyFile` 未配置时**不落盘**：同一个进程内能读写，进程一退，密钥就没了 ⇒ 它写下的密文
  * **永久读不回**（`vault set` 当次看着成功）。这正是 serve 侧第 7 轮拒绝注入保险库的原因
  * （注入了只会显示"能用但永远读空"），也是启动横幅常驻
- * `ℹ️ 凭据保险库未接线（设 OMNIHARNESS_VAULT_KEY 或 --vault-key-file …）` 的由来。
+ * `ℹ️ 凭据保险库未接线（设 ATTESTKERN_VAULT_KEY 或 --vault-key-file …）` 的由来。
  *
  * ## 现在的口径
  *
  * 没有任何显式来源时，用**用户级默认密钥文件** `~/.attestkern/vault.key`（首次使用时生成，
  * 权限 0600，与 `--vault-key-file` 同规格）。优先级保持：
- * **`OMNIHARNESS_VAULT_KEY` > 显式 `--vault-key-file` > 默认密钥文件（自动生成）**。
- * 想彻底关掉保险库（不建任何密钥文件、Web 端如实显示未接线）：`OMNIHARNESS_VAULT=0`。
+ * **`ATTESTKERN_VAULT_KEY` > 显式 `--vault-key-file` > 默认密钥文件（自动生成）**。
+ * 想彻底关掉保险库（不建任何密钥文件、Web 端如实显示未接线）：`ATTESTKERN_VAULT=0`。
  *
  * ## 迁移注意（诚实登记）
  *
@@ -30,7 +30,7 @@ import { AttestHome } from '../../host/kernel/util.ts';
 const DEFAULT_VAULT_KEY_FILE: string = join(AttestHome.dir(), 'vault.key');
 
 /** 关闭保险库的环境变量（置 `0`/`off`/`false` 生效）。 */
-const VAULT_ENABLED_ENV = 'OMNIHARNESS_VAULT';
+const VAULT_ENABLED_ENV = 'ATTESTKERN_VAULT';
 
 /** 主密钥来源解析。 */
 export class VaultKeyDefaults {
@@ -45,7 +45,7 @@ export class VaultKeyDefaults {
   }
 
   /**
-   * 是否被环境变量显式关闭（`OMNIHARNESS_VAULT=0|off|false`）。
+   * 是否被环境变量显式关闭（`ATTESTKERN_VAULT=0|off|false`）。
    * @param env 环境（缺省 `process.env`，供判据注入）。
    * @returns 关闭为 true。
    */
@@ -64,9 +64,9 @@ export class VaultKeyDefaults {
     explicit?: string | undefined,
     env: NodeJS.ProcessEnv = process.env,
   ): string {
-    const fromEnv = (env.OMNIHARNESS_VAULT_KEY ?? '').trim();
+    const fromEnv = (env.ATTESTKERN_VAULT_KEY ?? '').trim();
     if (fromEnv !== '') {
-      return AppText.t('环境变量 OMNIHARNESS_VAULT_KEY');
+      return AppText.t('环境变量 ATTESTKERN_VAULT_KEY');
     }
     const file = VaultKeyDefaults.resolveKeyFile(explicit);
     return `密钥文件 ${file}${explicit === undefined || explicit.trim() === '' ? AppText.t('（用户级默认，首次使用时生成）') : ''}`;

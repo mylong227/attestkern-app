@@ -10,8 +10,8 @@
  *
  *   · `appRoot`   = 本仓库根：提供 `web/dist`（前端产物）、`dist` / `defaults` / `native`
  *     与 `.desktop-stage`（后端源码与产物都在本仓库，2026-11-04 整合后）；
- *   · `backendRoot` = 后端工作树根，**缺省即 appRoot**；用 `OMNI_BACKEND_ROOT` 指向另一份
- *     后端（上游 `omniharness` 或内核宿主）时，`dist`/`defaults`/`native`/`package.json`
+ *   · `backendRoot` = 后端工作树根，**缺省即 appRoot**；用 `ATTESTKERN_BACKEND_ROOT` 指向另一份
+ *     后端（上游 `attestkern` 或内核宿主）时，`dist`/`defaults`/`native`/`package.json`
  *     从那边取，`web/dist` 仍取本仓库。
  *
  * 依赖安装用后端的 package-lock，剔除前端库与重型可选包；`node_modules` 体积大时
@@ -25,9 +25,9 @@ import { PackagedPayloadCheck } from './lib/payloadCheck.mts';
 
 const desktopRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const appRoot = resolve(desktopRoot, '..');
-/** 后端工作树根（缺省 = 本仓库；可用 OMNI_BACKEND_ROOT 指向另一份后端）。 */
-const backendRoot = (process.env.OMNI_BACKEND_ROOT ?? '').trim()
-  ? resolve((process.env.OMNI_BACKEND_ROOT ?? '').trim())
+/** 后端工作树根（缺省 = 本仓库；可用 ATTESTKERN_BACKEND_ROOT 指向另一份后端）。 */
+const backendRoot = (process.env.ATTESTKERN_BACKEND_ROOT ?? '').trim()
+  ? resolve((process.env.ATTESTKERN_BACKEND_ROOT ?? '').trim())
   : appRoot;
 const stage = join(appRoot, '.desktop-stage', 'harness');
 const skipDeps = process.env.SKIP_DEPS === '1';
@@ -65,9 +65,9 @@ need(join(backendRoot, 'vendor'), 'vendor/（vendored 内核 tarball）');
 cpSync(join(backendRoot, 'vendor'), join(stage, 'vendor'), { recursive: true });
 
 // 侧车 Node 运行时：优先显式指定，否则用当前 node；必须是真的 node 可执行文件。
-const nodeSource = (process.env.OMNI_NODE_BIN ?? '').trim() || process.execPath;
+const nodeSource = (process.env.ATTESTKERN_NODE_BIN ?? '').trim() || process.execPath;
 if (!/^node(?:\.exe)?$/iu.test(basename(nodeSource))) {
-  throw new Error(`OMNI_NODE_BIN 不是 Node 可执行文件：${nodeSource}`);
+  throw new Error(`ATTESTKERN_NODE_BIN 不是 Node 可执行文件：${nodeSource}`);
 }
 const nodeName = process.platform === 'win32' ? 'node.exe' : 'node';
 cpSync(nodeSource, join(stage, nodeName));

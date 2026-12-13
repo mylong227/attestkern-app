@@ -11,7 +11,7 @@
 | 任务 | 步骤 |
 | ---- | ---- |
 | **加一个 RPC 能力** | 新建 `src/apps/server/modules/<域>.ts`（`ctx.rpc('x.y', handler)`）→ `modules/index.ts` 登记 1 行 → `tests/serverModulesParity.test.ts` 快照有意识 +1 → 需要客户端就在 `web/src/core/ApiClient.ts` 加方法 |
-| **升级内核** | `OMNI_KERNEL_TAG=v0.1.0-alpha.X npm run kernel:vendor` → `npm ci` → `npm run kernel:surface` → typecheck 指出真正不兼容的符号 → `npm run verify` |
+| **升级内核** | `ATTESTKERN_KERNEL_TAG=v0.1.0-alpha.X npm run kernel:vendor` → `npm ci` → `npm run kernel:surface` → typecheck 指出真正不兼容的符号 → `npm run verify` |
 | **加一个内核符号** | 业务代码照常 `import { X } from '../../host/kernel/<域>.ts'` → `npm run kernel:surface` → typecheck（门禁第 8 条拒绝漂移） |
 | **改 CLI 行为** | 协作者模式：`src/apps/cli/<名>Command.ts` 单文件 + `cliDataCmds.ts`/`execLocal.ts` 分发 1 行 + `defaults/cliHelp.json` 用法条目 |
 | **写插件** | `attestkern.plugin.json` + 入口 JS；加 RPC 需声明危险权限 `rpc.register`（缺省拒绝）；`plugin load --file …` 安装 |

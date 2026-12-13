@@ -192,7 +192,7 @@ for (const theme of ['light', 'dark'] as const) {
     try {
       const { cdp } = page;
       // 与 themeSchemes ③ 同口径：antd token 挂载时定型，先写偏好再重载。
-      await cdp.evaluate(`(function(){ localStorage.setItem('omni-theme', '${theme}'); return true; })()`);
+      await cdp.evaluate(`(function(){ localStorage.setItem('attestkern-theme', '${theme}'); return true; })()`);
       await cdp.navigate((await cdp.evaluate('location.href')) as string);
       await cdp.waitFor("!!document.querySelector('.composer-input textarea')", 10000);
       await openSettingsTab(cdp, '运行时');

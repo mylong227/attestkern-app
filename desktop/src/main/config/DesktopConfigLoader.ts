@@ -1,7 +1,7 @@
 /**
  * 桌面配置加载器（单类；逐字段校验/夹取，绝不静默采纳非法值）。
  *
- * 合并顺序：`DEFAULT_DESKTOP_CONFIG` → 内置/发布包 → 用户 → `OMNI_DESKTOP_CONFIG`。
+ * 合并顺序：`DEFAULT_DESKTOP_CONFIG` → 内置/发布包 → 用户 → `ATTESTKERN_DESKTOP_CONFIG`。
  * 本文件不 import electron，可在 `node --test` 里直接跑。
  */
 

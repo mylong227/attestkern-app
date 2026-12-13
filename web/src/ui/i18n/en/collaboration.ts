@@ -275,7 +275,7 @@ export const EN_COLLABORATION: Record<string, string> = {
   '仓库信息': 'Repository details',
   '任务进度': 'Task progress',
   '令牌只保留在当前宿主内存中，不进入日志、模型或交付附件。': 'The token stays in host memory and never enters logs, model input or delivery attachments.',
-  '例如 omniharness-app': 'e.g. omniharness-app',
+  '例如 attestkern-app': 'e.g. attestkern-app',
   '保存为下一版计划；当前执行仍使用已确认版本。': 'Saved as the next plan version; the running execution keeps its confirmed version.',
   '保存后立即生效；名称变化不改变仓库身份。': 'Takes effect immediately; renaming does not change repository identity.',
   '保留旧工作树与执行记录。': 'Previous worktrees and execution records are retained.',
