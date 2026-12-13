@@ -4,7 +4,7 @@ import { join, resolve } from 'node:path';
 import { configFile, type FileConfig } from '../../../host/kernel/config.ts';
 import { ConfigError } from '../../../host/kernel/config.ts';
 import { PortablePath } from '../../../host/kernel/util.ts';
-import { PERSISTABLE_KEYS, SECTION_REPLACE_KEYS } from './configPersistKeys.ts';
+import { PERSISTABLE_KEYS, SECTION_REPLACE_KEYS, MODEL_IDENTITY_KEYS } from './configPersistKeys.ts';
 import { ProviderPresets, type ProviderPreset } from './providerPresets.ts';
 import { UserLevelConfigStore } from './userLevelConfigStore.ts';
 
@@ -60,6 +60,15 @@ export class ServerConfigStore {
   private readonly projectReadPath: string | undefined;
   /** autoApprove 开关运行态（update 可切换）。 */
   private auto: boolean;
+  /**
+   * 本次进程内是否改过「模型身份」（adapter / model / baseUrl / 凭据）。
+   *
+   * 存在理由（2026-12-13 设置全量审计）：启动时按文件配置装配的模型端口已套好
+   * 重试/熔断/成本预算装饰链；`ModelCatalogService.resolveOverride()` 为了支持 UI 热切模型，
+   * 会另建一个**裸适配器**。若配置其实没变也走裸适配器，用户配的熔断/预算就被静默绕过。
+   * 因此只有真的改过模型身份才允许覆盖；重启后启动装配重新套装饰链。
+   */
+  private modelConfigDirty = false;
 
   /**
    * @param deps 摘要、初始路径、autoApprove、探测回调与变更回调
@@ -74,6 +83,14 @@ export class ServerConfigStore {
   /** 当前 autoApprove 开关（UI「工具全部自动放行」）。 */
   public get autoApprove(): boolean {
     return this.auto;
+  }
+
+  /**
+   * 本进程内是否改过模型身份（adapter / model / baseUrl / 凭据）。
+   * @returns 改过为 true；未改（或重启后）为 false
+   */
+  public modelDirty(): boolean {
+    return this.modelConfigDirty;
   }
 
   /**
@@ -221,6 +238,11 @@ export class ServerConfigStore {
     }
     this.applyProviderKeyPatch(params, patch);
     await this.applyEnableProvider(params, patch);
+    // 模型身份（adapter/model/baseUrl/凭据）是否在本次更新里变化：只在**落盘成功**后置脏，
+    // 落盘失败回滚时不能让运行时误以为模型已变（否则会切到裸适配器、绕过装饰链）。
+    const changesModelIdentity =
+      MODEL_IDENTITY_KEYS.some((key) => key in patch) ||
+      cleared.some((key) => MODEL_IDENTITY_KEYS.includes(key));
     if (Object.keys(patch).length > 0 || cleared.length > 0) {
       // 先构造候选、落盘成功后才提交内存（2026-09-26 审计 S22）：`persist()` 会经
       // `normalizeConfig` 校验并可能抛错，旧实现**先改内存再落盘** ⇒ 抛错时 UI/内存已显示新配置，
@@ -243,6 +265,7 @@ export class ServerConfigStore {
         this.clearedKeys = previousCleared;
         throw error;
       }
+      if (changesModelIdentity) this.modelConfigDirty = true;
       this.clearedKeys = [];
       AppText.setLocale(next.locale ?? 'zh');
     }

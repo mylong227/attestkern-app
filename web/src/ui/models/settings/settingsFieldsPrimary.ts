@@ -45,6 +45,7 @@ export const SETTINGS_FIELDS_PRIMARY: readonly SettingsField[] = [
     kind: 'select',
     options: ['deny', 'ask', 'auto'],
     hint: '越权请求（提权/写盘等）的处理方式',
+    needRestart: true,
   },
   {
     key: 'autoApprove',

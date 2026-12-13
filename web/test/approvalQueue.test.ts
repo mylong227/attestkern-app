@@ -142,6 +142,17 @@ test('宽限期满：必须用当前令牌重建 EventSource（旧连接 closed�
   assert.match(FakeEventSource.instances[1]!.url, /token=tok-1/);
 });
 
+test('设置页保存审批档位 ⇒ 输入区权限状态同步回写（避免「设置页改了、chip 不变」）', () => {
+  const { host, state } = makeHost();
+  const ctrl = makeCtrl(host);
+  ctrl.applyConfigPatch({ approval: 'ask' });
+  assert.equal(
+    (state as unknown as Record<string, unknown>)['permission'],
+    'ask',
+    '设置页落盘后必须把新档位回写 App 状态，权限 chip 才会立即显示新值',
+  );
+});
+
 test('attestkern:token-updated（401 横幅就地换令牌）⇒ 立即用新令牌重建；unmount 后不再响应', () => {
   globalAsAny.EventSource = FakeEventSource;
   FakeEventSource.instances = [];

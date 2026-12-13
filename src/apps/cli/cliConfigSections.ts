@@ -66,6 +66,11 @@ export class CliConfigSections {
         const decisionEngine = CliDecisionEngineFlags.resolve(args);
         return decisionEngine === undefined ? {} : { decisionEngine };
       })(),
+      // 校准自主性段：设置页「校准自主性」卡的 enabled/α/最少校准量，重启后经内核
+      // CorePortsAssembler 装配为审批端口装饰器。此前整段未接线（纯摆设）。
+      ...(args.calibratedAutonomy !== undefined
+        ? { calibratedAutonomy: args.calibratedAutonomy }
+        : {}),
     };
   }
 
@@ -118,6 +123,10 @@ export class CliConfigSections {
       lspServer: built.lspServer,
       longTermMemoryEncryption: args.memoryEncrypt === true,
       longTermMemoryKeyFile: args.memoryKeyFile,
+      // 长期记忆治理（默认开，显式 false 才关）：设置页开关必须能到达内核记忆栈。
+      ...(args.memoryGovernance !== undefined
+        ? { longTermMemoryGovernance: args.memoryGovernance }
+        : {}),
       // 上下文三段 + alpha.21 两段：FileConfig → CLI 三段的最后一步（漏映射 = 内核收不到）。
       ...(args.retrievalContext !== undefined ? { retrievalContext: args.retrievalContext } : {}),
       ...(args.semanticRecall !== undefined ? { semanticRecall: args.semanticRecall } : {}),

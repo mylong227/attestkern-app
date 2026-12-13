@@ -146,6 +146,8 @@ export interface CliArgs {
   memoryEncrypt?: boolean | undefined;
   /** 加密密钥文件路径（--memory-key-file）：缺省为工作区 .attestkern/longterm/memory.key。 */
   memoryKeyFile?: string | undefined;
+  /** 长期记忆治理开关（文件 `longTermMemoryGovernance`）：关闭后记忆写入不做去重/溯源准入。 */
+  memoryGovernance?: boolean | undefined;
   /** 插件集 Profile 名（--plugin-profile，G-E 5.1）：serve/run 启动后把运行时插件集收敛为该命名组合。 */
   pluginProfile?: string | undefined;
   /** 智能模型路由配置（#B4，--model-router '<json>'）：透传进 config.modelRouter。 */
@@ -184,6 +186,8 @@ export interface CliArgs {
    * 例：`node --check %CODE_FILE%`。**缺省则 RLVR 奖励恒 0** → 无绿样本进回放（fail-closed 安全旁路）。
    */
   rlvrVerify?: string | undefined;
+  /** RLVR 验证临时文件扩展名（文件 `evolutionRlvr.verifyCodeFileExtension`，默认 .ts）。 */
+  rlvrCodeExtension?: string | undefined;
   /** RLVR 每 prompt 采样数（`--rlvr-samples`，默认 8）。 */
   rlvrSamples?: number | undefined;
   /** RLVR 最低保留阈值（`--rlvr-min-reward`，默认 0：仅保留 reward>0 的绿样本；>0 时取 r≥阈值）。 */
@@ -253,6 +257,11 @@ export interface CliArgs {
    * 层零引用」这一形态，本字段与 `media` / `capability` / `rbac` 同一条路。
    */
   decisionEngine?: DecisionEngineConfig | undefined;
+  /**
+   * 校准自主性段（文件 `calibratedAutonomy`）：enabled 时给审批端口包一层共形放行。
+   * 此前设置页可落盘、内核也认识，但 CLI 层从未映射 ⇒ 重启也不生效（摆设项）。
+   */
+  calibratedAutonomy?: FileConfig['calibratedAutonomy'] | undefined;
   /**
    * （Laya 战略线）决策引擎模式旗标取值（`--decision-engine <mode>`；`--no-decision-engine`
    * 等价 `off`）。与配置文件段合并解析，见 `CliDecisionEngineFlags.resolve`。

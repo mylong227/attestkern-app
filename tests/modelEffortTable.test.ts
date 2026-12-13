@@ -63,6 +63,42 @@ test('mapFor：厂商级 [] 不得升格为模型级 []（review P0-1，anthropi
   assert.deepStrictEqual(ModelEffortTable.mapFor('anthropic', ['claude-sonnet-4']), {});
 });
 
+test('resolveOverride：模型身份未改时返回 undefined（保留启动装配的重试/熔断/预算装饰链）', () => {
+  const service = new ModelCatalogService({
+    fileConfig: () =>
+      ({
+        modelAdapter: 'openai',
+        baseUrl: 'https://api.openai.com/v1',
+        model: 'gpt-4o-mini',
+        providerKeys: { openai: 'sk-test' },
+      }) as never,
+    adapterOverride: () => undefined,
+    modelDirty: () => false,
+  });
+  assert.equal(
+    service.resolveOverride(),
+    undefined,
+    '未改模型身份却返回裸适配器，会让模型熔断/成本预算被静默绕过',
+  );
+});
+
+test('resolveOverride：模型身份改过才返回裸适配器（UI 热切模型）', () => {
+  const service = new ModelCatalogService({
+    fileConfig: () =>
+      ({
+        modelAdapter: 'openai',
+        baseUrl: 'https://api.openai.com/v1',
+        model: 'gpt-4o-mini',
+        providerKeys: { openai: 'sk-test' },
+      }) as never,
+    adapterOverride: () => undefined,
+    modelDirty: () => true,
+  });
+  const model = service.resolveOverride();
+  assert.ok(model !== undefined, '改过模型身份必须能热切到新模型');
+  assert.equal(model.name, 'gpt-4o-mini');
+});
+
 test('catalog()：active 下发 effortsByModel（与 models 同一清单口径）', () => {
   const service = new ModelCatalogService({
     // baseUrl 必须精确匹配 openai 预设：openai 兼容适配器下 deepseek 排在前面，

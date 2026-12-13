@@ -45,6 +45,9 @@ export class CliSubsystemSections {
             evolutionRlvr: {
               enabled: true,
               ...(args.rlvrVerify !== undefined ? { verifyCommand: args.rlvrVerify } : {}),
+              ...(args.rlvrCodeExtension !== undefined
+                ? { verifyCodeFileExtension: args.rlvrCodeExtension }
+                : {}),
               ...(args.rlvrSamples !== undefined ? { samplesPerPrompt: args.rlvrSamples } : {}),
               ...(args.rlvrMinReward !== undefined ? { minReward: args.rlvrMinReward } : {}),
               ...(args.rlvrCandidates !== undefined ? { maxCandidates: args.rlvrCandidates } : {}),

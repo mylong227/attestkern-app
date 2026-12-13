@@ -677,6 +677,28 @@ export class AppController {
       });
   }
 
+  /**
+   * 设置页保存成功后回写壳层状态。
+   *
+   * 为什么必须有：设置页（SettingsModel）与输入区控件（权限 chip / 模型名 / 推理强度）
+   * 读的是两份状态——前者是服务端配置快照，后者是 App 根状态（只在启动 mount 时用
+   * config.get 回灌一次）。设置页改完不回写，输入区会一直显示旧值；用户看到「设置页已改、
+   * chip 没变」，就会判定为「切换了也不生效」（2026-12-13 实报）。
+   * @param patch 本次成功落盘的配置补丁（只消费展示相关字段）
+   * @returns 无
+   */
+  public applyConfigPatch(patch: Record<string, unknown>): void {
+    const next: Partial<Pick<AppState, 'permission' | 'model' | 'reasoning'>> = {};
+    if (typeof patch['approval'] === 'string') next.permission = patch['approval'];
+    if (typeof patch['model'] === 'string') next.model = patch['model'];
+    if (typeof patch['reasoning'] === 'string') next.reasoning = patch['reasoning'];
+    if (Object.keys(next).length > 0) this.host.patch(next);
+    // 厂商 / 模型变化后，可选模型与档位表也要按新厂商重取（否则下拉仍是旧清单）。
+    if (typeof patch['modelAdapter'] === 'string' || typeof patch['model'] === 'string') {
+      this.refreshModelCatalog();
+    }
+  }
+
   /** 拉取当前厂商可用模型清单并写入状态 / 持久化（含推理强度档位）。 @returns 无 */
   public refreshModelCatalog(): void {
     this.services.api
@@ -986,6 +1008,7 @@ export class AppController {
       toast: (message: string, kind?: ToastKind) => this.showToast(message, kind),
       dialog: this.services.dialogSvc,
       refreshModelCatalog: () => this.refreshModelCatalog(),
+      onConfigSaved: (patch) => this.applyConfigPatch(patch),
       openContextPane: () => this.navigateRoute({ pane: 'control', view: 'context' }),
       sessionId: this.host.getState().currentThreadId,
       sessionTick: this.host.getState().sessionTick,

@@ -240,6 +240,8 @@ export const EN_SETTINGS: Record<string, string> = {
   '步数与成本': 'Steps & budget',
   '限制单回合的执行步数与 token 成本；熔断在模型连续失败时暂停调用。':
     'Limits per-turn steps and token cost; the circuit breaker pauses a failing model.',
+  '限制单回合的执行步数与 token 成本；熔断在模型连续失败时暂停调用。成本预算与熔断改动重启后生效。':
+    'Limits per-turn steps and token cost; the circuit breaker pauses a failing model. Cost budget and circuit breaker changes apply after restart.',
   '单回合最大步数': 'Max steps per turn',
   '留空 = 内核默认': 'Leave empty for kernel default',
   '一次任务内模型最多可连续执行的工具步数；0 为内核语义':
@@ -266,6 +268,8 @@ export const EN_SETTINGS: Record<string, string> = {
   '长期记忆': 'Long-term memory',
   '跨会话记忆的加密与治理；未配密钥文件时加密使用派生默认密钥。':
     'Encryption and governance for cross-session memory; encryption falls back to a derived key without a key file.',
+  '跨会话记忆的加密与治理；未配密钥文件时加密使用派生默认密钥。改动重启后生效。':
+    'Encryption and governance for cross-session memory; encryption falls back to a derived key without a key file. Changes apply after restart.',
   '长期记忆加密': 'Memory encryption',
   '长期记忆落盘前加密；未配密钥文件时使用派生默认密钥':
     'Encrypt memory before persisting; uses a derived default key without a key file',
@@ -327,6 +331,8 @@ export const EN_SETTINGS: Record<string, string> = {
   模型角色路由: 'Model role routing',
   '按角色给规划、执行、审查、压缩等工作负载分配不同模型；未配置时所有请求走默认模型。':
     'Assign different models per role — planning, execution, review, compaction…; without it every request uses the default model.',
+  '按角色给规划、执行、审查、压缩等工作负载分配不同模型；未配置时所有请求走默认模型。保存后需重启服务生效。':
+    'Assign different models per role — planning, execution, review, compaction…; without it every request uses the default model. Changes apply after the service restarts.',
   '启用后按角色映射选模型：同一会话里规划要强、执行要稳、压缩要便宜。':
     'When enabled each role maps to its own model: strong for planning, steady for execution, cheap for compaction.',
   启用角色路由: 'Enable role routing',

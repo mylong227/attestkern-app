@@ -176,6 +176,8 @@ export const EN_CONSOLE: Record<string, string> = {
   // —— 运行时 ——
   '适配器决定请求协议；沙箱决定命令在什么隔离层里执行。':
     'The adapter selects the request protocol; the sandbox selects the isolation layer for commands.',
+  '适配器决定请求协议；沙箱决定命令在什么隔离层里执行。沙箱类改动重启后生效。':
+    'The adapter selects the request protocol; the sandbox selects the isolation layer for commands. Sandbox changes apply after restart.',
   '工作区由启动参数或用户级配置决定（--workspace / ~/.attestkern/attestkern.json），界面内不提供切换。':
     'The workspace is set by launch flags or user-level config (--workspace / ~/.attestkern/attestkern.json) and cannot be switched in the UI.',
 

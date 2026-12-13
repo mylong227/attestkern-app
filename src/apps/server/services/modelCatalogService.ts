@@ -18,6 +18,14 @@ export interface ModelCatalogDeps {
   readonly fileConfig: () => FileConfig;
   /** UI 覆盖的 modelAdapter（优先于配置文件）。 */
   readonly adapterOverride: () => string | undefined;
+  /**
+   * 本进程内是否真的改过模型身份（adapter/model/baseUrl/凭据）。
+   *
+   * 缺省 `() => true` 保持既有「总是覆盖」语义（单测/嵌入方）；serve 注入真实判定：
+   * 配置没变时返回 undefined，让运行时继续用启动装配的**带装饰链**模型端口
+   * （重试/熔断/成本预算）。否则 UI 只要打开过设置页，熔断与预算就被裸适配器绕过。
+   */
+  readonly modelDirty?: (() => boolean) | undefined;
 }
 
 /**
@@ -35,6 +43,8 @@ export class ModelCatalogService {
   private readonly fileConfig: () => FileConfig;
   /** UI 覆盖的 modelAdapter 读取器（优先于配置文件；未覆盖时为 undefined）。 */
   private readonly adapterOverride: () => string | undefined;
+  /** 模型身份是否被本进程改过（未改则继续用启动装配的装饰模型）。 */
+  private readonly modelDirty: () => boolean;
   /**
    * 探测结果缓存：厂商 id → 实测连通状态与真实模型清单。
    * 「检测」按钮与「启用此厂商」时填充；model.catalog 用它把 Composer 下拉
@@ -58,6 +68,7 @@ export class ModelCatalogService {
   public constructor(deps: ModelCatalogDeps) {
     this.fileConfig = deps.fileConfig;
     this.adapterOverride = deps.adapterOverride;
+    this.modelDirty = deps.modelDirty ?? (() => true);
   }
 
   /**
@@ -158,6 +169,11 @@ export class ModelCatalogService {
    * @returns 模型端口；mock/llamacpp/未配置/缺 Key 时为 undefined
    */
   public resolveOverride(): ModelPort | undefined {
+    // 模型身份未变：继续用启动装配的装饰链模型（重试/熔断/成本预算），不要为了「可能热切」
+    // 反而把用户设置绕过去。只有本进程真的改过 adapter/model/baseUrl/凭据才走裸适配器。
+    if (!this.modelDirty()) {
+      return undefined;
+    }
     // 适配器来源：UI 覆盖优先，回退落盘配置（修复「serve 以 mock 启动后，配置文件里
     // 已启用真模型但运行时仍用 mock」的断裂——磁盘配置此前只在重启时才被读到）。
     const file = this.fileConfig();
@@ -165,7 +181,12 @@ export class ModelCatalogService {
     if (adapter === undefined || adapter === 'mock' || adapter === 'llamacpp') {
       return undefined;
     }
-    const preset = this.effectivePresets().filter((p) => p.adapter === adapter)[0];
+    const presets = this.effectivePresets();
+    // 厂商选择必须与 catalog 同口径：baseUrl 精确匹配优先，否则才按 adapter 取第一个。
+    // 旧实现直接 `filter(adapter)[0]`——openai 兼容适配器下预设表首位是 DeepSeek，
+    // 于是「配了 OpenAI Key + baseUrl=api.openai.com」会按 DeepSeek 预设找 key 并失败，
+    // 静默回落到启动模型（真实的「切换厂商不生效」形态）。
+    const preset = this.activePreset(file.baseUrl, adapter, presets);
     if (preset === undefined) {
       return undefined;
     }

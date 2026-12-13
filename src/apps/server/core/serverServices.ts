@@ -12,6 +12,7 @@ import { ConfigFactory } from '../../../host/kernel/config.ts';
 import type { DecisionEngine } from '../../../host/kernel/contracts.ts';
 import { DecisionEngineResolver } from '../../../host/extensions/kernel/config/decisionEngineResolver.ts';
 import { SandboxManager, type SandboxProfile } from '../../../host/kernel/adapters-sandbox.ts';
+import { BUILTIN_APPROVAL_RULES, RuleApproval } from '../../../host/kernel/adapters-approval.ts';
 import { ConfigRebase } from '../../../host/kernel/config.ts';
 import type { PluginManager } from '../../../host/kernel/plugin.ts';
 import type { PluginProfile, ApplyProfileResult } from '../../../host/kernel/plugin.ts';
@@ -231,6 +232,7 @@ export class ServerServices {
     this.modelCatalog = new ModelCatalogService({
       fileConfig: () => this.configStore.fileConfig(),
       adapterOverride: () => this.configStore.adapterOverride(),
+      modelDirty: () => this.configStore.modelDirty(),
     });
     this.configStore = new ServerConfigStore({
       displayConfig: options.displayConfig ?? {},
@@ -311,6 +313,17 @@ export class ServerServices {
       // ——保证「UI 显示哪档、实际就是哪档」跨重启成立。不回读配置文件（单测隔离）。
       configuredApproval: () => this.options.startupApproval,
       uplink: () => this.events.approvalPort(),
+      // 权限规则热生效：每次 Agent 重建时从文件层读 `permission`，PermissionTab 保存后
+      // 下一回合即按新规则裁决（不再等重启）。
+      rulesApproval: () => {
+        const permission = this.configStore.fileConfig().permission;
+        if (permission === undefined) return undefined;
+        return new RuleApproval({
+          rules: [...(permission.rules ?? []), ...BUILTIN_APPROVAL_RULES],
+          defaultDecision: permission.defaultDecision ?? 'allow',
+          askHandler: (request) => this.events.approvalPort().decide(request),
+        });
+      },
       modelOverride: () =>
         options.modelOverrideEnabled === false ? undefined : this.modelCatalog.resolveOverride(),
       workspaceRoot,
@@ -469,6 +482,10 @@ export class ServerServices {
       const file = this.configStore.fileConfig();
       return {
         ...this.options.config,
+        // 2026-12-13 设置全量生效：推理强度与单回合步数都是**标量读取**，可在 Agent 重建时
+        // 直接取文件层最新值。此前只有切换工作区才映射它们，设置页保存后新回合仍跑旧值。
+        reasoning: file.reasoning ?? this.options.config.reasoning,
+        maxSteps: file.maxSteps ?? this.options.config.maxSteps,
         retrievalContext: file.retrievalContext,
         semanticRecall: file.semanticRecall,
         contextPolicy: file.contextPolicy,
@@ -613,7 +630,7 @@ export class ServerServices {
     if (ServerServices.isWorkspaceSwitchNoop(root, previous, this.options.config.workspaceRoot)) {
       return { ok: true, workspace: root, unchanged: true };
     }
-    const cfg = this.options.config;
+    const cfg = this.liveRuntimeConfig();
     const file = this.configStore.fileConfig();
     const sandbox = new SandboxManager(root).build((file.sandbox ?? 'policy') as SandboxProfile);
     const approvals = this.runtime.resolveApprovals(cfg);

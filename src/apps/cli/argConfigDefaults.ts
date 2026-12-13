@@ -53,6 +53,11 @@ export class ArgConfigDefaults {
     if (file.decisionEngine !== undefined) {
       result.decisionEngine = file.decisionEngine;
     }
+    // 校准自主性段：内核 CorePortsAssembler 直接消费；不映射则设置页「校准自主性」整卡
+    // 重启后也不生效（2026-12-13 设置全量审计发现的纯摆设项）。
+    if (file.calibratedAutonomy !== undefined) {
+      result.calibratedAutonomy = file.calibratedAutonomy;
+    }
     if (file.modelRouter !== undefined) {
       // 2026-11-27：凭据/端点在此**物化**成条目字段（provider → baseUrl/apiKey），
       // 否则内核只能靠适配器环境变量取钥：UI 用 providerKeys 配了 deepseek 也会被判「缺
@@ -147,6 +152,11 @@ export class ArgConfigDefaults {
       result.sandbox = file.sandbox;
     }
     applyMemoryEncryption();
+    // 长期记忆治理（2026-12-13）：内核 MemoryStackAssembler 消费；缺映射 = 设置页开关
+    // 无论怎么切，重启后仍按默认开跑——纯摆设。
+    if (file.longTermMemoryGovernance !== undefined) {
+      result.memoryGovernance = file.longTermMemoryGovernance;
+    }
     if (file.escalation !== undefined) {
       result.escalation = file.escalation;
     }

@@ -95,6 +95,11 @@ export interface SettingsModelDeps {
   applyProfile: (id: string) => Promise<unknown>;
   /** 厂商目录刷新（命中 CATALOG_KEYS 时调用）。 */
   refreshModelCatalog?: (() => void) | undefined;
+  /**
+   * 保存成功后的壳层回写（审批档位 / 模型 / 推理强度等）。
+   * 设置页与输入区控件共用同一份配置，落盘后不回写就会出现「设置页已改、chip 仍旧值」。
+   */
+  onConfigSaved?: ((patch: Record<string, unknown>) => void) | undefined;
   /** 提示（错误与成功各一档）。 */
   toast: (msg: string, kind: 'ok' | 'err') => void;
 }
@@ -242,6 +247,12 @@ export class SettingsModel {
     this.set({ saving: true, error: '' });
     try {
       await this.deps.updateConfig(patch);
+      // 壳层回写：审批档位 / 模型 / 推理强度同时驱动输入区控件，落盘后立即同步。
+      try {
+        this.deps.onConfigSaved?.(patch);
+      } catch {
+        /* 回写只影响展示；失败不能把已落盘的结果报成保存失败 */
+      }
       // B3 语言收敛：壳层语言跟随 web 设置（桌面桥可用时；浏览器/旧 preload no-op）。
       if (patch['locale'] === 'zh-CN' || patch['locale'] === 'en-US') {
         desktopBridge()?.setDesktopLocale?.(patch['locale']);
@@ -281,6 +292,16 @@ export class SettingsModel {
     }
     const id = fieldId(field);
     if (field.kind === 'switch') {
+      // 自动审批开关的真实语义 = 审批档位「完全访问」的快捷开关（2026-12-13 设置全量审计）：
+      // 此前只写运行态 `autoApprove`，而审批档位若已是 auto，关掉开关没有任何效果，
+      // 重启后运行态也丢失。现在同时写 approval，落盘且可验证。
+      if (field.key === 'autoApprove') {
+        await this.save(
+          { autoApprove: raw === true, approval: raw === true ? 'auto' : 'rules' },
+          id,
+        );
+        return;
+      }
       await this.save({ [field.key]: raw === true }, id);
       return;
     }
@@ -491,6 +512,10 @@ export class SettingsModel {
     const c = this.snapshot.cfg;
     if (c === null) return false;
     if (typeof target !== 'object') return c[target] === true;
+    // 自动审批开关与审批档位同源：档位 auto 或运行态 autoApprove 为真都显示「开」。
+    if (target.key === 'autoApprove') {
+      return c.autoApprove === true || c.approval === 'auto';
+    }
     return SettingsModel.readPath(c[target.key], target.path ?? []) === true;
   }
 

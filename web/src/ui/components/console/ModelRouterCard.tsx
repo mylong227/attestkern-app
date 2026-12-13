@@ -221,7 +221,7 @@ export function ModelRouterCard(props: ModelRouterCardProps): ReactElement {
     <ConsoleCard
       title={t('模型角色路由')}
       meta={draft === null ? t('未启用') : `${t('已启用')} · ${draft.strategy}`}
-      description={t('按角色给规划、执行、审查、压缩等工作负载分配不同模型；未配置时所有请求走默认模型。')}
+      description={t('按角色给规划、执行、审查、压缩等工作负载分配不同模型；未配置时所有请求走默认模型。保存后需重启服务生效。')}
       footer={t('条目可选「厂商」：端点随厂商预设走，凭据由服务端从「厂商 Key」物化；未选厂商时退回该适配器的环境变量，缺凭据也只会得到占位模型、不再阻塞启动。定价与上下文上限经配置文件设置。')}
     >
       {draft === null ? (

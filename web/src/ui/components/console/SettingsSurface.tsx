@@ -149,8 +149,8 @@ function SettingsTabContent(props: SettingsTabContentProps): ReactElement {
  */
 export function SettingsSurface(props: SettingsSurfaceProps): ReactElement {
   const { tab } = props;
-  const { api, toast, refreshModelCatalog } = useApp();
-  const { settings, snapshot } = useSettingsSurfaceModel({ api, toast, refreshModelCatalog });
+  const { api, toast, refreshModelCatalog, onConfigSaved } = useApp();
+  const { settings, snapshot } = useSettingsSurfaceModel({ api, toast, refreshModelCatalog, onConfigSaved });
   const catalog = useProviderCatalog({
     api,
     tab,

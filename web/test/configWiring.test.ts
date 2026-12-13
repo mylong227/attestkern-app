@@ -27,6 +27,7 @@ async function flush() {
 function makeDeps(overrides = {}) {
   const calls = {
     updates: [] as Record<string, unknown>[],
+    saved: [] as Record<string, unknown>[],
     getConfig: 0,
     catalog: 0,
     toasts: [] as { m: string; k: 'ok' | 'err' }[],
@@ -70,6 +71,9 @@ function makeDeps(overrides = {}) {
     },
     refreshModelCatalog: () => {
       calls.catalog += 1;
+    },
+    onConfigSaved: (patch: Record<string, unknown>) => {
+      calls.saved.push(patch);
     },
     toast: (m: string, k: 'ok' | 'err') => calls.toasts.push({ m, k }),
     ...overrides,
@@ -117,6 +121,11 @@ test('② 审批模式改动：落盘并重拉，但不刷厂商目录', async (
   await model.saveField(field('approval'), 'ask');
   await flush();
   assert.deepEqual(calls.updates, [{ approval: 'ask' }]);
+  assert.deepEqual(
+    calls.saved,
+    [{ approval: 'ask' }],
+    '审批档位落盘后必须回写壳层（权限 chip 与设置页共用一份配置，不回写就是「切了不生效」）',
+  );
   assert.strictEqual(calls.getConfig, 2, '任何改动都要重拉配置');
   assert.strictEqual(calls.catalog, 0, '与模型无关的改动不该刷厂商目录');
   model.dispose();
@@ -154,20 +163,29 @@ test('④ 保存失败：只提示错误，不重拉配置（避免假刷新）'
   await model.saveField(field('modelAdapter'), 'mock');
   await flush();
   assert.deepEqual(calls.toasts, [{ m: '保存失败：config.update 拒绝', k: 'err' }]);
+  assert.deepEqual(calls.saved, [], '保存失败不得回写壳层（否则 chip 会显示一个并未生效的档位）');
   assert.strictEqual(calls.getConfig, 1, '保存失败不得重拉配置（否则表单会被回填成旧值）');
   assert.strictEqual(calls.catalog, 0);
   assert.ok(model.getSnapshot().error !== '', '失败文案必须进快照（模态顶部要显示）');
   model.dispose();
 });
 
-test('⑤ 开关字段按布尔落盘（autoApprove）', async () => {
+test('⑤ 自动审批开关：同时切换审批档位（不再只是运行态摆设）', async () => {
   const { model, calls } = makeDeps();
   await model.load();
-  assert.strictEqual(model.boolOf('autoApprove'), false, '首拉回填开关态');
+  // 初始 approval=rules，开关应为关。
+  assert.strictEqual(model.boolOf('autoApprove'), false, '档位非 auto 时开关为关');
   await model.saveField(field('autoApprove'), true);
   await flush();
-  assert.deepEqual(calls.updates, [{ autoApprove: true }]);
-  assert.strictEqual(model.boolOf('autoApprove'), true);
+  assert.deepEqual(calls.updates, [{ autoApprove: true, approval: 'auto' }]);
+  assert.strictEqual(model.boolOf('autoApprove'), true, '档位 auto 时开关为开');
+  await model.saveField(field('autoApprove'), false);
+  await flush();
+  assert.deepEqual(
+    calls.updates[1],
+    { autoApprove: false, approval: 'rules' },
+    '关掉开关必须落到一个真实生效的审批档位（rules），否则 approval=auto 时等于没关',
+  );
   model.dispose();
 });
 

@@ -20,6 +20,8 @@ export interface SettingsModelContext {
   toast: AppContextValue['toast'];
   /** 厂商目录刷新。 */
   refreshModelCatalog: AppContextValue['refreshModelCatalog'];
+  /** 保存成功后的壳层回写（审批档位 / 模型等）。 */
+  onConfigSaved: AppContextValue['onConfigSaved'];
 }
 
 /** 设置页拿到的模型与当前快照。 */
@@ -58,6 +60,7 @@ function createSettingsModel(ctx: SettingsModelContext): SettingsModel {
     getActiveProfile: () => ctx.api.profile.getActiveProfile(),
     applyProfile: (id) => ctx.api.profile.applyProfile(id),
     refreshModelCatalog: ctx.refreshModelCatalog,
+    onConfigSaved: (patch) => ctx.onConfigSaved?.(patch),
     toast: (message, kind) => ctx.toast(message, kind),
   });
 }

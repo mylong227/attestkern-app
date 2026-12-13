@@ -45,6 +45,11 @@ export interface AgentRuntimeDeps {
   readonly configuredApproval: () => string | undefined;
   /** 审批上行端口工厂。 */
   readonly uplink: () => ApprovalPort;
+  /**
+   * 实时规则审批端口（设置页 `permission` 段保存后下一回合生效）。
+   * 返回 undefined = 没有自定义权限规则，沿用内置 `RULES_DEFAULT`。
+   */
+  readonly rulesApproval: () => ApprovalPort | undefined;
   /** UI 覆盖的运行时模型（无覆盖时 undefined）。 */
   readonly modelOverride: () => ModelPort | undefined;
   /** 当前生效工作区根（图存储位置用）。 */
@@ -196,6 +201,12 @@ export class AgentRuntimeHost {
       return new PlanApproval();
     }
     if (tier === 'rules') {
+      // 自定义权限规则热生效（2026-12-13 设置全量审计）：PermissionTab 保存后必须按新规则裁决，
+      // 不能继续沿用启动时那份端口。无自定义规则时保持原有回退口径。
+      const liveRules = this.deps.rulesApproval();
+      if (liveRules !== undefined) {
+        return liveRules;
+      }
       // 默认档：优先沿用启动时按 rules 构建的配置端口（保留自定义 permission.rules 与
       // approvalCache 包装）；配置端口明显不是 rules（auto/deny/plan 等被临时切过来）时，
       // 回退到与启动路径同规则的内置默认端口，绝不沿用旧的 AutoApproval/DenyAll。

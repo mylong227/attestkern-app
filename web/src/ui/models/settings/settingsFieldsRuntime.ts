@@ -31,6 +31,7 @@ export const SETTINGS_FIELDS_RUNTIME: readonly SettingsField[] = [
       'container',
     ],
     hint: 'policy/restricted 只做进程内策略；windows-native 在 Windows 提供原生写隔离（需 attestkern-cli）；读/网络真隔离用 wsl-bwrap 或 container（需 Docker/Podman）',
+    needRestart: true,
     group: 'exec',
   },
   {
@@ -40,6 +41,7 @@ export const SETTINGS_FIELDS_RUNTIME: readonly SettingsField[] = [
     kind: 'select',
     options: ['passthrough', 'policy', 'restricted'],
     hint: '提权命令等越权动作被批准时的降级执行档；不得弱于基础沙箱（内核 fail-closed 拒绝更弱的组合）',
+    needRestart: true,
     group: 'exec',
   },
   {
@@ -82,6 +84,7 @@ export const SETTINGS_FIELDS_RUNTIME: readonly SettingsField[] = [
     kind: 'number',
     placeholder: '留空 = 不设预算',
     hint: '单任务累计 token 成本的硬上限（美元）；越限行为见下一行',
+    needRestart: true,
     group: 'budget',
   },
   {
@@ -91,6 +94,7 @@ export const SETTINGS_FIELDS_RUNTIME: readonly SettingsField[] = [
     kind: 'number',
     placeholder: '0 < r ≤ 1，如 0.8',
     hint: '达到硬预算的该比例时提前提醒（如 0.8 = 用到 80% 提醒）',
+    needRestart: true,
     group: 'budget',
   },
   {
@@ -100,6 +104,7 @@ export const SETTINGS_FIELDS_RUNTIME: readonly SettingsField[] = [
     kind: 'select',
     options: ['fail', 'warn'],
     hint: 'fail=中止回合 / warn=仅提示并继续',
+    needRestart: true,
     group: 'budget',
   },
   {
@@ -108,6 +113,7 @@ export const SETTINGS_FIELDS_RUNTIME: readonly SettingsField[] = [
     label: '模型熔断',
     kind: 'switch',
     hint: '连续失败达到阈值后暂停调用该模型一段时间，避免对故障端点反复撞墙',
+    needRestart: true,
     group: 'budget',
   },
   {
@@ -117,6 +123,7 @@ export const SETTINGS_FIELDS_RUNTIME: readonly SettingsField[] = [
     kind: 'number',
     placeholder: '如 5',
     hint: '连续失败达到该次数即打开熔断',
+    needRestart: true,
     group: 'budget',
   },
   {
@@ -126,6 +133,7 @@ export const SETTINGS_FIELDS_RUNTIME: readonly SettingsField[] = [
     kind: 'number',
     placeholder: '如 30000',
     hint: '熔断打开后等待多久再放行下一次请求',
+    needRestart: true,
     group: 'budget',
   },
   {
@@ -134,6 +142,7 @@ export const SETTINGS_FIELDS_RUNTIME: readonly SettingsField[] = [
     label: '长期记忆加密',
     kind: 'switch',
     hint: '长期记忆落盘前加密；未配密钥文件时使用派生默认密钥',
+    needRestart: true,
     group: 'memory',
   },
   {
@@ -142,6 +151,7 @@ export const SETTINGS_FIELDS_RUNTIME: readonly SettingsField[] = [
     label: '长期记忆治理',
     kind: 'switch',
     hint: '按保留/清理策略自动整理长期记忆（去重、过期淘汰）',
+    needRestart: true,
     group: 'memory',
   },
   {
@@ -151,6 +161,7 @@ export const SETTINGS_FIELDS_RUNTIME: readonly SettingsField[] = [
     kind: 'text',
     placeholder: '留空 = 派生默认密钥',
     hint: '加密密钥文件路径（配合「长期记忆加密」使用）',
+    needRestart: true,
     browse: 'file',
     // 留空发 null（显式删除键）：keyFile:'' 会让加密器打开空路径（review P1-1）。
     clearWhenEmpty: true,
@@ -266,6 +277,7 @@ export const SETTINGS_FIELDS_RUNTIME: readonly SettingsField[] = [
     kind: 'number',
     placeholder: '留空 = 内核默认',
     hint: 'LRU 上限（正整数）；到达上限淘汰最旧条目',
+    needRestart: true,
     group: 'guard',
   },
   {

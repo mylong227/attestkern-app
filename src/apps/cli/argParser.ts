@@ -189,6 +189,9 @@ export class ArgParser {
     if (rlvr.verifyCommand !== undefined) {
       result.rlvrVerify = rlvr.verifyCommand;
     }
+    if (rlvr.verifyCodeFileExtension !== undefined) {
+      result.rlvrCodeExtension = rlvr.verifyCodeFileExtension;
+    }
     if (rlvr.samplesPerPrompt !== undefined) {
       result.rlvrSamples = rlvr.samplesPerPrompt;
     }

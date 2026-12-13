@@ -88,3 +88,18 @@ export const PERSISTABLE_KEYS: readonly string[] = [
   // 2026-11-20 Skill Lab：skills 数组随 SECTION_REPLACE 按段替换（设计稿 §2）。
   ...SECTION_REPLACE_KEYS,
 ];
+
+/**
+ * 「模型身份」键：改动这些键才需要让 UI 热切模型覆盖启动装配的模型端口。
+ *
+ * 为什么单独列（2026-12-13 设置全量审计）：`ModelCatalogService.resolveOverride()` 为支持
+ * UI 热切模型返回裸适配器，会绕过启动时套好的重试/熔断/成本预算装饰链。配置没变时必须
+ * 继续用启动装配的装饰模型，否则模型熔断/成本预算就成了摆设。
+ */
+export const MODEL_IDENTITY_KEYS: readonly string[] = [
+  'modelAdapter',
+  'model',
+  'baseUrl',
+  'apiKey',
+  'providerKeys',
+];

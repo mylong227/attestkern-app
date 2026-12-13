@@ -32,7 +32,7 @@ export function SettingsRuntimePane(props: SettingsRuntimePaneProps): ReactEleme
     <>
       <ConsoleCard
         title={t('适配器与执行环境')}
-        description={t('适配器决定请求协议；沙箱决定命令在什么隔离层里执行。')}
+        description={t('适配器决定请求协议；沙箱决定命令在什么隔离层里执行。沙箱类改动重启后生效。')}
       >
         {fieldsOfGroup('runtime', 'exec').map((field) => (
           <ConsoleSettingRow key={fieldId(field)} field={field} model={settings} />
@@ -48,7 +48,7 @@ export function SettingsRuntimePane(props: SettingsRuntimePaneProps): ReactEleme
       </ConsoleCard>
       <ConsoleCard
         title={t('步数与成本')}
-        description={t('限制单回合的执行步数与 token 成本；熔断在模型连续失败时暂停调用。')}
+        description={t('限制单回合的执行步数与 token 成本；熔断在模型连续失败时暂停调用。成本预算与熔断改动重启后生效。')}
       >
         {fieldsOfGroup('runtime', 'budget').map((field) => (
           <ConsoleSettingRow key={fieldId(field)} field={field} model={settings} />
@@ -74,7 +74,7 @@ export function SettingsRuntimePane(props: SettingsRuntimePaneProps): ReactEleme
       </ConsoleCard>
       <ConsoleCard
         title={t('长期记忆')}
-        description={t('跨会话记忆的加密与治理；未配密钥文件时加密使用派生默认密钥。')}
+        description={t('跨会话记忆的加密与治理；未配密钥文件时加密使用派生默认密钥。改动重启后生效。')}
       >
         {fieldsOfGroup('runtime', 'memory').map((field) => (
           <ConsoleSettingRow key={fieldId(field)} field={field} model={settings} />
