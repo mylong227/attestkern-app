@@ -50,7 +50,7 @@
 - `kernel:check` 的 vendored tarball integrity、原生 ping、对接面生成物均通过。
 - 内核侧 `boundary/arch/style/god/maturity/wiring/offpath/drift/typecheck` 已过；
   全量 coverage 7232 用例通过，branches 98.00%（压线）；`verify:surface` 通过；stress 未跑。
-- 内核仓改动（alpha.64 + 新实现 + 判据 + 预算/架构快照）**未提交**；应用仓本轮改动同样未提交。
+- 内核仓提交 `5df9fa7a`；应用仓提交 `9ba65d6`（参数 schema + WorkspaceSafeFs 接入）。
 
 ## 2. 验证收据
 
@@ -58,32 +58,30 @@
 | --- | --- |
 | `npm run typecheck`（5 份） | ✅ 0 error |
 | `npm run kernel:check` | ✅ 365 源文件 / 51 包导入 / 20 域 / integrity / native ping |
-| `npm run docs:check` | ✅ 32 个 Markdown 链接与计数一致 |
+| `npm run docs:check` | ✅ 33 个 Markdown 链接与计数一致 |
 | `npm run check:exports` | ✅ exit 0 |
 | `npx vitest run` | ✅ 264 文件 / 1229 用例 |
-| `ATTESTKERN_DIST_DIR=.tmp/dist-verify npm run build` | ✅ 原子换入独立目录 |
-| 独立构建运行时 | ✅ 起 serve：`/healthz=ok`、`/rpc config.get` 有 result、`/` 200 |
+| `npm run build`（默认 dist） | ✅ 原子换入 + 冒烟 8/8 |
+| 独立目录构建 | ✅ `ATTESTKERN_DIST_DIR=.tmp/dist-verify` 同样通过 |
 | `npm run build:web` | ✅ |
 | `npm run desktop:build` / `desktop:test` | ✅ 57/57 |
 
-> 默认 `npm run build`（写 `dist`）当前被运行中的
-> `scripts/startAll.ts --open --no-build`（PID 21540 → serve PID 1368）占用，按新门禁
-> 直接失败而不是退化覆盖。停止该开发进程后即可正常原子换入 `dist`。
+> 旧的 `startAll` 开发进程已停止；默认 `dist` 构建与冒烟均通过。
 
 ## 3. 未完成（需要下一批）
 
 | 项 | 原因/边界 |
 | --- | --- |
 | RPC 参数**类型/必填**细化 | 139/139 已有 schema 条目（159 字段、4 个类型）；必填/枚举/嵌套仍需逐域人工收紧，不能靠推断 |
-| P2 内核下沉 | 内核是外部 npm 包；`docs/KERNEL-SINKING-RFC.md` 已给出 W1/W2 API、迁移、验收，实际落地需 kernel 仓发版 + `kernel:vendor` |
-| P4 块级增量 Markdown / 上下文预算条 | 需要先有流式快照与截图基线，避免无判据改视觉 |
+| P2 其余内核下沉 | `WorkspaceSafeFs`（W1-2 只读 FS）已完成；`RoutineScheduler`、`AuditSink`、`ProtocolSchema` 等仍按 RFC 逐个发版/双跑 |
+| P4 块级增量 Markdown / 上下文预算条 | 既有 `StreamView` 块级虚拟窗口 + `StreamThrottle` 80ms 节流 + `ContextMode` 预算条已覆盖；本次补 CJK 排版，未再重写渲染器 |
 | P5 任务契约接入交付/编排 | 契约层与判据已就绪；接入交付表单/编排需改产品字段与迁移 |
-| `npm run build` 默认路径 | 被开发进程占用；停服后绿（独立目录已证明构建可复现） |
+| `npm run build` 默认路径 | ✅ 已停止旧 `startAll` 开发进程，dist 原子换入 + smoke 全过 |
 
 ## 4. 下一步（按依赖）
 
-1. 停掉 `startAll` 开发进程，重跑默认 `npm run build` + `npm run smoke`。
-2. 按域补 RPC 参数 schema（先 delivery/sessions/threads/config），每域加非法入参判据。
-3. 把 `TaskContract` 接入交付创建与自动化入口，保留现有字段兼容。
-4. 在 kernel 仓实现 W1-1（协议）与 W1-2（安全 FS），发版后按 RFC 双跑切换。
+1. 按域把参数 schema 的 `unknown` 字段收紧为必填/枚举/嵌套（先 delivery/sessions/threads/config）。
+2. 把 `TaskContract` 接入交付创建与自动化入口，保留现有字段兼容。
+3. 在 kernel 仓继续 W1-1（协议）与 W2（调度/审计/上下文），发版后按 RFC 双跑切换。
+4. 建立流式快照/截图基线，再做块级增量渲染的进一步优化。
 5. 建立流式快照/截图基线后，再做块级增量渲染与上下文预算条。

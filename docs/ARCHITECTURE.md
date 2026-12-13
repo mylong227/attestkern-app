@@ -35,7 +35,9 @@ apps/server（src/）               应用编排：交付、协作、插件、�
   `packages/contracts/src/rpc-manifest.json` 与 `rpc-methods.ts`。
 - `RpcMethod` 联合覆盖全部方法；`web/src/core/ApiClient.ts` 与 22 个域 API 的方法名都受它约束。
 - 变更流程：改模块 → `npm run contracts:generate` → `tests/contractsParity.test.ts` → typecheck。
-- 参数级 JSON Schema 仍在迁移中：`protocolSchema` 目前 8/139；下一批按域补齐（见整改计划 P1/A1）。
+- 参数 schema：`rpc-params.ts` 已覆盖 139/139 方法（159 个字段名）；其中 4 个字段已推断类型，
+  其余标 `unknown` 放行。`validateRpcParams` 在 `AppServer` 边界校验已知字段类型；
+  必填/枚举/嵌套按域收紧（旧 `protocolSchema` 仍保留 8 条强 schema 用于 SDK 生成）。
 
 ## 内核下沉
 
