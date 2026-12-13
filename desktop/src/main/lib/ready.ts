@@ -58,6 +58,11 @@ export async function waitForReadyFile(
 ): Promise<ReadyInfo> {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
+    // spawn ENOENT（node.exe 路径错/无权限）时不会 exit，exitCode 恒为 null、pid 为 undefined；
+    // 只等 60s 超时会把「立即失败」伪装成「慢」。
+    if (child.pid === undefined) {
+      throw new Error('Harness 进程未能启动（node 路径/权限错误，spawn 未返回 pid）');
+    }
     if (child.exitCode !== null) {
       throw new Error(`Harness 在就绪前退出（exitCode=${String(child.exitCode)}）`);
     }

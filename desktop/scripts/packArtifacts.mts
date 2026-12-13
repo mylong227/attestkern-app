@@ -18,7 +18,7 @@
  *   node scripts/packArtifacts.mts --mode nsis --publish never # 等价 npm run dist:ci
  */
 import { spawnSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { InstallerArtifacts } from './lib/installerArtifacts.mts';
@@ -84,6 +84,12 @@ function builderArgs(options: PackOptions, overrides: readonly string[]): readon
   const args: string[] =
     options.mode === 'dir' ? ['--win', '--x64', '--dir'] : ['--win', 'nsis', '--x64'];
   args.push('--config', 'electron-builder.yml', ...overrides);
+  // 本机已安装 Electron 时直接复用，避免 electron-builder 再下载一份运行时
+  // （README §4.0.1 的离线口径；未安装时保持默认下载行为）。
+  const localElectron = join(DESKTOP_ROOT, 'node_modules', 'electron', 'dist');
+  if (existsSync(join(localElectron, 'electron.exe'))) {
+    args.push(`--config.electronDist=${localElectron}`);
+  }
   if (options.publish === 'never') args.push('--publish', 'never');
   return args;
 }
@@ -112,7 +118,12 @@ function main(): number {
     return 1;
   }
 
-  const args = builderArgs(options, signing.electronBuilderOverrides());
+  const args = builderArgs(
+    options,
+    // 无证书时显式跳过签名：否则 electron-builder 会为「编辑 exe 资源 + 签名」去下载
+    // winCodeSign，在无外网/慢网环境直接超时（README §4.0.1 的实测口径）。
+    signing.isSigned() ? signing.electronBuilderOverrides() : ['--config.win.signExecutable=false'],
+  );
   process.stdout.write(`[desktop] electron-builder ${args.join(' ')}\n`);
   const result = spawnSync(process.execPath, [BUILDER_CLI, ...args], {
     cwd: DESKTOP_ROOT,
@@ -125,7 +136,13 @@ function main(): number {
   if (result.status !== 0) return result.status ?? 2;
   // 安装包的 .sha256 旁车清单：下载页/用户核对用（与 npm run installer 同一份实现）。
   if (options.mode === 'nsis') {
-    const setup = InstallerArtifacts.newestInstaller(join(DESKTOP_ROOT, 'release'));
+    const version = (
+      JSON.parse(readFileSync(join(DESKTOP_ROOT, 'package.json'), 'utf8')) as { version: string }
+    ).version;
+    const setup = InstallerArtifacts.newestInstaller(join(DESKTOP_ROOT, 'release'), {
+      product: 'AttestKernel',
+      version,
+    });
     if (setup === null) {
       process.stderr.write('⛔ electron-builder 成功但没有找到安装包产物\n');
       return 2;

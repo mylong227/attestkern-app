@@ -10,13 +10,12 @@ export class MeteredDeliveryModel implements ModelPort {
     if (inner.stream) {
       this.stream = async (request, callbacks) => {
         const bounded = this.bounded(request);
-        let reservation = this.begin(bounded);
+        // 一次流式调用只预约一次：reset 是同一请求的重试，旧预约仍覆盖本次最大成本。
+        // 之前每次 reset 都 `unknown(old) + begin(new)`，unknown 不释放 reservedMicros，
+        // 多轮重试后预算被重复占用，实际消费为 0 却显示 exhausted。
+        const reservation = this.begin(bounded);
         try {
-          const result = await inner.stream!(bounded, { ...callbacks, onReset: (attempt) => {
-            this.budget.unknown(reservation);
-            reservation = this.begin(bounded);
-            callbacks.onReset?.(attempt);
-          } });
+          const result = await inner.stream!(bounded, callbacks);
           this.budget.complete(reservation, result);
           return result;
         } catch (error) { this.budget.unknown(reservation); throw error; }

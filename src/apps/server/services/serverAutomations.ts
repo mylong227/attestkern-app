@@ -144,7 +144,7 @@ export class ServerAutomations {
   public delete(id: string): boolean {
     const routine = this.routineOf(id);
     if (routine === undefined) return false;
-    return this.scheduler.remove(routine.name);
+    return this.scheduler.remove(routine.name, 'server');
   }
 
   /**
@@ -156,8 +156,8 @@ export class ServerAutomations {
   public setEnabled(id: string, enabled: boolean): Automation | undefined {
     const routine = this.routineOf(id);
     if (routine === undefined) return undefined;
-    // name 是匹配键：以「去掉再写回」实现字段更新（Routine 契约字段全 readonly）。
-    this.scheduler.remove(routine.name);
+    // (scope, name) 是匹配键：以「去掉再写回」实现字段更新（Routine 契约字段全 readonly）。
+    this.scheduler.remove(routine.name, 'server');
     this.scheduler.add({ ...routine, enabled });
     return this.get(id);
   }
@@ -170,7 +170,7 @@ export class ServerAutomations {
   public markRun(id: string): void {
     const routine = this.routineOf(id);
     if (routine === undefined) return;
-    this.scheduler.markRun(routine.name, this.now());
+    this.scheduler.markRun(routine.name, this.now(), 'server');
   }
 
   /**
@@ -195,7 +195,15 @@ export class ServerAutomations {
    */
   public start(run: (automation: Automation) => Promise<void>, tickMs = 30_000): void {
     if (this.timer !== null) return;
-    this.timer = setInterval(() => void this.tick(run), tickMs);
+    // 必须 catch：`routines.json` 损坏 / 写盘失败时 tick 会 reject，浮动 Promise 在 Node 22+
+    // 默认终止整个进程（工作台与正在跑的会话一起没了）。
+    this.timer = setInterval(() => {
+      void this.tick(run).catch((error: unknown) => {
+        log.warn('automation.tick.unhandled', {
+          error: error instanceof Error ? error.message : String(error),
+        });
+      });
+    }, tickMs);
     this.timer.unref?.();
   }
 
@@ -217,8 +225,28 @@ export class ServerAutomations {
     if (this.running) return;
     this.running = true;
     try {
-      for (const automation of this.due()) {
-        this.markRun(automation.id);
+      let due: Automation[];
+      try {
+        due = this.due();
+      } catch (error) {
+        // 存储损坏（已隔离）或读取失败：本轮不执行任何任务，但调度循环继续活着。
+        log.warn('automation.tick.store_failed', {
+          error: error instanceof Error ? error.message : String(error),
+        });
+        return;
+      }
+      for (const automation of due) {
+        try {
+          // 先落 lastRun 再执行（崩溃不重复触发）；落盘失败时**不执行**——
+          // 否则下一轮会把同一条任务再触发一次。
+          this.markRun(automation.id);
+        } catch (error) {
+          log.warn('automation.tick.mark_failed', {
+            id: automation.id,
+            error: error instanceof Error ? error.message : String(error),
+          });
+          continue;
+        }
         try {
           await run(automation);
         } catch (error) {

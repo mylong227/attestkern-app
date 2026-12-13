@@ -343,6 +343,7 @@ function sessionPanelElement(
     onTogglePin: (id, pinned) => void ctrl.sessions.setPinned(id, pinned),
     onReorder: ctrl.sessions.reorderSessions,
     onWorkspaceSwitched: h.onWorkspaceSwitched,
+    onSessionsRefresh: () => void ctrl.sessions.refreshSessions(),
     onWorkspaceResolved,
     scopeAll: s.sessionsScopeAll,
     onToggleScope: h.onToggleScope,

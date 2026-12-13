@@ -3,7 +3,6 @@ import { flatApiStub } from './rtlHarness.ts';
 // [互链] 同一功能的服务端：tests/controlDelivery.test.ts（交付写路径）。
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'vitest';
-import * as React from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { AppContext, type AppContextValue } from '../src/ui/context.ts';
 import { FleetMode } from '../src/ui/components/tabs/control/FleetMode.tsx';

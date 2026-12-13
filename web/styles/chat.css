@@ -510,7 +510,12 @@ details.standalone summary::-webkit-details-marker { display:none; }
 .md-content h3 { font-weight:600; color:var(--text); }
 .md-content h4 { font-weight:600; color:var(--text); }
 .md-content h5 { font-weight:600; color:var(--text); }
-.md-content p { color:var(--text); }
+.md-content p { color:var(--text); text-wrap:pretty; }
+.md-content li { text-wrap:pretty; }
+/* 标题避免末行只剩一两个词（CJK 长标题尤其明显）；不支持的浏览器按普通换行回落。 */
+.md-content h1, .md-content h2, .md-content h3 { text-wrap:balance; }
+/* 表格与代码里的数字等宽，纵向对比不跳动。 */
+.md-content .md-table td, .md-content code, .md-content pre { font-variant-numeric:tabular-nums; }
 .md-content ul, .md-content ol { padding-left:18px; color:var(--dim); }
 .md-content li::marker { color:var(--dim); }
 .md-content strong { color:var(--text); font-weight:600; }

@@ -14,6 +14,8 @@ import type { ContextUsageReport, QuotaStatus } from '../../types/models.ts';
 
 /** 兜底刷新间隔（毫秒）：介于"实时"与"别回放事件日志"之间。 */
 const CAPACITY_POLL_MS = UI_TUNABLES.capacityPollMs;
+/** 会话 tick 触发的最小刷新间隔：回合中 tick 约 300ms 一次，不节流会打两倍 RPC。 */
+const CAPACITY_MIN_REFRESH_MS = UI_TUNABLES.capacityMinRefreshMs;
 
 /** 容量面板的数据状态。 */
 export interface CapacityReportState {
@@ -42,6 +44,12 @@ export function useCapacityReport(active: boolean = true): CapacityReportState {
   const [loading, setLoading] = React.useState<boolean>(true);
   const [error, setError] = React.useState<string | null>(null);
   const [tick, setTick] = React.useState<number>(0);
+  /** 上次真正取数的时间（sessionTick 节流用）。 */
+  const lastRunRef = React.useRef<number>(0);
+  /** 手动重试/会话切换必须绕过节流。 */
+  const forceRef = React.useRef<boolean>(true);
+  /** 上一次取数对应的会话：切换会话必须立即取，不受 tick 节流影响。 */
+  const lastSessionRef = React.useRef<string | null>(null);
 
   // 兜底轮询：只在浮层展开时走。
   React.useEffect(() => {
@@ -55,6 +63,19 @@ export function useCapacityReport(active: boolean = true): CapacityReportState {
 
   React.useEffect(() => {
     let alive = true;
+    const force = forceRef.current;
+    forceRef.current = false;
+    const sessionChanged = lastSessionRef.current !== (sessionId ?? null);
+    lastSessionRef.current = sessionId ?? null;
+    if (
+      !force &&
+      !sessionChanged &&
+      Date.now() - lastRunRef.current < CAPACITY_MIN_REFRESH_MS
+    ) {
+      // 回合中 sessionTick 高频变化：保留上一次快照，等窗口到期或下一次切换再取。
+      return undefined;
+    }
+    lastRunRef.current = Date.now();
     const run = async (): Promise<void> => {
       setLoading(true);
       try {
@@ -76,6 +97,9 @@ export function useCapacityReport(active: boolean = true): CapacityReportState {
     };
   }, [api, sessionId, sessionTick, tick]);
 
-  const reload = React.useCallback((): void => setTick((t) => t + 1), []);
+  const reload = React.useCallback((): void => {
+    forceRef.current = true;
+    setTick((t) => t + 1);
+  }, []);
   return { usage, quota, loading, error, reload };
 }

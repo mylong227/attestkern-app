@@ -39,6 +39,15 @@ export interface AuditChainReport {
   readonly brokenAt?: number;
   /** 断裂原因（ok=false 时有值）。 */
   readonly reason?: string;
+  /**
+   * 是否只校验了日志末尾窗口（文件超过 64 MiB）。
+   *
+   * 为 true 时 `ok:true` 只说明**窗口内**链自洽，不代表整条历史未被改写；
+   * 调用方（proof/auditCheck）必须如实展示这一边界。
+   */
+  readonly truncated?: boolean;
+  /** 窗口内第一条事件的 seq（truncated 时有值）。 */
+  readonly firstSeq?: number;
 }
 
 /**
@@ -274,7 +283,19 @@ export class AuditSink {
    * @returns 按写入顺序排列的事件数组（旧格式无链字段的记录原样包含在内）。
    */
   public read(): AuditEvent[] {
-    if (this.target === undefined || !existsSync(this.target)) return [];
+    return this.readWindow().events;
+  }
+
+  /**
+   * 有界读回日志，并显式告知是否发生尾部截断。
+   * @returns 事件数组与截断标记（超过 64 MiB 时只有末尾窗口）
+   */
+  private readWindow(): { readonly events: AuditEvent[]; readonly truncated: boolean } {
+    if (this.target === undefined || !existsSync(this.target)) {
+      return { events: [], truncated: false };
+    }
+    const size = statSync(this.target).size;
+    const truncated = size > MAX_READ_BYTES;
     const content = AuditSink.readCapped(this.target);
     const out: AuditEvent[] = [];
     for (const raw of content.split('\n')) {
@@ -286,7 +307,7 @@ export class AuditSink {
         // 跳过坏行，不中断整次读取
       }
     }
-    return out;
+    return { events: out, truncated };
   }
 
   /**
@@ -325,7 +346,7 @@ export class AuditSink {
    * @returns 链校验报告：ok=false 时给出首个断裂位置与原因；旧格式日志（无链字段）ok=null，表示不可验证而非被篡改。
    */
   public verify(): AuditChainReport {
-    const events = this.read();
+    const { events, truncated } = this.readWindow();
     if (events.length === 0) {
       const okResult: AuditChainReport = { ok: true, count: 0 };
       return okResult;
@@ -343,12 +364,21 @@ export class AuditSink {
       log.debug('audit.verify.legacy', { count: events.length });
       return legacy;
     }
-    let prev = HashChain.GENESIS;
-    let result: AuditChainReport = { ok: true, count: events.length };
+    // 截断窗口的链**不能**从 GENESIS 起校验：首条 seq 远大于 1，前驱也已不在窗口内。
+    // 以首条自身的 prev 为锚、以首条 seq 为位置基准，校验「窗口内」自洽；跨窗口的
+    // 完整性由 `truncated` 标记如实降级（不再把正常大日志误判成被篡改）。
+    const first = events[0];
+    const baseSeq = truncated && first !== undefined && typeof first.seq === 'number' ? first.seq : 1;
+    let prev = truncated && first !== undefined && typeof first.prev === 'string' ? first.prev : HashChain.GENESIS;
+    let result: AuditChainReport = {
+      ok: true,
+      count: events.length,
+      ...(truncated ? { truncated: true, firstSeq: baseSeq } : {}),
+    };
     for (let i = 0; i < events.length; i += 1) {
       const e = events[i];
       if (e === undefined) continue;
-      const position = i + 1;
+      const position = baseSeq + i;
       if (typeof e.seq !== 'number' || typeof e.hash !== 'string' || typeof e.prev !== 'string') {
         result = {
           ok: false,
@@ -395,6 +425,7 @@ export class AuditSink {
       }
       prev = e.hash;
     }
+    if (truncated) result = { ...result, truncated: true, firstSeq: baseSeq };
     if (result.ok === false) {
       log.warn('audit.verify.failed', { brokenAt: result.brokenAt, reason: result.reason });
     }

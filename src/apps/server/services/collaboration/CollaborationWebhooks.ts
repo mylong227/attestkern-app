@@ -8,12 +8,16 @@ import { CollaborationRepositories } from './CollaborationRepositories.ts';
 import { CollaborationExecution } from './CollaborationExecution.ts';
 import { CollaborationRepairs } from './CollaborationRepairs.ts';
 import { CollaborationInput } from './CollaborationInput.ts';
+import { CollaborationSecretVault } from './CollaborationSecretVault.ts';
 
 /** Signed GitHub events are evidence, not authority. The original delivery grants each repair source. */
 export class CollaborationWebhooks {
-  private readonly secrets = new Map<string, string>();
+  /** 加密落盘的密钥库：重启后 HMAC 校验仍可用（不再只存内存）。 */
+  private readonly secrets: CollaborationSecretVault;
   private readonly pending = new Set<Promise<void>>();
-  public constructor(private readonly store: CollaborationStore, private readonly access: CollaborationAccess, private readonly repositories: CollaborationRepositories, private readonly execution: CollaborationExecution, private readonly repairs: CollaborationRepairs) {}
+  public constructor(private readonly store: CollaborationStore, private readonly access: CollaborationAccess, private readonly repositories: CollaborationRepositories, private readonly execution: CollaborationExecution, private readonly repairs: CollaborationRepairs, directory: string) {
+    this.secrets = new CollaborationSecretVault(directory);
+  }
   public configure(actor: string, input: Record<string, unknown>, version: number): CollaborationWebhook {
     this.access.assert(actor, 'webhooks');
     const repositoryId = CollaborationInput.text(input['repositoryId'], 'webhook repository', 100), repository = this.repositories.get(repositoryId);
@@ -84,7 +88,7 @@ export class CollaborationWebhooks {
     if (authorized && repairSource) this.queueRepair(config, interpretation.row, interpretation.evidence, repairSource, delivery);
     return { accepted: true, duplicate: false, repairQueued: authorized, result: authorized ? 'repair queued' : 'tracked' };
   }
-  public async close(): Promise<void> { await Promise.allSettled(this.pending); this.secrets.clear(); }
+  public async close(): Promise<void> { await Promise.allSettled(this.pending); this.secrets.clearMemory(); }
   private queueRepair(config: CollaborationWebhook, row: CollaborationPullRequest, evidence: string, source: 'webhook-checks' | 'webhook-review', deliveryId: string): void {
     const work = Promise.resolve().then(async () => {
       try {

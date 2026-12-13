@@ -72,7 +72,7 @@ export const EN_TABS_TOOLS_VAULT: Record<string, string> = {
   '新增 / 编辑记忆': 'Add / Edit memory',
   '事实': 'Fact',
   '如：用户要求所有 TS 文件用 camelCase': 'e.g. All TS files must use camelCase',
-  '主题': 'Topic',
+  '记忆主题': 'Topic',
   '编码规范 / 项目约定 / 环境': 'Coding conventions / project agreements / environment',
   '重要度': 'Importance',
   '保存修改': 'Save changes',
@@ -107,7 +107,7 @@ export const EN_TABS_TOOLS_VAULT: Record<string, string> = {
   '已保存 {key}，输入新值覆盖': 'Saved {key}; enter a new value to replace it',
   '输入 API Key': 'Enter API key',
   '保存 Key': 'Save key',
-  '检测': 'Test',
+  
   '启用此厂商': 'Enable this provider',
   '未知原因': 'unknown reason',
   '已保存 Key，点「检测」拉取真实可用模型清单': 'Key saved — click "Probe" to fetch the real available model list',

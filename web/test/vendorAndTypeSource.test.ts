@@ -297,14 +297,18 @@ test('类型层来自官方包：手写垫片不得回归，且官方类型仍�
     !/interface\s+ReactApi|createElement\(type: unknown/.test(globals),
     'reactGlobals.d.ts 只允许转引，不允许再展开手写 API 形状',
   );
-  const pkg = JSON.parse(read('package.json'));
+  const rootPkg = JSON.parse(read('package.json'));
+  const webPkg = JSON.parse(read('web/package.json'));
+  // P1 前后端分离后，前端类型归 web/package.json；兼容仍放在根包的过渡形态。
+  const typesVersion =
+    webPkg.devDependencies?.['@types/react'] ?? rootPkg.devDependencies?.['@types/react'];
   assert.ok(
-    typeof pkg.devDependencies['@types/react'] === 'string',
-    '@types/react 必须在 devDependencies（运行时依赖预算不变，类型只在开发期）',
+    typeof typesVersion === 'string',
+    '@types/react 必须在 web（或根）devDependencies（运行时依赖预算不变，类型只在开发期）',
   );
   assert.ok(
-    /^\^19\./.test(pkg.devDependencies['@types/react']),
+    /^\^19\./.test(typesVersion),
     // 2026-10-17 起 React 升 19（vendor UMD 早已删除，类型大版本只与 npm 运行时对齐）。
-    `@types/react 大版本必须与 npm 运行时 React 19 对齐，实为 ${String(pkg.devDependencies['@types/react'])}`,
+    `@types/react 大版本必须与 npm 运行时 React 19 对齐，实为 ${String(typesVersion)}`,
   );
 });

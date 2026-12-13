@@ -539,6 +539,25 @@ export class EnterpriseAuth {
    * @param header 原始 Authorization 头取值（可能缺失或非 Bearer）。
    * @returns 认证成功时返回主体 sub 与完整声明集；任何一步失败（含签名/声明校验）一律 null。
    */
+  /**
+   * 主体是否允许访问（最小授权面）。
+   *
+   * 未设置 `ATTESTKERN_ENTERPRISE_SUBJECTS` 时保持历史行为（任一有效 IdP 用户）；
+   * 设置后为逗号分隔的允许列表，未列出的主体一律拒绝。用于把「能通过 IdP 认证」
+   * 与「能驱动本机 agent」分开，避免任一租户用户拿到全量 RPC。
+   * @param sub 已验签的 subject
+   * @returns 允许时为 true
+   */
+  public static subjectAllowed(sub: string): boolean {
+    const raw = (process.env['ATTESTKERN_ENTERPRISE_SUBJECTS'] ?? '').trim();
+    if (raw === '') return true;
+    return raw
+      .split(',')
+      .map((item) => item.trim())
+      .filter((item) => item !== '')
+      .includes(sub);
+  }
+
   public async authenticate(
     header: string | undefined,
   ): Promise<{ readonly sub: string; readonly claims: Record<string, unknown> } | null> {

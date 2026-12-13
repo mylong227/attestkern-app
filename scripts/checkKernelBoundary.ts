@@ -117,7 +117,16 @@ const kernelPkgPath = join(ROOT, 'node_modules', '@attestkern', 'kernel', 'packa
 if (existsSync(kernelPkgPath)) {
   const kernelPkg = JSON.parse(readFileSync(kernelPkgPath, 'utf8')) as {
     exports?: Record<string, unknown>;
+    version?: unknown;
   };
+  // 承诺面/原生加载都读 node_modules；若 vendor tarball 升级了但 node_modules 还是旧包，
+  // 门禁/冒烟/开发会一起测旧内核。这里把「已安装版本」与 vendor 文件名里的版本钉死。
+  const declared = typeof dep === 'string' ? /attestkern-kernel-([0-9][^/\\]*)\.tgz$/u.exec(dep)?.[1] : undefined;
+  if (declared !== undefined && kernelPkg.version !== declared) {
+    fail(
+      `已安装内核版本 ${String(kernelPkg.version)} 与 vendor tarball ${declared} 不一致——先 npm ci 重新安装`,
+    );
+  }
   const kernelExports = kernelPkg.exports ?? {};
   const promised = new Set(Object.keys(kernelExports));
   const unlisted = [...deepSpecs].filter((spec) => !promised.has(`./${spec}`)).sort();
@@ -153,7 +162,16 @@ try {
   const { NativeKernel } = await import('@attestkern/kernel/runtime');
   const native = new NativeKernel();
   if (!native.available()) {
-    fail(`原生内核不可用（pluginPath=${native.modulePath()}）`);
+    // vendor tarball 只带 win32-x64 原生件：macOS/Linux 上「完整门禁」本就不可能成立。
+    // 按平台条件化：Windows 仍 fail-closed；其它平台如实告警并跳过原生加载判据。
+    if (process.platform === 'win32') {
+      fail(`原生内核不可用（pluginPath=${native.modulePath()}）`);
+    } else {
+      process.stderr.write(
+        `[kernel:check] 警告：当前平台 ${process.platform} 没有原生内核件（vendor 仅 win32-x64），` +
+          '跳过原生加载判据；完整门禁需 Windows x64。\n',
+      );
+    }
   } else {
     const pong = native.ping();
     if (pong.ok !== true || pong.native !== true) fail(`原生内核 ping 失败：${JSON.stringify(pong)}`);

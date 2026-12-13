@@ -40,8 +40,26 @@ export interface SseFanoutOptions {
  * 而重连重放又必须新增状态；把这块内聚逻辑独立成类，宿主只保留一行 `sse.broadcast(...)`。
  */
 export class SseFanout {
+  /**
+   * 单客户端允许积压的未写字节上限（16 MiB）。
+   *
+   * 只按「连续 64 帧写失败」淘汰是不够的：单帧可带 5 MiB base64（约 6.7 MiB），
+   * 64 帧就是 ~400 MiB/连接，多个停读客户端即可把进程内存打满。这里以 Node 的
+   * `writableLength`（真实内核缓冲）为准，超限立即 `destroy()`——`end()` 会尝试 flush
+   * 已排队数据，释放不及时且仍可能把坏连接留在集合里。
+   */
+  private static readonly MAX_PENDING_BYTES = 16 * 1024 * 1024;
+
   /** 当前 SSE 连接。 */
   private readonly clients = new Set<ServerResponse>();
+  /**
+   * 每连接心跳（25s）。
+   *
+   * 没有心跳时，半开连接（对端掉网但不发 FIN）会一直占着 `maxConnections`，直到 OS TCP
+   * 超时；2048 个僵尸连接就能让新 UI/API 全部接不进来。心跳同时是「这条连接还能不能写」
+   * 的探针：写失败/积压超限即销毁。
+   */
+  private readonly heartbeats = new Map<ServerResponse, ReturnType<typeof setInterval>>();
   /** 慢客户端背压守卫。 */
   private readonly guard = new SseBackpressureGuard();
   /** 已分配的全局序号（仅 `thread.event` 使用）。 */
@@ -91,7 +109,26 @@ export class SseFanout {
   public register(response: ServerResponse, lastEventId?: number): void {
     this.clients.add(response);
     this.hooks.onClientAdded();
+    const heartbeat = setInterval(() => {
+      if (response.destroyed || response.writableEnded) {
+        this.drop(response);
+        return;
+      }
+      if (response.writableLength > SseFanout.MAX_PENDING_BYTES) {
+        this.drop(response);
+        return;
+      }
+      try {
+        // 注释帧：EventSource 会忽略内容，但写失败会暴露半开连接。
+        response.write(': ping\n\n');
+      } catch {
+        this.drop(response);
+      }
+    }, 25_000);
+    heartbeat.unref?.();
+    this.heartbeats.set(response, heartbeat);
     response.on('close', () => {
+      this.clearHeartbeat(response);
       this.clients.delete(response);
       this.guard.remove(response);
       this.hooks.onClientsGone();
@@ -159,20 +196,51 @@ export class SseFanout {
    * @returns 无返回值。
    */
   private write(client: ServerResponse, frame: string): void {
+    // 写入前先看已积压字节：停读客户端不应再被塞入任何一帧。
+    if (client.writableLength > SseFanout.MAX_PENDING_BYTES) {
+      this.drop(client);
+      return;
+    }
     if (client.write(frame)) {
       this.guard.clear(client);
+      return;
+    }
+    if (client.writableLength > SseFanout.MAX_PENDING_BYTES) {
+      this.drop(client);
       return;
     }
     if (!this.guard.hit(client)) {
       return;
     }
+    this.drop(client);
+  }
+
+  /**
+   * 丢弃一个慢/坏客户端：立即销毁 socket 并清空计数（不做 flush）。
+   * @param client 要丢弃的 SSE 响应
+   * @returns 无返回值
+   */
+  private drop(client: ServerResponse): void {
+    this.clearHeartbeat(client);
     this.clients.delete(client);
+    this.guard.remove(client);
     try {
-      client.end();
+      client.destroy();
     } catch {
       // 已断开：忽略
     }
     this.hooks.onClientsGone();
+  }
+
+  /**
+   * 清掉某连接的心跳定时器（幂等）。
+   * @param client SSE 响应
+   * @returns 无返回值
+   */
+  private clearHeartbeat(client: ServerResponse): void {
+    const timer = this.heartbeats.get(client);
+    if (timer !== undefined) clearInterval(timer);
+    this.heartbeats.delete(client);
   }
 
   /** 归一化正数选项（非法/非正回落默认）。

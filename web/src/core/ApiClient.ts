@@ -4,6 +4,7 @@ import { DeliveryApi } from './api/DeliveryApi.ts';
 
 import { errorMessageOf } from './errorText.ts';
 import { authToken } from './authToken.ts';
+import type { RpcMethod } from '@attestkern/app-contracts';
 import {
   AutomationsApi,
   ConfigApi,
@@ -106,85 +107,85 @@ interface JsonRpcResponse<T> {
  * `api.sessions.listSessions(...)`（与服务端模块域对齐，W4 一次性改写）。
  */
 export class ApiClient {
-  public readonly delivery = new DeliveryApi(<T = unknown>(method: string, params?: Record<string, unknown>) => this.rpc<T>(method, params));
+  public readonly delivery = new DeliveryApi(<T = unknown>(method: RpcMethod, params?: Record<string, unknown>) => this.rpc<T>(method, params));
   private nextId = 0;
 
   // ---- 域组合（W4）----
   /** threads 域 RPC 面（W4 域拆分）。 */
   public readonly threads = new ThreadsApi(
-    <T = unknown>(method: string, params?: Record<string, unknown>) => this.rpc<T>(method, params),
+    <T = unknown>(method: RpcMethod, params?: Record<string, unknown>) => this.rpc<T>(method, params),
   );
   /** control 域 RPC 面（W4 域拆分）。 */
   public readonly control = new ControlApi(
-    <T = unknown>(method: string, params?: Record<string, unknown>) => this.rpc<T>(method, params),
+    <T = unknown>(method: RpcMethod, params?: Record<string, unknown>) => this.rpc<T>(method, params),
   );
   /** config 域 RPC 面（W4 域拆分）。 */
   public readonly config = new ConfigApi(
-    <T = unknown>(method: string, params?: Record<string, unknown>) => this.rpc<T>(method, params),
+    <T = unknown>(method: RpcMethod, params?: Record<string, unknown>) => this.rpc<T>(method, params),
   );
   /** observability 域 RPC 面（W4 域拆分）。 */
   public readonly observability = new ObservabilityApi(
-    <T = unknown>(method: string, params?: Record<string, unknown>) => this.rpc<T>(method, params),
+    <T = unknown>(method: RpcMethod, params?: Record<string, unknown>) => this.rpc<T>(method, params),
   );
   /** workspace 域 RPC 面（W4 域拆分）。 */
   public readonly workspace = new WorkspaceApi(
-    <T = unknown>(method: string, params?: Record<string, unknown>) => this.rpc<T>(method, params),
+    <T = unknown>(method: RpcMethod, params?: Record<string, unknown>) => this.rpc<T>(method, params),
   );
   /** sessions 域 RPC 面（W4 域拆分）。 */
   public readonly sessions = new SessionsApi(
-    <T = unknown>(method: string, params?: Record<string, unknown>) => this.rpc<T>(method, params),
+    <T = unknown>(method: RpcMethod, params?: Record<string, unknown>) => this.rpc<T>(method, params),
   );
   /** review 域 RPC 面（W4 域拆分）。 */
   public readonly review = new ReviewApi(
-    <T = unknown>(method: string, params?: Record<string, unknown>) => this.rpc<T>(method, params),
+    <T = unknown>(method: RpcMethod, params?: Record<string, unknown>) => this.rpc<T>(method, params),
   );
   /** profile 域 RPC 面（W4 域拆分）。 */
   public readonly profile = new ProfileApi(
-    <T = unknown>(method: string, params?: Record<string, unknown>) => this.rpc<T>(method, params),
+    <T = unknown>(method: RpcMethod, params?: Record<string, unknown>) => this.rpc<T>(method, params),
   );
   /** memory 域 RPC 面（W4 域拆分）。 */
   public readonly memory = new MemoryApi(
-    <T = unknown>(method: string, params?: Record<string, unknown>) => this.rpc<T>(method, params),
+    <T = unknown>(method: RpcMethod, params?: Record<string, unknown>) => this.rpc<T>(method, params),
   );
   /** plugins 域 RPC 面（W4 域拆分）。 */
   public readonly plugins = new PluginsApi(
-    <T = unknown>(method: string, params?: Record<string, unknown>) => this.rpc<T>(method, params),
+    <T = unknown>(method: RpcMethod, params?: Record<string, unknown>) => this.rpc<T>(method, params),
   );
   /** skills 域 RPC 面（W4 域拆分）。 */
   public readonly skills = new SkillsApi(
-    <T = unknown>(method: string, params?: Record<string, unknown>) => this.rpc<T>(method, params),
+    <T = unknown>(method: RpcMethod, params?: Record<string, unknown>) => this.rpc<T>(method, params),
   );
   /** automations 域 RPC 面（W4 域拆分）。 */
   public readonly automations = new AutomationsApi(
-    <T = unknown>(method: string, params?: Record<string, unknown>) => this.rpc<T>(method, params),
+    <T = unknown>(method: RpcMethod, params?: Record<string, unknown>) => this.rpc<T>(method, params),
   );
   /** vault 域 RPC 面（W4 域拆分）。 */
   public readonly vault = new VaultApi(
-    <T = unknown>(method: string, params?: Record<string, unknown>) => this.rpc<T>(method, params),
+    <T = unknown>(method: RpcMethod, params?: Record<string, unknown>) => this.rpc<T>(method, params),
   );
   /** governance 域 RPC 面（W4 域拆分）。 */
   public readonly governance = new GovernanceApi(
-    <T = unknown>(method: string, params?: Record<string, unknown>) => this.rpc<T>(method, params),
+    <T = unknown>(method: RpcMethod, params?: Record<string, unknown>) => this.rpc<T>(method, params),
   );
   /** graph 域 RPC 面（W4 域拆分）。 */
   public readonly graph = new GraphApi(
-    <T = unknown>(method: string, params?: Record<string, unknown>) => this.rpc<T>(method, params),
+    <T = unknown>(method: RpcMethod, params?: Record<string, unknown>) => this.rpc<T>(method, params),
   );
   /** context 域 RPC 面（W4 域拆分）。 */
   public readonly context = new ContextApi(
-    <T = unknown>(method: string, params?: Record<string, unknown>) => this.rpc<T>(method, params),
+    <T = unknown>(method: RpcMethod, params?: Record<string, unknown>) => this.rpc<T>(method, params),
   );
   /** fleet 域 RPC 面（W4 域拆分）。 */
   public readonly fleet = new FleetApi(
-    <T = unknown>(method: string, params?: Record<string, unknown>) => this.rpc<T>(method, params),
+    <T = unknown>(method: RpcMethod, params?: Record<string, unknown>) => this.rpc<T>(method, params),
   );
   /** proof 域 RPC 面（W4 域拆分）。 */
   public readonly proof = new ProofApi(
-    <T = unknown>(method: string, params?: Record<string, unknown>) => this.rpc<T>(method, params),
+    <T = unknown>(method: RpcMethod, params?: Record<string, unknown>) => this.rpc<T>(method, params),
   );
   /** decision 域 RPC 面（W4 域拆分）。 */
   public readonly decision = new DecisionApi(
-    <T = unknown>(method: string, params?: Record<string, unknown>) => this.rpc<T>(method, params),
+    <T = unknown>(method: RpcMethod, params?: Record<string, unknown>) => this.rpc<T>(method, params),
   );
 
 
@@ -203,7 +204,7 @@ export class ApiClient {
   }
 
   /** 统一的 JSON-RPC 2.0 调用入口；失败时抛出带稳定 kind 的 RpcError（见 RpcErrorKind）。 */
-  public async rpc<T = unknown>(method: string, params: Record<string, unknown> = {}): Promise<T> {
+  public async rpc<T = unknown>(method: RpcMethod, params: Record<string, unknown> = {}): Promise<T> {
     const id = ++this.nextId;
     let res: Response;
     try {

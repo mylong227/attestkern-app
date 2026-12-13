@@ -12,6 +12,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, describe, test } from 'vitest';
+import { skipUnlessRequired } from './helpers/requireEnv.ts';
 
 import { NativeKernel } from '../src/host/kernel/platform.ts';
 import { NativeResearchFs, WorkspaceFileLister } from '../src/apps/server/services/nativeResearchFs.ts';
@@ -58,7 +59,7 @@ describe('文件调研底座差分等价（R36）', () => {
   });
   materialize(workspace);
 
-  test.skipIf(!nativeOk)('文件树：JS scan 与 fs.scan_tree 双路径一致（深度 2/3）', () => {
+  test.skipIf(skipUnlessRequired(nativeOk, 'ATTESTKERN_REQUIRE_NATIVE'))('文件树：JS scan 与 fs.scan_tree 双路径一致（深度 2/3）', async () => {
     const native = NativeResearchFs.tryCreate();
     const jsOnly = new WorkspaceTree({ workspaceRoot: () => workspace });
     const withNative = new WorkspaceTree({
@@ -66,14 +67,14 @@ describe('文件调研底座差分等价（R36）', () => {
       ...(native !== undefined ? { native } : {}),
     });
     for (const depth of [2, 3]) {
-      const js = jsOnly.list({ path: '.', depth }) as { root: string; tree: unknown[] };
-      const native = withNative.list({ path: '.', depth }) as { root: string; tree: unknown[] };
+      const js = await jsOnly.list({ path: '.', depth }) as { root: string; tree: unknown[] };
+      const native = await withNative.list({ path: '.', depth }) as { root: string; tree: unknown[] };
       assert.deepEqual(native.tree, js.tree);
       assert.equal(native.root, js.root);
     }
   });
 
-  test.skipIf(!nativeOk)('文件树：真实仓树（app 仓 depth=8）双路径一致', () => {
+  test.skipIf(skipUnlessRequired(nativeOk, 'ATTESTKERN_REQUIRE_NATIVE'))('文件树：真实仓树（app 仓 depth=8）双路径一致', async () => {
     // 真实仓树（数千文件、混合大小写）上的排序与并行拼装正确性（NTFS readdir 为
     // 大小写不敏感序，UTF-16 排序大写在前——排序口径在此必然暴露分歧）。
     const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -83,21 +84,21 @@ describe('文件调研底座差分等价（R36）', () => {
       workspaceRoot: () => repoRoot,
       ...(native !== undefined ? { native } : {}),
     });
-    const js = jsOnly.list({ path: '.', depth: 8 }) as { tree: unknown[] };
-    const nativeTree = withNative.list({ path: '.', depth: 8 }) as { tree: unknown[] };
+    const js = await jsOnly.list({ path: '.', depth: 8 }) as { tree: unknown[] };
+    const nativeTree = await withNative.list({ path: '.', depth: 8 }) as { tree: unknown[] };
     assert.deepEqual(nativeTree.tree, js.tree);
   });
 
-  test.skipIf(!nativeOk)('文件树越界：JS 抛错，原生注入路径经回退抛同语义错误', () => {
+  test.skipIf(skipUnlessRequired(nativeOk, 'ATTESTKERN_REQUIRE_NATIVE'))('文件树越界：JS 抛错，原生注入路径经回退抛同语义错误', async () => {
     const native = NativeResearchFs.tryCreate();
     const withNative = new WorkspaceTree({
       workspaceRoot: () => workspace,
       ...(native !== undefined ? { native } : {}),
     });
-    assert.throws(() => withNative.list({ path: '..' }), /路径越界工作区/u);
+    await assert.rejects(() => withNative.list({ path: '..' }), /路径越界工作区/u);
   });
 
-  test.skipIf(!nativeOk)('路径搜索：JS BFS 与 fs.search_paths 一致（含排序与上限）', async () => {
+  test.skipIf(skipUnlessRequired(nativeOk, 'ATTESTKERN_REQUIRE_NATIVE'))('路径搜索：JS BFS 与 fs.search_paths 一致（含排序与上限）', async () => {
     const native = NativeResearchFs.tryCreate();
     const jsOnly = new WorkspaceSearchService({ workspaceRoot: () => workspace, ...emptyDeps });
     const withNative = new WorkspaceSearchService({
@@ -112,7 +113,7 @@ describe('文件调研底座差分等价（R36）', () => {
     }
   });
 
-  test.skipIf(!nativeOk)('文件遍历：WorkspaceFileLister 与 fs.walk_files 一致（含截断子集）', async () => {
+  test.skipIf(skipUnlessRequired(nativeOk, 'ATTESTKERN_REQUIRE_NATIVE'))('文件遍历：WorkspaceFileLister 与 fs.walk_files 一致（含截断子集）', async () => {
     const nativeFs = NativeResearchFs.tryCreate();
     for (const maxFiles of [20000, 3]) {
       const js = await new WorkspaceFileLister(workspace, { maxFiles }).list();

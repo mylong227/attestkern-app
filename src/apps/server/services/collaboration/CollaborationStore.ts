@@ -40,6 +40,8 @@ export class CollaborationStore {
       const state = this.read();
       if (expectedVersion !== undefined && state.version !== expectedVersion) throw new Error('Version conflict; refresh before saving');
       const result = mutate(state);
+      // 幂等台账无界增长会撑大每次全量 JSON 读写；保留最近 1000 条足够去重与排障。
+      if (state.operations.length > 1000) state.operations = state.operations.slice(-1000);
       state.version++;
       CollaborationStateValidator.validate(state);
       this.db.prepare('UPDATE collaboration SET document=? WHERE id=1').run(JSON.stringify(state));

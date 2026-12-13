@@ -4,9 +4,15 @@ copyright: Copyright © 2026 mylong227
 directories:
   output: release
   buildResources: static
+# 固定产物名（连字符版）：electron-builder 默认用 productName + 空格，而 `latest.yml` 的
+# `path` 是连字符名——手动上传时更新器会按 latest.yml 404。三件（exe / latest.yml / .sha256）
+# 必须同名同批发布。
+artifactName: ${productName}-Setup-${version}.${ext}
 files:
   - dist/**/*
   - package.json
+  # 生产包不带 source map（源码泄露 + 体积）。
+  - '!**/*.map'
 extraResources:
   # 桌面运行参数（发布默认值；用户可在 userData/desktop.config.json 覆盖）。
   - from: desktop.config.json
@@ -15,6 +21,7 @@ extraResources:
     to: harness
     filter:
       - '**/*'
+      - '!**/*.map'
   # electron-builder 默认过滤掉 `node_modules`；单独再拷一次（Harness 的运行时依赖）。
   - from: ../.desktop-stage/harness/node_modules
     to: harness/node_modules

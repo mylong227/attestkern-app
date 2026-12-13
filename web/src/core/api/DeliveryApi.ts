@@ -1,7 +1,7 @@
 import type { ApiTransport } from './rpcTransport.ts';
-import type { DeliveryOrder } from '../../../../src/types/delivery/DeliveryOrder.ts';
-import type { DeliverySnapshot } from '../../../../src/types/delivery/DeliverySnapshot.ts';
-import type { CollaborationReply } from '../../../../src/types/delivery/CollaborationReply.ts';
+import type { DeliveryOrder } from '@attestkern/app-contracts/delivery/DeliveryOrder.ts';
+import type { DeliverySnapshot } from '@attestkern/app-contracts/delivery/DeliverySnapshot.ts';
+import type { CollaborationReply } from '@attestkern/app-contracts/delivery/CollaborationReply.ts';
 
 /** Delivery protocol adapter, including scoped invalidation notifications. */
 export class DeliveryApi {

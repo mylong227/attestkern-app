@@ -1,4 +1,4 @@
-// 可调参数配置门禁（src/config/app.json 单一来源）。
+// 可调参数配置门禁（packages/contracts/src/config/app.json 单一来源）。
 //
 // 判据：
 //   ① app.json 的 web/server 段键齐全且全部为正数；
@@ -7,7 +7,7 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import raw from '../src/config/app.json' with { type: 'json' };
+import raw from '@attestkern/app-contracts/config/app.json' with { type: 'json' };
 import { RuntimeConfig } from '../src/apps/config/RuntimeConfig.ts';
 import { UI_TUNABLES } from '../web/src/config/RuntimeConfig.ts';
 

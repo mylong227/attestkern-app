@@ -1,11 +1,3 @@
-export interface DeliveryFinding {
-  readonly id: string;
-  readonly revision: string;
-  readonly severity: 'P0' | 'P1' | 'P2' | 'P3';
-  readonly path: string;
-  readonly line: number;
-  readonly message: string;
-  readonly evidence: string;
-  status: 'open' | 'fixed' | 'dismissed' | 'accepted';
-  resolution?: string;
-}
+// 单一事实源已迁至 packages/contracts（前端与后端共享）。
+// 本文件仅为兼容既有 import 路径的转发层，勿在此新增类型。
+export type * from '../../../packages/contracts/src/delivery/DeliveryFinding.ts';

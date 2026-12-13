@@ -370,4 +370,6 @@ export const CLI: Readonly<Record<string, string>> = {
   'vault get 需要 --name NAME': 'vault get requires --name NAME',
   'vault set 需要 --name NAME --value VALUE': 'vault set requires --name NAME --value VALUE',
   'vault del 需要 --name NAME': 'vault del requires --name NAME',
+  '（已启用 Bearer 鉴权；令牌不回显，请经 Authorization 头或 TLS 反代登录获取）':
+    'Bearer authentication is enabled; the token is not echoed here — use the Authorization header or sign in through the TLS reverse proxy.',
 };

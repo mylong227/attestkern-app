@@ -100,14 +100,20 @@ export class SafeFs {
     const limit = Math.max(0, Math.min(resolved.size, maxBytes, HARD_READ_CAP));
     try {
       const fd = openSync(resolved.target, 'r');
-      let buf: Buffer;
+      const buf = Buffer.alloc(limit);
+      let read = 0;
       try {
-        buf = Buffer.alloc(limit);
-        readSync(fd, buf, 0, limit, 0);
+        // `readSync` 允许短读（尤其接近 EOF / 网络盘）：必须循环到 limit 或真实 EOF，
+        // 否则返回的 Buffer 尾部是 0 填充，内容看起来“多了一串 NUL”。
+        while (read < limit) {
+          const n = readSync(fd, buf, read, limit - read, read);
+          if (n <= 0) break;
+          read += n;
+        }
       } finally {
         closeSync(fd);
       }
-      return { ok: true, buffer: buf, size: resolved.size };
+      return { ok: true, buffer: read === limit ? buf : buf.subarray(0, read), size: resolved.size };
     } catch (err) {
       return {
         ok: false,

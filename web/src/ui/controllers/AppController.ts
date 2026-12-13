@@ -271,6 +271,8 @@ export class AppController {
   private static readonly STREAM_DISCONNECT_GRACE_MS = 4_000;
   /** 宽限定时器句柄（null = 当前没有待判定的断线）。 */
   private streamGraceTimer: ReturnType<typeof setTimeout> | null = null;
+  /** 本连接是否经历过断线（重连成功后补读当前会话，覆盖服务端重启导致的重放历史丢失）。 */
+  private streamDropped = false;
   /** 哈希路由绑定（F8：深链 / 浏览器前进后退，逻辑在 RouteBinding 内，避免越过上帝类红线）。 */
   private readonly routeBinding: RouteBinding;
 
@@ -379,13 +381,18 @@ export class AppController {
     // 全局未处理 rejection 的用户可见出口（main.ts 派发 `attestkern:unhandled-rejection`）：
     // 节流到 10s 一条，防连环失败刷屏；只报首条原因，全量在控制台。
     this.lastRejectionToastAt = 0;
-    window.addEventListener('attestkern:unhandled-rejection', (ev) => {
+    const onUnhandledRejection = (ev: Event): void => {
       const message = (ev as CustomEvent<string>).detail ?? '';
       const now = Date.now();
       if (now - this.lastRejectionToastAt < 10_000) return;
       this.lastRejectionToastAt = now;
       this.showToast(t('内部错误：{msg}', { msg: message }), 'err');
-    });
+    };
+    window.addEventListener('attestkern:unhandled-rejection', onUnhandledRejection);
+    // 登记卸载：全局监听器不随组件销毁，重挂会叠加多份（每次 rejection 弹多条 toast）。
+    this.desktopUnsubscribes.push(() =>
+      window.removeEventListener('attestkern:unhandled-rejection', onUnhandledRejection),
+    );
     // F8：路由绑定在组合根装配（需 children.sessions 作为打开会话回调）。
     this.routeBinding = new RouteBinding(this.host, (id: string) => void this.children.sessions.loadThread(id));
     // 绑定对外回调，保证作为 props 传递给子组件时 this 正确。
@@ -476,6 +483,10 @@ export class AppController {
   public unmount(): void {
     this.services.stream.close();
     this.clearStreamGrace();
+    if (this.memoryReloadTimer !== null) {
+      clearTimeout(this.memoryReloadTimer);
+      this.memoryReloadTimer = null;
+    }
     if (this.keyHandler) window.removeEventListener('keydown', this.keyHandler);
     for (const unsubscribe of this.desktopUnsubscribes) unsubscribe();
     this.desktopUnsubscribes = [];
@@ -582,6 +593,12 @@ export class AppController {
     stream.onOpen = () => {
       this.clearStreamGrace();
       this.host.patch({ connected: true, streamState: 'open' });
+      if (this.streamDropped) {
+        this.streamDropped = false;
+        const currentThreadId = this.host.getState().currentThreadId;
+        // 服务端重启会清空 SSE 重放历史；仅靠 lastEventId 仍有缺口，重连后强制补读当前会话。
+        if (currentThreadId) void this.children.sessions.loadThread(currentThreadId);
+      }
       // 完成通知是实时信号；重连后补读事实态，恢复断线期间已结束的后台任务。
       void this.children.sessions.refreshSessions();
       // 宽限期自愈成功：横幅里的「需要授权」已不成立，收起（无横幅时无害）。
@@ -592,6 +609,7 @@ export class AppController {
       this.restorePendingCards();
     };
     stream.onClose = () => {
+      this.streamDropped = true;
       this.host.patch({ connected: true, streamState: 'connecting' });
       this.clearStreamGrace();
       this.streamGraceTimer = setTimeout(() => {

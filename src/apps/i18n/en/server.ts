@@ -111,7 +111,7 @@ export const SERVER: Readonly<Record<string, string>> = {
   'checkpoint.create 需要 label': 'checkpoint.create requires a label',
   'checkpoint.rollback 需要 sessionId': 'checkpoint.rollback requires sessionId',
   '路径越界工作区': 'Path escapes the workspace',
-  'src/config/app.json 缺少 web/server 段': 'src/config/app.json is missing the web/server sections',
+  'packages/contracts/src/config/app.json 缺少 web/server 段': 'packages/contracts/src/config/app.json is missing the web/server sections',
   'daemon 启动失败：未能获取子进程 PID': 'Daemon failed to start: could not obtain the child process PID',
   '未持授权（core 档）': 'No license (core tier)',
   '；当前未持有效授权': '; no valid license currently',
@@ -273,4 +273,6 @@ export const SERVER: Readonly<Record<string, string>> = {
   '预览服务内部错误': 'Internal preview-server error',
   '预览路径无法解析': 'Preview path cannot be resolved',
   '文件过大，拒绝整文件读入内存': 'File too large; refusing to read it entirely into memory',
+  '会话正在运行，无法回滚检查点': 'The session is running; cannot roll back a checkpoint',
+  '该主体无权访问本工作台': 'This subject is not allowed to access this workspace',
 };

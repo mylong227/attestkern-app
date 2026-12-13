@@ -4,7 +4,7 @@ import Alert from 'antd/es/alert';
 import Collapse from 'antd/es/collapse';
 import Space from 'antd/es/space';
 import Typography from 'antd/es/typography';
-import type { DeliveryAttempt } from '../../../../../src/types/delivery/DeliveryAttempt.ts';
+import type { DeliveryAttempt } from '@attestkern/app-contracts/delivery/DeliveryAttempt.ts';
 import { t } from '../../i18n/i18n.ts';
 import { DeliveryEvidenceList } from './DeliveryEvidenceList.tsx';
 import { DeliveryFindings } from './DeliveryFindings.tsx';

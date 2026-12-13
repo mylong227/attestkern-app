@@ -40,10 +40,26 @@ export class DeepLinkRouter {
       const parsed = new URL(url);
       if (parsed.protocol !== `${protocol}:`) return null;
       const workspace = parsed.searchParams.get('workspace');
-      return workspace !== null && workspace.trim() !== '' ? workspace : null;
+      if (workspace === null || workspace.trim() === '') return null;
+      // 只接受本机固定盘符路径：`\\attacker\share` 会触发 SMB 访问并可能泄露 NTLM 凭据，
+      // 任意网页都能构造 `attestkern://open?workspace=...`（系统确认后即生效）。
+      return DeepLinkRouter.isLocalAbsolutePath(workspace) ? workspace : null;
     } catch {
       return null;
     }
+  }
+
+  /**
+   * 是否为本机绝对路径（拒绝 UNC / 相对路径 / 控制字符）。
+   * @param path 深链里的 workspace 参数
+   * @returns 安全时为 true
+   */
+  public static isLocalAbsolutePath(path: string): boolean {
+    if (path.includes('\0') || /[\u0000-\u001f]/u.test(path)) return false;
+    // UNC（`\\server\share`）与 POSIX 双斜杠（部分 SMB 客户端等价）一律拒绝。
+    if (path.startsWith('\\\\') || path.startsWith('//')) return false;
+    if (process.platform === 'win32') return /^[a-zA-Z]:[\\/]/u.test(path);
+    return path.startsWith('/');
   }
 
   /**

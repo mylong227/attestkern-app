@@ -4,13 +4,14 @@ import { PreviewServer } from './previewServer.ts';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { createReadStream, existsSync } from 'node:fs';
-import { createHash } from 'node:crypto';
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { brotliCompressSync, constants as zlibConstants, gzipSync } from 'node:zlib';
-import { extname, isAbsolute, join, normalize, relative, resolve } from 'node:path';
+import { basename, extname, isAbsolute, join, normalize, relative, resolve } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import type { AppServer } from '../core/appServer.ts';
 import { WsServer } from '../../../host/kernel/runtime.ts';
 import { ServerAuthGuard } from './serverAuthGuard.ts';
+import { EnterpriseAuth } from '../../enterprise/index.ts';
 import type { Metrics } from '../services/metrics.ts';
 import { log, Logger } from '../../../host/kernel/util.ts';
 import { SafeFs } from '../services/safeFs.ts';
@@ -42,6 +43,14 @@ export interface HttpServerOptions {
   readonly host?: string | undefined;
   /** 访问令牌（配了才启用鉴权；非回环绑定必须配，见 `ServerAuthGuard.assertBindSafe`）。 */
   readonly authToken?: string | undefined;
+  /**
+   * 是否启用了企业 OIDC 鉴权（`--auth-required`）。
+   *
+   * 开启后 `/rpc`/WS 已由桥接层验签 IdP 令牌；`/events` 与 `/files` 是浏览器自动带凭据的
+   * 数据面，必须额外要求「本次会话确实通过 IdP 认证」的签名 cookie，否则只拿到 serve token
+   * 的人仍可读全量事件与工作区文件。
+   */
+  readonly enterprise?: boolean | undefined;
   /**
    * 是否同时启动「工作区网页预览」源（缺省：注入了 `workspaceRoot` 即启用；显式 `false` 关闭）。
    *
@@ -321,14 +330,23 @@ export class HttpServer {
         response.end(JSON.stringify({ error: 'unauthorized' }));
         return;
       }
+      if (
+        (path === '/events' || path.startsWith('/files')) &&
+        !this.enterpriseSessionAllowed(request)
+      ) {
+        // 企业鉴权开启后，数据面必须由「已通过 IdP 的会话」访问，而不是仅凭 serve token。
+        response.writeHead(401, { 'content-type': 'application/json; charset=utf-8' });
+        response.end(JSON.stringify({ error: 'unauthorized' }));
+        return;
+      }
       if (request.method === 'GET' && path === '/events') {
         this.openSse(request, response);
       } else if (request.method === 'GET' && path === '/metrics') {
         this.serveMetrics(response);
       } else if (request.method === 'GET' && path === '/healthz') {
-        this.serveHealth(response, 'live');
+        this.serveHealth(request, response, 'live');
       } else if (request.method === 'GET' && path === '/readyz') {
-        this.serveHealth(response, 'ready');
+        this.serveHealth(request, response, 'ready');
       } else if (request.method === 'POST' && path === '/rpc') {
         await this.handleRpc(request, response);
       } else if (request.method === 'GET' && path.startsWith('/files')) {
@@ -363,11 +381,16 @@ export class HttpServer {
    * - 就绪：核心组件（`app`/`bridge`）齐备才 200，否则 **503**（容器编排据此摘流量）。
    *   `webDir`/`metrics` 是可选能力，只报诊断信息，不参与就绪判定——
    *   否则「没配 metrics」会被误判成「服务不可用」。
+   * @param request 原始请求（判断是否携带有效凭据）
    * @param response 响应对象（JSON 状态体 + 200/503 状态码）
    * @param mode `'live'` 存活探针（恒 200）| `'ready'` 就绪探针（核心组件齐备才 200）
    * @returns 无返回值。
    */
-  private serveHealth(response: ServerResponse, mode: 'live' | 'ready'): void {
+  private serveHealth(
+    request: IncomingMessage,
+    response: ServerResponse,
+    mode: 'live' | 'ready',
+  ): void {
     const core = {
       app: this.options.app !== undefined,
       bridge: this.options.bridge !== undefined,
@@ -384,8 +407,12 @@ export class HttpServer {
       // PID 供"端口占用者是谁"的诊断与显式接管用（见 HealthStatus.pid 的说明）。
       pid: process.pid,
       checks,
-      // 预览源端口（未启用时字段不出现；前端据此决定"本地网页预览"是否可用）。
-      ...(this.previewPort > 0 ? { previewPort: this.previewPort } : {}),
+      // 预览源端口只回给已认证调用方：`/healthz` 是公开探针，匿名请求能读到端口就等于
+      // 把「无令牌的整工作区静态源」地址交给任意网页（DNS rebinding 的第一步）。
+      // 前端拿的是同源已鉴权请求（cookie），因此不影响正常使用。
+      ...(this.previewPort > 0 && this.guard.authorized(request)
+        ? { previewPort: this.previewPort }
+        : {}),
     };
     response.writeHead(ok ? 200 : 503, { 'Content-Type': 'application/json' });
     response.end(JSON.stringify(body));
@@ -410,7 +437,17 @@ export class HttpServer {
     response.write('retry: 1000\n\n'); // hardcode-exempt
     // EventSource 重连会自动带 Last-Event-ID 头；数值非法（或首次连接）时不重放。
     const raw = request.headers['last-event-id'];
-    const lastEventId = typeof raw === 'string' ? Number(raw) : NaN;
+    let lastEventId = typeof raw === 'string' ? Number(raw) : NaN;
+    if (!Number.isFinite(lastEventId)) {
+      // 前端显式重建 EventSource 时无法设置请求头，改用 `?lastEventId=` 携带水位。
+      const queryStart = request.url?.indexOf('?') ?? -1;
+      if (queryStart >= 0) {
+        const fromQuery = new URLSearchParams(request.url!.slice(queryStart + 1)).get(
+          'lastEventId',
+        );
+        if (fromQuery !== null) lastEventId = Number(fromQuery);
+      }
+    }
     this.options.bridge.sse.register(
       response,
       Number.isFinite(lastEventId) ? lastEventId : undefined,
@@ -429,7 +466,10 @@ export class HttpServer {
       typeof request.headers['authorization'] === 'string'
         ? request.headers['authorization']
         : undefined;
-    const result = await this.options.bridge.handlePost(body, authHeader);
+    const result = await this.options.bridge.handlePost(body, authHeader, (subject) => {
+      // 已验签主体写入签名 cookie：SSE/文件请求由浏览器自动携带，无法伪造（HMAC 用 serve token）。
+      response.setHeader('Set-Cookie', this.enterpriseCookie(subject));
+    });
     response.writeHead(200, { 'Content-Type': 'application/json' });
     response.end(JSON.stringify(result));
   }
@@ -444,9 +484,11 @@ export class HttpServer {
    * @returns 静态根绝对路径
    */
   private staticRoot(): string {
+    // 生产形态 fail-closed：**绝不**把 `web/` 源码目录当站点根（它的 index.html 引用
+    // `./src/main.ts`，浏览器加载 TS 只会白屏）。没有构建产物就 404，让运维看到「未构建」。
     const base = resolve(this.options.webDir);
-    const nested = join(base, 'dist');
-    return existsSync(join(nested, 'index.html')) ? nested : base;
+    if (basename(base) === 'dist' && existsSync(join(base, 'index.html'))) return base;
+    return join(base, 'dist');
   }
 
   /**
@@ -505,8 +547,17 @@ export class HttpServer {
       };
       // 首屏 HTML 命中时下发 HttpOnly 会话 cookie，让后续静态资源/下载/WS 自动带鉴权；
       // 仅当本次请求已通过 guard（query token 或已有 cookie）才会走到这里。
+      // 防点击劫持：审批 UI 可被任意站点用 iframe 叠层诱导点击（尤其鉴权关闭的嵌入形态）。
+      // 只对 HTML 入口下发，不影响静态资源/下载。
+      if (relativePath === 'index.html') {
+        headers['X-Frame-Options'] = 'DENY';
+        headers['Content-Security-Policy'] = "frame-ancestors 'none'";
+      }
       if (relativePath === 'index.html' && this.options.authToken !== undefined) {
-        headers['Set-Cookie'] = ServerAuthGuard.cookieHeader(this.options.authToken);
+        headers['Set-Cookie'] = ServerAuthGuard.cookieHeader(
+          this.options.authToken,
+          ServerAuthGuard.secureCookies(this.options.host ?? ServerAuthGuard.DEFAULT_HOST),
+        );
         // URL 里带过 ?token=；禁止 Referer 把它带给外部站点。
         headers['Referrer-Policy'] = 'no-referrer';
       }
@@ -626,6 +677,63 @@ export class HttpServer {
    */
   private static redactUrlToken(url: string): string {
     return url.replace(/([?&]token=)[^&\s]+/gu, '$1***');
+  }
+
+  /** 企业会话 cookie 名（HttpOnly；签名绑定 serve token）。 */
+  private static readonly ENTERPRISE_COOKIE = 'attestkern_sso';
+
+  /**
+   * 构造企业会话 cookie：`<subject>.<HMAC-SHA256(serveToken, subject)>`。
+   * @param subject 已验签 IdP 主体
+   * @returns Set-Cookie 头值
+   */
+  private enterpriseCookie(subject: string): string {
+    const key = this.options.authToken ?? '';
+    const signature = createHmac('sha256', key).update(subject).digest('base64url');
+    const secure = ServerAuthGuard.secureCookies(
+      this.options.host ?? ServerAuthGuard.DEFAULT_HOST,
+    );
+    return `${HttpServer.ENTERPRISE_COOKIE}=${encodeURIComponent(subject)}.${signature}; Path=/; HttpOnly; SameSite=Strict${secure ? '; Secure' : ''}`;
+  }
+
+  /**
+   * 企业会话是否有效（未启用企业鉴权时恒放行）。
+   * @param request 原始请求
+   * @returns 允许访问数据面时为 true
+   */
+  private enterpriseSessionAllowed(request: IncomingMessage): boolean {
+    if (this.options.enterprise !== true) return true;
+    const key = this.options.authToken;
+    if (key === undefined || key === '') return false;
+    const header = request.headers['cookie'];
+    if (typeof header !== 'string') return false;
+    let raw: string | undefined;
+    for (const part of header.split(';')) {
+      const eq = part.indexOf('=');
+      if (eq === -1) continue;
+      if (part.slice(0, eq).trim() !== HttpServer.ENTERPRISE_COOKIE) continue;
+      raw = part.slice(eq + 1).trim();
+      break;
+    }
+    if (raw === undefined) return false;
+    const dot = raw.lastIndexOf('.');
+    if (dot <= 0) return false;
+    let subject: string;
+    try {
+      subject = decodeURIComponent(raw.slice(0, dot));
+    } catch {
+      return false;
+    }
+    const provided = Buffer.from(raw.slice(dot + 1), 'utf8');
+    const expected = Buffer.from(
+      createHmac('sha256', key).update(subject).digest('base64url'),
+      'utf8',
+    );
+    return (
+      provided.length === expected.length &&
+      timingSafeEqual(provided, expected) &&
+      EnterpriseAuth.subjectAllowed(subject)
+    );
   }
 
   /**

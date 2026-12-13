@@ -34,7 +34,10 @@ export async function cachedEventsOf(
   const hit = entries.get(threadId);
   if (hit !== undefined && Date.now() - hit.at < CACHE_TTL_MS) return hit.events;
   const events = await loader();
-  entries.set(threadId, { at: Date.now(), events });
+  // 冻结副本：缓存条目是共享的，调用方（排序/补拉/压缩）若原地修改会污染后续所有读档。
+  // 冻结后任何原地写入都会在开发/判据中显式抛错，而不是静默串味。
+  const snapshot = Object.freeze(events);
+  entries.set(threadId, { at: Date.now(), events: snapshot });
   if (entries.size > CACHE_MAX_ENTRIES) {
     const oldest = [...entries.entries()].sort((a, b) => a[1].at - b[1].at)[0]?.[0];
     if (oldest !== undefined) entries.delete(oldest);

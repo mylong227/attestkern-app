@@ -35,6 +35,9 @@ export class ServerAuthGuard {
   /** 绑定地址环境变量名。 */
   public static readonly HOST_ENV = 'ATTESTKERN_SERVE_HOST';
 
+  /** 显式声明「非回环绑定位于 TLS 反向代理之后」的环境变量名（值必须为 `1`）。 */
+  public static readonly TLS_PROXY_ENV = 'ATTESTKERN_BEHIND_TLS_PROXY';
+
   /** 期望的令牌（空串表示未启用鉴权）。 */
   private readonly token: string;
 
@@ -68,10 +71,12 @@ export class ServerAuthGuard {
   /**
    * 构造首次页面响应下发的会话 cookie（HttpOnly + SameSite=Strict）。
    * @param token 服务端令牌
+   * @param secure 是否加 `Secure`（非回环 / TLS 反代形态必须为 true，否则令牌可被明文嗅探）
    * @returns Set-Cookie 头值
    */
-  public static cookieHeader(token: string): string {
-    return `${ServerAuthGuard.COOKIE_NAME}=${token}; Path=/; HttpOnly; SameSite=Strict`;
+  public static cookieHeader(token: string, secure = false): string {
+    const secureFlag = secure ? '; Secure' : '';
+    return `${ServerAuthGuard.COOKIE_NAME}=${token}; Path=/; HttpOnly; SameSite=Strict${secureFlag}`;
   }
 
   /**
@@ -93,13 +98,58 @@ export class ServerAuthGuard {
    * @returns 无返回值（安全时静默通过）。
    */
   public static assertBindSafe(host: string, token?: string | undefined): void {
-    if (ServerAuthGuard.isLoopback(host) || (token ?? '').trim() !== '') {
+    if (ServerAuthGuard.isLoopback(host)) {
       return;
     }
-    throw new Error(
-      `拒绝以 ${host} 启动：非回环绑定必须配令牌（否则等于把可执行任意工具的 RPC 暴露到网络）。` +
-        `请设 ${ServerAuthGuard.TOKEN_ENV}=<随机串> 后重试；仅本机使用请保持默认 ${ServerAuthGuard.DEFAULT_HOST}。`,
+    if ((token ?? '').trim() === '') {
+      throw new Error(
+        `拒绝以 ${host} 启动：非回环绑定必须配令牌（否则等于把可执行任意工具的 RPC 暴露到网络）。` +
+          `请设 ${ServerAuthGuard.TOKEN_ENV}=<随机串> 后重试；仅本机使用请保持默认 ${ServerAuthGuard.DEFAULT_HOST}。`,
+      );
+    }
+    // 非回环链路必须是 TLS：Bearer 与 HttpOnly cookie 在明文 HTTP 上可被同网段嗅探，
+    // 拿到令牌即可调用全部 RPC（等于把 RCE 入口放在明文链路上）。本进程不做 TLS
+    // 终结点，唯一合规形态是置于 TLS 反向代理之后——要求显式声明，避免“以为安全”。
+    if ((process.env[ServerAuthGuard.TLS_PROXY_ENV] ?? '').trim() !== '1') {
+      throw new Error(
+        `拒绝以 ${host} 启动明文 HTTP：非回环绑定必须置于 TLS 反向代理之后，` +
+          `否则令牌与 cookie 会被网络嗅探。请设 ${ServerAuthGuard.TLS_PROXY_ENV}=1 并在代理侧终止 TLS` +
+          `（同时确保代理只转发回环/内网，并保留 Host 头）；仅本机使用请保持默认 ${ServerAuthGuard.DEFAULT_HOST}。`,
+      );
+    }
+  }
+
+  /**
+   * 是否应给会话 cookie 加 `Secure`（非回环或显式声明 TLS 反代）。
+   * @param host 绑定地址
+   * @returns 需要 Secure 时为 true
+   */
+  public static secureCookies(host: string): boolean {
+    return (
+      !ServerAuthGuard.isLoopback(host) ||
+      (process.env[ServerAuthGuard.TLS_PROXY_ENV] ?? '').trim() === '1'
     );
+  }
+
+  /**
+   * 请求是否携带了有效凭据（不看 PUBLIC_PATHS）。
+   *
+   * 用途：`/healthz` 对匿名请求保留存活语义，但不返回 `previewPort`——否则任意网页
+   * （含 DNS rebinding）能先读到预览端口，再绕过主服务的鉴权去读工作区文件。
+   * @param request 原始请求
+   * @returns 未启用鉴权，或 Authorization/`?token=`/Cookie 任一匹配时为 true
+   */
+  public authorized(request: IncomingMessage): boolean {
+    if (!this.enabled) return true;
+    const url = request.url ?? '/';
+    const header = request.headers['authorization'];
+    if (typeof header === 'string' && ServerAuthGuard.matches(header, this.token)) return true;
+    const queryToken = ServerAuthGuard.tokenFromQuery(url);
+    if (queryToken !== null && ServerAuthGuard.matches(`Bearer ${queryToken}`, this.token)) {
+      return true;
+    }
+    const cookieToken = ServerAuthGuard.tokenFromCookie(request);
+    return cookieToken !== null && ServerAuthGuard.matches(`Bearer ${cookieToken}`, this.token);
   }
 
   /**

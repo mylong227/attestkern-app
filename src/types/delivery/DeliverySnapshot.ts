@@ -1,13 +1,3 @@
-import type { DeliveryOrderSummary } from './DeliveryOrderSummary.ts';
-import type { DeliveryAttentionItem } from './DeliveryAttentionItem.ts';
-import type { DeliverySessionBinding } from './DeliverySessionBinding.ts';
-
-export interface DeliverySnapshot {
-  readonly repo: string;
-  readonly sequence: number;
-  readonly orders: readonly DeliveryOrderSummary[];
-  readonly active: number;
-  readonly attention?: readonly DeliveryAttentionItem[];
-  readonly sessionBindings?: readonly DeliverySessionBinding[];
-  readonly resources?: { executions: { active: number; limit: number }; checks: { active: number; limit: number } };
-}
+// 单一事实源已迁至 packages/contracts（前端与后端共享）。
+// 本文件仅为兼容既有 import 路径的转发层，勿在此新增类型。
+export type * from '../../../packages/contracts/src/delivery/DeliverySnapshot.ts';

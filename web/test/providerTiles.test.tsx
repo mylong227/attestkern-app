@@ -7,7 +7,7 @@ import { test } from 'vitest';
 import { fireEvent, renderFacadeAsync, waitFor } from './rtlHarness.ts';
 import { allText, facadeOf, type Facade, type FacadeNode } from './domFacade.ts';
 
-const { providerBadgeOf, ProviderTile } = await import(
+const { providerBadgeOf } = await import(
   '../src/ui/components/settings/ProviderTile.tsx'
 );
 const { ConsoleView } = await import('../src/ui/components/console/ConsoleView.tsx');

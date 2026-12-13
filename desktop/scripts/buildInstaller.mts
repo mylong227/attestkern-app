@@ -14,7 +14,7 @@
  * 配了证书则改走签名覆盖参数，安装包与正式包同样带签名。
  */
 import { spawnSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { InstallerArtifacts } from './lib/installerArtifacts.mts';
@@ -85,7 +85,9 @@ if (result.error !== undefined || result.status !== 0) {
 
 // 取 release/ 下最新的安装包（文件名带版本，不写死版本号），并写 .sha256 旁车清单。
 const releaseDir = join(root, 'release');
-const setup = InstallerArtifacts.newestInstaller(releaseDir);
+const version = (JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { version: string })
+  .version;
+const setup = InstallerArtifacts.newestInstaller(releaseDir, { product: 'AttestKernel', version });
 if (setup === null) {
   throw new Error('没有生成安装包：检查 electron-builder 输出');
 }

@@ -41,6 +41,9 @@ export function handleComposerKeyDown(
   onSubmit: () => void,
   history?: ComposerHistoryKeys,
 ): void {
+  // IME 组合期（isComposing / keyCode 229）一律放行给输入法：中文/日文候选词确认的那次
+  // Enter 不能触发补全选择或发送，否则会直接发出半截消息。
+  if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
   const { slash, mention } = completions;
   if (slash !== null && slash.items.length > 0) {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {

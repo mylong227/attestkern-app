@@ -38,6 +38,7 @@ import { AppText } from '../../i18n/AppText.ts';
 
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import sirv, { type RequestHandler } from 'sirv';
+import { ServerAuthGuard } from './serverAuthGuard.ts';
 import { SafeFs } from '../services/safeFs.ts';
 import { runtimeLimits } from '../../../host/kernel/util.ts';
 import type { PreviewLimits } from '../../../host/kernel/contracts.ts';
@@ -171,6 +172,13 @@ export class PreviewServer {
       response.end('Method Not Allowed');
       return;
     }
+    // 预览源**没有令牌**，唯一能挡 DNS rebinding 的是 Host：浏览器把攻击者域名解析到
+    // 127.0.0.1 后，请求仍会带 `Host: attacker.example:<port>`。回环绑定本身不构成边界。
+    if (!PreviewServer.sourceAllowed(request)) {
+      response.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
+      response.end('Forbidden');
+      return;
+    }
     const workspaceRoot = this.options.workspaceRoot();
     if (workspaceRoot === '') {
       response.writeHead(503, { 'Content-Type': 'text/plain; charset=utf-8' });
@@ -228,6 +236,8 @@ export class PreviewServer {
         dotfiles: false,
         setHeaders: (res: ServerResponse) => {
           res.setHeader('X-Content-Type-Options', 'nosniff');
+          // 预览页可以读同源工作区文件（它本来就是站点根），所以不允许把 Referer 带给外部站点。
+          res.setHeader('Referrer-Policy', 'no-referrer');
           res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
         },
       });
@@ -264,6 +274,34 @@ export class PreviewServer {
       return original(...args);
     }) as ServerResponse['writeHead'];
     return response;
+  }
+
+  /**
+   * 校验请求来源：`Host` 必须是回环名（防 DNS rebinding），如有 `Origin` 也必须回环。
+   *
+   * 为什么以 Host 为准：预览源没有 Bearer 令牌，浏览器访问 `http://<攻击者域名>:<预览端口>/`
+   * 时 Host 仍是攻击者域名——即使 DNS 被重绑定到 127.0.0.1。`Origin` 只在 CORS/fetch 场景出现，
+   * 子资源请求可能没有，所以缺失时放行（此时仍有 Host 兜底）。
+   * @param request 原始请求
+   * @returns 来源可信时为 true
+   */
+  private static sourceAllowed(request: IncomingMessage): boolean {
+    const host = request.headers['host'];
+    if (typeof host !== 'string' || host === '') return false;
+    let hostname: string;
+    try {
+      hostname = new URL('http://' + host).hostname;
+    } catch {
+      return false;
+    }
+    if (!ServerAuthGuard.isLoopback(hostname)) return false;
+    const origin = request.headers['origin'];
+    if (typeof origin !== 'string') return true;
+    try {
+      return ServerAuthGuard.isLoopback(new URL(origin).hostname);
+    } catch {
+      return false;
+    }
   }
 
   /**

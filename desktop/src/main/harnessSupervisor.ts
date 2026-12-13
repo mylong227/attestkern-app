@@ -275,10 +275,15 @@ export class HarnessSupervisor extends EventEmitter {
         'main',
         `harness did not exit in ${String(config.stopGraceMs)}ms; killing`,
       );
-      child.kill();
-      if (!(await waitForExit(child, config.killGraceMs))) {
-        this.options.logger.write('main', 'harness still alive; taskkill tree');
+      if (process.platform === 'win32') {
+        // **先树杀**：直接 `child.kill()` 会让 node 根进程先退出，PID 随即失效，
+        // `taskkill /T` 就枚举不到它拉起的 MCP 网关/worker（孙进程继续占端口/工作区锁）。
         HarnessSupervisor.killTree(child.pid);
+        if (!(await waitForExit(child, config.killGraceMs))) child.kill();
+      } else {
+        // POSIX 由 killTree 发 SIGKILL（进程组由 detached 语义覆盖）。
+        HarnessSupervisor.killTree(child.pid);
+        if (!(await waitForExit(child, config.killGraceMs))) child.kill();
       }
     }
     this.child = undefined;

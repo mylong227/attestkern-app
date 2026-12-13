@@ -390,7 +390,7 @@ useSessionResource 12 面板既有接线、theme.css token 纪律。
 
 - [x] AppText 应用层文案目录（zh 原文即键 + en 分片 + `{param}` 插值 + locale 接线）
 - [x] 服务端/CLI/审计/企业/TUI/host 用户可见文案外部化，en 全量（门禁拦截缺词）
-- [x] `src/config/app.json` 单一来源 + `RuntimeConfig`/`UI_TUNABLES` 启动校验；40+ 可调参数迁入
+- [x] `packages/contracts/packages/contracts/src/config/app.json` 单一来源 + `RuntimeConfig`/`UI_TUNABLES` 启动校验；40+ 可调参数迁入
 - [x] 文案门禁四条 + 魔法值门禁一条（`appTextCoverage` / `webTableI18n` / `webHardcodedText` /
   `runtimeConfig` / `magicValues`）
 - [x] 策略文档与 C 类豁免清单（协议 schema/codegen、TUI 展示截断、CI/scripts、解析匹配标记）

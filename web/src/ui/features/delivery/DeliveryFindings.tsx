@@ -4,7 +4,7 @@ import Button from 'antd/es/button';
 import Input from 'antd/es/input';
 import Space from 'antd/es/space';
 import Typography from 'antd/es/typography';
-import type { DeliveryFinding } from '../../../../../src/types/delivery/DeliveryFinding.ts';
+import type { DeliveryFinding } from '@attestkern/app-contracts/delivery/DeliveryFinding.ts';
 import type { TaskCenterController } from './TaskCenterController.ts';
 import { t } from '../../i18n/i18n.ts';
 

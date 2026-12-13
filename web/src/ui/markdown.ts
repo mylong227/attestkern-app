@@ -94,7 +94,7 @@ export async function ensureMarkdownLibs(): Promise<void> {
 
 import * as React from 'react';
 import { ClipboardCopier } from './models/ClipboardCopier.ts';
-import { t } from './i18n/i18n.ts';
+import { currentLocale, t } from './i18n/i18n.ts';
 
 /** markdown-it 单条 token 的最小接口（避免引入 any / 第三方类型）。 */
 interface MdToken {
@@ -193,6 +193,9 @@ function requestKatex(): void {
   void Promise.all([import('katex'), import('katex/dist/katex.min.css')])
     .then(([mod]) => {
       katexApi = (mod.default ?? mod) as unknown as KatexApi;
+      // 先前缓存的是占位 HTML（`<span class="md-math">`）；不清掉的话，虚拟滚动/切会话重挂
+      // 命中缓存会再次注入占位，而 upgradeMathInDocument 只跑这一次——公式永久退回 TeX 源码。
+      clearHtmlCache();
       upgradeMathInDocument();
     })
     .catch(() => {
@@ -311,11 +314,33 @@ const HIGHLIGHT_CACHE_MAX = UI_TUNABLES.highlightCacheEntries;
 const highlightCache = new Map<string, string>();
 
 /**
+ * 缓存键 = 语言 + 源码。
+ *
+ * 代码块工具条里的 `t('复制')` 在首次渲染时就固化进 HTML；只以源码为键会让切换语言后
+ * 已渲染的按钮停留在旧语言。语言进入键后自然分流（旧语言的条目由 LRU 淘汰）。
+ * @param text Markdown 源码
+ * @returns 缓存键
+ */
+function htmlCacheKey(text: string): string {
+  return `${currentLocale()}\u0000${text}`;
+}
+
+/**
+ * 清空 HTML 缓存（KaTeX 就绪 / 语言切换等会使已渲染结果失效的事件）。
+ * @returns 无返回值
+ */
+function clearHtmlCache(): void {
+  htmlCache.clear();
+  htmlCacheChars = 0;
+}
+
+/**
  * 读缓存（命中刷新 LRU 顺序）。
- * @param key Markdown 源码。
+ * @param text Markdown 源码。
  * @returns 命中的 HTML；未命中 undefined。
  */
-function readHtmlCache(key: string): string | undefined {
+function readHtmlCache(text: string): string | undefined {
+  const key = htmlCacheKey(text);
   const hit = htmlCache.get(key);
   if (hit === undefined) return undefined;
   htmlCache.delete(key);
@@ -329,7 +354,8 @@ function readHtmlCache(key: string): string | undefined {
  * @param html 渲染结果。
  * @returns 无返回值。
  */
-function writeHtmlCache(key: string, html: string): void {
+function writeHtmlCache(text: string, html: string): void {
+  const key = htmlCacheKey(text);
   if (key.length > HTML_CACHE_MAX_TEXT) return;
   if (htmlCache.has(key)) return;
   htmlCache.set(key, html);

@@ -1,10 +1,22 @@
 import { AppText } from '../../../i18n/AppText.ts';
-import { mkdirSync, readFileSync, writeFileSync, renameSync, existsSync } from 'node:fs';
+import {
+  closeSync,
+  copyFileSync,
+  existsSync,
+  fsyncSync,
+  mkdirSync,
+  openSync,
+  readFileSync,
+  readdirSync,
+  renameSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import type { DeliveryOrder } from '../../../../types/delivery/DeliveryOrder.ts';
 import { DeliveryStoredState } from './DeliveryStoredState.ts';
-import { FileLock } from '../../../../host/kernel/util.ts';
+import { FileLock, log } from '../../../../host/kernel/util.ts';
 
 /** A single-writer durable snapshot: state and sequence are committed together. */
 export class DeliveryRepository {
@@ -20,7 +32,9 @@ export class DeliveryRepository {
     mkdirSync(directory, { recursive: true });
     this.file = join(directory, 'orders.json');
     this.lock = new FileLock(this.file, { leaseMs: 30000, waitMs: 0 });
-    this.data = existsSync(this.file) ? this.read() : { schema: 1, sequence: 0, orders: [] };
+    this.data = { schema: 1, sequence: 0, orders: [] };
+    this.cleanupTemps();
+    if (existsSync(this.file)) this.data = this.read();
   }
 
   public list(): DeliveryOrder[] { this.data = existsSync(this.file) ? this.read() : this.data; return structuredClone(this.data.orders); }
@@ -82,7 +96,47 @@ export class DeliveryRepository {
   }
 
   private read(): { schema: 1; sequence: number; orders: DeliveryOrder[] } {
-    return DeliveryStoredState.parse(JSON.parse(readFileSync(this.file, 'utf8')) as unknown);
+    try {
+      return DeliveryStoredState.parse(JSON.parse(readFileSync(this.file, 'utf8')) as unknown);
+    } catch (error) {
+      // 主文件损坏：只有在**上一版 `.bak` 可解析**时才回退，并把坏文件隔离留证；
+      // 没有可用备份则 fail-closed 抛错（绝不静默接受坏数据，也绝不覆盖原字节）。
+      try {
+        const backup = DeliveryStoredState.parse(
+          JSON.parse(readFileSync(`${this.file}.bak`, 'utf8')) as unknown,
+        );
+        const quarantine = `${this.file}.corrupt-${String(Date.now())}`;
+        try {
+          renameSync(this.file, quarantine);
+        } catch {
+          /* 隔离失败仍可使用备份内存态，但原文件保持不动 */
+        }
+        log.warn('delivery.orders.recovered', { quarantine, source: 'backup' });
+        return backup;
+      } catch {
+        log.warn('delivery.orders.corrupt', {
+          file: this.file,
+          error: error instanceof Error ? error.message : String(error),
+        });
+        throw error instanceof Error ? error : new Error(String(error));
+      }
+    }
+  }
+
+  /** 清理上次崩溃残留的临时文件（`orders.json.<uuid>.tmp`）。 @returns 无返回值。 */
+  private cleanupTemps(): void {
+    try {
+      for (const name of readdirSync(this.directory)) {
+        if (!name.startsWith('orders.json.') || !name.endsWith('.tmp')) continue;
+        try {
+          unlinkSync(join(this.directory, name));
+        } catch {
+          /* 被占用的临时文件留给下次清理 */
+        }
+      }
+    } catch {
+      /* 目录不可读时由后续读写给出明确错误 */
+    }
   }
 
   private acquire(): void {
@@ -103,6 +157,21 @@ export class DeliveryRepository {
     this.lock.assertHeld();
     const temp = this.file + '.' + this.token + '.tmp';
     writeFileSync(temp, JSON.stringify(next), { encoding: 'utf8', mode: 0o600 });
+    // 先 fsync 再 rename：否则断电后可能出现「文件名已换、内容仍是空/半页」。
+    const fd = openSync(temp, 'r+');
+    try {
+      fsyncSync(fd);
+    } finally {
+      closeSync(fd);
+    }
+    // 保留上一版：主文件被外部改坏时可回退，而不是整个任务中心不可用。
+    if (existsSync(this.file)) {
+      try {
+        copyFileSync(this.file, `${this.file}.bak`);
+      } catch {
+        /* 备份失败不阻断主写入 */
+      }
+    }
     renameSync(temp, this.file);
     this.data = next;
   }

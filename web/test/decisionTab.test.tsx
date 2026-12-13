@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 // tests/decisionLedger.test.ts
-import * as React from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { AppContext, type AppContextValue } from '../src/ui/context.ts';
@@ -28,7 +27,7 @@ const ROW = {
 
 const VIEW: DecisionSessionViewLike = {
   sessionId: 'sess_demo',
-  audit: { enabled: true, configuredPrincipal: 'local:test' },
+  audit: { enabled: true, configuredPrincipal: 'local:test', closed: false },
   coverage: { turnsTotal: 1, turnsRecorded: 1, partial: false },
   counts: { records: 8, decisions: 1, allow: 1, escalate: 0, deny: 0, conformal: 1 },
   turns: [

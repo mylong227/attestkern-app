@@ -1,5 +1,5 @@
-import type { CollaborationReply } from '../../../../../src/types/delivery/CollaborationReply.ts';
-import type { CollaborationOrder } from '../../../../../src/types/delivery/CollaborationOrder.ts';
+import type { CollaborationReply } from '@attestkern/app-contracts/delivery/CollaborationReply.ts';
+import type { CollaborationOrder } from '@attestkern/app-contracts/delivery/CollaborationOrder.ts';
 import type { CollaborationViewState } from './CollaborationViewState.ts';
 import type { CollaborationTaskDraft } from './CollaborationTaskDraft.ts';
 import { DeliveryId } from '../delivery/DeliveryId.ts';

@@ -108,7 +108,16 @@ function parseArgs(argv: readonly string[]): VerifyOptions {
       throw new Error(`未知参数：${token}`);
     }
   }
-  return { requireSigned, publisher, unpackedDir, installerPath };
+  // 环境变量是契约的一部分：`signing:check` 与 `dist` 在 required 模式下必须自动变成硬门禁，
+  // 发布者从 ATTESTKERN_SIGNING_PUBLISHER 取——此前只传 `--require`，成功文案却写“发布者一致”。
+  const requiredByEnv = (process.env['ATTESTKERN_SIGNING_REQUIRED'] ?? '').trim() === '1';
+  const publisherByEnv = (process.env['ATTESTKERN_SIGNING_PUBLISHER'] ?? '').trim();
+  return {
+    requireSigned: requireSigned || requiredByEnv,
+    publisher: publisher ?? (publisherByEnv === '' ? null : publisherByEnv),
+    unpackedDir,
+    installerPath,
+  };
 }
 
 /**
@@ -204,7 +213,8 @@ function main(): number {
 
   if (failures.length === 0) {
     process.stdout.write(
-      `✅ 签名核验通过：${String(verified)} 个 PE 文件均有效、带时间戳、发布者一致\n`,
+      `✅ 签名核验通过：${String(verified)} 个 PE 文件均有效、带时间戳` +
+        `${options.publisher === null ? '（未提供发布者，未做一致性比对）' : '、发布者一致'}\n`,
     );
     return 0;
   }

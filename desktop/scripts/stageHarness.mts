@@ -63,6 +63,12 @@ cpSync(join(backendRoot, 'package-lock.json'), join(stage, 'package-lock.json'))
 // 难懂的 tarball ENOENT 爆掉，改成 fail-closed 断言（与上方 need() 同口径）。
 need(join(backendRoot, 'vendor'), 'vendor/（vendored 内核 tarball）');
 cpSync(join(backendRoot, 'vendor'), join(stage, 'vendor'), { recursive: true });
+// 共享契约是 `file:packages/contracts`：stage 的 `npm ci` 必须能找到同一个相对路径，
+// 否则打包态在安装依赖时报 ENOENT（与 vendor 同一类前提）。
+need(join(backendRoot, 'packages', 'contracts', 'package.json'), 'packages/contracts');
+cpSync(join(backendRoot, 'packages', 'contracts'), join(stage, 'packages', 'contracts'), {
+  recursive: true,
+});
 
 // 侧车 Node 运行时：优先显式指定，否则用当前 node；必须是真的 node 可执行文件。
 const nodeSource = (process.env.ATTESTKERN_NODE_BIN ?? '').trim() || process.execPath;

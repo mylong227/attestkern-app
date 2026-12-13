@@ -168,6 +168,10 @@ export function BrowserPane(props: BrowserPaneProps): ReactElement {
           className="web-frame"
           title={view.title === '' ? t('网页预览') : view.title}
           src={view.url}
+          // 预览页来自工作区（可能由 Agent 从外部抄入），**不给** allow-same-origin：
+          // 沙箱后文档是不透明源，不能再 `fetch('/attestkern.json')` 读同源工作区文件并外传。
+          // 仍允许脚本/表单/弹窗/下载，保证普通静态站点可交互。
+          sandbox="allow-scripts allow-forms allow-popups allow-modals allow-downloads"
           // 预览不做权限预授权：摄像头/麦克风/剪贴板等一律不主动给。
           referrerPolicy="strict-origin-when-cross-origin"
         />

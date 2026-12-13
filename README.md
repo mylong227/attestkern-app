@@ -15,7 +15,7 @@
 | ---- | ---- | ---- |
 | `src/` | **后端宿主**：HTTP/SSE、JSON-RPC（139 方法，22 个域模块声明式注册）、会话存储、审批/沙箱、插件宿主、CLI、MCP/ACP/AG-UI | `src/apps` + `src/host/kernel/`（20 域对接面）+ `src/host/extensions/`（app 自有扩展层） |
 | `web/` | **前端**：React 19 工作台（会话/工具/计划/变更/设置/审计/插件…） | React 工作台与 en 词条分片；前后端判据数量以本次原生命令收据为准 |
-| `desktop/` | **桌面端**：Electron 主进程 + preload（窗口/托盘/菜单/更新/侧车监督） | 36 个源文件，55 条纯逻辑判据 |
+| `desktop/` | **桌面端**：Electron 主进程 + preload（窗口/托盘/菜单/更新/侧车监督） | 38 个源文件，57 条纯逻辑判据 |
 
 运行形态：
 
@@ -104,7 +104,7 @@ console.log(harness.url);            // http://127.0.0.1:<port>/?token=…
 | `npm run smoke` | **端到端**：真起 serve，验启动令牌、`/healthz` `/readyz` `/`、`/rpc config.get` |
 | `npm run serve` | 只起 backend serve（需先 `npm run build` + `build:web`） |
 | `npm run example:embed` | 跑可运行嵌入样例（需先 `npm run build`；见 examples/embed-demo.mjs） |
-| `npm run desktop:build` / `desktop:test` | 打包主进程 / 55 条纯逻辑判据 |
+| `npm run desktop:build` / `desktop:test` | 打包主进程 / 57 条纯逻辑判据 |
 | `npm run desktop:smoke` | **真实桌面 GUI 验收**：窗口 / 侧车 / UI origin / DOM 挂载，退出码即结论 |
 | `npm run desktop:stage` / `desktop:dist` | 打包资源（含 vendor）/ NSIS 安装包（按签名配置自动签名） |
 | `npm run desktop:signing:plan` / `desktop:signing:check` | 只打印签名计划（不发包）/ 签名硬门禁（Valid + 时间戳 + 发布者一致） |
@@ -228,7 +228,7 @@ src/host/kernel/<域>.ts —— 20 个自动生成的分域 re-export，无实�
   `../omniharness-kernel`）；`vendor/*.tgz` 是它的发行物，**不是**第二份源码。重建用
   `npm run kernel:vendor`（tag 缺省自 package.json 解析；已发布产物可经 `ATTESTKERN_KERNEL_TARBALL` 直取）。
 - 上游的 `tests/`、`crates/`、`third-party/`、看板与审计脚本没有切过来：本仓的判据是
-  1113 用例（前端 196 文件 + 后端 47 文件）+ 桌面 55 条 + 冒烟 9 条 + 内核边界 9 条。
+  1228 用例（前端 202 文件 + 后端 62 文件）+ 桌面 57 条 + 冒烟 9 条 + 内核边界 9 条。
 
 ## License
 

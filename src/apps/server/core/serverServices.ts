@@ -394,7 +394,12 @@ export class ServerServices {
     this.diffComments = new DiffCommentStore({ workspaceRoot: effectiveRoot, guard });
     this.checkpoints = new SessionCheckpoints({
       storage: options.config.storage,
-      workspaceRoot: options.workspaceRoot,
+      // getter：切换项目后检查点/回滚必须对新根生效（选项里的启动快照会跨项目写错文件）。
+      workspaceRoot: effectiveRoot,
+      tryAcquire: (sessionId) => this.tryAcquireSession(sessionId),
+      release: (sessionId) => {
+        this.activeTurns.delete(sessionId);
+      },
     });
     // 会话回退（`threads.rewind`）：读 / 写都指向**唯一事实源**（storage），
     // 运行态判定复用 runTurn 维护的 activeTurns（运行中拒绝回退，避免两处写盘互相覆盖）。

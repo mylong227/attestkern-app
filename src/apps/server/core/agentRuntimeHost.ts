@@ -332,8 +332,14 @@ private async assembleAgent(): Promise<Agent> {
    * @returns 无返回值。
    */
   public invalidateAgent(): void {
+    const runtime = this.runtimeCache;
     if (this.agentCache !== undefined && this.hasSessions(this.agentCache)) {
       this.retiredAgents.push(this.agentCache);
+    } else if (runtime !== undefined) {
+      // 空闲实例没有任何在飞回合：不 dispose 会把 MCP 子进程、worker、监听器、定时器
+      // 一起漏到进程退出（配置每改一次就漏一份）。退役表只收仍在跑的实例。
+      const disposed = runtime.dispose?.();
+      if (disposed !== undefined) void disposed.catch(() => undefined);
     }
     this.agentCache = undefined;
     this.runtimeCache = undefined;

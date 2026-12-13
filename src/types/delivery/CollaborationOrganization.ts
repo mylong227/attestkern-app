@@ -1,21 +1,3 @@
-import type { CollaborationPrice } from './CollaborationPrice.ts';
-
-export interface CollaborationOrganization {
-  id: string;
-  name: string;
-  ownerId: string;
-  active: boolean;
-  createdAt: string;
-  projectIds: string[];
-  repositoryIds: string[];
-  settings: {
-    currency: string;
-    timeZone: string;
-    authorCannotApprove: boolean;
-    strictBudget: boolean;
-    organizationLimitMicros: number;
-    projectLimitMicros: number;
-    projectLimits: Record<string, number>;
-    prices: CollaborationPrice[];
-  };
-}
+// 单一事实源已迁至 packages/contracts（前端与后端共享）。
+// 本文件仅为兼容既有 import 路径的转发层，勿在此新增类型。
+export type * from '../../../packages/contracts/src/delivery/CollaborationOrganization.ts';

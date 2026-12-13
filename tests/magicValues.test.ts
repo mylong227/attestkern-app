@@ -1,4 +1,4 @@
-// 魔法值门禁：可调参数必须走 `src/config/app.json`（RuntimeConfig / UI_TUNABLES），
+// 魔法值门禁：可调参数必须走 `packages/contracts/src/config/app.json`（RuntimeConfig / UI_TUNABLES），
 // 不得在业务代码里重新写死超时/间隔/上限/缓存条数。
 //
 // 判据：`const <大写名含 TIMEOUT|TTL|POLL|…> = <数字>` 一律拒绝，除非：
@@ -52,5 +52,5 @@ test('可调参数不得在业务代码里写死（必须来自 app.json）', ()
       }
     }
   }
-  assert.deepEqual(offenders, [], '以上可调参数写死在业务代码——迁入 src/config/app.json');
+  assert.deepEqual(offenders, [], '以上可调参数写死在业务代码——迁入 packages/contracts/src/config/app.json');
 });

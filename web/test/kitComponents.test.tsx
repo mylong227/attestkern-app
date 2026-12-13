@@ -16,7 +16,7 @@ afterEach(cleanup);
 
 /** 统一包裹：kit 组件默认假定处于 ThemeProvider 之下（与 App 装配一致）。 */
 function ui(node: React.ReactElement): React.ReactElement {
-  return React.createElement(ThemeProvider, { theme: 'dark' }, node);
+  return React.createElement(ThemeProvider, { theme: 'dark', children: node });
 }
 
 test('PanelSection：标题 + 说明 + 内容结构', () => {
@@ -39,7 +39,7 @@ test('StatusTag：五种语义全部可渲染', () => {
   for (const status of ['ok', 'warn', 'err', 'info', 'neutral'] as const) {
     render(
       ui(
-        React.createElement(StatusTag, { status, testId: `tag-${status}` }, status),
+        React.createElement(StatusTag, { status, testId: `tag-${status}`, children: status }),
       ),
     );
     assert.ok(screen.getByTestId(`tag-${status}`));

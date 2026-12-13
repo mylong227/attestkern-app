@@ -183,15 +183,21 @@ export function Composer(props: ComposerProps): ReactElement {
   // 会话草稿（2026-11-17 粘性批次）：换会话时旧稿落盘、新稿回填；输入防抖落盘；发送清场。
   const threadKeyRef = React.useRef<string | null>(props.threadId ?? null);
   const draftTimerRef = React.useRef(0);
+  /** 是否已完成首次挂载回填（打开控制台会卸载整棵 StreamView，重挂必须读回草稿）。 */
+  const draftLoadedRef = React.useRef(false);
   React.useEffect(() => {
     const key = props.threadId ?? null;
-    if (threadKeyRef.current === key) return;
+    const firstMount = !draftLoadedRef.current;
+    // 首次挂载即使 key 相同也要读一次：Composer 被卸载（设置/控制台面板）后重挂，
+    // ref 是全新的，早退会让已落盘草稿永远回不来。
+    if (!firstMount && threadKeyRef.current === key) return;
+    draftLoadedRef.current = true;
     window.clearTimeout(draftTimerRef.current);
     const prev = threadKeyRef.current;
     threadKeyRef.current = key;
     const ta = taRef.current;
     if (ta === null) return;
-    ComposerDraftStore.write(prev, ta.value);
+    if (!firstMount) ComposerDraftStore.write(prev, ta.value);
     const draft = ComposerDraftStore.read(key);
     ta.value = draft;
     // 回填不抢焦点：用户刚点的是侧栏会话，焦点留在原地（键盘导航不被打断）。
@@ -214,6 +220,8 @@ export function Composer(props: ComposerProps): ReactElement {
   }, []);
   const onSent = React.useCallback((prompt: string): void => {
     composerHistory.push(prompt);
+    // 先取消在途的 300ms 防抖：否则发送后定时器会把刚发出的文本写回草稿，切走再回来“复活”。
+    window.clearTimeout(draftTimerRef.current);
     ComposerDraftStore.clear(threadKeyRef.current);
   }, []);
   const attachments = useComposerAttachments({

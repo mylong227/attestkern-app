@@ -4,7 +4,7 @@ export const EN_MISC: Record<string, string> = {
   '功能面板': 'Panels',
   '面板': 'Panel',
   '本会话': 'This session',
-  '未选择会话': 'No session',
+  
   '服务端': 'Server',
   '全局': 'Global',
   '本会话 Token': 'Session tokens',

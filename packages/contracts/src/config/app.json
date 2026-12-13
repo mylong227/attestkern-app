@@ -5,6 +5,7 @@
     "traceRenderLimit": 300,
     "turnSummaryAutoOpenLimit": 10,
     "capacityPollMs": 5000,
+    "capacityMinRefreshMs": 1500,
     "fleetPollMs": 2000,
     "fleetCacheTtlMs": 30000,
     "fleetStaleTickMs": 30000,

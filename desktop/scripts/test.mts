@@ -324,6 +324,7 @@ test('WindowLifecycle：重建窗口/加载 UI/关闭到托盘', () => {
         show: () => (calls.shown += 1),
         focus: () => undefined,
         hide: () => (calls.hidden += 1),
+        isDestroyed: () => false,
         on: (event: string, handler: (event: unknown) => void) => {
           if (event === 'close') closeHandler = handler;
         },
@@ -453,6 +454,7 @@ test('WindowLifecycle：recovery 未配置时保持旧行为（只记日志不�
         show: () => undefined,
         focus: () => undefined,
         hide: () => undefined,
+        isDestroyed: () => false,
         on: () => undefined,
         webContents: {
           on: (event: string, handler: (...args: unknown[]) => unknown) =>
@@ -480,7 +482,7 @@ function smokeFacts(overrides: Record<string, unknown> = {}): Record<string, unk
     windowAlive: true,
     windowVisible: true,
     hiddenLaunch: false,
-    harnessState: 'running',
+    harnessState: 'ready',
     harnessEndpoint: '127.0.0.1:51234',
     loadedUrl: 'http://127.0.0.1:51234/?token=x',
     dom: { root: true, bridgeVersion: 3 },

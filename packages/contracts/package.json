@@ -1,0 +1,16 @@
+{
+  "name": "@attestkern/app-contracts",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "AttestKernel 应用契约：RPC 清单 / 生成客户端 / 共享 DTO / 错误码。前后端唯一共享面，禁止依赖应用实现。",
+  "exports": {
+    ".": "./src/index.ts",
+    "./errors": "./src/errors.ts",
+    "./task": "./src/task.ts",
+    "./rpc-methods": "./src/rpc-methods.ts",
+    "./rpc-manifest.json": "./src/rpc-manifest.json",
+    "./delivery/*": "./src/delivery/*",
+    "./config/app.json": "./src/config/app.json"
+  }
+}

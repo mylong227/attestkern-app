@@ -31,6 +31,33 @@ function incoming(host: string, origin: string | undefined, token = 'secret'): I
   return { url: '/rpc', headers: { host, ...(origin === undefined ? {} : { origin }), authorization: 'Bearer ' + token } } as unknown as IncomingMessage;
 }
 
+test('守卫矩阵：无凭据/仅 Cookie/仅查询串，以及非回环必须显式声明 TLS 反代', () => {
+  const guard = new ServerAuthGuard('secret');
+  const make = (headers: Record<string, string>, url = '/rpc'): IncomingMessage =>
+    ({ url, headers } as unknown as IncomingMessage);
+  assert.equal(guard.verify(make({ host: '127.0.0.1:8787' })), false, '无凭据拒绝');
+  assert.equal(
+    guard.verify(make({ host: '127.0.0.1:8787', cookie: 'attestkern_serve_token=secret' })),
+    true,
+    '仅 Cookie 放行（同源浏览器）',
+  );
+  assert.equal(guard.verify(make({ host: '127.0.0.1:8787' }, '/rpc?token=secret')), true, '仅查询串放行（SSE）');
+  assert.equal(guard.verify(make({ host: '127.0.0.1:8787' }, '/healthz')), true, '存活探针公开');
+  assert.equal(guard.authorized(make({ host: '127.0.0.1:8787' }, '/healthz')), false, '匿名探针不算已认证');
+  const previous = process.env[ServerAuthGuard.TLS_PROXY_ENV];
+  try {
+    delete process.env[ServerAuthGuard.TLS_PROXY_ENV];
+    assert.throws(() => ServerAuthGuard.assertBindSafe('192.0.2.2', 'secret'), /TLS/u);
+    process.env[ServerAuthGuard.TLS_PROXY_ENV] = '1';
+    assert.doesNotThrow(() => ServerAuthGuard.assertBindSafe('192.0.2.2', 'secret'));
+    delete process.env[ServerAuthGuard.TLS_PROXY_ENV];
+    assert.throws(() => ServerAuthGuard.assertBindSafe('192.0.2.2', ''), /令牌/u, '无令牌仍拒绝');
+  } finally {
+    if (previous === undefined) delete process.env[ServerAuthGuard.TLS_PROXY_ENV];
+    else process.env[ServerAuthGuard.TLS_PROXY_ENV] = previous;
+  }
+});
+
 test('只接受实际工作台来源，拒绝其他回环端口并兼容远程同源和开发代理', () => {
   const local = new ServerAuthGuard('secret');
   assert.equal(local.verify(incoming('127.0.0.1:8787', 'http://127.0.0.1:8787')), true);
@@ -71,7 +98,12 @@ test('嵌入工作区贯穿 RPC 和预览，预览来源不能借 Cookie 升级 
     });
     const body = await response.json() as { result: { current: string } };
     assert.equal(body.result.current, workspace);
-    const health = await (await fetch(origin + '/healthz')).json() as { previewPort: number };
+    // 匿名探针只回存活状态：previewPort 属于内部拓扑，公开会让任意网页拿到无鉴权预览源。
+    const anonymous = await (await fetch(origin + '/healthz')).json() as { previewPort?: number };
+    assert.equal(anonymous.previewPort, undefined);
+    const health = await (await fetch(origin + '/healthz', {
+      headers: { authorization: 'Bearer ' + token },
+    })).json() as { previewPort: number };
     const previewOrigin = 'http://127.0.0.1:' + health.previewPort;
     assert.equal((await fetch(previewOrigin + '/preview.html')).status, 200);
     assert.equal(await upgrade(previewOrigin), 401);

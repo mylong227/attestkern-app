@@ -46,12 +46,24 @@ jobs:
       - name: 类型检查（后端 / 前端 / 桌面 / 脚本 / 判据五份）
         run: npm run typecheck
 
+      - name: 未使用导出/依赖（knip；与本地 verify 同一裁决链）
+        run: npm run check:exports
+
+      - name: 供应链审计（high 及以上阻断；与 npm run verify 同口径）
+        run: |
+          npm audit --audit-level=high
+          npm --prefix desktop audit --audit-level=high
+
       - name: 构建后端 + 前端（web 判据读取 web/dist，必须先构建）
         run: |
           npm run build
           npm run build:web
 
       - name: 判据（前端 + 后端 parity/守卫）
+        # 浏览器类判据在 CI 不得静默跳过（runner 自带 Chrome/Edge）。
+        env:
+          ATTESTKERN_REQUIRE_BROWSER: '1'
+          ATTESTKERN_REQUIRE_NATIVE: '1'
         run: npm run web:test
 
       - name: 端到端冒烟（真起 serve）

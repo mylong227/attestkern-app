@@ -1,0 +1,49 @@
+/**
+ * 契约生成物与代码注册表的一致性门禁。
+ *
+ * `packages/contracts/src/rpc-manifest.json` / `rpc-methods.ts` 由
+ * `scripts/generateContracts.ts` 从 `coreModules()` 生成。本判据保证：
+ *  ① 生成物与代码注册**逐方法**一致（新增/删除/改名必须重跑脚本并一起提交）；
+ *  ② Web 端 `RpcMethod` 联合能覆盖全部 139 个方法（前端类型不会少方法）。
+ */
+import assert from 'node:assert/strict';
+import { test } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { coreModules } from '../src/apps/server/modules/index.ts';
+import type { ServerModuleContext } from '../src/apps/server/core/serverModule.ts';
+import { RPC_METHODS, RPC_OWNERS } from '@attestkern/app-contracts/rpc-methods';
+
+/** 与生成脚本相同的桩：只收集 rpc 注册名。 */
+function registered(): { name: string; owner: string }[] {
+  const out: { name: string; owner: string }[] = [];
+  const seen = new Map<string, string>();
+  for (const module of coreModules()) {
+    const ctx = {
+      rpc: (name: string): void => {
+        const previous = seen.get(name);
+        assert.equal(previous, undefined, `重复 RPC 方法 ${name}：${String(previous)} 与 ${module.name}`);
+        seen.set(name, module.name);
+        out.push({ name, owner: module.name });
+      },
+      services: { options: { registry: {} } },
+      notify: (): void => undefined,
+      messageOf: (error: unknown): string => String(error),
+    } as unknown as ServerModuleContext;
+    module.register(ctx);
+  }
+  return out.sort((left, right) => left.name.localeCompare(right.name));
+}
+
+test('契约清单与 coreModules 注册逐方法一致', () => {
+  const actual = registered();
+  const manifest = JSON.parse(
+    readFileSync(join(process.cwd(), 'packages', 'contracts', 'src', 'rpc-manifest.json'), 'utf8'),
+  ) as { methods: { name: string; owner: string }[] };
+  assert.deepEqual(manifest.methods, actual, '契约清单漂移：重跑 node scripts/generateContracts.ts');
+  assert.deepEqual([...RPC_METHODS], actual.map((row) => row.name), 'rpc-methods.ts 漂移');
+  for (const row of actual) {
+    assert.equal(RPC_OWNERS[row.name as keyof typeof RPC_OWNERS], row.owner);
+  }
+  assert.equal(actual.length, 139, 'RPC 方法总数变化必须走有意识的契约变更');
+});

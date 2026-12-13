@@ -36,5 +36,13 @@
   },
   "dependencies": {
     "electron-updater": "^6.8.11"
+  },
+  "overrides": {
+    "cross-spawn": "^7.1.2",
+    "tar": "^8.1.8"
+  },
+  "allowScripts": {
+    "esbuild": true,
+    "electron-winstaller": true
   }
 }

@@ -1,5 +1,5 @@
-import type { DeliveryOrder } from '../../../../../src/types/delivery/DeliveryOrder.ts';
-import type { DeliverySnapshot } from '../../../../../src/types/delivery/DeliverySnapshot.ts';
+import type { DeliveryOrder } from '@attestkern/app-contracts/delivery/DeliveryOrder.ts';
+import type { DeliverySnapshot } from '@attestkern/app-contracts/delivery/DeliverySnapshot.ts';
 
 export interface DeliveryCenterState {
   readonly snapshot: DeliverySnapshot | null;

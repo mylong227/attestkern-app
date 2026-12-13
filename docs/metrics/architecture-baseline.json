@@ -1,0 +1,83 @@
+{
+  "generatedAt": "2026-12-13T19:41:25.050Z",
+  "source": {
+    "server": {
+      "files": 365,
+      "lines": 50765
+    },
+    "web": {
+      "files": 369,
+      "lines": 61069
+    },
+    "desktop": {
+      "files": 38,
+      "lines": 5923
+    },
+    "contracts": {
+      "files": 39,
+      "lines": 1074
+    }
+  },
+  "tests": {
+    "backendFiles": 62,
+    "webFiles": 202
+  },
+  "rpc": {
+    "registered": 139,
+    "protocolSchema": 8,
+    "coverage": 0.0576
+  },
+  "webAssets": {
+    "totalBytes": 2671319,
+    "largest": [
+      {
+        "name": "vendor-antd-DcRUm7xW.js",
+        "bytes": 1047378
+      },
+      {
+        "name": "index-CQq3FHhK.js",
+        "bytes": 429675
+      },
+      {
+        "name": "vendor-react-Dgt-8N1n.js",
+        "bytes": 278563
+      },
+      {
+        "name": "katex-B0ZGqIUT.js",
+        "bytes": 277783
+      },
+      {
+        "name": "i18n-B-WgIasN.js",
+        "bytes": 172687
+      },
+      {
+        "name": "CollaborationWorkspace-BitGNIvm.js",
+        "bytes": 78236
+      },
+      {
+        "name": "markdown-it-DhBYslS-.js",
+        "bytes": 54846
+      },
+      {
+        "name": "ConsoleView-gtrGRkUT.js",
+        "bytes": 46261
+      },
+      {
+        "name": "ControlTab-DYL2R9Yh.js",
+        "bytes": 36461
+      },
+      {
+        "name": "DeliveryTab-DJrYGp7T.js",
+        "bytes": 33490
+      },
+      {
+        "name": "DecisionTab-zsmofEeo.js",
+        "bytes": 32700
+      },
+      {
+        "name": "core-81AxXoSA.js",
+        "bytes": 23051
+      }
+    ]
+  }
+}

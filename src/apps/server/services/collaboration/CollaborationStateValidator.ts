@@ -79,10 +79,22 @@ export class CollaborationStateValidator {
       if (!Array.isArray(charge.revisions)) throw new Error('Malformed charge revisions');
       for (const revision of charge.revisions) { this.date(revision.time, 'charge revision time'); CollaborationInput.text(revision.actorId, 'charge revision actor'); for (const amount of [revision.amountMicros, revision.differenceMicros]) CollaborationInput.integer(amount, 'charge revision', Number.MIN_SAFE_INTEGER); CollaborationInput.text(revision.receipt, 'charge revision receipt', 1000); }
     }
+    // 一次遍历聚合所有账户的 reserved/spent：此前每个账户都 filter 全部 charges，
+    // 账户 × 流水呈 O(n²)，而 read() 在每次 access.assert/order/snapshot 都跑一遍。
+    const reservedByAccount = new Map<string, number>();
+    const spentByAccount = new Map<string, number>();
+    for (const charge of state.charges) {
+      for (const accountId of charge.accountIds) {
+        if (charge.status === 'reserved' || charge.status === 'unknown') {
+          reservedByAccount.set(accountId, (reservedByAccount.get(accountId) ?? 0) + charge.reservedMicros);
+        } else if (charge.status === 'settled') {
+          spentByAccount.set(accountId, (spentByAccount.get(accountId) ?? 0) + (charge.actualMicros ?? 0));
+        }
+      }
+    }
     for (const account of state.accounts) {
-      const charges = state.charges.filter((item) => item.accountIds.includes(account.id));
-      const reserved = charges.filter((item) => item.status === 'reserved' || item.status === 'unknown').reduce((sum, item) => sum + item.reservedMicros, 0);
-      const spent = charges.filter((item) => item.status === 'settled').reduce((sum, item) => sum + (item.actualMicros ?? 0), 0);
+      const reserved = reservedByAccount.get(account.id) ?? 0;
+      const spent = spentByAccount.get(account.id) ?? 0;
       if (!Number.isSafeInteger(reserved) || !Number.isSafeInteger(spent) || account.reservedMicros !== reserved || account.spentMicros !== spent) throw new Error('Ledger balances do not match charge receipts');
     }
     for (const order of state.orders) {

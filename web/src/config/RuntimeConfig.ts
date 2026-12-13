@@ -1,9 +1,9 @@
-// Web 端可调参数视图（单一来源：`src/config/app.json`）。
+// Web 端可调参数视图（单一来源：`packages/contracts/src/config/app.json`）。
 //
 // 不 import 服务端 loader（分层：web 不依赖 src/apps）；只读同一份 JSON 的 `web` 段，
 // 启动即校验正数，消费点只读。
 
-import raw from '../../../src/config/app.json' with { type: 'json' };
+import raw from '@attestkern/app-contracts/config/app.json' with { type: 'json' };
 
 /** Web 可调参数（与服务端 loader 的 WebTunables 同形）。 */
 export interface UiTunables {
@@ -11,6 +11,7 @@ export interface UiTunables {
   readonly traceRenderLimit: number;
   readonly turnSummaryAutoOpenLimit: number;
   readonly capacityPollMs: number;
+  readonly capacityMinRefreshMs: number;
   readonly fleetPollMs: number;
   readonly fleetCacheTtlMs: number;
   readonly fleetStaleTickMs: number;

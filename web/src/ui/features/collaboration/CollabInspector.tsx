@@ -4,10 +4,10 @@
 // 误触启动/验收。
 
 import * as React from 'react';
-import type { CollaborationAccount } from '../../../../../src/types/delivery/CollaborationAccount.ts';
-import type { CollaborationOrder } from '../../../../../src/types/delivery/CollaborationOrder.ts';
-import type { CollaborationPullRequest } from '../../../../../src/types/delivery/CollaborationPullRequest.ts';
-import type { CollaborationRepository } from '../../../../../src/types/delivery/CollaborationRepository.ts';
+import type { CollaborationAccount } from '@attestkern/app-contracts/delivery/CollaborationAccount.ts';
+import type { CollaborationOrder } from '@attestkern/app-contracts/delivery/CollaborationOrder.ts';
+import type { CollaborationPullRequest } from '@attestkern/app-contracts/delivery/CollaborationPullRequest.ts';
+import type { CollaborationRepository } from '@attestkern/app-contracts/delivery/CollaborationRepository.ts';
 import { t } from '../../i18n/i18n.ts';
 import { StatusPill } from './CollabPrimitives.tsx';
 

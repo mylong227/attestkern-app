@@ -1,4 +1,5 @@
 import { AppText } from '../../../i18n/AppText.ts';
+import { invalidateEventsCache } from '../session/sessionEventsCache.ts';
 import { ContextAssembler, ContextCompactor } from '../../../../host/kernel/context.ts';
 import type { SessionEvent, ToolDefinition } from '../../../../host/kernel/contracts.ts';
 import { Id } from '../../../../host/kernel/util.ts';
@@ -180,6 +181,8 @@ export class ContextCompactionService {
         `压缩游标写回失败：${error instanceof Error ? error.message : String(error)}。`,
       );
     }
+    // 写回成功即失效读档缓存：否则 30s TTL 内 threads.get/搜索仍读旧帧，UI 看不到压缩游标。
+    invalidateEventsCache(threadId);
     return {
       ok: true,
       compactedUpTo: state.compactedUpTo,

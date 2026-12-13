@@ -100,7 +100,8 @@ export class SmokeHarness {
     );
     fatal(
       'harness.ready',
-      facts.harnessState !== null && facts.harnessEndpoint !== null,
+      // `crashed` 也可能残留旧 endpoint：必须要求状态就是 ready。
+      facts.harnessState === 'ready' && facts.harnessEndpoint !== null,
       facts.harnessEndpoint !== null
         ? `侧车 ${facts.harnessState ?? '?'} @ ${facts.harnessEndpoint}`
         : `侧车状态 ${facts.harnessState ?? 'null'}，无端点`,

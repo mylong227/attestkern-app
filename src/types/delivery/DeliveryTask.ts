@@ -1,16 +1,3 @@
-import type { DeliveryAttempt } from './DeliveryAttempt.ts';
-
-export interface DeliveryTask {
-  readonly id: string;
-  title: string;
-  prompt: string;
-  acceptance: string[];
-  dependsOn: string[];
-  checkNames: string[];
-  outputs?: string[];
-  status: 'pending' | 'queued' | 'running' | 'blocked' | 'ready' | 'integrated' | 'failed' | 'canceled' | 'interrupted';
-  reason?: string;
-  workspace?: string;
-  branch?: string;
-  attempts: DeliveryAttempt[];
-}
+// 单一事实源已迁至 packages/contracts（前端与后端共享）。
+// 本文件仅为兼容既有 import 路径的转发层，勿在此新增类型。
+export type * from '../../../packages/contracts/src/delivery/DeliveryTask.ts';

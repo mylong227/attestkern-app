@@ -8,7 +8,7 @@ import { useApp } from '../../context.ts';
 import { useSessionResource } from '../../hooks/useSessionResource.ts';
 import { QuestionCard } from '../../components/QuestionCard.tsx';
 import { t } from '../../i18n/i18n.ts';
-import type { DeliverySnapshot } from '../../../../../src/types/delivery/DeliverySnapshot.ts';
+import type { DeliverySnapshot } from '@attestkern/app-contracts/delivery/DeliverySnapshot.ts';
 import { DeliveryAttentionService } from './DeliveryAttentionService.ts';
 
 interface Props { readonly snapshot: DeliverySnapshot; readonly select: (orderId: string) => void; }

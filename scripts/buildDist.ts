@@ -14,63 +14,39 @@
  *
  * 1. `tsc -p tsconfig.json --outDir dist.next`（+ 伴生资源镜像进 `dist.next`）；
  * 2. **换入**：优先 `rename(dist → dist.old)` + `rename(dist.next → dist)`（真原子，Windows 上
- *    被占用的目录会失败）；失败即**回滚**并退化为"逐文件覆盖 + 清理陈旧"（不删整个 dist）；
+ *    被占用的目录会失败）；失败即**回滚并以 1 退出**（不再退化覆盖，见下方边界）；
  * 3. 删 `dist.old`（尽力而为：被占用则如实报告残留，不影响本次构建的可用性）；
  * 4. 删 `dist.next`。
  *
  * ## 诚实边界
  *
- * - 覆盖同步（退化路径）**不是**原子：正在跑测试的进程可能读到半新半旧的 dist。真原子的前提是
- *   "没有进程占用 dist"——被占用时不存在既原子又成功的做法（Windows 语义）。
- * - 陈旧文件清理失败（被占用）会**如实列出并让本脚本以 1 退出**：因为"tsc 只写不删"会让旧产物
- *   长期留在 dist 里（`dist/tests/unit/*.test.js` 通配会跑**已删除的幽灵用例**，看着绿其实跑的是旧代码）。
- *   要消掉它：停掉占用 dist 的进程（如 `attestkern serve`）后重跑，或设 `ATTESTKERN_ALLOW_STALE_DIST=1`
- *   显式接受（该环境变量只跳过"退出码"，不跳过警告）。
+ * - **不再退化覆盖**：目标被占用时直接以 1 退出并要求停服。逐文件覆盖会让已启动的 serve 在
+ *   上千个文件写入期间 require 到「新入口 + 旧模块」的混合版本，比构建失败危险得多。
  */
 import {
-  copyFileSync,
   existsSync,
   readFileSync,
   writeFileSync,
-  mkdirSync,
-  readdirSync,
   renameSync,
   rmSync,
   statSync,
 } from 'node:fs';
 import { spawnSync } from 'node:child_process';
-import { dirname, join, relative, resolve, sep } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WorkspaceLease } from './workspaceLease.ts';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const TARGET = join(ROOT, 'dist');
-const STAGING = join(ROOT, 'dist.next');
-const BACKUP = join(ROOT, 'dist.old');
-const ALLOW_STALE = process.env['ATTESTKERN_ALLOW_STALE_DIST'] === '1';
+// 默认仍构建到 dist；`ATTESTKERN_DIST_DIR` 供 CI/并行验证构建到独立目录（不碰运行中的 dist）。
+const TARGET = resolve(process.env['ATTESTKERN_DIST_DIR'] ?? join(ROOT, 'dist'));
+const STAGING = TARGET + '.next';
+const BACKUP = TARGET + '.old';
 
 // 构建/测试共享租约：同一工作区内 build 与 vitest 互斥，避免 dist 换入窗口里另一个
 // 进程 spawn `dist/src/...` 看到半成品（2026-10-26 实测的假红来源）。
 const lease = new WorkspaceLease(ROOT, { name: 'workspace' });
 await lease.acquire({ timeoutMs: 30 * 60_000, label: 'buildDist' });
 process.on('exit', () => lease.release());
-
-/** 逐文件收集（仓库相对 staging 的路径），跳过草稿/备份后缀。 */
-function collect(
-  dir: string,
-  base: string = dir,
-  out: Map<string, string> = new Map<string, string>(),
-): Map<string, string> {
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    const abs = join(dir, entry.name);
-    if (entry.isDirectory()) {
-      collect(abs, base, out);
-      continue;
-    }
-    out.set(relative(base, abs).split(sep).join('/'), abs);
-  }
-  return out;
-}
 
 /** 尽力删除（失败返回错误码，不抛）。 */
 function tryRemove(abs: string): string | number | undefined {
@@ -99,10 +75,10 @@ function run(label: string, file: string, args: readonly string[]): void {
 // ---- 1. 建到暂存目录 ----
 tryRemove(STAGING);
 const tsc = join(ROOT, 'node_modules', 'typescript', 'bin', 'tsc');
-run('tsc → dist.next', process.execPath, [tsc, '-p', 'tsconfig.json', '--outDir', 'dist.next']);
-run('伴生资源 → dist.next', process.execPath, [
+run('tsc → 暂存目录', process.execPath, [tsc, '-p', 'tsconfig.json', '--outDir', STAGING]);
+run('伴生资源 → 暂存目录', process.execPath, [
   join(ROOT, 'scripts', 'copyAssets.ts'),
-  'dist.next',
+  STAGING,
 ]);
 
 // ---- 1.5 bin 入口补 shebang（POSIX 发布正确性，2026-11-01）----
@@ -138,48 +114,14 @@ try {
 }
 
 if (!swapped) {
-  if (!existsSync(STAGING)) {
-    process.stderr.write('[build] ✗ 暂存目录缺失，无法同步\n');
-    process.exit(1);
-  }
-  const produced = collect(STAGING);
-  for (const [rel, abs] of produced) {
-    const dest = join(TARGET, rel);
-    mkdirSync(dirname(dest), { recursive: true });
-    copyFileSync(abs, dest);
-  }
-  // 陈旧清理：dist 里有、本次没产出的文件（旧语义里 cleanDist 会整树删掉它们）
-  const stale: { rel: string; abs: string }[] = [];
-  if (existsSync(TARGET)) {
-    for (const [rel, abs] of collect(TARGET)) {
-      if (!produced.has(rel)) stale.push({ rel, abs });
-    }
-  }
-  const failed: string[] = [];
-  for (const { rel, abs } of stale) {
-    const code = tryRemove(abs);
-    if (code !== undefined) failed.push(`${rel}（${String(code)}）`);
-  }
-  process.stdout.write(
-    `[build] 覆盖同步完成：写入 ${String(produced.size)} 个文件，清理陈旧 ${String(stale.length - failed.length)}/${String(stale.length)}\n`,
+  // 非原子逐文件覆盖会让已启动的 serve 在 1107 个文件写入期间 require 到「新入口 + 旧模块」
+  // 的混合版本——比构建失败危险得多。这里显式失败并要求停服，不再静默退化。
+  process.stderr.write(
+    '[build] ✗ 无法原子换入 dist：目标被运行中的进程占用（Windows 常见于正在跑的 serve）。\n' +
+      '[build] 请先停止占用 dist 的进程（例如 `attestkern serve`），再重跑 npm run build。\n' +
+      `[build] 本次产物保留在 ${STAGING} 供检查。\n`
   );
-  if (failed.length > 0) {
-    process.stderr.write(
-      `[build] ⚠ ${String(failed.length)} 个陈旧产物**未能删除**（被占用）：\n\n`,
-    );
-    for (const row of failed.slice(0, 20)) process.stderr.write(`    ${row}\n`);
-    if (failed.length > 20) process.stderr.write(`    …共 ${String(failed.length)} 个\n`);
-    process.stderr.write(
-      '[build] 危害：`dist/tests/unit/*.test.js` 通配会跑**已删除的幽灵用例**（看着绿，跑的是旧代码）。\n' +
-        '[build] 处置：停掉占用 dist 的进程（例如 `attestkern serve`）后重跑；' +
-        '确要接受则设 ATTESTKERN_ALLOW_STALE_DIST=1。\n',
-    );
-    if (!ALLOW_STALE) {
-      tryRemove(STAGING);
-      process.exit(1);
-    }
-  }
-  tryRemove(STAGING);
+  process.exit(1);
 }
 
 // ---- 3. 清理备份（尽力而为：被占用则如实报告） ----

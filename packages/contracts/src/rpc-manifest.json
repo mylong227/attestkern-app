@@ -1,0 +1,561 @@
+{
+  "version": 1,
+  "methods": [
+    {
+      "name": "agents.list",
+      "owner": "surface"
+    },
+    {
+      "name": "approval.pending",
+      "owner": "uplink"
+    },
+    {
+      "name": "approval.respond",
+      "owner": "uplink"
+    },
+    {
+      "name": "approval.tiers",
+      "owner": "surface"
+    },
+    {
+      "name": "attach.read",
+      "owner": "workspace"
+    },
+    {
+      "name": "audit.query",
+      "owner": "observability"
+    },
+    {
+      "name": "automations.create",
+      "owner": "automations"
+    },
+    {
+      "name": "automations.delete",
+      "owner": "automations"
+    },
+    {
+      "name": "automations.list",
+      "owner": "automations"
+    },
+    {
+      "name": "automations.run",
+      "owner": "automations"
+    },
+    {
+      "name": "automations.setEnabled",
+      "owner": "automations"
+    },
+    {
+      "name": "bundle.pack",
+      "owner": "plugins"
+    },
+    {
+      "name": "bundle.unpack",
+      "owner": "plugins"
+    },
+    {
+      "name": "changes.comments.add",
+      "owner": "review"
+    },
+    {
+      "name": "changes.comments.delete",
+      "owner": "review"
+    },
+    {
+      "name": "changes.comments.list",
+      "owner": "review"
+    },
+    {
+      "name": "changes.list",
+      "owner": "workspace"
+    },
+    {
+      "name": "changes.revertFile",
+      "owner": "review"
+    },
+    {
+      "name": "changes.revertHunk",
+      "owner": "review"
+    },
+    {
+      "name": "changes.stageFile",
+      "owner": "review"
+    },
+    {
+      "name": "changes.stageHunk",
+      "owner": "review"
+    },
+    {
+      "name": "checkpoint.create",
+      "owner": "checkpoints"
+    },
+    {
+      "name": "checkpoint.list",
+      "owner": "checkpoints"
+    },
+    {
+      "name": "checkpoint.rollback",
+      "owner": "checkpoints"
+    },
+    {
+      "name": "config.get",
+      "owner": "config"
+    },
+    {
+      "name": "config.update",
+      "owner": "config"
+    },
+    {
+      "name": "context.compact",
+      "owner": "contextStudio"
+    },
+    {
+      "name": "context.handoff.add",
+      "owner": "contextStudio"
+    },
+    {
+      "name": "context.handoff.clear",
+      "owner": "contextStudio"
+    },
+    {
+      "name": "context.studio",
+      "owner": "contextStudio"
+    },
+    {
+      "name": "context.usage",
+      "owner": "contextStudio"
+    },
+    {
+      "name": "daemon.status",
+      "owner": "observability"
+    },
+    {
+      "name": "decision.configure",
+      "owner": "decision"
+    },
+    {
+      "name": "decision.detail",
+      "owner": "decision"
+    },
+    {
+      "name": "decision.export",
+      "owner": "decision"
+    },
+    {
+      "name": "decision.session",
+      "owner": "decision"
+    },
+    {
+      "name": "delivery.accept",
+      "owner": "delivery"
+    },
+    {
+      "name": "delivery.applyDraft",
+      "owner": "delivery"
+    },
+    {
+      "name": "delivery.archive",
+      "owner": "delivery"
+    },
+    {
+      "name": "delivery.cancelTask",
+      "owner": "delivery"
+    },
+    {
+      "name": "delivery.collaboration",
+      "owner": "delivery"
+    },
+    {
+      "name": "delivery.conversation",
+      "owner": "delivery"
+    },
+    {
+      "name": "delivery.create",
+      "owner": "delivery"
+    },
+    {
+      "name": "delivery.criteria",
+      "owner": "delivery"
+    },
+    {
+      "name": "delivery.get",
+      "owner": "delivery"
+    },
+    {
+      "name": "delivery.inspect",
+      "owner": "delivery"
+    },
+    {
+      "name": "delivery.integrate",
+      "owner": "delivery"
+    },
+    {
+      "name": "delivery.list",
+      "owner": "delivery"
+    },
+    {
+      "name": "delivery.log",
+      "owner": "delivery"
+    },
+    {
+      "name": "delivery.pause",
+      "owner": "delivery"
+    },
+    {
+      "name": "delivery.plan",
+      "owner": "delivery"
+    },
+    {
+      "name": "delivery.propose",
+      "owner": "delivery"
+    },
+    {
+      "name": "delivery.report",
+      "owner": "delivery"
+    },
+    {
+      "name": "delivery.resolveFinding",
+      "owner": "delivery"
+    },
+    {
+      "name": "delivery.start",
+      "owner": "delivery"
+    },
+    {
+      "name": "delivery.stop",
+      "owner": "delivery"
+    },
+    {
+      "name": "delivery.updateBase",
+      "owner": "delivery"
+    },
+    {
+      "name": "doctor.report",
+      "owner": "observability"
+    },
+    {
+      "name": "fleet.applyPatch",
+      "owner": "fleet"
+    },
+    {
+      "name": "fleet.cancel",
+      "owner": "fleet"
+    },
+    {
+      "name": "fleet.list",
+      "owner": "fleet"
+    },
+    {
+      "name": "fleet.patch",
+      "owner": "fleet"
+    },
+    {
+      "name": "fs.browse",
+      "owner": "workspace"
+    },
+    {
+      "name": "fs.exists",
+      "owner": "workspace"
+    },
+    {
+      "name": "fs.list",
+      "owner": "workspace"
+    },
+    {
+      "name": "fs.mkdir",
+      "owner": "workspace"
+    },
+    {
+      "name": "fs.read",
+      "owner": "workspace"
+    },
+    {
+      "name": "governance.history",
+      "owner": "governance"
+    },
+    {
+      "name": "graph.delete",
+      "owner": "graphs"
+    },
+    {
+      "name": "graph.get",
+      "owner": "graphs"
+    },
+    {
+      "name": "graph.list",
+      "owner": "graphs"
+    },
+    {
+      "name": "graph.resume",
+      "owner": "graphs"
+    },
+    {
+      "name": "graph.run",
+      "owner": "graphs"
+    },
+    {
+      "name": "graph.save",
+      "owner": "graphs"
+    },
+    {
+      "name": "graph.status",
+      "owner": "graphs"
+    },
+    {
+      "name": "kernel.health",
+      "owner": "observability"
+    },
+    {
+      "name": "memory.add",
+      "owner": "memory"
+    },
+    {
+      "name": "memory.delete",
+      "owner": "memory"
+    },
+    {
+      "name": "memory.facts",
+      "owner": "memory"
+    },
+    {
+      "name": "memory.list",
+      "owner": "memory"
+    },
+    {
+      "name": "memory.search",
+      "owner": "memory"
+    },
+    {
+      "name": "memory.update",
+      "owner": "memory"
+    },
+    {
+      "name": "model.adapters",
+      "owner": "config"
+    },
+    {
+      "name": "model.catalog",
+      "owner": "config"
+    },
+    {
+      "name": "model.pricing",
+      "owner": "config"
+    },
+    {
+      "name": "model.probe",
+      "owner": "config"
+    },
+    {
+      "name": "modes.get",
+      "owner": "threads"
+    },
+    {
+      "name": "modes.set",
+      "owner": "threads"
+    },
+    {
+      "name": "plugins.install",
+      "owner": "plugins"
+    },
+    {
+      "name": "plugins.list",
+      "owner": "plugins"
+    },
+    {
+      "name": "plugins.reload",
+      "owner": "plugins"
+    },
+    {
+      "name": "plugins.remove",
+      "owner": "plugins"
+    },
+    {
+      "name": "plugins.search",
+      "owner": "plugins"
+    },
+    {
+      "name": "profile.active",
+      "owner": "plugins"
+    },
+    {
+      "name": "profile.apply",
+      "owner": "plugins"
+    },
+    {
+      "name": "profile.delete",
+      "owner": "plugins"
+    },
+    {
+      "name": "profile.list",
+      "owner": "plugins"
+    },
+    {
+      "name": "profile.save",
+      "owner": "plugins"
+    },
+    {
+      "name": "proof.build",
+      "owner": "proof"
+    },
+    {
+      "name": "proof.export",
+      "owner": "proof"
+    },
+    {
+      "name": "proof.turns",
+      "owner": "proof"
+    },
+    {
+      "name": "proof.verify",
+      "owner": "proof"
+    },
+    {
+      "name": "question.pending",
+      "owner": "uplink"
+    },
+    {
+      "name": "question.respond",
+      "owner": "uplink"
+    },
+    {
+      "name": "quota.get",
+      "owner": "observability"
+    },
+    {
+      "name": "quota.set",
+      "owner": "observability"
+    },
+    {
+      "name": "rpc.list",
+      "owner": "introspect"
+    },
+    {
+      "name": "search.all",
+      "owner": "surface"
+    },
+    {
+      "name": "sessions.archive",
+      "owner": "sessions"
+    },
+    {
+      "name": "sessions.delete",
+      "owner": "sessions"
+    },
+    {
+      "name": "sessions.fork",
+      "owner": "sessions"
+    },
+    {
+      "name": "sessions.list",
+      "owner": "sessions"
+    },
+    {
+      "name": "sessions.rename",
+      "owner": "sessions"
+    },
+    {
+      "name": "sessions.reorder",
+      "owner": "sessions"
+    },
+    {
+      "name": "sessions.setPinned",
+      "owner": "sessions"
+    },
+    {
+      "name": "sessions.setWorkspace",
+      "owner": "sessions"
+    },
+    {
+      "name": "skills.apply",
+      "owner": "skills"
+    },
+    {
+      "name": "skills.delete",
+      "owner": "skills"
+    },
+    {
+      "name": "skills.diff",
+      "owner": "skills"
+    },
+    {
+      "name": "skills.get",
+      "owner": "skills"
+    },
+    {
+      "name": "skills.list",
+      "owner": "skills"
+    },
+    {
+      "name": "threads.continue",
+      "owner": "threads"
+    },
+    {
+      "name": "threads.create",
+      "owner": "threads"
+    },
+    {
+      "name": "threads.fork",
+      "owner": "threads"
+    },
+    {
+      "name": "threads.get",
+      "owner": "threads"
+    },
+    {
+      "name": "threads.rewind",
+      "owner": "threads"
+    },
+    {
+      "name": "trace.read",
+      "owner": "observability"
+    },
+    {
+      "name": "turns.abort",
+      "owner": "threads"
+    },
+    {
+      "name": "turns.interject",
+      "owner": "threads"
+    },
+    {
+      "name": "turns.run",
+      "owner": "threads"
+    },
+    {
+      "name": "turns.steer",
+      "owner": "threads"
+    },
+    {
+      "name": "usage.stats",
+      "owner": "config"
+    },
+    {
+      "name": "vault.delete",
+      "owner": "vault"
+    },
+    {
+      "name": "vault.list",
+      "owner": "vault"
+    },
+    {
+      "name": "vault.set",
+      "owner": "vault"
+    },
+    {
+      "name": "workspace.add",
+      "owner": "workspace"
+    },
+    {
+      "name": "workspace.list",
+      "owner": "workspace"
+    },
+    {
+      "name": "workspace.remove",
+      "owner": "workspace"
+    },
+    {
+      "name": "workspace.switch",
+      "owner": "workspace"
+    }
+  ]
+}

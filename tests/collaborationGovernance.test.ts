@@ -110,7 +110,7 @@ test('signed GitHub failure events update only the current commit, deduplicate d
     let repairCalls = 0;
     const execution = { order: (id: string) => id === order.id ? order : (() => { throw new Error('unknown order'); })() } as unknown as CollaborationExecution;
     const repairs = { trigger: async () => { repairCalls++; return order; } } as unknown as CollaborationRepairs;
-    const webhooks = new CollaborationWebhooks(store, access, repositories, execution, repairs);
+    const webhooks = new CollaborationWebhooks(store, access, repositories, execution, repairs, join(root, 'webhooks'));
     const secret = 's'.repeat(40);
     webhooks.configure(owner, { repositoryId: 'repo', secret, autoRepair: true, repairSources: ['checks'] }, store.read().version);
     const payload = JSON.stringify({ repository: { full_name: 'acme/repo' }, check_run: { head_sha: pull.head, conclusion: 'failure', pull_requests: [{ number: 7 }], name: 'required' } });

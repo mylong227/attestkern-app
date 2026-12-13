@@ -57,13 +57,20 @@ class AuthToken {
       // 隐私模式等存储不可用：仅本次会话内有效（覆盖层仍在），不阻断启动。
     }
     const history = (globalThis as unknown as { history?: { replaceState?: (s: unknown, t: string, u: string) => void } }).history;
-    const location = (globalThis as unknown as { location?: { pathname?: string; search?: string } }).location;
+    const location = (
+      globalThis as unknown as { location?: { pathname?: string; search?: string; hash?: string } }
+    ).location;
     try {
       if (history?.replaceState !== undefined && location?.pathname !== undefined) {
         const params = new URLSearchParams(location.search ?? '');
         params.delete('token');
         const qs = params.toString();
-        history.replaceState(null, '', `${location.pathname}${qs === '' ? '' : `?${qs}`}`);
+        // 必须保留 hash：`?token=…#thread=abc` 的会话深链在抹掉令牌后仍要能路由到该会话。
+        history.replaceState(
+          null,
+          '',
+          `${location.pathname}${qs === '' ? '' : `?${qs}`}${location.hash ?? ''}`,
+        );
       }
     } catch {
       // replaceState 失败（如 file: 协议）不影响令牌已在覆盖层生效。

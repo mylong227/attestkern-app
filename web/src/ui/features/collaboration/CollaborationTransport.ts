@@ -1,4 +1,4 @@
-import type { CollaborationReply } from '../../../../../src/types/delivery/CollaborationReply.ts';
+import type { CollaborationReply } from '@attestkern/app-contracts/delivery/CollaborationReply.ts';
 
 /** Dedicated member endpoint; no legacy serve credential or arbitrary RPC method is accepted. */
 export class CollaborationTransport {

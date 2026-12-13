@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { isAbsolute } from 'node:path';
 import type { ModelPort } from '../../../../host/kernel/contracts.ts';
 import type { DeliveryFinding } from '../../../../types/delivery/DeliveryFinding.ts';
+import { SecretRedactor } from '../../../../host/kernel/util.ts';
 import { DeliveryGit } from './DeliveryGit.ts';
 import { DeliveryInput } from './DeliveryInput.ts';
 import { DeliveryUsageCollector } from './DeliveryUsageCollector.ts';
@@ -13,7 +14,9 @@ export class TaskReviewService {
   public constructor(private readonly git: DeliveryGit) {}
   public async review(workspace: string, base: string, acceptance: readonly string[], model: ModelPort, signal: AbortSignal): Promise<{ revision: string; findings: DeliveryFinding[]; usage: DeliveryUsage }> {
     const revision = await this.git.revision(workspace, signal);
-    const patch = await this.git.patch(workspace, base, signal);
+    // 评审 patch 会作为 user message 发给第三方模型：快照层已排除 `.env*`，这里再做一次
+    // 通用密钥打码（Bearer、`*_KEY=`、URL 内嵌凭据等），防止业务代码里的硬编码密钥外泄。
+    const patch = SecretRedactor.redactText(await this.git.patch(workspace, base, signal));
     if (patch.length > 100000) throw new Error(AppText.t('本次改动超过单次完整评审范围，请拆小任务'));
     const response = await model.generate({
       messages: [

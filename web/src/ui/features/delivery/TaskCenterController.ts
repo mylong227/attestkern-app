@@ -2,7 +2,7 @@ import { t } from '../../i18n/i18n.ts';
 import { DeliveryId } from './DeliveryId.ts';
 import type { DeliveryTaskDraft } from './DeliveryTaskDraft.ts';
 import type { DeliveryApi } from '../../../core/api/DeliveryApi.ts';
-import type { DeliveryOrder } from '../../../../../src/types/delivery/DeliveryOrder.ts';
+import type { DeliveryOrder } from '@attestkern/app-contracts/delivery/DeliveryOrder.ts';
 import type { DeliveryCenterState } from './DeliveryCenterState.ts';
 
 /** One frontend state owner. Detached scopes and stale requests cannot commit. */

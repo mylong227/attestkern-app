@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import {
   SEARCH_CONTENT_MAX_FILE_BYTES,
@@ -96,9 +96,15 @@ export class WorkspaceContentSearch {
     file: string,
     needle: string,
   ): Promise<readonly (readonly [number, string])[] | undefined> {
+    const target = join(root, file);
     let buffer: Buffer;
     try {
-      buffer = await readFile(join(root, file));
+      // 先 stat 再读：否则数 GB 的构建产物/日志会先被完整读入内存，再被“2 MiB 上限”拒绝。
+      const info = await stat(target);
+      if (!info.isFile() || info.size > SEARCH_CONTENT_MAX_FILE_BYTES) {
+        return undefined;
+      }
+      buffer = await readFile(target);
     } catch {
       return undefined;
     }

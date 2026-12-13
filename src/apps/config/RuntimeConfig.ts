@@ -1,5 +1,5 @@
 import { AppText } from '../i18n/AppText.ts';
-// 应用可调参数（单一来源：`src/config/app.json`）。
+// 应用可调参数（单一来源：`packages/contracts/src/config/app.json`）。
 //
 // 设计口径（docs/HARDCODE-POLICY.md）：
 //   · 会随环境/部署/运营调整的**可调参数**放这里，代码只读类型化视图；
@@ -7,7 +7,7 @@ import { AppText } from '../i18n/AppText.ts';
 //     **命名常量**并在策略里显式豁免——把它们交给配置等于允许削弱安全边界；
 //   · 启动即校验：缺键/类型不符/非正数一律 fail-fast，不把坏配置带进运行期。
 
-import raw from '../../config/app.json' with { type: 'json' };
+import raw from '@attestkern/app-contracts/config/app.json' with { type: 'json' };
 
 /** Web 端可调参数。 */
 export interface WebTunables {
@@ -114,12 +114,12 @@ export class RuntimeConfig {
   private static validate(value: unknown): AppConfigData {
     const data = value as Partial<AppConfigData> | null;
     if (data === null || typeof data !== 'object' || data.web === undefined || data.server === undefined) {
-      throw new Error(AppText.t('src/config/app.json 缺少 web/server 段'));
+      throw new Error(AppText.t('packages/contracts/src/config/app.json 缺少 web/server 段'));
     }
     const check = <T extends Record<string, unknown>>(section: T, name: string): T => {
       for (const [key, raw] of Object.entries(section)) {
         if (typeof raw !== 'number' || !Number.isFinite(raw) || raw <= 0) {
-          throw new Error(`src/config/app.json ${name}.${key} 必须是正数`);
+          throw new Error(`packages/contracts/src/config/app.json ${name}.${key} 必须是正数`);
         }
       }
       return section;

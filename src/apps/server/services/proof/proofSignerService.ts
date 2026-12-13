@@ -1,5 +1,5 @@
 import { createHash, createPrivateKey, createPublicKey, generateKeyPairSync, type KeyObject } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { closeSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import {
   AuditBundles,
@@ -57,14 +57,37 @@ export class ProofSignerService implements ProofSignerPort {
   public constructor() {
     const home = AttestHome.dir();
     const path = join(home, 'receipt-signing-key.pem');
+    mkdirSync(dirname(path), { recursive: true });
     if (!existsSync(path)) {
-      mkdirSync(dirname(path), { recursive: true });
       const pair = generateKeyPairSync('ed25519');
-      writeFileSync(path, pair.privateKey.export({ type: 'pkcs8', format: 'pem' }), {
-        mode: 0o600,
-      });
+      const pem = pair.privateKey.export({ type: 'pkcs8', format: 'pem' });
+      // 原子写：直接 writeFileSync 崩溃会留下半截 PEM，之后每次启动都解析失败、回执签名永久不可用。
+      const temp = `${path}.${String(process.pid)}.tmp`;
+      writeFileSync(temp, pem, { mode: 0o600 });
+      const fd = openSync(temp, 'r+');
+      try {
+        fsyncSync(fd);
+      } finally {
+        closeSync(fd);
+      }
+      renameSync(temp, path);
     }
-    this.privateKey = createPrivateKey(readFileSync(path, 'utf8'));
+    let pem = readFileSync(path, 'utf8');
+    try {
+      this.privateKey = createPrivateKey(pem);
+    } catch {
+      // 半截/损坏密钥：隔离留证并重建（旧回执将无法验签，这是唯一可行动的自愈路径）。
+      const quarantine = `${path}.corrupt-${String(Date.now())}`;
+      try {
+        renameSync(path, quarantine);
+      } catch {
+        /* 隔离失败仍继续重建 */
+      }
+      const pair = generateKeyPairSync('ed25519');
+      pem = pair.privateKey.export({ type: 'pkcs8', format: 'pem' }).toString();
+      writeFileSync(path, pem, { mode: 0o600 });
+      this.privateKey = createPrivateKey(pem);
+    }
     const spki = createPublicKey(this.privateKey).export({ type: 'spki', format: 'pem' }).toString();
     this.kid = createHash('sha256').update(spki).digest('hex').slice(0, 16);
     this.trustStore = { [this.kid]: spki };

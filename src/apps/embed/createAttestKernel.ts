@@ -122,7 +122,11 @@ function resolveTransport(input: AttestKernelInput): TransportMode {
     kind: 'http',
     host: http.host ?? '127.0.0.1',
     port: http.port ?? 0,
-    token: http.token ?? randomBytes(24).toString('hex'),
+    // 空串不是「未提供」：鉴权门禁会把它当未启用并**静默关闭**（P3-08），必须生成随机令牌。
+    token:
+      http.token !== undefined && http.token.trim() !== ''
+        ? http.token
+        : randomBytes(24).toString('hex'),
   };
 }
 

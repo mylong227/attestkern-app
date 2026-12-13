@@ -96,15 +96,17 @@ try {
   const origin = new URL(uiUrl.url).origin;
   check('启动横幅含 token', uiUrl.token.length >= 16, `token 长度 ${String(uiUrl.token.length)}`);
 
-  const health = await fetch(`${origin}/healthz`);
+  // 全局 deadline：任何一次探测卡住都不能让冒烟无限挂起（CI 60 分钟超时会掩盖真实结论）。
+  const deadline = AbortSignal.timeout(120_000);
+  const health = await fetch(`${origin}/healthz`, { signal: deadline });
   const healthBody = await health.text();
   check('GET /healthz 200', health.status === 200, `HTTP ${String(health.status)}`);
   check('healthz 是 JSON', healthBody.trimStart().startsWith('{'), healthBody.slice(0, 80));
 
-  const ready = await fetch(`${origin}/readyz`);
+  const ready = await fetch(`${origin}/readyz`, { signal: deadline });
   check('GET /readyz 200', ready.status === 200, `HTTP ${String(ready.status)}`);
 
-  const page = await fetch(uiUrl.url);
+  const page = await fetch(uiUrl.url, { signal: deadline });
   const html = await page.text();
   check('GET / 返回工作台 HTML', page.status === 200 && html.includes('id="root"'), `HTTP ${String(page.status)}`);
 
@@ -112,6 +114,7 @@ try {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${uiUrl.token}` },
     body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'config.get', params: {} }),
+    signal: deadline,
   });
   const rpcBody = (await rpc.json().catch(() => ({}))) as unknown;
   check(
@@ -133,6 +136,7 @@ try {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${uiUrl.token}` },
     body: JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'sessions.list', params: {} }),
+    signal: deadline,
   });
   const sessionsBody = (await sessionsRpc.json().catch(() => ({}))) as RpcShape | null;
   check(
@@ -146,6 +150,7 @@ try {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${uiUrl.token}` },
     body: JSON.stringify({ jsonrpc: '2.0', id: 3, method: 'kernel.health', params: {} }),
+    signal: deadline,
   });
   const healthBodyJson = (await healthRpc.json().catch(() => ({}))) as RpcShape | null;
   const sections = healthBodyJson?.result?.sections;

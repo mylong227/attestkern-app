@@ -39,7 +39,9 @@ export class UpdateService {
     }
     autoUpdater.autoDownload = this.config.autoDownload;
     autoUpdater.autoInstallOnAppQuit = this.config.autoInstallOnAppQuit;
-    autoUpdater.allowPrerelease = this.config.allowPrerelease;
+    // alpha 版本（0.x.y-alpha.N）必须允许预发布，否则 `allowPrerelease=false` + `latest`
+    // 会让更新器永远看不到新版本——发布看起来很勤，用户却一直停在首装版。
+    autoUpdater.allowPrerelease = this.config.allowPrerelease || app.getVersion().includes('-');
     autoUpdater.channel = this.config.channel;
     autoUpdater.allowDowngrade = this.config.allowDowngrade;
     autoUpdater.on('checking-for-update', () => this.set({ state: 'checking' }));

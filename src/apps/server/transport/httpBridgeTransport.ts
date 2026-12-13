@@ -72,7 +72,12 @@ export class HttpBridgeTransport implements Transport {
     'turns.run',
     'threads.create',
     'threads.continue',
+    // fork 会复制历史并跑完整回合（`agent.fork()`）；60s 假超时会让客户端丢掉新会话 id，
+    // 用户重试即产生重复回合/孤儿会话。
+    'threads.fork',
     'graph.run',
+    // 自动化「立即运行」走 `turns.createThread()`，同样是完整回合。
+    'automations.run',
     'delivery.propose',
     'delivery.criteria',
     'delivery.integrate',
@@ -111,6 +116,8 @@ export class HttpBridgeTransport implements Transport {
   });
   /** WebSocket 客户端集合（连接关闭自动移除）。 */
   private readonly wsClients = new Set<WsConnection>();
+  /** 认证成功的主体回调（HTTP 路由据此下发企业会话 cookie，供 SSE/文件面复用）。 */
+  private subjectSink: ((sub: string) => void) | undefined;
   /** 企业鉴权门禁（D2，opt-in）：设置后所有入站 RPC 调用需有效 Bearer 令牌，fail-closed。 */
   private readonly auth?: EnterpriseAuth | undefined;
   /** 超时预算覆写（单测注入；缺省用类常量）。 */
@@ -160,6 +167,15 @@ export class HttpBridgeTransport implements Transport {
    */
   public setOnAllClientsGone(callback: () => void): void {
     this.onAllClientsGone = callback;
+  }
+
+  /**
+   * 注册认证主体回调（HTTP 路由用它下发企业会话 cookie；WS 认证成功也会触发）。
+   * @param sink 收到已验签 subject
+   * @returns 无返回值
+   */
+  public setSubjectSink(sink: (sub: string) => void): void {
+    this.subjectSink = sink;
   }
 
   /**
@@ -222,7 +238,11 @@ export class HttpBridgeTransport implements Transport {
    * @param authHeader Authorization 头原文（开启企业鉴权时校验 Bearer 令牌）。
    * @returns RPC 响应消息（解析失败 / 未认证时返回对应 error 响应）。
    */
-  public async handlePost(body: string, authHeader?: string): Promise<RpcMessage> {
+  public async handlePost(
+    body: string,
+    authHeader?: string,
+    onSubject?: (sub: string) => void,
+  ): Promise<RpcMessage> {
     const message = jsonRpc.parse(body);
     if (message === undefined || !jsonRpc.isRequest(message)) {
       return jsonRpc.errorResponse(-1, -32700, AppText.t('无效请求'));
@@ -236,6 +256,10 @@ export class HttpBridgeTransport implements Transport {
           AppText.t('未认证或令牌无效（需 Authorization: Bearer <token>）'),
         );
       }
+      if (!EnterpriseAuth.subjectAllowed(subject.sub)) {
+        return jsonRpc.errorResponse(message.id, -32003, AppText.t('该主体无权访问本工作台'));
+      }
+      onSubject?.(subject.sub);
     }
     try {
       return await this.handleRequest(message);
@@ -288,6 +312,15 @@ export class HttpBridgeTransport implements Transport {
               );
               return;
             }
+            if (!EnterpriseAuth.subjectAllowed(subject.sub)) {
+              connection.send(
+                JSON.stringify(
+                  jsonRpc.errorResponse(message.id, -32003, AppText.t('该主体无权访问本工作台')),
+                ),
+              );
+              return;
+            }
+            this.subjectSink?.(subject.sub);
           }
           // 超时/内部异常都必须变成**一条有 id 的错误响应**：否则调用方的 HTTP 请求永远等不到
           // 答复（原实现无超时、无拒绝通道，见 2026-09-26 审计 S15）。

@@ -43,7 +43,7 @@ function MemoryTable(props: { facts: MemoryFact[] } & RowActions): ReactElement 
   const columns: ColumnsType<MemoryFact> = [
     { title: t('事实'), dataIndex: 'text', key: 'text' },
     {
-      title: t('主题'),
+      title: t('记忆主题'),
       dataIndex: 'topic',
       key: 'topic',
       width: 120,
@@ -375,9 +375,9 @@ function MemoryForm(props: {
           />
         </label>
         <label>
-          {t('主题')}
+          {t('记忆主题')}
           <Input
-            aria-label={t('主题')}
+            aria-label={t('记忆主题')}
             placeholder={t('编码规范 / 项目约定 / 环境')}
             value={values.topic}
             onChange={(e) => onChange({ topic: e.target.value })}

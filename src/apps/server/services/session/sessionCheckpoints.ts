@@ -8,8 +8,21 @@ import { GitWorkspaceSnapshot } from '../../../../host/kernel/adapters-misc.ts';
 export interface SessionCheckpointsOptions {
   /** 会话存储端口（检查点索引落在此，复用会话同一份存储）。 */
   readonly storage: StoragePort;
-  /** 工作区根（检查点文件快照还原用；缺省回退进程当前目录）。 */
-  readonly workspaceRoot?: string | undefined;
+  /**
+   * 工作区根（检查点文件快照还原用；缺省回退进程当前目录）。
+   *
+   * 支持 getter：切换项目后检查点必须跟随**当前**根，不能用服务启动时的那份快照——
+   * 否则切到 B 项目后创建的检查点仍拍 A 项目，回滚会跨项目覆盖文件。
+   */
+  readonly workspaceRoot?: string | (() => string) | undefined;
+  /**
+   * 取得会话运行锁（与 rewind / 压缩同一口径）；缺省不校验。
+   *
+   * 回滚会还原事件流与工作区文件，运行中的回合会继续写盘/写文件——两者叠加会互相覆盖。
+   */
+  readonly tryAcquire?: ((sessionId: string) => boolean) | undefined;
+  /** 释放会话运行锁。 */
+  readonly release?: ((sessionId: string) => void) | undefined;
 }
 
 /**
@@ -70,10 +83,18 @@ export class SessionCheckpoints {
       throw new Error(AppText.t('checkpoint.rollback 需要 sessionId'));
     }
     const label = typeof params['label'] === 'string' ? params['label'] : undefined;
-    const checkpoint = await this.manager().rollback(sessionId, label);
-    // B1：检查点回滚会还原（可能被截断过的）事件流——读档缓存失效。
-    invalidateEventsCache(sessionId);
-    return { ok: true, checkpoint };
+    const acquire = this.options.tryAcquire;
+    if (acquire !== undefined && !acquire(sessionId)) {
+      throw new Error(AppText.t('会话正在运行，无法回滚检查点'));
+    }
+    try {
+      const checkpoint = await this.manager().rollback(sessionId, label);
+      // B1：检查点回滚会还原（可能被截断过的）事件流——读档缓存失效。
+      invalidateEventsCache(sessionId);
+      return { ok: true, checkpoint };
+    } finally {
+      if (acquire !== undefined) this.options.release?.(sessionId);
+    }
   }
 
   /**
@@ -81,9 +102,12 @@ export class SessionCheckpoints {
    * @returns 新的 CheckpointManager 实例。
    */
   private manager(): CheckpointManager {
+    const configured = this.options.workspaceRoot;
+    const workspaceRoot =
+      typeof configured === 'function' ? configured() : (configured ?? process.cwd());
     return new CheckpointManager(this.options.storage, {
       snapshotter: new GitWorkspaceSnapshot(),
-      workspaceRoot: this.options.workspaceRoot ?? process.cwd(),
+      workspaceRoot,
     });
   }
 }

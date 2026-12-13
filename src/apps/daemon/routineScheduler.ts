@@ -17,9 +17,20 @@
  * 持久化到 routines.json；`runDue(now)` 返回本次应立即执行的任务（按 lastRun 防同分钟重复）。
  * 执行动作（真正跑 Agent）由 CLI 层负责，本模块只负责「何时该跑」的判定与存储。
  */
-import { existsSync, readFileSync, writeFileSync, mkdirSync, renameSync } from 'node:fs';
+import {
+  closeSync,
+  existsSync,
+  fsyncSync,
+  mkdirSync,
+  openSync,
+  readFileSync,
+  renameSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs';
+import { randomUUID } from 'node:crypto';
 import { dirname, join } from 'node:path';
-import { AttestHome } from '../../host/kernel/util.ts';
+import { AttestHome, FileLock } from '../../host/kernel/util.ts';
 import type { Routine } from '../../host/extensions/contracts/ports/daemon/routine.ts';
 import { log } from '../../host/kernel/util.ts';
 import type { RoutineModelAdapter } from '../../host/extensions/contracts/ports/daemon/routineModelAdapter.ts';
@@ -91,15 +102,26 @@ export class RoutineScheduler {
    * @returns 无返回值（覆盖时保留原 lastRun）。
    */
   public add(routine: Routine): void {
-    const store = this.load();
-    const idx = store.routines.findIndex((r) => r.name === routine.name);
-    if (idx >= 0) {
-      // 保留原有 lastRun，避免覆盖后丢失进度。
-      store.routines[idx] = { ...routine, lastRun: store.routines[idx]?.lastRun };
-    } else {
-      store.routines.push(routine);
-    }
-    this.save(store);
+    this.mutate((store) => {
+      const scope = routine.scope ?? 'daemon';
+      const idx = store.routines.findIndex(
+        (r) => r.name === routine.name && (r.scope ?? 'daemon') === scope,
+      );
+      // 跨 scope 重名必须拒绝：否则 web 创建同名自动化会整条替换 CLI daemon 的任务，
+      // 原 prompt/间隔/归属无声消失（delete 也会按 name 误删所有 scope）。
+      const conflict = store.routines.some(
+        (r) => r.name === routine.name && (r.scope ?? 'daemon') !== scope,
+      );
+      if (conflict) {
+        throw new Error(`定时任务名已存在于另一作用域：${routine.name}`);
+      }
+      if (idx >= 0) {
+        // 保留原有 lastRun，避免覆盖后丢失进度。
+        store.routines[idx] = { ...routine, lastRun: store.routines[idx]?.lastRun };
+      } else {
+        store.routines.push(routine);
+      }
+    });
   }
 
   /**
@@ -107,13 +129,16 @@ export class RoutineScheduler {
    * @param name 任务名。
    * @returns 是否真的删除了任务。
    */
-  public remove(name: string): boolean {
-    const store = this.load();
-    const before = store.routines.length;
-    store.routines = store.routines.filter((r) => r.name !== name);
-    if (store.routines.length === before) return false;
-    this.save(store);
-    return true;
+  public remove(name: string, scope: 'daemon' | 'server' = 'daemon'): boolean {
+    let removed = false;
+    this.mutate((store) => {
+      const before = store.routines.length;
+      store.routines = store.routines.filter(
+        (r) => !(r.name === name && (r.scope ?? 'daemon') === scope),
+      );
+      removed = store.routines.length !== before;
+    });
+    return removed;
   }
 
   /**
@@ -122,12 +147,12 @@ export class RoutineScheduler {
    * @param at 执行时间戳（毫秒）。
    * @returns 无返回值。
    */
-  public markRun(name: string, at: number): void {
-    const store = this.load();
-    const exists = store.routines.some((r) => r.name === name);
-    if (!exists) return;
-    store.routines = store.routines.map((r) => (r.name === name ? { ...r, lastRun: at } : r));
-    this.save(store);
+  public markRun(name: string, at: number, scope: 'daemon' | 'server' = 'daemon'): void {
+    const matches = (r: Routine): boolean => r.name === name && (r.scope ?? 'daemon') === scope;
+    if (!this.load().routines.some(matches)) return;
+    this.mutate((store) => {
+      store.routines = store.routines.map((r) => (matches(r) ? { ...r, lastRun: at } : r));
+    });
   }
 
   /**
@@ -261,11 +286,49 @@ export class RoutineScheduler {
    * @param store 待写入的存储结构。
    * @returns 无返回值。
    */
-  private save(store: { routines: Routine[] }): void {
+  private save(store: { routines: Routine[] }, guard?: () => void): void {
     mkdirSync(dirname(this.storePath), { recursive: true });
-    const tmp = `${this.storePath}.tmp`;
-    writeFileSync(tmp, JSON.stringify(store, null, 2), 'utf8');
-    renameSync(tmp, this.storePath);
+    // 唯一临时名：serve 自动化与 CLI routines 共用同一文件，固定 `.tmp` 并发写会互相截断。
+    const tmp = `${this.storePath}.${String(process.pid)}.${randomUUID()}.tmp`;
+    try {
+      writeFileSync(tmp, JSON.stringify(store, null, 2), 'utf8');
+      // 先 fsync 再 rename：断电/崩溃后不会留下「名字已换、内容还在页缓存」的空文件。
+      const fd = openSync(tmp, 'r+');
+      try {
+        fsyncSync(fd);
+      } finally {
+        closeSync(fd);
+      }
+      guard?.();
+      renameSync(tmp, this.storePath);
+    } catch (error) {
+      try {
+        unlinkSync(tmp);
+      } catch {
+        /* 临时文件可能尚未创建 */
+      }
+      throw error;
+    }
+  }
+
+  /**
+   * 在跨进程锁内完成「读—改—写」。
+   *
+   * 只给 save 加锁还不够：两个进程各自 load 到旧表再先后 save，后写者会覆盖前者的新增。
+   * 锁覆盖整个临界区；抢不到锁时**不写**并给出可行动错误（调用方重试即可）。
+   * @param change 对存储表的原地修改
+   * @returns 无返回值
+   */
+  private mutate(change: (store: { routines: Routine[] }) => void): void {
+    const lock = new FileLock(this.storePath, { waitMs: 2000, leaseMs: 10_000 });
+    const completed = lock.withLock((guard) => {
+      const store = this.load();
+      change(store);
+      this.save(store, guard);
+    });
+    if (!completed) {
+      throw new Error('定时任务存储正被其他进程写入，请稍后重试');
+    }
   }
   /**
    * expandField — module-level helper moved into RoutineScheduler.

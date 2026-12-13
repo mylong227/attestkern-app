@@ -6,6 +6,14 @@ import { authToken } from './authToken.ts';
 
 export class EventStream {
   private es: EventSource | null = null;
+  /**
+   * 最后收到的事件序号（SSE `id:`）。
+   *
+   * 显式 `close()` + 新建 EventSource 不会自动带 `Last-Event-ID`（那是同对象自动重连的行为），
+   * 服务端重启/令牌轮换后的重连会静默丢掉断线窗口内的 tool_call/tool_result。
+   * 这里记录并在 URL 上补 `lastEventId`，服务端 `openSse` 同时接受查询参数。
+   */
+  private lastEventId = '';
   public onMessage: ((msg: SseEnvelope) => void) | null = null;
   public onOpen: (() => void) | null = null;
   public onClose: (() => void) | null = null;
@@ -15,11 +23,17 @@ export class EventStream {
     // EventSource 不支持自定义请求头，故启用令牌门禁时把 Bearer 令牌经 ?token= 查询参数带上
     // （服务端 ServerAuthGuard 对该路径额外接受查询参数令牌，#A10 修复）。
     const token = authToken.resolve();
-    const url = token !== '' ? `/events?token=${encodeURIComponent(token)}` : '/events';
-    const es = new EventSource(url);
+    const params = new URLSearchParams();
+    if (token !== '') params.set('token', token);
+    if (this.lastEventId !== '') params.set('lastEventId', this.lastEventId);
+    const query = params.toString();
+    const es = new EventSource(query === '' ? '/events' : `/events?${query}`);
     es.onopen = () => this.onOpen?.();
     es.onerror = () => this.onClose?.();
     es.onmessage = (e: MessageEvent) => {
+      if (typeof e.lastEventId === 'string' && e.lastEventId !== '') {
+        this.lastEventId = e.lastEventId;
+      }
       let msg: SseEnvelope;
       try {
         msg = JSON.parse(e.data as string) as SseEnvelope;

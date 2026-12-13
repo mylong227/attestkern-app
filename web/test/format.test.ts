@@ -298,6 +298,20 @@ test('renderMarkdown 现在委托给 markdown-it 管线（B2 起需先 ensure �
   assert.strictEqual(clsOf(node), 'md-content', '仍应包一层 md-content');
 });
 
+test('XSS 回归：script/onerror/javascript: 不得进入可执行 HTML', async () => {
+  await ensureMarkdownLibs();
+  const node = renderMarkdown(
+    '<script>alert(1)</script>\n\n<img src=x onerror=alert(1)>\n\n[点我](javascript:alert(1))\n\n[数据](data:text/html;base64,PHNjcmlwdD4=)',
+  );
+  const html =
+    (node.props as { dangerouslySetInnerHTML?: { __html: string } }).dangerouslySetInnerHTML
+      ?.__html ?? '';
+  assert.doesNotMatch(html, /<script/iu, '原始 HTML 必须被转义');
+  assert.doesNotMatch(html, /<[^>]*\sonerror\s*=/iu, '事件处理器属性不得作为标签属性输出');
+  assert.doesNotMatch(html, /href="javascript:/iu, 'javascript: 链接必须被拦截');
+  assert.doesNotMatch(html, /href="data:/iu, 'data: 链接必须被拦截');
+});
+
 test('renderMarkdown：表格带 .md-table 类（否则暗色主题里是一片无边界文本）', async () => {
   await ensureMarkdownLibs();
   const node = renderMarkdown('| 列1 | 列2 |\n|---|---|\n| a | b |\n');

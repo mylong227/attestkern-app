@@ -1,4 +1,4 @@
-import type { CollaborationSnapshot } from '../../../../../src/types/delivery/CollaborationSnapshot.ts';
+import type { CollaborationSnapshot } from '@attestkern/app-contracts/delivery/CollaborationSnapshot.ts';
 import type { CollaborationTaskDraft } from './CollaborationTaskDraft.ts';
 
 export interface CollaborationViewState {

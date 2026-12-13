@@ -652,7 +652,9 @@ export class SessionController {
    * @returns 无
    */
   public showDetail(ev: ThreadEvent): void {
-    this.host.patch({ detailEvent: ev, activePane: 'detail' });
+    // 中栏只在 `consoleOpen = settingsOpen || panelModalOpen` 时渲染 pane；只改 activePane
+    // 界面上什么都不会发生（事件卡「查看详情」曾是空操作）。
+    this.host.patch({ detailEvent: ev, activePane: 'detail', panelModalOpen: true });
     if (window.innerWidth <= 880) this.host.patch({ leftOpen: false, rightOpen: false });
   }
 

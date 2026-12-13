@@ -44,6 +44,8 @@ interface WorkspaceOpsDeps extends WorkspaceSetters {
   readonly closeWsMenu: () => void;
   readonly onWorkspaceResolved?: ((path: string) => void) | undefined;
   readonly onWorkspaceSwitched?: (() => void) | undefined;
+  /** 只刷新会话列表（不切项目、不清当前会话；归入当前项目用）。 */
+  readonly onSessionsRefresh?: (() => void) | undefined;
 }
 
 /** 切换类动作。 */
@@ -163,7 +165,9 @@ function makeProjectOps(d: WorkspaceOpsDeps): ProjectOps {
     try {
       await d.api.sessions.setSessionWorkspace(sessionId, d.wsPath);
       d.toast(t('已归入当前项目'));
-      d.onWorkspaceSwitched?.();
+      // 只是把历史会话归入当前项目，**不是**切换工作区：不能走 onWorkspaceSwitched
+      // （它会 newSession() 清空正在看的对话）。刷新列表即可让分组更新。
+      d.onSessionsRefresh?.();
     } catch (e) {
       d.toast(t('归入失败：{msg}', { msg: (e as Error).message }), 'err');
     }
@@ -195,6 +199,8 @@ export interface SessionWorkspaceDeps {
   readonly onNew: () => void;
   readonly onWorkspaceResolved?: ((path: string) => void) | undefined;
   readonly onWorkspaceSwitched?: (() => void) | undefined;
+  /** 只刷新会话列表（归入当前项目用；不切项目、不清当前会话）。 */
+  readonly onSessionsRefresh?: (() => void) | undefined;
   /** 关闭顶部项目菜单（新线程 / 添加项目走的那条路）。 */
   readonly closeWsMenu: () => void;
 }
@@ -221,7 +227,7 @@ export interface SessionWorkspaceApi extends WorkspaceSwitchOps, ProjectOps {
  * @returns 工作区状态与动作
  */
 export function useSessionWorkspace(deps: SessionWorkspaceDeps): SessionWorkspaceApi {
-  const { api, toast, dialog, workspaceEpoch, onNew, onWorkspaceResolved, onWorkspaceSwitched, closeWsMenu } = deps;
+  const { api, toast, dialog, workspaceEpoch, onNew, onWorkspaceResolved, onWorkspaceSwitched, onSessionsRefresh, closeWsMenu } = deps;
   const [wsPath, setWsPath] = React.useState<string>('');
   const [projects, setProjects] = React.useState<string[]>([]);
   const [picking, setPicking] = React.useState<boolean>(false);
@@ -275,6 +281,7 @@ export function useSessionWorkspace(deps: SessionWorkspaceDeps): SessionWorkspac
     closeWsMenu,
     onWorkspaceResolved,
     onWorkspaceSwitched,
+    onSessionsRefresh,
     setWsPath,
     setProjects,
     setPicking,

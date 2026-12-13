@@ -23,32 +23,34 @@
  * `buildInstaller.mts` 用同一份清单复核。纯静态类，无实例状态。
  */
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 
 const require = createRequire(import.meta.url);
 
-/** 载荷内需要与工作树逐字节一致的文件（源路径 → 载荷内路径）。 */
-const PAYLOAD_FILES: readonly { source: 'backend' | 'web'; sourcePath: string; payloadPath: string }[] =
+/**
+ * 载荷文件清单（源目录 → 载荷内前缀）。
+ *
+ * 只核对 3 个入口文件是不够的：`npm run installer` 会复用旧 `win-unpacked`，改动落在
+ * 其他后端模块 / 前端 chunk / `preload.cjs` 时仍然全绿。这里改为**整树文件级哈希**：
+ * 源树里每个文件都必须在载荷里存在且逐字节一致。
+ */
+const PAYLOAD_TREES: readonly { source: 'backend' | 'web'; sourceDir: string; payloadPrefix: string }[] =
   Object.freeze([
-    Object.freeze({ source: 'backend', sourcePath: 'package.json', payloadPath: 'package.json' }),
-    Object.freeze({
-      source: 'backend',
-      sourcePath: 'dist/src/apps/cli/exec.js',
-      payloadPath: 'dist/src/apps/cli/exec.js',
-    }),
-    // stage 把应用根的 `web/dist` 拷成载荷里的 `web/`（同级布局是 NativeKernel 等路径解析的前提），
-    // 所以源路径与载荷路径不同名——校验必须按这两条路径分别取。
-    Object.freeze({
-      source: 'web',
-      sourcePath: 'web/dist/index.html',
-      payloadPath: 'web/index.html',
-    }),
+    Object.freeze({ source: 'backend', sourceDir: 'dist', payloadPrefix: 'dist' }),
+    // stage 把应用根的 `web/dist` 拷成载荷里的 `web/`（同级布局是 NativeKernel 等路径解析的前提）。
+    Object.freeze({ source: 'web', sourceDir: join('web', 'dist'), payloadPrefix: 'web' }),
   ]);
 
-/** 桌面壳 `app.asar` 里必须存在、且与 `desktop/dist` 一致的文件（相对 desktop/dist）。 */
-const DESKTOP_FILES: readonly string[] = Object.freeze(['main.cjs']);
+/** 载荷里必须与工作树逐字节一致的顶层文件。 */
+const PAYLOAD_TOP_FILES: readonly { source: 'backend' | 'web'; sourcePath: string; payloadPath: string }[] =
+  Object.freeze([
+    Object.freeze({ source: 'backend', sourcePath: 'package.json', payloadPath: 'package.json' }),
+  ]);
+
+/** 桌面壳 `app.asar` 里必须存在、且与 `desktop/dist` 一致的脚本文件后缀。 */
+const DESKTOP_SCRIPT_EXTENSIONS = /\.(?:cjs|js|mjs|json)$/u;
 
 /** 桌面壳 `app.asar` 里必须存在的图标资源（任务栏/窗口/托盘）。 */
 const DESKTOP_ASSETS: readonly string[] = Object.freeze([
@@ -119,6 +121,53 @@ export class PackagedPayloadCheck {
   }
 
   /**
+   * 递归列出目录下所有文件（相对路径，POSIX 分隔符）。
+   * @param dir 绝对目录
+   * @param out 输出数组
+   * @returns 相对路径列表
+   */
+  private static walk(dir: string, base = dir, out: string[] = []): string[] {
+    for (const name of readdirSync(dir)) {
+      const full = join(dir, name);
+      if (statSync(full).isDirectory()) {
+        PackagedPayloadCheck.walk(full, base, out);
+      } else {
+        out.push(relative(base, full).replace(/\\/gu, '/'));
+      }
+    }
+    return out;
+  }
+
+  /**
+   * 生成「载荷内路径 → 源文件哈希」的完整清单。
+   * @param sources 载荷来源根
+   * @returns 文件哈希表
+   */
+  public static treeHashes(sources: PayloadSources): Record<string, string> {
+    const files: Record<string, string> = {};
+    for (const entry of PAYLOAD_TOP_FILES) {
+      const sourcePath = join(PackagedPayloadCheck.sourceRoot(sources, entry.source), entry.sourcePath);
+      const hash = PackagedPayloadCheck.hashFile(sourcePath);
+      if (hash === null) {
+        throw new Error(`缺少载荷文件：${entry.sourcePath}（先运行 npm run build / npm run build:web）`);
+      }
+      files[entry.payloadPath] = hash;
+    }
+    for (const tree of PAYLOAD_TREES) {
+      const dir = join(PackagedPayloadCheck.sourceRoot(sources, tree.source), tree.sourceDir);
+      if (!existsSync(dir)) {
+        throw new Error(`缺少载荷目录：${tree.sourceDir}（先运行 npm run build / npm run build:web）`);
+      }
+      for (const rel of PackagedPayloadCheck.walk(dir)) {
+        const hash = PackagedPayloadCheck.hashFile(join(dir, rel));
+        if (hash === null) throw new Error(`读取载荷文件失败：${tree.sourceDir}/${rel}`);
+        files[tree.payloadPrefix === '' ? rel : `${tree.payloadPrefix}/${rel}`] = hash;
+      }
+    }
+    return files;
+  }
+
+  /**
    * 读取 git HEAD（不 spawn git：受限环境/无 git 也能跑）。
    * @param repoRoot 仓库根。
    * @returns 提交与引用；读不到均为 null。
@@ -145,18 +194,7 @@ export class PackagedPayloadCheck {
    */
   public static buildInfo(sources: PayloadSources, now: Date = new Date()): BuildInfo {
     const pkg = PackagedPayloadCheck.readJson(join(sources.backendRoot, 'package.json'));
-    const files: Record<string, string> = {};
-    for (const entry of PAYLOAD_FILES) {
-      const hash = PackagedPayloadCheck.hashFile(
-        join(PackagedPayloadCheck.sourceRoot(sources, entry.source), entry.sourcePath),
-      );
-      if (hash === null) {
-        throw new Error(
-          `缺少载荷文件：${entry.sourcePath}（先运行 npm run build / npm run build:web）`,
-        );
-      }
-      files[entry.payloadPath] = hash;
-    }
+    const files: Record<string, string> = PackagedPayloadCheck.treeHashes(sources);
     const dependencies = PackagedPayloadCheck.dependenciesOf(pkg);
     return {
       product: 'AttestKernel',
@@ -196,27 +234,28 @@ export class PackagedPayloadCheck {
         problems.push(`harness 的 BUILD_INFO.json 不可解析：${String(error)}`);
       }
     }
-    for (const entry of PAYLOAD_FILES) {
-      const expected = PackagedPayloadCheck.hashFile(
-        join(PackagedPayloadCheck.sourceRoot(sources, entry.source), entry.sourcePath),
-      );
-      if (expected === null) {
-        problems.push(
-          `当前工作树缺少 ${entry.sourcePath}（先运行 npm run build / npm run build:web）`,
-        );
-        continue;
-      }
-      const actual = PackagedPayloadCheck.hashFile(join(payloadDir, entry.payloadPath));
+    let expectedFiles: Record<string, string>;
+    try {
+      expectedFiles = PackagedPayloadCheck.treeHashes(sources);
+    } catch (error) {
+      problems.push(error instanceof Error ? error.message : String(error));
+      return { problems, info };
+    }
+    for (const [payloadPath, expected] of Object.entries(expectedFiles)) {
+      const actual = PackagedPayloadCheck.hashFile(join(payloadDir, payloadPath));
       if (actual === null) {
-        problems.push(`载荷缺少 ${entry.payloadPath}`);
+        problems.push(`载荷缺少 ${payloadPath}`);
       } else if (actual !== expected) {
         problems.push(
-          `载荷与当前构建不一致：${entry.payloadPath}（旧包？先运行 npm run stage 再重新打包）`,
+          `载荷与当前构建不一致：${payloadPath}（旧包？先运行 npm run stage 再重新打包）`,
         );
-      } else if (info !== null && info.files[entry.payloadPath] !== expected) {
-        problems.push(`BUILD_INFO.json 记录的 ${entry.payloadPath} 哈希与载荷不符`);
+      } else if (info !== null && info.files[payloadPath] !== expected) {
+        problems.push(`BUILD_INFO.json 记录的 ${payloadPath} 哈希与载荷不符`);
       }
     }
+    // 载荷里多出来的文件（旧模块残留）同样可疑：stage 是整目录重建，不应出现。
+    const extras = Object.keys(info?.files ?? {}).filter((path) => expectedFiles[path] === undefined);
+    for (const path of extras) problems.push(`BUILD_INFO.json 记录了当前工作树不存在的 ${path}`);
     return { problems, info };
   }
 
@@ -237,20 +276,29 @@ export class PackagedPayloadCheck {
     } catch (error) {
       return { problems: [`缺少 @electron/asar（先 npm install）：${String(error)}`], info: null };
     }
-    for (const relative of DESKTOP_FILES) {
-      const expected = PackagedPayloadCheck.hashFile(join(desktopDist, relative));
+    // 全量脚本/清单文件：此前只核对 main.cjs，preload.cjs 与其他模块变更会被静默放过。
+    let desktopScripts: string[] = [];
+    try {
+      desktopScripts = PackagedPayloadCheck.walk(desktopDist).filter((rel) =>
+        DESKTOP_SCRIPT_EXTENSIONS.test(rel),
+      );
+    } catch {
+      problems.push('desktop/dist 不可读（先运行 npm run build）');
+    }
+    for (const rel of desktopScripts) {
+      const expected = PackagedPayloadCheck.hashFile(join(desktopDist, rel));
       if (expected === null) {
-        problems.push(`desktop/dist 缺少 ${relative}（先运行 npm run build）`);
+        problems.push(`desktop/dist 缺少 ${rel}（先运行 npm run build）`);
         continue;
       }
       try {
-        const packed = asar.extractFile(asarFile, `dist/${relative}`);
+        const packed = asar.extractFile(asarFile, `dist/${rel}`);
         const actual = createHash('sha256').update(packed).digest('hex');
         if (actual !== expected) {
-          problems.push(`app.asar 内的 dist/${relative} 不是当前构建（先运行 npm run pack）`);
+          problems.push(`app.asar 内的 dist/${rel} 不是当前构建（先运行 npm run pack）`);
         }
       } catch {
-        problems.push(`app.asar 内缺少 dist/${relative}`);
+        problems.push(`app.asar 内缺少 dist/${rel}`);
       }
     }
     let listed: string[] = [];

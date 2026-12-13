@@ -1,8 +1,15 @@
 import { AppText } from '../../i18n/AppText.ts';
-import { existsSync, readdirSync, statSync } from 'node:fs';
+import { readdir, stat } from 'node:fs/promises';
 import { join, relative, resolve } from 'node:path';
+import { WorkspaceGuard } from '../../../host/kernel/util.ts';
 import { SafeFs } from './safeFs.ts';
 import type { NativeResearchFs } from './nativeResearchFs.ts';
+
+/** 列举深度硬上限：再深对 UI 左栏没有意义，只会放大同步遍历成本。 */
+const MAX_LIST_DEPTH = 8;
+
+/** 单次列举的节点预算：防止超大目录（构建产物）长时间占用事件循环。 */
+const MAX_LIST_NODES = 5000;
 
 /** 工作区树/文件读取依赖：工作区根以 getter 注入，支持运行时切换工作区后仍取最新根。 */
 export interface WorkspaceTreeDeps {
@@ -39,19 +46,26 @@ export class WorkspaceTree {
    * @param params `{ path?: string; depth?: number }`，path 缺省为 `.`，depth 缺省 2
    * @returns `{ root: string; tree: unknown[] }`
    */
-  public list(params: Record<string, unknown>): unknown {
+  public async list(params: Record<string, unknown>): Promise<unknown> {
     const base = resolve(this.workspaceRoot());
     const requested = typeof params['path'] === 'string' ? params['path'] : '.';
-    const maxDepth = typeof params['depth'] === 'number' ? params['depth'] : 2;
-    const root = resolve(base, requested);
-    if (!root.startsWith(base)) {
+    const rawDepth = typeof params['depth'] === 'number' ? params['depth'] : 2;
+    const maxDepth = Number.isFinite(rawDepth)
+      ? Math.max(0, Math.min(MAX_LIST_DEPTH, Math.floor(rawDepth)))
+      : 2;
+    // 不能用 `root.startsWith(base)`：`D:\w\app-secrets` 也以 `D:\w\app` 开头。
+    // 复用 WorkspaceGuard：分隔符边界 + realpath（symlink/junction 逃逸）双重判定。
+    let root: string;
+    try {
+      root = new WorkspaceGuard(base).resolveSafe(requested);
+    } catch {
       throw new Error(AppText.t('路径越界工作区'));
     }
     const native = this.native?.scanTree(base, requested, maxDepth);
     if (native !== undefined) {
       return { root, tree: native.tree };
     }
-    return { root, tree: this.scan(root, maxDepth, 0) };
+    return { root, tree: await this.scan(root, maxDepth, 0, { remaining: MAX_LIST_NODES }) };
   }
 
   /**
@@ -78,15 +92,17 @@ export class WorkspaceTree {
   public readFile(params: Record<string, unknown>): unknown {
     // #OBS-11：复用 safeReadFile 做工作区越界校验，与 HTTP /files 路由共一套安全逻辑。
     const rel = typeof params['path'] === 'string' ? params['path'] : '';
-    const r = SafeFs.safeReadFile(this.workspaceRoot(), rel);
+    const requested = typeof params['maxBytes'] === 'number' ? params['maxBytes'] : 200000;
+    // 上限在**读取层**生效：10 MB 日志不再整块读入内存后只截前 200 KB。
+    const max = Number.isFinite(requested) && requested > 0 ? Math.floor(requested) : 200000;
+    const r = SafeFs.safeReadFile(this.workspaceRoot(), rel, max);
     if (!r.ok) {
       throw new Error(r.error);
     }
     const buf = r.buffer;
     const isBinary = buf.includes(0);
-    const max = typeof params['maxBytes'] === 'number' ? params['maxBytes'] : 200000;
     const content = isBinary ? '' : buf.toString('utf8').slice(0, max);
-    return { path: rel, size: buf.length, isBinary, truncated: buf.length > max, content };
+    return { path: rel, size: r.size, isBinary, truncated: r.size > max, content };
   }
 
   /**
@@ -96,33 +112,40 @@ export class WorkspaceTree {
    * @param current 当前深度
    * @returns 树节点数组（`{ name, path, type, children? }`）
    */
-  private scan(dir: string, maxDepth: number, current: number): unknown[] {
-    if (current >= maxDepth || !existsSync(dir)) {
+  private async scan(
+    dir: string,
+    maxDepth: number,
+    current: number,
+    budget: { remaining: number },
+  ): Promise<unknown[]> {
+    if (current >= maxDepth || budget.remaining <= 0) {
       return [];
     }
     let names: string[] = [];
     try {
-      names = readdirSync(dir);
+      names = await readdir(dir);
     } catch {
       return [];
     }
     const base = resolve(this.workspaceRoot());
     const out: unknown[] = [];
     for (const name of names.sort()) {
+      if (budget.remaining <= 0) break;
       if (name.startsWith('.') || name === 'node_modules') {
         continue;
       }
       const full = join(dir, name);
       let isDir = false;
       try {
-        isDir = statSync(full).isDirectory();
+        isDir = (await stat(full)).isDirectory();
       } catch {
         continue;
       }
+      budget.remaining -= 1;
       const rel = relative(base, full) || '.';
       const entry: Record<string, unknown> = { name, path: rel, type: isDir ? 'dir' : 'file' };
       if (isDir) {
-        entry['children'] = this.scan(full, maxDepth, current + 1);
+        entry['children'] = await this.scan(full, maxDepth, current + 1, budget);
       }
       out.push(entry);
     }

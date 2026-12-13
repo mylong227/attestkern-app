@@ -231,7 +231,7 @@ export function MetricsTab(): ReactElement {
             className="metric"
             title={c[0]}
             value={c[1]}
-            valueStyle={{ fontSize: '20px', lineHeight: 1.2 }}
+            styles={{ content: { fontSize: '20px', lineHeight: 1.2 } }}
           />
         ))}
       </div>

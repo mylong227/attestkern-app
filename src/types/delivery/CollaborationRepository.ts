@@ -1,14 +1,3 @@
-import type { DeliveryCheck } from './DeliveryCheck.ts';
-
-/** A registered local repository; its identity does not depend on its display name. */
-export interface CollaborationRepository {
-  id: string;
-  projectId: string;
-  organizationId: string;
-  name: string;
-  path: string;
-  target: string;
-  checks: DeliveryCheck[];
-  active: boolean;
-  remote?: { owner: string; repository: string };
-}
+// 单一事实源已迁至 packages/contracts（前端与后端共享）。
+// 本文件仅为兼容既有 import 路径的转发层，勿在此新增类型。
+export type * from '../../../packages/contracts/src/delivery/CollaborationRepository.ts';

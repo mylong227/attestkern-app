@@ -1,6 +1,6 @@
 import * as React from 'react';
 import Typography from 'antd/es/typography';
-import type { DeliveryUsage } from '../../../../../src/types/delivery/DeliveryUsage.ts';
+import type { DeliveryUsage } from '@attestkern/app-contracts/delivery/DeliveryUsage.ts';
 import { t } from '../../i18n/i18n.ts';
 
 interface Props { readonly label: string; readonly usage?: DeliveryUsage | undefined; readonly model?: string | undefined; }

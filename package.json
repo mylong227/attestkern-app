@@ -8,6 +8,10 @@
   "engines": {
     "node": ">=22.18.0"
   },
+  "workspaces": [
+    "packages/contracts",
+    "web"
+  ],
   "main": "dist/src/index.js",
   "types": "dist/src/index.d.ts",
   "exports": {
@@ -48,6 +52,8 @@
     "kernel:check": "node scripts/checkKernelBoundary.ts",
     "docs:check": "node scripts/checkDocs.ts",
     "kernel:surface": "node scripts/kernelSurface.ts",
+    "arch:metrics": "node scripts/architectureMetrics.ts",
+    "contracts:generate": "node scripts/generateContracts.ts",
     "check:exports": "knip",
     "kernel:vendor": "node scripts/vendorKernel.ts",
     "desktop:build": "npm --prefix desktop run build",
@@ -64,16 +70,11 @@
     "verify": "npm run kernel:check && npm run docs:check && npm run typecheck && npm run check:exports && npm run web:test && npm run build && npm run build:web && npm run smoke && npm run desktop:build && npm run desktop:test"
   },
   "dependencies": {
+    "@attestkern/app-contracts": "file:packages/contracts",
     "@attestkern/kernel": "file:vendor/attestkern-kernel-0.1.0-alpha.63.tgz",
-    "antd": "^6.7.1",
     "croner": "^11.0.1",
-    "highlight.js": "^11.12.0",
     "jose": "^6.2.17",
-    "katex": "^0.19.1",
-    "markdown-it": "^15.0.3",
     "openid-client": "^6.9.0",
-    "react": "^19.2.0",
-    "react-dom": "^19.2.0",
     "sirv": "^3.0.2"
   },
   "optionalDependencies": {
@@ -87,15 +88,18 @@
   },
   "overrides": {
     "sharp": "^0.35.4",
-    "adm-zip": "^0.6.1"
+    "adm-zip": "^0.6.1",
+    "cross-spawn": "^7.1.2",
+    "css-what": "^8.1.0"
+  },
+  "allowScripts": {
+    "esbuild": true,
+    "fsevents": true,
+    "onnxruntime-node": true,
+    "protobufjs": true
   },
   "devDependencies": {
-    "@testing-library/dom": "^10.4.2",
-    "@testing-library/react": "^16.3.3",
-    "@testing-library/user-event": "^14.6.12",
     "@types/node": "^22.10.0",
-    "@types/react": "^19.2.0",
-    "@types/react-dom": "^19.2.0",
     "@vitejs/plugin-react": "^6.3.0",
     "axe-core": "^4.14.1",
     "esbuild": "^0.28.2",

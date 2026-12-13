@@ -69,6 +69,8 @@ export interface SessionPanelProps {
   onReorder?: (ordered: SessionEntry[]) => void | Promise<void>;
   /** 切换项目成功后回调（App 刷新会话列表等）。 */
   onWorkspaceSwitched?: () => void;
+  /** 只刷新会话列表（「归入当前项目」用；不清当前会话）。 */
+  onSessionsRefresh?: () => void;
   /** 当前项目路径解析后回调（中栏项目面包屑）。 */
   onWorkspaceResolved?: (path: string) => void;
   /** 会话列表是否显示**全部项目**（缺省只看当前项目，见 SessionsScope）。 */
@@ -113,6 +115,7 @@ export const SessionPanel = React.memo(function SessionPanel(props: SessionPanel
     onNew: props.onNew,
     onWorkspaceResolved: props.onWorkspaceResolved,
     onWorkspaceSwitched: props.onWorkspaceSwitched,
+    onSessionsRefresh: props.onSessionsRefresh,
     closeWsMenu: chrome.closeWsMenu,
   });
   const search = useSessionSearch({

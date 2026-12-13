@@ -67,16 +67,26 @@ export function installSessionSecurity(
  * @returns 无返回值。
  */
 export function guardContents(contents: WebContents): void {
-  contents.on('will-navigate', (event, url) => {
-    // 只放行 Harness origin。曾经的 `file://…/loading.html` 白名单是死条款：加载页实际是
-    // 内联 data: URL（历史遗留的 static/loading.html 死资源已于 2026-11-08 清理）——留着它
-    // 等于给被攻陷的渲染进程开一条「导航到任意本地同名路径」的口子
-    // （2026-11-06 审计 P2，最小桥原则同样适用于导航白名单）。
+  /**
+   * 统一导航裁决：只放行 Harness origin。曾经的 `file://…/loading.html` 白名单是死条款：
+   * 加载页实际是内联 data: URL（历史遗留的 static/loading.html 死资源已于 2026-11-08 清理）——
+   * 留着它等于给被攻陷的渲染进程开一条「导航到任意本地同名路径」的口子。
+   *
+   * 必须覆盖三类事件：`will-navigate` **不覆盖**服务端 302/303（`will-redirect`）与子 frame
+   * 导航（`will-frame-navigate`）。漏掉后，被攻陷的 harness 或开放重定向能把主窗口导航到
+   * 外部站点，而 preload 仍注入 `window.attestkern`。
+   */
+  const guard = (event: { preventDefault(): void }, url: string): void => {
     if (!isHarnessUrl(url)) {
       event.preventDefault();
       void openExternalSafely(url);
     }
-  });
+  };
+  contents.on('will-navigate', (event, url) => guard(event, url));
+  // `will-redirect` 与 `will-frame-navigate` 的监听签名在新版 Electron 里统一为
+  // 「Event<Params>（自带 url）」；旧签名第二参已标 deprecated。
+  contents.on('will-redirect', (details) => guard(details, details.url));
+  contents.on('will-frame-navigate', (details) => guard(details, details.url));
   contents.setWindowOpenHandler(({ url }) => {
     void openExternalSafely(url);
     return { action: 'deny' };

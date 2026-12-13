@@ -2,7 +2,7 @@ import { DeliveryEnvironmentDetails } from './DeliveryEnvironmentDetails.tsx';
 import * as React from 'react';
 import Collapse from 'antd/es/collapse';
 import Typography from 'antd/es/typography';
-import type { DeliveryOrder } from '../../../../../src/types/delivery/DeliveryOrder.ts';
+import type { DeliveryOrder } from '@attestkern/app-contracts/delivery/DeliveryOrder.ts';
 import { t } from '../../i18n/i18n.ts';
 import { DeliveryEvidenceList } from './DeliveryEvidenceList.tsx';
 import { DeliveryAttemptDetails } from './DeliveryAttemptDetails.tsx';

@@ -30,15 +30,31 @@ export class InstallerArtifacts {
   private constructor() {}
 
   /**
-   * 在 `release/` 里找最新的安装包（按修改时间倒序，排除 NSIS 中间产物）。
+   * 在 `release/` 里找**本次产品/版本**的安装包（按修改时间倒序，排除 NSIS 中间产物）。
+   *
+   * 只按 mtime 取第一个 `.exe` 会选中 `release/` 里遗留的旧产品/旧版本（仓库里实测同时存在
+   * `OmniHarness Setup 0.6.0-alpha.2/3.exe` 与 `AttestKernel ... alpha.5.exe`）；旧包的 mtime
+   * 一旦更新，旁车摘要/签名核验/发布 artifact 都会指向错误文件。
    * @param releaseDir `release` 目录绝对路径。
+   * @param expected 期望的产品名与版本（缺省不校验，仅用于兼容旧调用）。
    * @returns 安装包绝对路径；没有则 null。
    */
-  public static newestInstaller(releaseDir: string): string | null {
+  public static newestInstaller(
+    releaseDir: string,
+    expected?: { readonly product: string; readonly version: string },
+  ): string | null {
     if (!existsSync(releaseDir)) return null;
     const candidates = readdirSync(releaseDir)
       .filter((name) => name.toLowerCase().endsWith('.exe'))
       .filter((name) => !NON_PRODUCT_MARKERS.some((marker) => name.toLowerCase().includes(marker)))
+      .filter((name) => {
+        if (expected === undefined) return true;
+        const normalized = name.toLowerCase();
+        return (
+          normalized.includes(expected.product.toLowerCase()) &&
+          normalized.includes(expected.version.toLowerCase())
+        );
+      })
       .map((name) => join(releaseDir, name))
       .filter((path) => statSync(path).isFile())
       .sort((left, right) => statSync(right).mtimeMs - statSync(left).mtimeMs);

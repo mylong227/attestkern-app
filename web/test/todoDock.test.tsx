@@ -8,7 +8,7 @@
 import assert from 'node:assert/strict';
 import * as React from 'react';
 import { test } from 'vitest';
-import { cleanup, fireEvent, render } from './rtlHarness.ts';
+import { fireEvent, render } from './rtlHarness.ts';
 import { TodoDock } from '../src/ui/components/TodoDock.tsx';
 import { TodoDockModel } from '../src/ui/models/TodoDockModel.ts';
 import { todoBrief } from '../src/ui/format.ts';
@@ -77,14 +77,14 @@ test('坞：items 空 / null 不渲染', () => {
 
 test('坞：挂载即有进行项 → 自动展开一次', () => {
   const ui = render(React.createElement(TodoDock, { items: todoListOf(['in_progress', 'pending']) }));
-  const details = ui.container.querySelector('.todo-dock');
+  const details = ui.container.querySelector('.todo-dock') as HTMLDetailsElement | null;
   assert.ok(details !== null);
   assert.strictEqual(details.open, true);
 });
 
 test('坞：挂载无进行项 → 收起；用户展开后重渲染保持展开（尊重用户）', () => {
   const ui = render(React.createElement(TodoDock, { items: todoListOf(['completed', 'pending']) }));
-  const details = ui.container.querySelector('.todo-dock');
+  const details = ui.container.querySelector('.todo-dock') as HTMLDetailsElement | null;
   assert.ok(details !== null);
   assert.strictEqual(details.open, false);
   fireEvent.click(ui.container.querySelector('.todo-dock__summary') as Element);
@@ -95,7 +95,7 @@ test('坞：挂载无进行项 → 收起；用户展开后重渲染保持展开
 
 test('坞（回归钉）：用户折叠后重渲染（仍有进行项）不被掰回', () => {
   const ui = render(React.createElement(TodoDock, { items: todoListOf(['in_progress', 'pending']) }));
-  const details = ui.container.querySelector('.todo-dock');
+  const details = ui.container.querySelector('.todo-dock') as HTMLDetailsElement | null;
   assert.ok(details !== null && details.open === true);
   fireEvent.click(ui.container.querySelector('.todo-dock__summary') as Element);
   assert.strictEqual(details.open, false);
@@ -106,7 +106,7 @@ test('坞（回归钉）：用户折叠后重渲染（仍有进行项）不被�
 
 test('坞：进行项从无到有（跨回合新写待办）→ 重新自动展开', () => {
   const ui = render(React.createElement(TodoDock, { items: todoListOf(['completed']) }));
-  const details = ui.container.querySelector('.todo-dock');
+  const details = ui.container.querySelector('.todo-dock') as HTMLDetailsElement | null;
   assert.ok(details !== null && details.open === false);
   ui.rerender(React.createElement(TodoDock, { items: todoListOf(['completed', 'in_progress']) }));
   assert.strictEqual(details.open, true);
@@ -127,7 +127,7 @@ test('流内待办卡：折叠摘要（计数 + 当前项），展开体含全�
   const ui = render(
     renderTodoNode({ todos: todoListOf(['in_progress', 'pending', 'pending']) }, node),
   );
-  const details = ui.container.querySelector('details.todo-event');
+  const details = ui.container.querySelector('details.todo-event') as HTMLDetailsElement | null;
   assert.ok(details !== null, '待办事件卡应是可折叠 details');
   assert.strictEqual(details.open, false, '历史卡默认折叠');
   const summary = details.querySelector('.todo-event__summary');

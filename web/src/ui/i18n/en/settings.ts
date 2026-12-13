@@ -112,7 +112,7 @@ export const EN_SETTINGS: Record<string, string> = {
   决策账本: 'Decision ledger',
   '编队 / 上下文 / 凭证：一屏掌控当前运行': 'Fleet / context / proof: run everything from one screen',
   '执行前决策、审批、授权与共形证据：回答「为什么允许」': 'Pre-run decisions, approvals, licenses and verifiable evidence: answer why it was allowed',
-  当前: 'Active',
+  
   '默认模型与端点': 'Default model & endpoint',
   '默认模型': 'Default model',
   '如 gpt-4o / deepseek-v4-flash': 'e.g. gpt-4o / deepseek-v4-flash',

@@ -9,6 +9,7 @@ import type { AppServer } from '../server/core/appServer.ts';
 import { API_VERSION } from '../../version.ts';
 import { ServeInstance } from '../../host/kernel/maintenance.ts';
 import { ServeReadyFile } from './serveReadyFile.ts';
+import { ServerAuthGuard } from '../server/transport/serverAuthGuard.ts';
 
 /** 启动收尾结果。 */
 export interface AnnounceServeResult {
@@ -66,19 +67,27 @@ export class ServeAnnounce {
         startedAt: new Date().toISOString(),
       });
     }
+    const loopback = ServerAuthGuard.isLoopback(host);
     const authNote =
       token === undefined
         ? AppText.t('（未启用鉴权；仅回环可访问）')
-        : configuredToken !== ''
-          ? AppText.t('（已启用 Bearer 鉴权）')
-          : AppText.t('（已启用本机临时令牌；请用下面的带 token URL 打开）');
+        : !loopback
+          ? AppText.t('（已启用 Bearer 鉴权；令牌不回显，请经 Authorization 头或 TLS 反代登录获取）')
+          : configuredToken !== ''
+            ? AppText.t('（已启用 Bearer 鉴权）')
+            : AppText.t('（已启用本机临时令牌；请用下面的带 token URL 打开）');
+    // 非回环部署必须位于 TLS 反代之后（`assertBindSafe` 已强制显式声明），对外 scheme 记为 https。
+    const scheme =
+      loopback || process.env['ATTESTKERN_NO_UI_URL'] === '1' ? 'http' : 'https';
+    // 非回环绝不把令牌回显到 stdout（CI 日志/终端录屏会把它变成长期凭据）；调用方从
+    // `ATTESTKERN_SERVE_TOKEN` 或桌面就绪文件之外的安全通道获取。
     const uiUrl =
-      token === undefined
-        ? `http://${host}:${port}`
+      token === undefined || !loopback
+        ? `${scheme}://${host}:${port}`
         : `http://${host}:${port}/?token=${encodeURIComponent(token)}`;
     if (process.env['ATTESTKERN_NO_UI_URL'] === '1') {
       // 桌面端自己拼带 Token 的 URL；绝不把 Token 打进侧车 stdout/日志。
-      process.stdout.write(`AttestKernel UI: http://${host}:${port}（Token 已抑制）\n`);
+      process.stdout.write(`AttestKernel UI: ${scheme}://${host}:${port}（Token 已抑制）\n`);
     } else {
       process.stdout.write(`AttestKernel UI: ${uiUrl} ${authNote}\n`);
     }

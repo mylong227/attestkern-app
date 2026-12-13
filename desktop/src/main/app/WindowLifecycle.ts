@@ -27,7 +27,7 @@ export interface WindowLifecycleDeps {
   /** 创建主窗口（含 preload/尺寸配置）。 */
   createWindow(): BrowserWindow;
   /** 把新窗口写回应用上下文。 */
-  setWindow(window: BrowserWindow): void;
+  setWindow(window: BrowserWindow | null): void;
   /** 加载 Harness UI。 */
   loadHarness(window: BrowserWindow, handle: HarnessHandle): void;
   /** 重建原生菜单（托盘勾选状态同步）。 */
@@ -67,7 +67,7 @@ export class WindowLifecycle {
       this.deps.loadHarness(window, ctx.handle);
     }
     const window = this.deps.current()?.window ?? null;
-    if (window === null) return;
+    if (window === null || window.isDestroyed()) return;
     if (window.isMinimized()) window.restore();
     window.show();
     window.focus();
@@ -88,6 +88,13 @@ export class WindowLifecycle {
         event.preventDefault();
         window.hide();
       }
+    });
+    // 主窗口真正关闭后必须清空上下文引用：否则托盘「显示」/macOS activate 会对已销毁窗口
+    // 调 `isMinimized()/show()`，抛 "Object has been destroyed" 且不会重建。
+    window.on('closed', () => {
+      const ctx = this.deps.current();
+      if (ctx !== null && ctx.window === window) this.deps.setWindow(null);
+      this.deps.refreshMenu();
     });
   }
 

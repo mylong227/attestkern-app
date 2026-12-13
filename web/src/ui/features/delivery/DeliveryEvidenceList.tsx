@@ -5,7 +5,7 @@ import * as React from 'react';
 import Collapse from 'antd/es/collapse';
 import Tag from 'antd/es/tag';
 import Space from 'antd/es/space';
-import type { DeliveryEvidence } from '../../../../../src/types/delivery/DeliveryEvidence.ts';
+import type { DeliveryEvidence } from '@attestkern/app-contracts/delivery/DeliveryEvidence.ts';
 
 interface Props { readonly repo: string; readonly orderId: string; readonly evidence: readonly DeliveryEvidence[]; }
 export function DeliveryEvidenceList({ evidence, repo, orderId }: Props): React.ReactElement {

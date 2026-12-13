@@ -1,7 +1,7 @@
 import * as React from 'react';
 import Collapse from 'antd/es/collapse';
 import Typography from 'antd/es/typography';
-import type { DeliveryExecutionEnvironment } from '../../../../../src/types/delivery/DeliveryExecutionEnvironment.ts';
+import type { DeliveryExecutionEnvironment } from '@attestkern/app-contracts/delivery/DeliveryExecutionEnvironment.ts';
 import { t } from '../../i18n/i18n.ts';
 import { DeliveryLabels } from './DeliveryLabels.ts';
 

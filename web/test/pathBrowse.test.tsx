@@ -26,7 +26,7 @@ function rig() {
 }
 
 test('dir 形态：点「选择…」→ FolderPicker → 确认目录 → 值直接落盘', async () => {
-  const { api, updates } = rig();
+  const { api } = rig();
   const commits: string[] = [];
   const ui = renderUi(PathBrowseControl, {
     props: {

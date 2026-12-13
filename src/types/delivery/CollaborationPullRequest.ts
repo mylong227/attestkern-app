@@ -1,21 +1,3 @@
-export interface CollaborationPullRequest {
-  id: string;
-  orderId: string;
-  rootOrderId: string;
-  publications: { orderId: string; snapshot: string; head: string; time: string }[];
-  repositoryId: string;
-  snapshot: string;
-  head: string;
-  publishedHead?: string;
-  branch: string;
-  base: string;
-  baseCommit: string;
-  preview?: { repository: string; diff: string; body: string; checks: { name: string; command: string; status: string }[]; sensitive: string[] };
-  number?: number;
-  url?: string;
-  status: 'preview' | 'publishing' | 'unknown' | 'draft' | 'open' | 'closed' | 'merged' | 'failed';
-  checks: 'unknown' | 'pending' | 'passed' | 'failed';
-  review: 'unknown' | 'pending' | 'approved' | 'changes_requested';
-  error?: string;
-  syncedAt?: string;
-}
+// 单一事实源已迁至 packages/contracts（前端与后端共享）。
+// 本文件仅为兼容既有 import 路径的转发层，勿在此新增类型。
+export type * from '../../../packages/contracts/src/delivery/CollaborationPullRequest.ts';

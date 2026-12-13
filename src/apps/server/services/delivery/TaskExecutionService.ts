@@ -27,6 +27,20 @@ export class TaskExecutionService {
     private readonly changed: (order: DeliveryOrder) => void,
   ) {}
 
+  /**
+   * 等待订单解除 paused：100ms → 2s 指数退避。
+   *
+   * 固定 100ms 轮询会对 orders.json 做每 100ms 的整表读 + parse；退避后恢复最迟 2s 内继续。
+   * @param orderId 交付单 id
+   * @param signal 取消信号
+   * @returns 解除暂停后 resolve
+   */
+  private async waitWhilePaused(orderId: string, signal: AbortSignal): Promise<void> {
+    for (let wait = 100; this.repository.get(orderId).status === 'paused'; wait = Math.min(wait * 2, 2000)) {
+      await delay(wait, undefined, { signal });
+    }
+  }
+
   public cancel(orderId: string, taskId: string): void {
     const active = this.cancellations.get(orderId + ':' + taskId);
     active?.abort('user');
@@ -45,7 +59,7 @@ export class TaskExecutionService {
     this.cancellations.set(key, controller);
     let attemptId: string | undefined;
     try {
-      while (this.repository.get(orderId).status === 'paused') await delay(100, undefined, { signal: controller.signal });
+      await this.waitWhilePaused(orderId, controller.signal);
       const order = this.repository.get(orderId);
       const task = DeliveryOrderState.task(order, taskId);
       if (task.status === 'canceled') { controller.abort('user'); throw new Error(AppText.t('任务已取消')); }
@@ -99,7 +113,7 @@ export class TaskExecutionService {
         } finally { environments.release(environment); }
       });
       if (admitted !== undefined) return admitted;
-      while (this.repository.get(orderId).status === 'paused') await delay(100, undefined, { signal: controller.signal });
+      await this.waitWhilePaused(orderId, controller.signal);
       }
     } catch (error) {
       this.update(orderId, (record) => {
