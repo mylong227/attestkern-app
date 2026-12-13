@@ -10,9 +10,9 @@ import { LicenseSource } from '../license/licenseSource.ts';
 import { createInterface } from 'node:readline';
 import { existsSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { OmniHome } from '../../host/kernel/util.ts';
+import { AttestHome } from '../../host/kernel/util.ts';
 import { BuiltinDefaults } from '../../host/kernel/util.ts';
 import { MaintenanceRunner } from '../../host/kernel/maintenance.ts';
 import { HttpBridgeTransport } from '../server/transport/httpServer.ts';
@@ -72,7 +72,7 @@ export class CliServerCmds extends CliIdentityDaemonCmds {
       },
       (line) => process.stdout.write(`${line}\n`),
     );
-    const pluginsDir = this.flagValue(serverArgs, '--dir') ?? join(OmniHome.dir(), 'plugins');
+    const pluginsDir = this.flagValue(serverArgs, '--dir') ?? join(AttestHome.dir(), 'plugins');
     const { AppServer } = await import('../server/core/appServer.ts');
     const app = new AppServer({
       config,
@@ -318,7 +318,7 @@ export class CliServerCmds extends CliIdentityDaemonCmds {
    *
    * @param app 已构造的服务端。
    * @param name 插件集名（未配置时 undefined/空串 ⇒ 不做任何事）。
-   * @param workspaceRoot 工作区根（profile 存储在该工作区的 .omniharness 下）。
+   * @param workspaceRoot 工作区根（profile 存储在该工作区的 .attestkern 下）。
    * @returns 无返回值。
    */
   protected async applyPluginProfile(
@@ -430,7 +430,7 @@ export class CliServerCmds extends CliIdentityDaemonCmds {
       const upstream = await this.buildServeUpstream(args, auth, audit);
       const { bridge, metrics, events, config, subagentTree } = upstream;
       const displayConfig = CliServerCmds.displayConfigOf(loadedFile, args, wsRoot);
-      const pluginsDir = this.flagValue(serveArgs, '--dir') ?? join(OmniHome.dir(), 'plugins');
+      const pluginsDir = this.flagValue(serveArgs, '--dir') ?? join(AttestHome.dir(), 'plugins');
       // #B3 web：serve 模式下，把工具参数增量实时广播给 Web UI（WebLiveView 经 bridge 推送），
       // 同时保留 ConsoleLiveView（TTY 实时刷新）；运行时其余路径不受影响。
       const live = new CompositeLiveView([new ConsoleLiveView(), new WebLiveView(bridge)]);
@@ -494,11 +494,11 @@ export class CliServerCmds extends CliIdentityDaemonCmds {
       // 注意口径：`omniharness init` 写的是**用户级**配置（这里已经被读到了）；
       // 本提示只针对「项目级」缺省——别再把它指给 init（那永远消不掉这条提示，2026-11-06 审计）。
       process.stderr.write(
-        `[omniharness] 未在 ${wsRoot} 找到项目级 omniharness.json；` +
-          AppText.t('将只用用户级（~/.omniharness/omniharness.json）与内置默认。\n'),
+        `[omniharness] 未在 ${wsRoot} 找到项目级 attestkern.json；` +
+          AppText.t('将只用用户级（~/.attestkern/attestkern.json）与内置默认。\n'),
       );
       process.stderr.write(
-        AppText.t('              需要项目级差异化配置时，复制 omniharness.json.example 到本目录改名即可。\n'),
+        AppText.t('              需要项目级差异化配置时，复制 attestkern.json.example 到本目录改名即可。\n'),
       );
     }
     const configPath = foundConfig ?? join(wsRoot, configFile.FILE_NAME);
@@ -579,7 +579,7 @@ export class CliServerCmds extends CliIdentityDaemonCmds {
       // 自动化任务：用户级文件 + 30s 调度；任务触发即新建一个普通会话。
       automations: new ServerAutomations(
         new RoutineScheduler(),
-        join(OmniHome.dir(), 'automations.json'),
+        join(AttestHome.dir(), 'automations.json'),
       ),
     };
   }
@@ -646,7 +646,7 @@ export class CliServerCmds extends CliIdentityDaemonCmds {
     //
     // 判据：`上游判据 webDirResolution.test.ts（本仓未随迁）`。
     const webRoot = join(
-      resolve(BuiltinDefaults.locatePackageRoot(dirname(fileURLToPath(import.meta.url))), '..'),
+      BuiltinDefaults.locatePackageRoot(dirname(fileURLToPath(import.meta.url))),
       'web',
     );
     const webDist = join(webRoot, 'dist');

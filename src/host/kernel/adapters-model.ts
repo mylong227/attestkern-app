@@ -8,5 +8,5 @@
  * 分域原因：按域加载——根入口整包实测 ~780ms，单域 ~60ms（Node 22，见 vendor/README.md）。
  */
 
-export { BudgetedModel, CostBudget, DEFAULT_FALLBACK_PRICE, DEFAULT_RETRY_POLICY, DEFAULT_ROUTE_PRICING, LlamaCppModel, MOCK_ADAPTER_ID, MockModel, ResponsesModel, RetryingModel, RoutePricing, UNPRICED_DEFAULT_FAMILIES, modelAdapterRegistry } from '@omniharness/kernel/adapters';
-export type { BudgetSnapshot, DelayFn, LlamaCppConfig, OpenAiCompatibleConfig, ResponsesConfig, RetryPolicy } from '@omniharness/kernel/adapters';
+export { BudgetedModel, CostBudget, DEFAULT_FALLBACK_PRICE, DEFAULT_RETRY_POLICY, DEFAULT_ROUTE_PRICING, LlamaCppModel, MOCK_ADAPTER_ID, MockModel, ResponsesModel, RetryingModel, RoutePricing, UNPRICED_DEFAULT_FAMILIES, modelAdapterRegistry } from '@attestkern/kernel/adapters';
+export type { BudgetSnapshot, DelayFn, LlamaCppConfig, OpenAiCompatibleConfig, ResponsesConfig, RetryPolicy } from '@attestkern/kernel/adapters';

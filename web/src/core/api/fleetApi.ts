@@ -15,7 +15,7 @@ export class FleetApi {
   public fleetList(threadId: string): Promise<import('../../types/models.ts').FleetSnapshotLike> {
     return this.rpc('fleet.list', { threadId });
   }
-  /** 只读预览一条子代理 patch；仅允许 `.omniharness/subagent-patches/` 内文件。 */
+  /** 只读预览一条子代理 patch；仅允许 `.attestkern/subagent-patches/` 内文件。 */
   public fleetPatch(path: string): Promise<import('../../types/models.ts').FleetPatchResultLike> {
     return this.rpc('fleet.patch', { path });
   }

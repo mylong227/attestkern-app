@@ -30,7 +30,7 @@ export interface ContextStudioDeps {
  * ## 取数口径
  *
  *  - 六类构成**直接复用** {@link ContextUsageService}（同源，不重投影两次——设计 §7.3）；
- *  - 压缩记录：事件流里 content 以 `OMNI_COMPACTION_V1` 开头的 **system 事件**，用内核
+ *  - 压缩记录：事件流里 content 以 `ATTESTKERN_COMPACTION_V1` 开头的 **system 事件**，用内核
  *    `CompactionStateCodec.decode` 解码（R26 起内核承诺 codec 深路径——2026-11-11 的
  *    extensions 登记件 CompactionMarkerReader 已删除、消费点改指对接面，登记表清条）；
  *  - 压缩证据（alpha.21）：内核把 `stateAudit` / `signals` 随游标持久化（header `evidence=`），

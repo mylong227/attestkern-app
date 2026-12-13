@@ -75,10 +75,10 @@ if (statSync(SRC, { throwIfNoEntry: false }) === undefined) {
 mirror(SRC, '.');
 console.log(`[copyAssets] 已镜像 src 非 TS 资源 → dist/src`);
 
-// ---- 原生内核二进制：`dist/native/omni_napi.node` ----
+// ---- 原生内核二进制：`dist/native/attestkern_napi.node` ----
 //
-// 迁移到内核包后，`NativeKernel` 的实现位于 `node_modules/@omniharness/kernel`，它从**包根**
-// 找 `native/omni_napi.node`；因此内核 tarball 自带这份二进制（见 `scripts/vendorKernel.ts`）。
+// 迁移到内核包后，`NativeKernel` 的实现位于 `node_modules/@attestkern/kernel`，它从**包根**
+// 找 `native/attestkern_napi.node`；因此内核 tarball 自带这份二进制（见 `scripts/vendorKernel.ts`）。
 // 这里仍把应用根的 `native/*.node` 镜像进 `dist/native`：打包态 `resources/harness/native`
 // 与其它按仓库布局取原生库的脚本共用它，属于部署资产，不是内核加载路径。
 const nativeSrc = join(ROOT, 'native');

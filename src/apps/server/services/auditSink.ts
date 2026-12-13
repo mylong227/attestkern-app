@@ -54,7 +54,7 @@ export interface AuditSinkOptions {
    * 给出时链哈希升级为 `HMAC-SHA256(key, …)`：裸 SHA256 链只提供完整性检测，
    * 拿到文件者可重算出一条完全自洽的新链并删掉尾部任意条目而不留痕（`verify()` 判 ok）；
    * 注入密钥后重算整链需要密钥，「完整性检测」升级为防篡改。
-   * **key 是链的属性**：写入与验证必须同 key（来源：`OMNI_AUDIT_HMAC_KEY` 环境变量或
+   * **key 是链的属性**：写入与验证必须同 key（来源：`ATTESTKERN_AUDIT_HMAC_KEY` 环境变量或
    * `--audit-hmac-key` 旗标），缺省维持裸 SHA256、已落盘历史不受影响。
    */
   readonly hmacKey?: string;

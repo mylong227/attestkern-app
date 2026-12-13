@@ -64,7 +64,7 @@
     "verify": "npm run kernel:check && npm run docs:check && npm run typecheck && npm run check:exports && npm run web:test && npm run build && npm run build:web && npm run smoke && npm run desktop:build && npm run desktop:test"
   },
   "dependencies": {
-    "@omniharness/kernel": "file:vendor/omniharness-kernel-0.1.0-alpha.60.tgz",
+    "@attestkern/kernel": "file:vendor/attestkern-kernel-0.1.0-alpha.63.tgz",
     "antd": "^6.7.1",
     "croner": "^11.0.1",
     "highlight.js": "^11.12.0",

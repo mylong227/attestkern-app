@@ -202,7 +202,7 @@ export class CliAgentCmds extends CliNativeCmds {
       return 2;
     }
     const config = await this.buildConfig(cliArgs);
-    const agent = new Agent(Runtime.createRuntime(config));
+    const agent = new Agent(await Runtime.createRuntime(config));
     const runner = new GoalRunner(agent, new GoalChecker(config.model), { maxIterations: maxIter });
     const result = await runner.run(goal);
     process.stdout.write(
@@ -214,7 +214,7 @@ export class CliAgentCmds extends CliNativeCmds {
   /**
    * workflow：DAG 工作流编排（#S31，多步 DAG 编排）。
    * 用法: omniharness workflow --file workflow.json [--resume-run <runId>] [--model-adapter ...]
-   * （并发闸门见 spec 的 maxConcurrency 字段；运行日志落在 <workspace>/.omniharness/graph-runs/）
+   * （并发闸门见 spec 的 maxConcurrency 字段；运行日志落在 <workspace>/.attestkern/graph-runs/）
    * @param args 子命令参数（--file 指定工作流 JSON 定义；--resume-run 续跑既有运行）。
    * @returns 进程退出码：既无 --file 也无 --resume-run 为 2，文件读取/解析失败为 1，工作流失败为 1，成功为 0。
    */
@@ -254,7 +254,7 @@ export class CliAgentCmds extends CliNativeCmds {
       return 2;
     }
     const config = await this.buildConfig(cliArgs);
-    const runtime = Runtime.createRuntime(config);
+    const runtime = await Runtime.createRuntime(config);
     // 生产入口开启运行存档（库级默认 false＝零写盘）：这是 `--resume-run` 与事后审计的前提。
     const runner = new WorkflowRunner(SubagentPorts.portsOf(runtime), { persist: true });
     try {
@@ -379,7 +379,7 @@ export class CliAgentCmds extends CliNativeCmds {
       allowWorkspaceSkills: false,
     };
     const config = await this.buildConfig(args);
-    const agent = new Agent(Runtime.createRuntime(config));
+    const agent = new Agent(await Runtime.createRuntime(config));
     const result = await agent.runTask(routine.prompt);
     const summary = this.summaryOf(result);
     const finalText = (summary as { finalText?: string } | undefined)?.finalText ?? '';
@@ -402,10 +402,10 @@ export class CliAgentCmds extends CliNativeCmds {
     const workspace = this.flagValue(argv, '--workspace') ?? process.cwd();
     if (explicitConfig === undefined && configFile.find(workspace) === undefined) {
       process.stderr.write(
-        AppText.t('[omniharness] 未找到 omniharness.json，使用内置默认配置（mock 模型）。\n'),
+        AppText.t('[omniharness] 未找到 attestkern.json，使用内置默认配置（mock 模型）。\n'),
       );
       process.stderr.write(
-        AppText.t('              可运行 omniharness init 一键生成（或复制 omniharness.json.example 手改）。\n'),
+        AppText.t('              可运行 omniharness init 一键生成（或复制 attestkern.json.example 手改）。\n'),
       );
     }
     let workspaceTrusted = false;
@@ -463,11 +463,11 @@ export class CliAgentCmds extends CliNativeCmds {
       }
       const config = await this.buildConfig(cliArgs);
       const bridge = new TuiAgentBridge();
-      const agent = new Agent(Runtime.createRuntime({ ...config, events: bridge.port() }));
+      const agent = new Agent(await Runtime.createRuntime({ ...config, events: bridge.port() }));
       bridge.attach(agent);
       if (cliArgs.modelAdapter === 'mock') {
         process.stdout.write(
-          AppText.t('提示：当前模型适配器为 mock（脚本化响应）。真实对话请用 --model-adapter / --api-key 或 omniharness.json。\n'),
+          AppText.t('提示：当前模型适配器为 mock（脚本化响应）。真实对话请用 --model-adapter / --api-key 或 attestkern.json。\n'),
         );
       }
       await Interactive.startInteractive({ send: (input: string) => bridge.send(input) });
@@ -549,7 +549,7 @@ export class CliAgentCmds extends CliNativeCmds {
         ...(options.userResponder !== undefined ? { userResponder: options.userResponder } : {}),
       },
     );
-    const runtime = Runtime.createRuntime({ ...config, approvals: options.approvals });
+    const runtime = await Runtime.createRuntime({ ...config, approvals: options.approvals });
     return new AgentAcpSession(new Agent(runtime), options.sessionId);
   }
 }

@@ -150,7 +150,7 @@ settingsCatalog(0)、GraphTab(1)、FleetMode(1)、ContextMode(1)、ProofMode(3)�
 |---|---|---|---|---|
 | 1 | CompactionMarkerReader 清偿（内核 dist 已有同体 `kernel/context/compactionStateCodec.js`，只差 exports 一条深路径） | 删 app 件 192 行 | context 域 8→9 条深路径 | **零新代码**，纯内核记账（api:check/boundary:check/exportsClosure） |
 | 2 | ServeInstance | 229 | maintenance（桶已存在） | 无技术阻塞；**额外发现：app 内双副本**（§1.4-L3） |
-| 3 | MaintenanceRunner | 372 | maintenance（现只有 3 个底层件缺编排面） | 依赖 #2 先行；`OMNI_MAINTENANCE`/`OMNI_GC_*` env 解释层留 app，内核收纯 options |
+| 3 | MaintenanceRunner | 372 | maintenance（现只有 3 个底层件缺编排面） | 依赖 #2 先行；`ATTESTKERN_MAINTENANCE`/`OMNI_GC_*` env 解释层留 app，内核收纯 options |
 | 4 | GraphStore（WorkflowDef 定义持久化） | 145 | autonomy（26 文件运行面**唯独缺定义存储**） | 极小：workspaceRoot 已是注入参数 |
 | 5 | CliWorker + ExternalCliWorker + WindowsShim | 483 | worker（依赖的 ProcessTreeKiller 内核已承诺） | WindowsShim 有 windowsNativeSandbox 先例；二档优先 |
 | 6 | InjectionSelfCheck 计算部分 + 快照资产 | ~170 | security/eval | curated 快照需随内核 defaults 发布；doctorReport 渲染留 app |

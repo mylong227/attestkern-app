@@ -43,7 +43,7 @@
 
 ## 4. 真实模型付费验收
 
-未执行。本机没有 `~/.omniharness/omniharness.json`，也没有 OpenAI/Anthropic/DeepSeek 等供应商 API 环境变量或可确认的付费模型凭据。没有使用 mock、Codex 登录或第三方代付冒充真实供应商账单。
+未执行。本机没有 `~/.attestkern/attestkern.json`，也没有 OpenAI/Anthropic/DeepSeek 等供应商 API 环境变量或可确认的付费模型凭据。没有使用 mock、Codex 登录或第三方代付冒充真实供应商账单。
 
 因此供应商实际账单、延迟回执、价格误差和额外重试费用仍待具备对应账号后验收。
 

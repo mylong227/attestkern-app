@@ -6,15 +6,15 @@ import { configFile } from '../src/host/kernel/config.ts';
 /**
  * 标品家具守卫：面向「第一次 clone 本仓的人」的东西必须**此刻就是好的**。
  *
- * 1. `omniharness.json.example` 必须能通过内核严格校验（normalizeConfig）——示例配置是
+ * 1. `attestkern.json.example` 必须能通过内核严格校验（normalizeConfig）——示例配置是
  *    新手抄的第一份文件，它自己坏掉等于把 fail-closed 闸门怼在用户脸上（ConfigError）。
  * 2. README 承诺的脚本与文档必须真实存在——悬空提示是本仓修过一整轮的缺陷类，判据钉住不再犯。
  */
 
 describe('标品家具（首次上手面）', () => {
-  it('omniharness.json.example 通过内核严格校验（ConfigError 即红）', () => {
-    const example = resolve('omniharness.json.example');
-    expect(existsSync(example), 'omniharness.json.example 缺失').toBe(true);
+  it('attestkern.json.example 通过内核严格校验（ConfigError 即红）', () => {
+    const example = resolve('attestkern.json.example');
+    expect(existsSync(example), 'attestkern.json.example 缺失').toBe(true);
     expect(() => configFile.load(example)).not.toThrow();
   });
 
@@ -60,7 +60,7 @@ describe('标品家具（首次上手面）', () => {
       'src/host/extensions/README.md',
       'examples/embed-demo.mjs',
       'examples/catalog/registry.json',
-      'omniharness.json.example',
+      'attestkern.json.example',
     ]) {
       expect(existsSync(resolve(doc)), `被引用的文件缺失: ${doc}`).toBe(true);
     }

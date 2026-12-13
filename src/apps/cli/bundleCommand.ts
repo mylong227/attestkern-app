@@ -11,7 +11,7 @@ import { AppText } from '../i18n/AppText.ts';
  */
 
 import { join } from 'node:path';
-import { OmniHome } from '../../host/kernel/util.ts';
+import { AttestHome } from '../../host/kernel/util.ts';
 import { PluginProfileStore } from '../../host/kernel/plugin.ts';
 import { FeatureEntitlements } from '../license/featureEntitlements.ts';
 import type { EntitlementPort } from './../../host/contracts/ports/license/entitlement.ts';
@@ -63,7 +63,7 @@ export class BundleCommand {
     const sub = args[0];
     const reader = new CliArgReader(args);
     const wsRoot = reader.value('--workspace') ?? process.cwd();
-    const pluginsDir = reader.value('--dir') ?? join(OmniHome.dir(), 'plugins');
+    const pluginsDir = reader.value('--dir') ?? join(AttestHome.dir(), 'plugins');
     if (sub === 'pack') {
       return this.pack(args, reader, wsRoot, pluginsDir);
     }

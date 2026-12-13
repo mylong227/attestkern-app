@@ -22,12 +22,12 @@ import { spawnSync } from 'node:child_process';
  */
 const fixture = (withShadow: boolean): string => {
   const root = mkdtempSync(join(tmpdir(), 'omni-shadow-'));
-  const kernel = join(root, 'node_modules', '@omniharness', 'kernel');
+  const kernel = join(root, 'node_modules', '@attestkern', 'kernel');
   mkdirSync(join(kernel, 'dist'), { recursive: true });
   writeFileSync(
     join(kernel, 'package.json'),
     JSON.stringify({
-      name: '@omniharness/kernel',
+      name: '@attestkern/kernel',
       version: '0.0.0-fixture',
       exports: { '.': './dist/index.js', './barrel': './dist/barrel.js' },
     }),

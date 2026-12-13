@@ -34,8 +34,8 @@ import { Ed25519AgentIdentity } from '../../host/kernel/adapters-misc.ts';
 import type { PromotionLedgerEntry, SkillRestorePlan } from '../../host/kernel/contracts.ts';
 import { CliArgReader } from './cliArgReader.ts';
 
-/** 默认台账目录（与组合根同一口径：`<workspace>/.omniharness/evolution`）。 */
-const DEFAULT_LEDGER_DIR = join('.omniharness', 'evolution');
+/** 默认台账目录（与组合根同一口径：`<workspace>/.attestkern/evolution`）。 */
+const DEFAULT_LEDGER_DIR = join('.attestkern', 'evolution');
 
 /** 用法提示。 */
 const USAGE =
@@ -391,7 +391,7 @@ export class EvolutionCommand {
   }
 
   /**
-   * 台账目录解析：`--dir`（工作区内相对路径）优先，其次默认 `.omniharness/evolution`。
+   * 台账目录解析：`--dir`（工作区内相对路径）优先，其次默认 `.attestkern/evolution`。
    * @param reader 参数读取器
    * @returns 绝对目录路径
    */

@@ -5,7 +5,7 @@
  *  - 车道从**父会话事件流**解析：`tool_call(name='subagent')` 是派生事实，
  *    对应 `tool_result` 是回传事实。
  *  - **运行中子会话 id 已接线**（alpha.21/22）：serve 组合根把内核 `SubagentTree` 注入
- *    `OmniHarnessConfig.subagentTree`，编排器在子代理启动时写 `callId → childSessionId`，
+ *    `AttestConfig.subagentTree`，编排器在子代理启动时写 `callId → childSessionId`，
  *    `FleetRegistry` 据此在 `tool_result` 落盘前就补上 `childSessionId`。
  *  - 运行中车道的步数 / token / 改动**仍未知**：内核只在结果回传时上报这些指标
  *    （没有运行态指标端口或事件），故一律 `undefined`，绝不填 0 冒充。
@@ -39,7 +39,7 @@ export interface FleetNode {
   readonly tokens?: number;
   /** 改动文件（结果文本的改动清单；运行中 / 无改动 undefined）。 */
   readonly changedFiles?: readonly string[];
-  /** patch 工件的工作区相对路径（`.omniharness/subagent-patches/<id>.patch`）。 */
+  /** patch 工件的工作区相对路径（`.attestkern/subagent-patches/<id>.patch`）。 */
   readonly patchPath?: string;
   /** patch 字节数（来自磁盘 stat；patch 文件不在时 undefined）。 */
   readonly patchBytes?: number;

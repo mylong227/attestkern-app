@@ -1,7 +1,7 @@
 # OmniHarness App
 
 > **独立应用仓：完整后端宿主 + React 工作台 + Electron 桌面端。**
-> 内核是 [`@omniharness/kernel`](../omniharness-kernel) 的**固定发行物**（vendored tarball，当前 `0.1.0-alpha.56`），
+> 内核是 [`@attestkern/kernel`](../omniharness-kernel) 的**固定发行物**（vendored tarball，当前 `0.1.0-alpha.63`），
 > 应用经 `src/host/kernel/` **分域对接面**消费内核（全仓唯一的包导入点，门禁强制），
 > app 自有能力收留在 `src/host/extensions/`（原 `kernel-compat/`，M27 兼容层清零后更名）。
 > 2026-11-04 从 [OmniHarness](https://github.com/mylong227/OmniHarness) 切出并完成内核包迁移（M2），
@@ -31,7 +31,7 @@ Electron main（受信） ──spawn──▶ node dist/src/apps/cli/exec.js se
 ```
 
 后端的「内核」不再由本仓源码提供：全部内核符号经 `src/host/kernel/<域>.ts` 对接面导入
-（294 处包导入、20 个**自动生成**的域文件；门禁第 7 条强制单点、第 8 条拒绝生成物漂移、
+（51 处包导入、20 个**自动生成**的域文件；门禁第 7 条强制单点、第 8 条拒绝生成物漂移、
 第 9 条拒绝「已承诺能力的同名副本」）；
 桌面的「后端根目录」缺省就是本仓根；`OMNI_BACKEND_ROOT` / `OMNI_HARNESS_ENTRY` 仍可指向
 另一份后端工作树。
@@ -66,7 +66,7 @@ npm run dev            # 开发回路：后端 serve + Vite dev server（HMR，5
 接真模型（缺省 mock 适配器，零凭据可跑）：
 
 ```powershell
-omniharness init                  # TTY 交互式：选厂商 → 填 Key → 写 ~/.omniharness/omniharness.json
+omniharness init                  # TTY 交互式：选厂商 → 填 Key → 写 ~/.attestkern/attestkern.json
 omniharness init --provider deepseek --api-key sk-xxx   # 脚本/CI 直达
 omniharness doctor --probe-model  # 环境诊断 + 模型连通性探测
 ```
@@ -123,6 +123,8 @@ console.log(harness.url);            // http://127.0.0.1:<port>/?token=…
 | `OMNI_SERVE_TOKEN` | serve | 固定访问令牌（缺省每次启动随机生成；daemon start 由 CLI 生成并注入子进程） |
 | `OMNI_SERVE_HOST` | serve | 绑定主机（缺省 127.0.0.1；非回环必须配 `OMNI_SERVE_TOKEN`，否则拒启） |
 | `OMNI_KERNEL_ROOT` / `OMNI_KERNEL_TAG` | `kernel:vendor` | 内核仓位置（缺省 `../omniharness-kernel`）/ 发行 tag（**缺省 = package.json 钉定的版本**，可覆盖） |
+| `OMNI_KERNEL_TARBALL` | `kernel:vendor` | 已发布 tarball 直取（跳过源码构建，只钉版/更新锁文件） |
+| `ATTESTKERN_HOME` | 内核 / 应用 | 用户级归属根（缺省 `~/.attestkern`；会话、插件、配置、密钥随之整体搬盘） |
 
 ## 5. 内核依赖：唯一真源、单点对接
 
@@ -130,11 +132,16 @@ console.log(harness.url);            // http://127.0.0.1:<port>/?token=…
 
 ```json
 "dependencies": {
-  "@omniharness/kernel": "file:vendor/omniharness-kernel-0.1.0-alpha.56.tgz"
+  "@attestkern/kernel": "file:vendor/attestkern-kernel-0.1.0-alpha.63.tgz"
 }
 ```
 
-> 2026-11-29 当前 vendor 升至 `v0.1.0-alpha.56`：R36 收口——UTF-16 码元工具收进共享
+> 2026-12-13 当前 vendor 升至 `v0.1.0-alpha.63`（首个 `@attestkern/kernel` 包名版本）：
+> 项目更名——包名、公开符号（`AttestKernel` / `AttestError` / `AttestConfig` / `AttestRuntime` /
+> `AttestHome` 等）、环境变量前缀 `ATTESTKERN_*`、用户目录 `~/.attestkern`、配置文件名
+> `attestkern.json`、原生件 `attestkern_napi.node` / `attestkern-cli` 全部换新，不保留别名 shim；
+> A2A 采用官方 1.0、MCP 固定 2026-07-28。应用侧已按新名完成对接面、配置路径与原生件迁移。
+> 2026-11-29 的 `v0.1.0-alpha.56`：R36 收口——UTF-16 码元工具收进共享
 > `TextUtf16`（FsScan 单一来源），原生两件产物重编译；行为零变更。该版是应用仓 vendored
 > 用的本地包（未发布 npm）。
 > 2026-11-27 的 `v0.1.0-alpha.48`：**模型路由缺凭据不再阻塞启动**——
@@ -151,10 +158,10 @@ console.log(harness.url);            // http://127.0.0.1:<port>/?token=…
 对接全景——谁在哪里、怎么连、哪条门禁在把守：
 
 ```text
-package.json 钉定 vendor/omniharness-kernel-0.1.0-alpha.56.tgz
+package.json 钉定 vendor/attestkern-kernel-0.1.0-alpha.63.tgz
       │  npm ci（lockfile integrity 钉死 tarball —— kernel:check 第 1/5 条）
       ▼
-@omniharness/kernel —— vendored 固定发行物（dist/** + native/<platform>-<arch>/omni_napi.node 随包）
+@attestkern/kernel —— vendored 固定发行物（dist/** + native/<platform>-<arch>/attestkern_napi.node 随包）
       │  全仓唯一导入点（kernel:check 第 7 条强制）
       ▼
 src/host/kernel/<域>.ts —— 20 个自动生成的分域 re-export，无实现
@@ -166,7 +173,7 @@ src/host/kernel/<域>.ts —— 20 个自动生成的分域 re-export，无实�
 ```
 
 - **对接只有一条路**：业务代码一律 `import { X } from '<相对路径>/host/kernel/<域>.js'`，
-  全仓不出现 `@omniharness/kernel` 包名（实测 285 源文件 / 294 处包导入全部命中对接面）。
+  全仓不出现 `@attestkern/kernel` 包名（实测 367 源文件 / 51 处包导入全部命中对接面）。
   新增内核符号的姿势：在业务代码里正常 import 包名 → 跑一次 `npm run kernel:surface`
   生成/扩充对应域文件 → 提交生成物（忘了跑，`kernel:check` 第 8 条与
   `tests/kernelSurface.test.ts` 都会红）。
@@ -179,7 +186,7 @@ src/host/kernel/<域>.ts —— 20 个自动生成的分域 re-export，无实�
 - **139 个 RPC 方法**由 `src/apps/server/modules/` 的 22 个域模块声明式注册
   （parity 快照 `tests/serverModulesParity.test.ts` 钉住全表）；stdio 与 serve 两条组合根
   共用 `composedServerCore()` 不变量核心（历史「serve 漏接 doctor」缺陷类已结构性消灭）。
-- **原生内核随包**：内核 tarball 包含 `native/<platform>-<arch>/omni_napi.node`（从 kernel 仓内 Rust 构建），
+- **原生内核随包**：内核 tarball 包含 `native/<platform>-<arch>/attestkern_napi.node`（从 kernel 仓内 Rust 构建），
   `NativeKernel.available() === true`，`kernel:check` 会实载并 ping。
 - **升级回路（四步，常态业务代码零改动）**：
   ① 改 package.json 钉新 tgz（或 `npm run kernel:vendor` 从内核仓构建钉定，tag 缺省自
@@ -191,8 +198,8 @@ src/host/kernel/<域>.ts —— 20 个自动生成的分域 re-export，无实�
 
 | 方式 | 适合 | 最少改动 |
 | ---- | ---- | ---- |
-| **插件**（`omni.plugin.json` + `~/.omniharness/plugins`） | 第三方能力包：加工具/服务，**可注册新 RPC 方法**（需声明危险权限 `rpc.register`，缺省拒绝） | 一个 JS 文件 + manifest；`plugin load --file …` 安装 |
-| **技能**（`omniharness.json` 的 `skills` 数组 / `--skills` / `SKILL.md`） | 只改提示词与流程，不写代码 | 一段 JSON 或一个 markdown |
+| **插件**（`attestkern.plugin.json` + `~/.attestkern/plugins`） | 第三方能力包：加工具/服务，**可注册新 RPC 方法**（需声明危险权限 `rpc.register`，缺省拒绝） | 一个 JS 文件 + manifest；`plugin load --file …` 安装 |
+| **技能**（`attestkern.json` 的 `skills` 数组 / `--skills` / `SKILL.md`） | 只改提示词与流程，不写代码 | 一段 JSON 或一个 markdown |
 | **模块**（`src/apps/server/modules/` 或嵌入方 `defineModule`） | 一等能力：新 RPC 域、新服务 | 新建 1 个模块文件 + `modules/index.ts` 登记 1 行；嵌入方 0 行（`createOmniHarness({ modules })`） |
 
 加一个新 RPC 能力的完整清单：`modules/<域>.ts` 写 `ctx.rpc('x.y', handler)` →
@@ -204,7 +211,7 @@ src/host/kernel/<域>.ts —— 20 个自动生成的分域 re-export，无实�
 | 检查 | 结果 |
 | ---- | ---- |
 | 五份 typecheck（后端 / 前端 / 桌面 / 脚本 / 判据） | ✅ 0 error |
-| `npm run kernel:check` | ✅ 285 源文件 / 294 处包导入（20 域对接面，全部收敛）/ 内嵌副本 0 / tarball integrity 一致 / 原生内核实载 / 生成物一致 / extensions 无已承诺影子 |
+| `npm run kernel:check` | ✅ 367 源文件 / 51 处包导入（20 域对接面，全部收敛）/ 内嵌副本 0 / tarball integrity 一致 / 原生内核实载 / 生成物一致 / extensions 无已承诺影子 |
 | 后端构建 `npm run build` | ✅ dist 原子换入；原生内核可加载 |
 | 前端构建 `npm run build:web` | ✅ 单入口 + vendor-react / vendor-antd 分块 |
 | 判据 `npm run web:test` | 运行全部 Node/jsdom、真实 Git 交付及 Chrome 判据；用例数和结果以本次原生命令收据为准 |
@@ -217,8 +224,9 @@ src/host/kernel/<域>.ts —— 20 个自动生成的分域 re-export，无实�
 
 - 应用代码来自上游 `OmniHarness@main`（0.4.0）；本仓的仓库级解耦、内核包迁移（M2）、
   模块化重构与 M21–M30 影子清零迁移用 `git log` 可审。
-- 内核来自 `../omniharness-kernel` 的 `v0.1.0-alpha.56` tag；`vendor/*.tgz` 是它的发行物，
-  **不是**第二份源码。重建用 `npm run kernel:vendor`（tag 缺省自 package.json 解析）。
+- 内核来自 npm registry 的 `@attestkern/kernel@0.1.0-alpha.63` 发布包（源码仓为
+  `../omniharness-kernel`）；`vendor/*.tgz` 是它的发行物，**不是**第二份源码。重建用
+  `npm run kernel:vendor`（tag 缺省自 package.json 解析；已发布产物可经 `OMNI_KERNEL_TARBALL` 直取）。
 - 上游的 `tests/`、`crates/`、`third-party/`、看板与审计脚本没有切过来：本仓的判据是
   1113 用例（前端 196 文件 + 后端 47 文件）+ 桌面 55 条 + 冒烟 9 条 + 内核边界 9 条。
 

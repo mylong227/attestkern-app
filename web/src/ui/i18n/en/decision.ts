@@ -142,8 +142,8 @@ export const EN_DECISION: Record<string, string> = {
   '不填则复核会标记「主体缺失」；不会用当前用户回填历史记录。':
     'If empty, verification flags a missing principal; the current user is never backfilled into history.',
   '我理解：开启前的回合无法补造。': 'I understand: turns before enabling cannot be backfilled.',
-  '设置落在本机 OmniHome；下一回合生效；不改变工具放行结果。':
-    'Stored in local OmniHome; effective next turn; does not change tool allow/deny results.',
+  '设置落在本机 AttestHome；下一回合生效；不改变工具放行结果。':
+    'Stored in local AttestHome; effective next turn; does not change tool allow/deny results.',
   '开启决策审计': 'Enable decision audit',
   '审计已开启，还没有工具调用': 'Audit is on; no tool calls yet',
   '还没有决策记录': 'No decision records yet',

@@ -279,11 +279,11 @@ function ShortcutsLinkCard(props: { onNavigate: (key: string) => void }): ReactE
 function ProductInfoCard(): ReactElement {
   return (
     <ConsoleCard
-      footer={t('以上是默认位置；归属根由服务端 OMNI_HOME 决定（默认 ~/.omniharness），--workspace 只切项目。')}
+      footer={t('以上是默认位置；归属根由服务端 ATTESTKERN_HOME 决定（默认 ~/.attestkern），--workspace 只切项目。')}
     >
       <ConsoleInfoRow label={t('产品')} value="OmniHarness" />
-      <ConsoleInfoRow label={t('配置文件')} value="<OMNI_HOME>/omniharness.json" />
-      <ConsoleInfoRow label={t('会话存档')} value="<OMNI_HOME>/sessions/" />
+      <ConsoleInfoRow label={t('配置文件')} value="<ATTESTKERN_HOME>/attestkern.json" />
+      <ConsoleInfoRow label={t('会话存档')} value="<ATTESTKERN_HOME>/sessions/" />
     </ConsoleCard>
   );
 }

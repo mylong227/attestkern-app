@@ -17,14 +17,14 @@ export class TaskOrchestrator {
     private readonly repository: DeliveryRepository,
     private readonly workspaces: TaskWorkspaceManager,
     private readonly execution: TaskExecutionService,
-    private readonly ports: () => SubagentPortsShape,
+    private readonly ports: () => Promise<SubagentPortsShape>,
     private readonly factory: () => DeliveryRuntimeFactory,
     private readonly changed: (order: DeliveryOrder) => void,
   ) {}
 
   public isActive(id: string): boolean { return this.active.has(id); }
 
-  public start(id: string): void {
+  public async start(id: string): Promise<void> {
     if (this.isActive(id)) {
       this.changed(this.repository.change(id, (order) => { if (order.status === 'paused') order.status = 'running'; }));
       return;
@@ -33,7 +33,7 @@ export class TaskOrchestrator {
     if (order.tasks.length === 0 || order.status === 'accepted' || order.status === 'archived') throw new Error(AppText.t('该交付单不能启动'));
     const controller = new AbortController();
     const factory = this.factory();
-    const ports = { ...this.ports() };
+    const ports = { ...(await this.ports()) };
     this.changed(this.repository.change(id, (record) => {
       record.status = 'running';
       for (const task of record.tasks) if (task.status === 'canceled' || task.status === 'blocked') { task.status = 'pending'; delete task.reason; }

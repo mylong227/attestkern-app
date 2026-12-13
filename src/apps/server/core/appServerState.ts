@@ -61,7 +61,7 @@ export interface AppServerOptions {
   /**
    * 项目级配置读取路径（`--config` 显式指定或启动时向上查找结果；缺省时由配置存储按工作区推断）。
    *
-   * 只读：写路径恒为用户级 `omniharness.json`（见 `ServerConfigStore.persist`）。
+   * 只读：写路径恒为用户级 `attestkern.json`（见 `ServerConfigStore.persist`）。
    */
   readonly configPath?: string | undefined;
   /**
@@ -80,7 +80,7 @@ export interface AppServerOptions {
    */
   readonly subagentTree?: SubagentTreePort | undefined;
   /**
-   * 是否允许模型目录覆盖启动模型（读落盘 omniharness.json / UI 覆盖 / 环境凭据构造真适配器）。
+   * 是否允许模型目录覆盖启动模型（读落盘 attestkern.json / UI 覆盖 / 环境凭据构造真适配器）。
    * 缺省 true（serve 模式依赖此行为热切换真模型）；嵌入方与单测注入 mock 模型时
    * 必须显式传 false——否则测试会读到开发者本机配置，拿真实凭据打真实 API。
    */

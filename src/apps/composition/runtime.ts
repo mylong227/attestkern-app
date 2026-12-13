@@ -17,4 +17,4 @@ export class Runtime extends KernelRuntime {}
 // 保持既有公共 API：`ServiceKeys` 单源自内核（kernel/composition/serviceKeys.js，与
 // 原 app 侧拷贝逐字节相同），经对接面再导出，既有调用点零改动。
 export { ServiceKeys } from '../../host/kernel/runtime.ts';
-export type { OmniHarnessRuntime } from '../../host/kernel/contracts.ts';
+export type { AttestRuntime } from '../../host/kernel/contracts.ts';

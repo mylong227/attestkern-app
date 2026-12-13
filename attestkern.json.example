@@ -7,7 +7,7 @@
   },
   "storage": {
     "storageAdapter": "jsonl",
-    "storageDir": ".omniharness/sessions"
+    "storageDir": ".attestkern/sessions"
   },
   "approval": {
     "approval": "rules",
@@ -22,7 +22,7 @@
   },
   "memory": {
     "longTermMemoryEncryption": false,
-    "longTermMemoryKeyFile": ".omniharness/memory.key"
+    "longTermMemoryKeyFile": ".attestkern/memory.key"
   },
   "tools": {
     "limits": {
@@ -31,7 +31,7 @@
     }
   },
   "mcp": {
-    "mcpServers": {}
+    "mcpServers": []
   },
   "skills": {
     "skills": [

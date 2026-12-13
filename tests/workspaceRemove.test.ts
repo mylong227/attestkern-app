@@ -40,9 +40,9 @@ function isolatedStore(): {
   mkdirSync(beta);
   const work = join(home, 'work');
   mkdirSync(work);
-  writeFileSync(join(work, 'omniharness.json'), '{}', 'utf8');
-  const file = join(home, '.omniharness', 'omniharness.json');
-  mkdirSync(join(home, '.omniharness'), { recursive: true });
+  writeFileSync(join(work, 'attestkern.json'), '{}', 'utf8');
+  const file = join(home, '.attestkern', 'attestkern.json');
+  mkdirSync(join(home, '.attestkern'), { recursive: true });
   // 预置「上次运行态」：当前项目 alpha + 已添加 beta（用户级本机状态）。
   writeFileSync(file, JSON.stringify({ workspace: alpha, workspaces: [alpha, beta] }), 'utf8');
   const store = new ServerConfigStore({
@@ -80,7 +80,7 @@ test('移除项目：重复移除幂等，且目录已不存在也能移除', ()
   try {
     const gone = join(home, 'already-deleted');
     // 把「已被外部删除的目录」写进用户级列表（这正是最常见的移除理由）。
-    const file = join(home, '.omniharness', 'omniharness.json');
+    const file = join(home, '.attestkern', 'attestkern.json');
     writeFileSync(
       file,
       JSON.stringify({ workspace: alpha, workspaces: [alpha, gone] }),
@@ -106,7 +106,7 @@ test('用户级列表里的可移植路径（~/…）必须展开成绝对路径
   const [alpha, beta] = projects;
   try {
     // 用户级落盘用可移植写法（家目录下的项目会被 PortablePath.compact 压成 ~/…）。
-    const file = join(home, '.omniharness', 'omniharness.json');
+    const file = join(home, '.attestkern', 'attestkern.json');
     writeFileSync(
       file,
       JSON.stringify({ workspace: '~/alpha', workspaces: ['~/alpha', '~/beta'] }),

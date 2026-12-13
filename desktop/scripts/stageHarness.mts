@@ -40,7 +40,7 @@ function need(path: string, label: string): void {
 
 need(join(backendRoot, 'dist', 'src', 'apps', 'cli', 'exec.js'), 'dist/src/apps/cli/exec.js');
 need(join(appRoot, 'web', 'dist', 'index.html'), 'web/dist/index.html');
-need(join(backendRoot, 'native', 'omni_napi.node'), 'native/omni_napi.node');
+need(join(backendRoot, 'native', 'attestkern_napi.node'), 'native/attestkern_napi.node');
 // 离线插件市场 catalog 是打包态的**活数据**：`createRegistry` 把 catalog 指到
 // `<pkgRoot>/examples/catalog/registry.json`（serve 与 CLI 同一路径），不 stage 的后果是
 // 打包应用里 plugins.list/search 永远空表（fileRegistrySource 对缺文件 fail-open 静默降级，
@@ -54,7 +54,7 @@ for (const name of ['dist', 'defaults', 'native']) {
 }
 cpSync(join(backendRoot, 'examples'), join(stage, 'examples'), { recursive: true });
 cpSync(join(appRoot, 'web', 'dist'), join(stage, 'web'), { recursive: true });
-cpSync(join(backendRoot, 'omniharness.json.example'), join(stage, 'omniharness.json.example'));
+cpSync(join(backendRoot, 'attestkern.json.example'), join(stage, 'attestkern.json.example'));
 cpSync(join(backendRoot, 'package.json'), join(stage, 'package.json'));
 cpSync(join(backendRoot, 'package-lock.json'), join(stage, 'package-lock.json'));
 // 内核包是 vendored tarball（`file:vendor/...`）：stage 里的 `npm ci` 必须能解析同一路径，

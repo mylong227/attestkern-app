@@ -1,7 +1,7 @@
 // 会话列表的**显示范围**（当前项目 / 全部项目）——零 DOM 依赖的单一事实源。
 //
 // 为什么需要它（2026-10-06 用户口径 + 真机实测）：会话存档是**全局**的
-// （`~/.omniharness/sessions/*.jsonl`），每条靠 `session_meta.payload.workspace` 标记归属。
+// （`~/.attestkern/sessions/*.jsonl`），每条靠 `session_meta.payload.workspace` 标记归属。
 // 服务端 `sessions.list` 缺省只回**当前项目**（避免侧栏被上千条别的项目淹没），但用户必须能
 // **一键看到全部**——否则换台机器/换个启动目录就会以为"我的项目数据丢了"。
 //

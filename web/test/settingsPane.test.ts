@@ -156,7 +156,7 @@ test('设置页字段全集 === 内核可 UI 化标量键清单（settings-compl
   const { fileURLToPath } = await import('node:url');
   const req = createRequire(import.meta.url);
   const specs = req(
-    join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'node_modules', '@omniharness', 'kernel', 'dist', 'kernel', 'config', 'configFieldSpecs.js'),
+    join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'node_modules', '@attestkern', 'kernel', 'dist', 'kernel', 'config', 'configFieldSpecs.js'),
   );
   // 结构化段白名单（有专门校验器/按段提交，不走标量白名单；与 tests/settingsPersistKeys
   // 的登记名单保持同步——判据互相兜底）。
@@ -192,7 +192,7 @@ test('枚举 options 与内核 ENUM_VALUES 完全一致（2026-11-14 修漂移�
   const { fileURLToPath } = await import('node:url');
   const req = createRequire(import.meta.url);
   const specs = req(
-    join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'node_modules', '@omniharness', 'kernel', 'dist', 'kernel', 'config', 'configFieldSpecs.js'),
+    join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'node_modules', '@attestkern', 'kernel', 'dist', 'kernel', 'config', 'configFieldSpecs.js'),
   );
   for (const f of SETTINGS_FIELDS) {
     if (f.kind !== 'select') continue;

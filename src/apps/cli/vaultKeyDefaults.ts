@@ -12,7 +12,7 @@ import { AppText } from '../i18n/AppText.ts';
  *
  * ## 现在的口径
  *
- * 没有任何显式来源时，用**用户级默认密钥文件** `~/.omniharness/vault.key`（首次使用时生成，
+ * 没有任何显式来源时，用**用户级默认密钥文件** `~/.attestkern/vault.key`（首次使用时生成，
  * 权限 0600，与 `--vault-key-file` 同规格）。优先级保持：
  * **`OMNIHARNESS_VAULT_KEY` > 显式 `--vault-key-file` > 默认密钥文件（自动生成）**。
  * 想彻底关掉保险库（不建任何密钥文件、Web 端如实显示未接线）：`OMNIHARNESS_VAULT=0`。
@@ -24,10 +24,10 @@ import { AppText } from '../i18n/AppText.ts';
  * 宁可报错，也不让调用方拿到错误的凭据。
  */
 import { join } from 'node:path';
-import { OmniHome } from '../../host/kernel/util.ts';
+import { AttestHome } from '../../host/kernel/util.ts';
 
-/** 默认主密钥文件（用户级归属根下；归属根由 `OmniHome` 裁决，`OMNI_HOME` 可整体搬盘）。 */
-const DEFAULT_VAULT_KEY_FILE: string = join(OmniHome.dir(), 'vault.key');
+/** 默认主密钥文件（用户级归属根下；归属根由 `AttestHome` 裁决，`ATTESTKERN_HOME` 可整体搬盘）。 */
+const DEFAULT_VAULT_KEY_FILE: string = join(AttestHome.dir(), 'vault.key');
 
 /** 关闭保险库的环境变量（置 `0`/`off`/`false` 生效）。 */
 const VAULT_ENABLED_ENV = 'OMNIHARNESS_VAULT';

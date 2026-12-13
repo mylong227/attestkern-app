@@ -4,7 +4,7 @@ import { createInterface } from 'node:readline';
 import { join } from 'node:path';
 import { configFile, providerPresets } from '../../host/kernel/config.ts';
 import type { FileConfig, ProviderPreset } from '../../host/kernel/config.ts';
-import { OmniHome } from '../../host/kernel/util.ts';
+import { AttestHome } from '../../host/kernel/util.ts';
 import { CliArgReader } from './cliArgReader.ts';
 
 /** init 子命令：一键初始化（选厂商 → 填 Key → 写用户级配置），3 处引导提示的唯一兑现。 */
@@ -93,7 +93,7 @@ export class InitCommand {
     }
 
     // ── 合并进用户级配置（只填空缺；--force 才覆盖） ────────────────────────────
-    const userConfigPath = join(OmniHome.dir(), configFile.FILE_NAME);
+    const userConfigPath = join(AttestHome.dir(), configFile.FILE_NAME);
     const existing: FileConfig = existsSync(userConfigPath) ? configFile.load(userConfigPath) : {};
     const providerKeys = { ...(existing.providerKeys ?? {}) };
     if (apiKey !== undefined) providerKeys[preset.id] = apiKey;
@@ -165,7 +165,7 @@ export class InitCommand {
   /** 用法文本。 */
   private static readonly USAGE = AppText.t(`用法: omniharness init [选项]
 
-一键初始化：选厂商 → 填 Key → 写入用户级 ~/.omniharness/omniharness.json（合并，不覆盖其它字段）。
+一键初始化：选厂商 → 填 Key → 写入用户级 ~/.attestkern/attestkern.json（合并，不覆盖其它字段）。
 TTY 下不带参数运行即交互式；脚本/CI 用旗标直达。
 
 选项:

@@ -25,7 +25,7 @@ const EVENTS: readonly SessionEvent[] = [
   event(3, 'assistant', '第二步完成。'.repeat(40)),
 ];
 
-test('ContextCompactionService：强制压缩写回可解码的 OMNI_COMPACTION_V1 游标', async () => {
+test('ContextCompactionService：强制压缩写回可解码的 ATTESTKERN_COMPACTION_V1 游标', async () => {
   let saved: readonly SessionEvent[] = [];
   const service = new ContextCompactionService({
     events: () => Promise.resolve(EVENTS),

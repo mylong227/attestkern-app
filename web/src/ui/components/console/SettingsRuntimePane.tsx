@@ -93,7 +93,7 @@ export function SettingsRuntimePane(props: SettingsRuntimePaneProps): ReactEleme
       <ConsoleCard
         title={t('工作区')}
         description={t(
-          '工作区由启动参数或用户级配置决定（--workspace / ~/.omniharness/omniharness.json），界面内不提供切换。',
+          '工作区由启动参数或用户级配置决定（--workspace / ~/.attestkern/attestkern.json），界面内不提供切换。',
         )}
       >
         <ConsoleInfoRow

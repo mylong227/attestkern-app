@@ -5,8 +5,8 @@ import { AppText } from '../../i18n/AppText.ts';
  *
  * ## 为什么是「桥」而不是直接用内核哨兵
  *
- * 内核 `KernelSentinel`（M55）的构造输入是 `OmniKernel`——而本应用是 `Runtime` + 直接
- * `new Agent` 的多会话宿主（每个工作区一份运行时），并不持有 `OmniKernel`。直接实例化
+ * 内核 `KernelSentinel`（M55）的构造输入是 `AttestKernel`——而本应用是 `Runtime` + 直接
+ * `new Agent` 的多会话宿主（每个工作区一份运行时），并不持有 `AttestKernel`。直接实例化
  * 哨兵需要伪造内核外观；那会把「没探测」谎报成「探测过」。所以这里做**诚实桥接**：
  *
  *  - 分区名与状态词表沿用内核报告（`ok` / `degraded` / `absent`，`absent ≠ degraded`）；

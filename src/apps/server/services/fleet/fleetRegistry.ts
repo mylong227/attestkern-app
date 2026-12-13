@@ -25,7 +25,7 @@ export interface FleetRegistryDeps {
  * ## 数据源（零内核改动）
  *
  * 1. **父事件流**：`FleetLaneParser` 解析 tool_call / tool_result 得到车道与诚实标记；
- * 2. **patch 工件目录**：`<workspaceRoot>/.omniharness/subagent-patches/<childId>.patch`，
+ * 2. **patch 工件目录**：`<workspaceRoot>/.attestkern/subagent-patches/<childId>.patch`，
  *    `statSync` 取真实字节数——文本里说的 patchPath 必须落到磁盘才算「可取回」；
  * 3. **子会话存档**：由调用方（模块层）经 `sessionTraceExists` 补充 `traceAvailable`，
  *    本类不重复实现存在性判定。
@@ -112,7 +112,7 @@ export class FleetRegistry {
     // 结果文本来自模型可见的工具输出：只允许读内核约定的 patch 目录，拒绝绝对路径 /
     // `..` 穿越；否则一次伪造的 tool_result 就能让服务端 stat 工作区外的文件。
     const normalized = node.patchPath.replaceAll('\\', '/');
-    if (!normalized.startsWith('.omniharness/subagent-patches/') || normalized.split('/').includes('..')) {
+    if (!normalized.startsWith('.attestkern/subagent-patches/') || normalized.split('/').includes('..')) {
       return node;
     }
     const root = this.deps.workspaceRoot();

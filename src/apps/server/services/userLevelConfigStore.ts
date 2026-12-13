@@ -2,13 +2,13 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { configFile, type FileConfig } from '../../../host/kernel/config.ts';
 import { PortablePath } from '../../../host/kernel/util.ts';
-import { OmniHome } from '../../../host/kernel/util.ts';
+import { AttestHome } from '../../../host/kernel/util.ts';
 
 /**
- * 用户级配置（`~/.omniharness/omniharness.json`）的专属读写通道：本机运行态 + 私密凭据。
+ * 用户级配置（`~/.attestkern/attestkern.json`）的专属读写通道：本机运行态 + 私密凭据。
  *
- * **为什么独立成类**（2026-10-13 起，用户口径："都固定保存到 ~/.omniharness/ 下"）：
- * 写路径**只有一个**——用户级文件；项目级 `omniharness.json` 在本仓只读不写（手写的仍作
+ * **为什么独立成类**（2026-10-13 起，用户口径："都固定保存到 ~/.attestkern/ 下"）：
+ * 写路径**只有一个**——用户级文件；项目级 `attestkern.json` 在本仓只读不写（手写的仍作
  * 分层覆盖层生效）。本类承载三类写入中与「项目设置」无关的两类：
  *  - 本机运行态（{@link LOCAL_STATE_KEYS}：workspace / workspaces）——"我上次在用哪个项目"
  *    属于本机状态，落项目文件会随项目上传/换机器失效；
@@ -27,7 +27,7 @@ export class UserLevelConfigStore {
    * **私密凭据**键：只落用户级配置，绝不写进项目文件。
    *
    * 为什么必须与项目文件分开（2026-10-13 真机缺陷，用户报「每次重启 Key 全被重置」）：
-   * Key 原先随 persist 落进**启动工作区**的项目级 `omniharness.json`；重启时 serve 的工作区
+   * Key 原先随 persist 落进**启动工作区**的项目级 `attestkern.json`；重启时 serve 的工作区
    * 根按用户级配置重新解析（用户级文件的 `workspace`），一旦与上次启动的工作区不同（UI 切过
    * 项目 / 换了启动目录），项目层读到的就是**另一份没有 Key 的文件** ⇒ fail-closed（「厂商
    * DeepSeek 未配置 API Key」）→ 模型回落 mock，表现为「设置全被重置」。分层加载
@@ -48,10 +48,10 @@ export class UserLevelConfigStore {
 
   /**
    * 用户级配置路径（本机运行态与凭据的家）。
-   * @returns 用户级 `omniharness.json` 的绝对路径。
+   * @returns 用户级 `attestkern.json` 的绝对路径。
    */
   public path(): string {
-    return join(OmniHome.dir(this.home), configFile.FILE_NAME);
+    return join(AttestHome.dir(this.home), configFile.FILE_NAME);
   }
 
   /**
@@ -66,7 +66,7 @@ export class UserLevelConfigStore {
    * 把「当前项目 / 项目列表」写进用户级配置。
    *
    * **为什么必须与项目文件分开写**（2026-10-06 用户口径）：`workspace` 是"我上次在用哪个项目"
-   * 的**本机运行态**，不是项目自身的设置。它一旦写进项目里的 `omniharness.json`：
+   * 的**本机运行态**，不是项目自身的设置。它一旦写进项目里的 `attestkern.json`：
    * ① 会随项目**上传/提交**出去（用户在别的机器上 clone 后会被带到别人的项目路径上）；
    * ② 换台机器/换个启动目录就指向不存在的路径。
    * 写回**可移植形态**：家目录下的路径压成 `~/…`（用户口径："无论何时何地何种机器都能正确读取

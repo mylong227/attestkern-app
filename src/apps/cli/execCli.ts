@@ -102,10 +102,10 @@ export class ExecCli extends CliAgentCmds {
     // 改后 1.72s（那 ~2s 是整条命令继承链的加载与配置分层，与本变量无关）。
     // 它换来的是**影响面**：`kv` / `session` / 用法提示这类根本不碰检索的路径，不再顺手把一个
     // 进程级默认打开（该默认只对检索栈有意义）。agent 路径语义**完全不变**：仍默认开，
-    // 原注释里的两关判定依据、三重安全垫与 `OMNI_SEMANTIC_RECALL=0` 的关闭权全部保留。
+    // 原注释里的两关判定依据、三重安全垫与 `ATTESTKERN_SEMANTIC_RECALL=0` 的关闭权全部保留。
     //
     // 真正省时间的是**测试侧显式关闭**：`headless.test.ts`（4 条真 agent 回合走 CLI 子进程）
-    // 实测 67.7s → 23.4s（`OMNI_SEMANTIC_RECALL=0`），并因此在覆盖率插桩 + 全量并发下撞过 120s 文件预算。
+    // 实测 67.7s → 23.4s（`ATTESTKERN_SEMANTIC_RECALL=0`），并因此在覆盖率插桩 + 全量并发下撞过 120s 文件预算。
     this.applyCliRetrievalDefaults();
     let restoreEgress: () => void = () => {};
     try {
@@ -128,10 +128,10 @@ export class ExecCli extends CliAgentCmds {
       if (args.print === true) this.assertHeadlessSafe(args);
       this.assertExecPathSupported(args, argv);
       // LR-05（2026-10-21）：headless（-p）不再单独压到 1 小时——与 Agent 默认一致用 8 小时，
-      // 让长任务在非交互路径也跑得完；需要更短熔断的调用方用 OMNI_LOOP_MAX_MS 显式覆盖
+      // 让长任务在非交互路径也跑得完；需要更短熔断的调用方用 ATTESTKERN_LOOP_MAX_MS 显式覆盖
       //（含 0 = 关闭）。
       const config = await this.buildConfig(args);
-      const agent = new Agent(Runtime.createRuntime(config));
+      const agent = new Agent(await Runtime.createRuntime(config));
       const result = await this.execute(agent, args);
       await this.emitRunOutcome(result, args);
       return 0;
@@ -181,13 +181,13 @@ export class ExecCli extends CliAgentCmds {
    * （`tools/probes/semanticHybridRecall.mjs` 可复现）。三重安全垫：
    * ① 引擎对嵌入/索引异常 **fail-closed 回落纯 BM25**（回落计数可见）——离线/下载失败只是
    *    退回旧行为，绝不更差；② 库直用（`ConfigFactory` 直配，含全部单测）默认仍关 ⇒ 测试
-   *    确定性不受网络影响（本方法只在 CLI 进程入口生效）；③ 显式 `OMNI_SEMANTIC_RECALL=0`
+   *    确定性不受网络影响（本方法只在 CLI 进程入口生效）；③ 显式 `ATTESTKERN_SEMANTIC_RECALL=0`
    *    永远可关（`??=` 尊重用户已设值）。首次使用一次性成本：下载 ~23MB 权重（境内设
-   *    `OMNI_HF_ENDPOINT` 指向镜像）+ 首次语义索引（千文件 ≈3.5min，之后向量缓存零重付）。
+   *    `ATTESTKERN_HF_ENDPOINT` 指向镜像）+ 首次语义索引（千文件 ≈3.5min，之后向量缓存零重付）。
    * @returns 无返回值。
    */
   private applyCliRetrievalDefaults(): void {
-    process.env.OMNI_SEMANTIC_RECALL ??= '1';
+    process.env.ATTESTKERN_SEMANTIC_RECALL ??= '1';
   }
 
   /**
@@ -240,7 +240,7 @@ export class ExecCli extends CliAgentCmds {
    * 单跑路径的**工作区恒等规则**：`--workspace` 显式给定 > 启动目录（`process.cwd()`）。
    *
    * 为什么（2026-10-06 第五十九轮**真实 API key 跑测**发现，属"只有真跑才暴露"的一类）：
-   * 配置里的 `workspace` 字段是 **Web UI 的「当前选中工作区」运行时状态**（`omniharness.json`
+   * 配置里的 `workspace` 字段是 **Web UI 的「当前选中工作区」运行时状态**（`attestkern.json`
    * 里被 `profile use` / UI 切换持久化）。本机那份写着 `D:\work\新项目`，于是我在仓库目录里跑
    * `omniharness -p …` 时**运行时工作区是另一个项目**——实测后果：同一会话里
    * `read_file`/`list_dir` 走启动目录，而 `glob`/`grep`/`run_code` 内桥走那个持久化工作区
@@ -401,7 +401,7 @@ export class ExecCli extends CliAgentCmds {
       return (await this.buildConfig(args)).capabilityStack;
     } catch (error) {
       // 装配失败 ≠ 未启用（2026-10-27 审计收口）：坏 JSON/schema 不匹配此前与「未启用」
-      // 同样返回 undefined，用户改坏 omniharness.json 后看到的是"功能不存在"——排查方向
+      // 同样返回 undefined，用户改坏 attestkern.json 后看到的是"功能不存在"——排查方向
       // 完全被带偏。留一行 stderr 把两者区分开（命令本身仍照常走"未启用"分支不打挂）。
       process.stderr.write(
         AppText.t(`[omniharness] capability 装配失败（注意：这与"未启用"不同，多为配置错误）：`) +
@@ -414,7 +414,7 @@ export class ExecCli extends CliAgentCmds {
   /**
    * 造资产包安装器（Wave D · ADR-0011）：在**组合点**把「切片 + 台账」接起来。
    *
-   * 台账位置与 Kernel 路径同一口径（`<workspace>/<ledgerDir>/ledger.jsonl`，默认 `.omniharness/evolution`）——
+   * 台账位置与 Kernel 路径同一口径（`<workspace>/<ledgerDir>/ledger.jsonl`，默认 `.attestkern/evolution`）——
    * 安装事件与晋升/治理事件落在**同一条链**上（无账不生效：台账不可用即拒装，由安装器负责）。
    * @returns 安装器；`capability.enabled !== true` 或配置不可用时 undefined
    */
@@ -428,7 +428,7 @@ export class ExecCli extends CliAgentCmds {
       const config = await this.buildConfig(args);
       const dir = join(
         config.workspaceRoot,
-        config.evolutionRlvr?.ledgerDir ?? join('.omniharness', 'evolution'),
+        config.evolutionRlvr?.ledgerDir ?? join('.attestkern', 'evolution'),
       );
       return new AssetPackInstaller({
         registry: stack.registry,
@@ -475,7 +475,7 @@ export class ExecCli extends CliAgentCmds {
       return 2;
     }
     const config = await this.buildConfig(args);
-    const runtime = Runtime.createRuntime(config);
+    const runtime = await Runtime.createRuntime(config);
     const controller = runtime.evolution;
     if (controller === undefined) {
       process.stderr.write(

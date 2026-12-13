@@ -29,7 +29,7 @@ import type { LayoutController } from './LayoutController.ts';
 export interface SettingsControllerDeps {
   /** 布局控制器：界面语言的模块态 / localStorage / 重渲染由它承接（即时生效）。 */
   readonly layout: LayoutController;
-  /** 服务端客户端：语言与其它设置一样落盘到用户级 omniharness.json。 */
+  /** 服务端客户端：语言与其它设置一样落盘到用户级 attestkern.json。 */
   readonly api: ApiClient;
 }
 
@@ -96,7 +96,7 @@ export class SettingsController {
   /**
    * 切换界面语言：布局控制器管「模块态 + localStorage + App 状态」（即时生效），
    * 这里补「服务端配置落盘」——locale 与 model/approval 同走 `config.update` 持久化到
-   * 用户级 omniharness.json（做成配置，跨设备一致；落盘失败只影响持久化，不回滚本次切换）。
+   * 用户级 attestkern.json（做成配置，跨设备一致；落盘失败只影响持久化，不回滚本次切换）。
    * @param l 目标语言
    * @returns 无
    */

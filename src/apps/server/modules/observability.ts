@@ -14,7 +14,7 @@ import type { ServerModule } from '../core/serverModule.ts';
  *
  * 两条纪律（都在钉"没有就是没有"）：
  * 1. `daemon.status` 与 `omniharness daemon status` **同一事实源**：同一个 `DaemonController`、
- *    同一默认 pid 文件（`~/.omniharness/daemon.pid`）⇒ 面板与命令行不会互相打脸；
+ *    同一默认 pid 文件（`~/.attestkern/daemon.pid`）⇒ 面板与命令行不会互相打脸；
  * 2. `doctor.report` / `audit.query` 未注入实现时**显式报错**（`ok:false` + 原因），
  *    绝不返回空报告/空数组冒充"体检通过/无审计记录"。
  */

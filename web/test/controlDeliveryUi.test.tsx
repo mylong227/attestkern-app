@@ -26,7 +26,7 @@ const SNAPSHOT: FleetSnapshotLike = {
       startedAt: new Date(0).toISOString(),
       isolation: 'worktree',
       steps: 3,
-      patchPath: '.omniharness/subagent-patches/sess_child.patch',
+      patchPath: '.attestkern/subagent-patches/sess_child.patch',
       patchBytes: 22,
     },
   ],
@@ -55,7 +55,7 @@ test('FleetMode：选中车道后可展开只读补丁预览，明确不会自�
     <AppContext.Provider
       value={contextOf({
         ok: true,
-        path: '.omniharness/subagent-patches/sess_child.patch',
+        path: '.attestkern/subagent-patches/sess_child.patch',
         content: 'diff --git a/a.ts b/a.ts\n+hello\n',
         bytes: 29,
         truncated: false,

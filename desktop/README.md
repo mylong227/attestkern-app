@@ -94,7 +94,7 @@ npm run dist    # NSIS 安装包（按签名配置自动签名；无证书则未
 - 复制当前 `node.exe`（或 `OMNI_NODE_BIN`）；
 - `npm ci --omit=dev --ignore-scripts` 后删除前端库（React/KaTeX/highlight 已打进 `web/dist`）
   与 ONNX/transformers 重型可选包；
-- 断言 `web/dist/index.html`、`native/omni_napi.node`、`dist/src/apps/cli/exec.js` 存在。
+- 断言 `web/dist/index.html`、`native/attestkern_napi.node`、`dist/src/apps/cli/exec.js` 存在。
 
 `SKIP_DEPS=1` 可只复制产物（不装依赖），用于快速验证目录布局。
 
@@ -156,7 +156,7 @@ npm run installer        # electron-builder nsis 目标 + 生成安装包 .sha25
 ### 4.0.2 代码签名与 SmartScreen（2026-11-29）
 
 没配证书时 electron-builder 只打一行 `no code signing certificate configured, signing is skipped`
-就继续出包——应用 exe、侧车 `node.exe`、内核 `omni-cli.exe`、安装包全部静默未签名，用户装的时候
+就继续出包——应用 exe、侧车 `node.exe`、内核 `attestkern-cli.exe`、安装包全部静默未签名，用户装的时候
 才看到 SmartScreen「更多信息 → 仍要运行」。现在这条链路由本仓自己裁决：
 
 ```powershell

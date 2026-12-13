@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * 重建 `vendor/omniharness-kernel-*.tgz`（应用消费的唯一内核来源）。
+ * 重建 `vendor/attestkern-kernel-*.tgz`（应用消费的唯一内核来源）。
  *
  * 为什么需要脚本：应用钉的是**内核仓库某个 tag 的构建产物**，不是源码目录。手写 `npm pack`
  * 容易漏掉两件本应用特有的事：
@@ -14,6 +14,8 @@
  * 用法：
  *   node scripts/vendorKernel.ts          # 缺省 vend 当前 package.json 钉的那个 tag
  *   OMNI_KERNEL_ROOT=D:\path\to\kernel OMNI_KERNEL_TAG=v0.1.0-alpha.7 node scripts/vendorKernel.ts
+ *   OMNI_KERNEL_TARBALL=vendor\attestkern-kernel-0.1.0-alpha.63.tgz node scripts/vendorKernel.ts
+ *                                         # 已发布产物直取：跳过源码构建，只钉版/更新锁文件
  */
 import { createHash } from 'node:crypto';
 import { KernelNativeArtifacts } from './KernelNativeArtifacts.ts';
@@ -29,7 +31,7 @@ import {
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
-import { dirname, join, relative, resolve } from 'node:path';
+import { basename, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /** 同卷 rename（原子；跨卷回退 copy+delete）。 */
@@ -49,11 +51,11 @@ const kernelRoot = resolve(process.env.OMNI_KERNEL_ROOT ?? join(ROOT, '..', 'omn
 const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as {
   dependencies?: Record<string, unknown>;
 };
-const pkgDep: unknown = pkg.dependencies?.['@omniharness/kernel'];
+const pkgDep: unknown = pkg.dependencies?.['@attestkern/kernel'];
 const pinnedTag = (() => {
-  if (typeof pkgDep !== 'string') throw new Error('package.json 缺 @omniharness/kernel 依赖');
+  if (typeof pkgDep !== 'string') throw new Error('package.json 缺 @attestkern/kernel 依赖');
   const file = pkgDep.startsWith('file:') ? pkgDep.slice('file:'.length) : '';
-  const m = /^vendor\/omniharness-kernel-(.+)\.tgz$/.exec(file);
+  const m = /^vendor\/attestkern-kernel-(.+)\.tgz$/.exec(file);
   if (m === null) throw new Error(`依赖不是 file:vendor/*.tgz 形态：${String(pkgDep)}`);
   return `v${m[1]!}`;
 })();
@@ -73,6 +75,52 @@ const run = (cmd: string, args: readonly string[], cwd: string): void => {
     shell: needsShell,
   });
 };
+
+// 已发布产物直取：tag 未推到源码远端时（alpha.62 起），用 `npm pack` 的结果替换
+// 「worktree → build → pack」三步，其余钉版/锁文件更新口径完全一致。
+const explicitTarball = process.env.OMNI_KERNEL_TARBALL?.trim();
+if (explicitTarball !== undefined && explicitTarball !== '') {
+  const source = resolve(explicitTarball);
+  if (!existsSync(source)) throw new Error(`OMNI_KERNEL_TARBALL 不存在：${source}`);
+  const name = basename(source);
+  const matched = /^attestkern-kernel-(.+)\.tgz$/.exec(name);
+  if (matched === null) throw new Error(`tarball 文件名必须是 attestkern-kernel-<version>.tgz：${name}`);
+  const version = matched[1]!;
+  mkdirSync(vendorDir, { recursive: true });
+  const target = join(vendorDir, name);
+  // 允许把「当前已 vendored 的 tarball」作为输入重跑（幂等）：不能先删源文件再复制。
+  const inPlace = resolve(source) === resolve(target);
+  for (const oldName of readdirSync(vendorDir)) {
+    if (/^attestkern-kernel-.*\.tgz$/.test(oldName) && !(inPlace && oldName === name)) {
+      rmSync(join(vendorDir, oldName));
+    }
+  }
+  if (!inPlace) copyFileSync(source, target);
+  const relTarball = relative(ROOT, target).replaceAll('\\', '/');
+  const integrity = `sha512-${createHash('sha512').update(readFileSync(target)).digest('base64')}`;
+  const rootPkgPath = join(ROOT, 'package.json');
+  const rootPkg = JSON.parse(readFileSync(rootPkgPath, 'utf8')) as {
+    dependencies: Record<string, string>;
+  };
+  rootPkg.dependencies['@attestkern/kernel'] = `file:${relTarball}`;
+  writeFileSync(rootPkgPath, `${JSON.stringify(rootPkg, null, 2)}\n`);
+  const lockPath = join(ROOT, 'package-lock.json');
+  const lock = JSON.parse(readFileSync(lockPath, 'utf8')) as {
+    packages?: Record<string, { resolved?: unknown; integrity?: unknown; version?: unknown }>;
+  };
+  const locked = lock.packages?.['node_modules/@attestkern/kernel'];
+  if (locked === undefined) throw new Error('package-lock.json 缺少 node_modules/@attestkern/kernel 条目');
+  locked.resolved = `file:${relTarball}`;
+  locked.integrity = integrity;
+  locked.version = version;
+  writeFileSync(lockPath, `${JSON.stringify(lock, null, 2)}\n`);
+  process.stdout.write(
+    `[vendor] OK ${name}（发布包直取）\n` +
+      `[vendor] integrity ${integrity}\n` +
+      '[vendor] 下一步：npm install --no-audit --no-fund\n',
+  );
+  process.exit(0);
+}
 
 if (!existsSync(join(kernelRoot, 'package.json'))) {
   throw new Error(`内核仓库不存在或不是包根：${kernelRoot}`);
@@ -98,7 +146,7 @@ if (!existsSync(linkedModules)) {
 
 // 3. 构建 + 准备平台原生产物 + 检查 files
 run(process.execPath, ['scripts/build.ts'], worktree);
-KernelNativeArtifacts.prepare(worktree, join(ROOT, 'native', 'omni_napi.node'));
+KernelNativeArtifacts.prepare(worktree, join(ROOT, 'native', 'attestkern_napi.node'));
 const kernelPkgPath = join(worktree, 'package.json');
 const kernelPkg = JSON.parse(readFileSync(kernelPkgPath, 'utf8')) as {
   files?: string[];
@@ -125,12 +173,12 @@ mkdirSync(stagingDir, { recursive: true });
 const npmCli = join(dirname(process.execPath), 'node_modules', 'npm', 'bin', 'npm-cli.js');
 if (!existsSync(npmCli)) throw new Error(`npm-cli.js 不存在：${npmCli}`);
 run(process.execPath, [npmCli, 'pack', '--pack-destination', stagingDir], worktree);
-const packedStaged = readdirSync(stagingDir).filter((name) => /^omniharness-kernel-.*\.tgz$/.test(name));
+const packedStaged = readdirSync(stagingDir).filter((name) => /^attestkern-kernel-.*\.tgz$/.test(name));
 if (packedStaged.length !== 1) throw new Error(`期望恰好一个 kernel tarball，实际：${packedStaged.join(', ')}`);
 const packedName = packedStaged[0]!;
 mkdirSync(vendorDir, { recursive: true });
 for (const name of readdirSync(vendorDir)) {
-  if (/^omniharness-kernel-.*\.tgz$/.test(name)) rmSync(join(vendorDir, name));
+  if (/^attestkern-kernel-.*\.tgz$/.test(name)) rmSync(join(vendorDir, name));
 }
 const tarball = join(vendorDir, packedName);
 cpSyncLocal(join(stagingDir, packedName), tarball);
@@ -142,15 +190,15 @@ const rootPkgPath = join(ROOT, 'package.json');
 const rootPkg = JSON.parse(readFileSync(rootPkgPath, 'utf8')) as {
   dependencies: Record<string, string>;
 };
-rootPkg.dependencies['@omniharness/kernel'] = `file:${relTarball}`;
+rootPkg.dependencies['@attestkern/kernel'] = `file:${relTarball}`;
 writeFileSync(rootPkgPath, `${JSON.stringify(rootPkg, null, 2)}\n`);
 
 const lockPath = join(ROOT, 'package-lock.json');
 const lock = JSON.parse(readFileSync(lockPath, 'utf8')) as {
   packages?: Record<string, { resolved?: unknown; integrity?: unknown; version?: unknown }>;
 };
-const locked = lock.packages?.['node_modules/@omniharness/kernel'];
-if (locked === undefined) throw new Error('package-lock.json 缺少 node_modules/@omniharness/kernel 条目');
+const locked = lock.packages?.['node_modules/@attestkern/kernel'];
+if (locked === undefined) throw new Error('package-lock.json 缺少 node_modules/@attestkern/kernel 条目');
 locked.resolved = `file:${relTarball}`;
 locked.integrity = integrity;
 locked.version = kernelPkg.version;
@@ -166,5 +214,5 @@ try {
 process.stdout.write(
   `[vendor] OK ${packedName} (${String(Math.round(readFileSync(tarball).length / 1024))} KiB)\n` +
     `[vendor] integrity ${integrity}\n` +
-    `[vendor] 下一步：npm ci（或删除 node_modules/@omniharness/kernel 后 npm ci）\n`,
+    `[vendor] 下一步：npm ci（或删除 node_modules/@attestkern/kernel 后 npm ci）\n`,
 );

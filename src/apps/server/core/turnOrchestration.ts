@@ -45,8 +45,7 @@ export class TurnOrchestration {
       return { ok: false, error: 'session_running' };
     }
     try {
-      const result = await this.s.runtime
-        .agent()
+      const result = await (await this.s.runtime.agent())
         .resume(threadId, String(params['prompt'] ?? ''));
       this.s.threads.set(result.sessionId, result.sessionId);
       return this.threadResult(result);
@@ -64,8 +63,7 @@ export class TurnOrchestration {
   public async forkThread(params: Record<string, unknown>): Promise<unknown> {
     await this.s.awaitPlugins();
     try {
-      const result = await this.s.runtime
-        .agent()
+      const result = await (await this.s.runtime.agent())
         .fork(String(params['threadId'] ?? ''), String(params['prompt'] ?? ''));
       this.s.threads.set(result.sessionId, result.sessionId);
       return this.threadResult(result);
@@ -90,7 +88,7 @@ export class TurnOrchestration {
     // 2026-10-21 修：`replay` 会把整段历史**逐条广播给所有客户端**（同文件 `trace.read`
     // 早已改为纯读）。打开一个会话却让别的窗口收到它的历史，是跨会话串流 + O(N) 广播。
     // 这里只读（在跑会话读内存、否则读存档），响应里已带 items，无需广播。
-    const events = await cachedEventsOf(threadId, () => this.s.runtime.agent().eventsOf(threadId));
+    const events = await cachedEventsOf(threadId, async () => (await this.s.runtime.agent()).eventsOf(threadId));
     const rawLimit = params['limit'];
     const numericLimit =
       typeof rawLimit === 'number'
@@ -159,8 +157,8 @@ export class TurnOrchestration {
       // resume 空存档等价于新建（Agent 会补 session_meta），故两条路径都安全。
       const result =
         requestedThreadId !== '' || this.s.threads.has(threadId)
-          ? await this.s.runtime.agent().resume(threadId, effective, images, files)
-          : await this.s.runtime.agent().runTask(effective, images, files, threadId);
+          ? await (await this.s.runtime.agent()).resume(threadId, effective, images, files)
+          : await (await this.s.runtime.agent()).runTask(effective, images, files, threadId);
       this.s.threads.set(result.sessionId, result.sessionId);
       return this.threadResult(result);
     } finally {

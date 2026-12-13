@@ -39,7 +39,7 @@ async function planned(project: DeliveryProject, specs = [task('a')]) {
   return project.savePlan(order.id, { tasks: specs, planVersion: order.planVersion });
 }
 function projectOf(root: string, repo: string, factory: DeliveryRuntimeFactory, capacity = new DeliveryCapacity(3)) {
-  return new DeliveryProject(repo, join(root, 'data'), () => ({ workspaceRoot: repo }) as SubagentPortsShape, () => factory, capacity, new DeliveryCapacity(1), () => {});
+  return new DeliveryProject(repo, join(root, 'data'), async () => ({ workspaceRoot: repo } as SubagentPortsShape), () => factory, capacity, new DeliveryCapacity(1), () => {});
 }
 
 test('DAG input validation rejects cycles, duplicate ids and reserved paths', () => {
@@ -121,7 +121,7 @@ test('seal cannot move an unrelated branch after the managed worktree branch cha
 });
 
 test('HTTP host runs three isolated agents concurrently and canceling B preserves A/C', { timeout: 300000 }, async () => {
-  const { root, repo } = fixture(); vi.stubEnv('OMNI_HOME', join(root, 'home')); const gates = new Map<string, () => void>(); const seen = new Set<string>();
+  const { root, repo } = fixture(); vi.stubEnv('ATTESTKERN_HOME', join(root, 'home')); const gates = new Map<string, () => void>(); const seen = new Set<string>();
   const model: ModelPort = { name: 'controlled-tools', generate: async (input: Parameters<ModelPort['generate']>[0]): Promise<ModelOutput> => {
     const text = JSON.stringify(input.messages);
     if (input.role === 'reviewer' || text.includes('OMNI_DELIVERY_REVIEW')) return { text: '{"findings":[]}' };

@@ -16,8 +16,8 @@ export interface QuotaSettings {
   readonly dailyTokens: number;
 }
 
-/** 目录名（相对工作区）：与 `.omniharness/sessions`、`.omniharness/longterm` 同级同约定。 */
-const QUOTA_DIR = '.omniharness';
+/** 目录名（相对工作区）：与 `.attestkern/sessions`、`.attestkern/longterm` 同级同约定。 */
+const QUOTA_DIR = '.attestkern';
 
 /** 文件名。 */
 const QUOTA_FILE = 'quota.json';
@@ -26,10 +26,10 @@ const QUOTA_FILE = 'quota.json';
 const DEFAULT_DAILY_TOKENS = 1_000_000;
 
 /**
- * 配额设置存储：读写工作区内的 `.omniharness/quota.json`。
+ * 配额设置存储：读写工作区内的 `.attestkern/quota.json`。
  *
  * 与 `ServerConfigStore`（配置）分离的理由：配额是**用量策略**不是运行时配置，
- * 混进 omniharness.json 会让「重置用量 / 调预算」顺带重写模型与凭据字段，风险不对等。
+ * 混进 attestkern.json 会让「重置用量 / 调预算」顺带重写模型与凭据字段，风险不对等。
  *
  * 容错策略（刻意宽松）：
  *  - 文件缺失 → 缺省值（首次启动零配置可用）；
@@ -80,7 +80,7 @@ export class QuotaStore {
   }
 
   /**
-   * 设置文件的绝对路径（工作区根 × `.omniharness/quota.json`）。
+   * 设置文件的绝对路径（工作区根 × `.attestkern/quota.json`）。
    * @returns quota.json 的绝对路径
    */
   public filePath(): string {

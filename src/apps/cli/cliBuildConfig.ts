@@ -14,7 +14,7 @@ import { AppText } from '../i18n/AppText.ts';
 import { CliCredentialBuild } from './cliCredentialBuild.ts';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { OmniHome } from '../../host/kernel/util.ts';
+import { AttestHome } from '../../host/kernel/util.ts';
 import { BuiltinDefaults } from '../../host/kernel/util.ts';
 import { readFile } from 'node:fs/promises';
 import { NativeKernel } from '../../host/kernel/platform.ts';
@@ -172,12 +172,12 @@ export class CliBuildConfig extends CliCredentialBuild {
   /**
    * 构造插件注册表：--dir 覆盖安装目录，打包源基准为仓库根。
    * @param args 完整命令行参数列表（读取 --dir / --catalog）。
-   * @param pluginsDir 显式指定的插件安装目录；缺省时依次回退 --dir 旗标、~/.omniharness/plugins。
+   * @param pluginsDir 显式指定的插件安装目录；缺省时依次回退 --dir 旗标、~/.attestkern/plugins。
    * @returns 就绪的插件注册表（catalog 指向仓库内 examples/catalog/registry.json）。
    */
   protected createRegistry(args: readonly string[], pluginsDir?: string): PluginRegistry {
-    const dir = pluginsDir ?? this.flagValue(args, '--dir') ?? join(OmniHome.dir(), 'plugins');
-    const repoRoot = resolve(BuiltinDefaults.locatePackageRoot(dirname(fileURLToPath(import.meta.url))), '..');
+    const dir = pluginsDir ?? this.flagValue(args, '--dir') ?? join(AttestHome.dir(), 'plugins');
+    const repoRoot = BuiltinDefaults.locatePackageRoot(dirname(fileURLToPath(import.meta.url)));
     // 离线 catalog 占位 registry：仓库内 examples/catalog/registry.json，
     // 作为真实 registry 占位服务，离线可用、可被用户编辑以扩展市场。
     const catalog =
@@ -193,7 +193,7 @@ export class CliBuildConfig extends CliCredentialBuild {
   /**
    * 构造审计 sink：--audit-dir / --audit-file 或 env OMNI_AUDIT_DIR 指定落盘位置；未指定则 no-op（不写审计）。
    * @param args 完整命令行参数列表（读取 --audit-dir / --audit-file / --audit-hmac-key）。
-   * @returns 审计 sink；--audit-file 优先于目录级配置；`--audit-hmac-key` / env `OMNI_AUDIT_HMAC_KEY`
+   * @returns 审计 sink；--audit-file 优先于目录级配置；`--audit-hmac-key` / env `ATTESTKERN_AUDIT_HMAC_KEY`
    *   给出时链升级为 HMAC 防篡改模式（裸 SHA256 只能检测中间篡改，不能阻止整链重算）。
    */
   protected createAudit(args: readonly string[]): AuditSink {
@@ -201,7 +201,7 @@ export class CliBuildConfig extends CliCredentialBuild {
     const auditFile = this.flagValue(args, '--audit-file');
     // 密钥只从旗标/环境变量取，绝不落盘（进日志/配置文件会让 HMAC 形同虚设）。
     // exactOptionalPropertyTypes：未配置时不产出显式 undefined 键。
-    const hmacKey = this.flagValue(args, '--audit-hmac-key') ?? process.env['OMNI_AUDIT_HMAC_KEY'];
+    const hmacKey = this.flagValue(args, '--audit-hmac-key') ?? process.env['ATTESTKERN_AUDIT_HMAC_KEY'];
     const withKey = hmacKey !== undefined ? { hmacKey } : {};
     return new AuditSink(
       auditFile !== undefined
@@ -228,13 +228,13 @@ export class CliBuildConfig extends CliCredentialBuild {
     const original = globalThis.fetch;
     globalThis.fetch = guard.wrapFetch(original);
     // SEC-02：把白名单标记给工具层，shell 策略据此拦截 curl/wget 等带外通道。
-    const previousAllow = process.env['OMNI_NETWORK_ALLOW'];
-    process.env['OMNI_NETWORK_ALLOW'] = allowed.join(',');
+    const previousAllow = process.env['ATTESTKERN_NETWORK_ALLOW'];
+    process.env['ATTESTKERN_NETWORK_ALLOW'] = allowed.join(',');
     process.stderr.write(`[omniharness] 网络外联策略已启用，仅放行: ${allowed.join(', ')}\n`);
     return () => {
       globalThis.fetch = original;
-      if (previousAllow === undefined) delete process.env['OMNI_NETWORK_ALLOW'];
-      else process.env['OMNI_NETWORK_ALLOW'] = previousAllow;
+      if (previousAllow === undefined) delete process.env['ATTESTKERN_NETWORK_ALLOW'];
+      else process.env['ATTESTKERN_NETWORK_ALLOW'] = previousAllow;
     };
   }
 
@@ -284,6 +284,8 @@ export class CliBuildConfig extends CliCredentialBuild {
     // 内核会在模型与子代理种子两处各装配一次路由，占位工厂因此可能被同一入口调用两次；
     // 告警按「模型@适配器」去重，避免同一件事刷两行。
     const warnedUnconfigured = new Set<string>();
+    const approvals = this.buildApproval(args, model);
+    const sandbox = this.buildSandbox(args);
     const config = ConfigFactory.build({
       workspaceRoot: args.workspace,
       // serve 的提问上行端口：`ask_user` / `plan_present` 在 ConfigFactory.build 期就捕获了
@@ -296,7 +298,7 @@ export class CliBuildConfig extends CliCredentialBuild {
       // 但根因是**拿步数当终止条件**；现改为按任务完成/预算/行为护栏终止（2026-10-15）。
       // ⚠️ 此处 `??` 实际不可达：CliArgs.maxSteps 非可选，缺省值由 argParser 的 CliDefaults 决定——两处必须同步改。
       maxSteps: args.maxSteps ?? 0,
-      // (#B6) 推理强度：此前该键**只由服务端**透传，CLI 路径缺映射 ⇒ `omniharness.json` 的 `reasoning`
+      // (#B6) 推理强度：此前该键**只由服务端**透传，CLI 路径缺映射 ⇒ `attestkern.json` 的 `reasoning`
       // 与 `OMNIHARNESS_REASONING` 在 CLI 上被静默丢弃（I5a 抓出的第十处「声明未接线」）。此处补齐。
       reasoning: args.reasoning,
       // V2.1（A3/B4）：模型重试 / 熔断 / 回合 token 预算 / 成本预算 / 护栏 / 自验证 / 决策引擎
@@ -319,8 +321,14 @@ export class CliBuildConfig extends CliCredentialBuild {
       })(),
       model,
       storage,
-      approvals: this.buildApproval(args, model),
-      sandbox: this.buildSandbox(args),
+      approvals,
+      sandbox,
+      // alpha.63 安全组合守卫：放权审批 × 非隔离沙箱必须显式承认。
+      // 本产品的规则档/完全访问档本就是「拦截危险命令、其余放行」的受控默认，
+      // 这里按宿主既定安全口径承认组合风险（换 OS 级沙箱时该字段无效果）。
+      ...(approvals.permitsEverything === true
+        ? { riskAcknowledgement: 'unsafe-adapter-combination' as const }
+        : {}),
       escalation: this.buildEscalation(args),
       elevatedSandbox: this.buildElevatedSandbox(args),
       events: CliEventPort.of(args, overrides.events),
@@ -557,7 +565,13 @@ export class CliBuildConfig extends CliCredentialBuild {
     return new GuardianApproval({
       model,
       preDenyPatterns: dangerousCommands.defaults(),
-      preAllowPatterns: [/^(?:echo|ls|cat|pwd|git status|node --version)\b/i],
+      preAllowRules: [
+        {
+          toolName: 'shell',
+          pattern: /^(?:echo|ls|cat|pwd|git status|node --version)\b/i,
+          match: 'prefix',
+        },
+      ],
     });
   }
 

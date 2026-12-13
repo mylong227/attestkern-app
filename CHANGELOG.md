@@ -5,6 +5,15 @@
 
 ## [Unreleased]
 
+- **升级内核到 `@attestkern/kernel@0.1.0-alpha.63`（破坏性改名）**：包名、公开符号
+  （`AttestKernel` / `AttestError` / `AttestConfig` / `AttestRuntime` / `AttestHome` /
+  `AttestCliLocator` / `AttestAuditBundleWriter`）、环境变量前缀 `ATTESTKERN_*`、用户目录
+  `~/.attestkern`、配置文件名 `attestkern.json`、原生件 `attestkern_napi.node` /
+  `attestkern-cli` 全部换新；不保留别名 shim。`Runtime.createRuntime` 改为异步，宿主以
+  `prepare()` 预热、`cachedAgent()` 兜底同步只读回调；MCP 移除旧握手客户端，统一
+  `McpStatelessClient`；Guardian 预审批改为按工具绑定的 `preAllowRules`；资产包格式改为
+  `attestkern-asset-pack`；A2A 采用官方 1.0、MCP 固定 2026-07-28。旧 `~/.omniharness`
+  下的本机配置与存档不会自动迁移，如需保留请手工复制到 `~/.attestkern`。
 - 补齐 Windows 桌面安装缺失的五个可选依赖锁记录，恢复标准 npm ci。
 - 修复 Windows 打包冒烟关停：先停止侧车再退出，保留成功、失败及超时退出码，避免报告成功后遗留进程。
 - **本地多仓库协作交付（REQ-20261204-001 v1.2）**：新增协作工作台与独立成员入口、分仓库候选与联合检查；
@@ -12,6 +21,10 @@
   旧单仓库交付入口保持兼容。新增 `delivery.collaboration` RPC（共 139 个方法）。
 - 归档该需求的本地执行方案、已确认 App 草图、自行部署说明与验证收据
   （`docs/requirements/REQ-20261204-001-collaborative-delivery/`）。
+- **任务交付工作台改版**：概览改为统计条 + 交付单表，仓库页改为可横向比较的表 + 检查栏，
+  状态统一为语义色徽标，表单弹窗按「仓库信息 / 必需检查 / GitHub 远端」分节；修复从聚焦
+  工作区打开弹窗被工作区遮挡（弹窗 1200 > 工作区 1050），以及浅色主题下输入框边界只有
+  1.2:1、几乎看不见的问题（改用 3:1 控件边界与明确焦点环，颜色仍全部取自语义 token）。
 
 ## [0.6.0-alpha.5] - 2026-12-04
 

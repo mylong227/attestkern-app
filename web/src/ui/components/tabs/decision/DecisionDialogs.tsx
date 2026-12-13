@@ -330,7 +330,7 @@ export function AuditSettingsDialog(props: AuditSettingsDialogProps): React.Reac
         ) : null}
         {error !== null ? <Alert type="error" showIcon message={error} /> : null}
         <Typography.Text type="secondary" className="decision-note">
-          {t('设置落在本机 OmniHome；下一回合生效；不改变工具放行结果。')}
+          {t('设置落在本机 AttestHome；下一回合生效；不改变工具放行结果。')}
         </Typography.Text>
       </div>
     </Modal>

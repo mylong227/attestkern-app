@@ -146,8 +146,8 @@ export class HarnessSupervisor extends EventEmitter {
       OMNI_CONTROL_STDIO: '1',
       OMNI_NO_SERVE_INSTANCE: '1',
       OMNI_NO_UI_URL: '1',
-      OMNI_EMBEDDING_CACHE_DIR: this.options.modelDir,
-      OMNI_VEC_CACHE: this.options.vectorDir,
+      ATTESTKERN_EMBEDDING_CACHE_DIR: this.options.modelDir,
+      ATTESTKERN_VEC_CACHE: this.options.vectorDir,
       NO_COLOR: '1',
     });
 

@@ -167,7 +167,7 @@ try {
   // **自动生成的对接面**（`kernel:surface` 只保留业务实际用到的符号 + `scripts/` 不在扫描范围）
   // ⇒ `TmpSweep` 被裁剪，启动时必报 `Cannot read properties of undefined (reading 'run')`。
   // 脚本区本来就不受对接面约束（门禁只扫 `src/`），直接从内核包取这个符号即可，且不依赖 dist 是否已构建。
-  const maintenance = (await import('@omniharness/kernel/maintenance')) as {
+  const maintenance = (await import('@attestkern/kernel/maintenance')) as {
     TmpSweep: {
       run(options: { olderThanMs: number }): {
         matched: readonly unknown[];

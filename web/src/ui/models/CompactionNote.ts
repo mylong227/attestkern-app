@@ -1,10 +1,10 @@
-// 上下文压缩（OMNI_COMPACTION_V1）系统事件的解析（纯逻辑，零 React 依赖）。
+// 上下文压缩（ATTESTKERN_COMPACTION_V1）系统事件的解析（纯逻辑，零 React 依赖）。
 //
 // 背景（2026-10-13 用户反馈）：压缩游标事件此前在对话流里按 `— 全文 —` 平铺，
 // 数千字摘要直接糊满一屏。应收纳成一行简报（游标位置 + 摘要字数），点击再展开摘要全文。
 //
 // 编码格式与后端 `ContextCompactor.encodeCompactionState` 严格对齐：
-//   `OMNI_COMPACTION_V1 upTo=<n> hash=<hex>[ evidence=<base64url-json>]\n<摘要正文>`
+//   `ATTESTKERN_COMPACTION_V1 upTo=<n> hash=<hex>[ evidence=<base64url-json>]\n<摘要正文>`
 // 解析失败一律返回 null（fail-closed）——调用方回落到普通 sysnote 渲染，绝不猜。
 //
 // ## 2026-11-16：header 尾巴的 `evidence=` 是**可选字段**，不是格式漂移
@@ -74,7 +74,7 @@ export interface CompactionNoteParts {
 export class CompactionNote {
   /** 标记行格式（与后端 `CompactionMarkerReader` 的解码口径对齐：evidence 可选）。 */
   private static readonly HEADER =
-    /^OMNI_COMPACTION_V1 upTo=(\d+) hash=([0-9a-f]+)(?: evidence=(\S+))?$/;
+    /^ATTESTKERN_COMPACTION_V1 upTo=(\d+) hash=([0-9a-f]+)(?: evidence=(\S+))?$/;
 
   /**
    * 判定并解析一条系统事件文本是否为压缩游标事件。

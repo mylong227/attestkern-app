@@ -1,7 +1,7 @@
 import { AppText } from '../../../i18n/AppText.ts';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
-import { OmniHome } from '../../../../host/kernel/util.ts';
+import { AttestHome } from '../../../../host/kernel/util.ts';
 import type { SubagentPortsShape } from '../../../../host/kernel/contracts.ts';
 import { DeliveryGit } from './DeliveryGit.ts';
 import { DeliveryCapacity } from './DeliveryCapacity.ts';
@@ -23,10 +23,10 @@ export class DeliveryService {
   private collaborationStore: CollaborationStore | undefined;
   public constructor(
     private readonly workspace: () => string,
-    private readonly ports: () => SubagentPortsShape,
+    private readonly ports: () => Promise<SubagentPortsShape>,
     private readonly factory: (model?: ModelPort) => DeliveryRuntimeFactory,
     private readonly notify: (event: string, params: Record<string, unknown>) => void,
-    private readonly directory = join(OmniHome.dir(), 'deliveries'),
+    private readonly directory = join(AttestHome.dir(), 'deliveries'),
   ) { this.git = new DeliveryGit(join(directory, 'indices')); }
 
   public async project(expectedRepo?: unknown): Promise<DeliveryProject> {

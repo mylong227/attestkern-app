@@ -5,8 +5,8 @@ import { PromotionHistoryService } from '../../../host/kernel/platform.ts';
 import type { PromotionHistoryView } from '../../../host/kernel/platform.ts';
 import type { ServerModule } from '../core/serverModule.ts';
 
-/** 默认台账目录（与 CLI / 组合根同一口径：`<workspace>/.omniharness/evolution`）。 */
-const LEDGER_DIR = join('.omniharness', 'evolution');
+/** 默认台账目录（与 CLI / 组合根同一口径：`<workspace>/.attestkern/evolution`）。 */
+const LEDGER_DIR = join('.attestkern', 'evolution');
 
 /**
  * 进化治理台模块（**F2**）：把晋升台账的数据面暴露给工作台 UI（`governance.history`）。

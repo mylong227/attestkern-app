@@ -88,10 +88,10 @@ export class ServerServices {
     const approvals = this.runtime.resolveApprovals(config);
     const profile = (this.configStore.fileConfig().sandbox ?? 'policy') as SandboxProfile;
     const decisionEnginePort = this.resolveDecisionEnginePort(config);
-    return { model, events: (sessionId) => (this.runtime.agentForSession(sessionId) ?? this.runtime.agent()).eventsOf(sessionId), execute: async (workspace, sessionId, prompt, signal, environment) => {
+    return { model, events: (sessionId) => this.eventsOf(sessionId), execute: async (workspace, sessionId, prompt, signal, environment) => {
       signal.throwIfAborted();
-      const scoped = ConfigFactory.build({ ...ConfigRebase.forWorkspace(config, workspace), model: new DeliveryModel(model, signal), storage: config.storage, events: this.events.eventPort(), userResponder: this.events.questionPort(), approvals, sandbox: new SandboxManager(workspace).build(profile), allowWorkspaceSkills: false, ...(decisionEnginePort === undefined ? {} : { decisionEnginePort }) });
-      const handle = this.runtime.isolated(environment === undefined ? scoped : { ...scoped, tools: new DeliveryToolEnvironment(scoped.tools, environment.variables) });
+      const scoped = ConfigFactory.build({ ...ConfigRebase.forWorkspace(config, workspace), model: new DeliveryModel(model, signal), storage: config.storage, events: this.events.eventPort(), userResponder: this.events.questionPort(), approvals, sandbox: new SandboxManager(workspace).build(profile), allowWorkspaceSkills: false, ...(approvals.permitsEverything === true || approvals.name === 'auto' ? { riskAcknowledgement: 'unsafe-adapter-combination' as const } : {}), ...(decisionEnginePort === undefined ? {} : { decisionEnginePort }) });
+      const handle = await this.runtime.isolated(environment === undefined ? scoped : { ...scoped, tools: new DeliveryToolEnvironment(scoped.tools, environment.variables) });
       const abort = (): void => { handle.agent.cancelCurrentRun('user', sessionId); this.events.cancelSessionRequests(sessionId); };
       signal.addEventListener('abort', abort, { once: true });
       try { signal.throwIfAborted(); return await handle.agent.resume(sessionId, prompt); }
@@ -264,7 +264,7 @@ export class ServerServices {
     this.workspaceChanges = new WorkspaceChanges({
       workspaceRoot,
       threadIds: () => this.threads.keys(),
-      events: (threadId) => this.runtime.agent().eventsOf(threadId),
+      events: (threadId) => this.eventsOf(threadId),
     });
     this.events =
       options.eventBridge ??
@@ -317,6 +317,9 @@ export class ServerServices {
       fleetControl: this.fleetControl,
       decisionAudit: () => this.decisionSettings.get(),
     });
+    // alpha.63 起 Runtime.createRuntime 为异步：构造期先预热主 Agent，避免首个只读 RPC
+    // 早于装配完成时返回空事件（失败留给首个真实回合的 agent() 重新装配并暴露）。
+    void this.runtime.prepare();
     // 健康桥在运行时与插件栈之后装配：两者都是实时读取器，构造顺序不影响读数。
     this.kernelHealth = new KernelHealthBridge({
       config: () => this.options.config,
@@ -327,7 +330,7 @@ export class ServerServices {
     // ── 原 AppServerSurfaceHandlers ──
     this.windows = new ContextWindowCatalog(this.envWindow());
     this.contextUsage = new ContextUsageService({
-      events: (threadId) => this.runtime.agent().eventsOf(threadId),
+      events: (threadId) => this.eventsOf(threadId),
       tools: () => this.visibleTools(),
       baseFragments: () => this.options.config.fragments ?? [],
       model: () => this.options.config.model.name,
@@ -348,7 +351,7 @@ export class ServerServices {
     });
     this.contentSearch = new SessionContentSearch({
       sessions: () => this.sessionList(),
-      eventsOf: (sessionId) => this.runtime.agent().eventsOf(sessionId),
+      eventsOf: (sessionId) => this.eventsOf(sessionId),
     });
     this.workspaceContentSearch = new WorkspaceContentSearch({
       workspaceRoot,
@@ -363,7 +366,7 @@ export class ServerServices {
     });
     // ── 原 AppServerObservabilityHandlers ──
     this.trace = new SessionTraceService({
-      events: (sessionId) => (this.runtime.agentForSession(sessionId) ?? this.runtime.agent()).eventsOf(sessionId),
+      events: (sessionId) => this.eventsOf(sessionId),
       exists: (sessionId) =>
         options.traceSessionExists === undefined
           ? this.sessionTraceExists(sessionId)
@@ -383,7 +386,7 @@ export class ServerServices {
     // 会话回退（`threads.rewind`）：读 / 写都指向**唯一事实源**（storage），
     // 运行态判定复用 runTurn 维护的 activeTurns（运行中拒绝回退，避免两处写盘互相覆盖）。
     this.rewinder = new SessionRewindService({
-      events: (sessionId) => this.runtime.agent().eventsOf(sessionId),
+      events: (sessionId) => this.eventsOf(sessionId),
       save: (sessionId, events) => this.options.config.storage.save(sessionId, events),
       tryAcquire: (sessionId) => this.tryAcquireSession(sessionId),
       release: (sessionId) => this.activeTurns.delete(sessionId),
@@ -392,7 +395,7 @@ export class ServerServices {
     // 工作区根都是实时 getter，支持运行时 workspace.switch）。装配顺序不敏感，但集中在此
     // 保持「门面按原顺序装配」的口径。
     this.fleet = new FleetRegistry({
-      events: (threadId) => this.runtime.agent().eventsOf(threadId),
+      events: (threadId) => this.eventsOf(threadId),
       workspaceRoot,
       childOfCall: (callId) => this.subagentTree.childOfCall(callId),
     });
@@ -405,12 +408,12 @@ export class ServerServices {
     });
     this.contextStudio = new ContextStudioService({
       usage: (threadId) => this.contextUsage.usage(threadId),
-      events: (threadId) => this.runtime.agent().eventsOf(threadId),
+      events: (threadId) => this.eventsOf(threadId),
       ...(options.config.scratchpad !== undefined ? { scratchpad: options.config.scratchpad } : {}),
       kernel: () => kernelContext.build(),
     });
     this.contextCompaction = new ContextCompactionService({
-      events: (threadId) => this.runtime.agent().eventsOf(threadId),
+      events: (threadId) => this.eventsOf(threadId),
       save: (threadId, events) => options.config.storage.save(threadId, events),
       tryAcquire: (threadId) => this.tryAcquireSession(threadId),
       release: (threadId) => { this.activeTurns.delete(threadId); },
@@ -437,14 +440,14 @@ export class ServerServices {
       this.proofSigner = undefined;
     }
     this.proof = new ProofService({
-      events: (threadId) => this.runtime.agent().eventsOf(threadId),
+      events: (threadId) => this.eventsOf(threadId),
       tools: () => this.visibleTools(),
       audit: () => this.options.audit,
       ...(this.proofSigner !== undefined ? { signer: this.proofSigner } : {}),
     });
     this.proofVerifier = new ProofVerifier(this.proofSigner?.trustStore);
     this.decision = new DecisionLedgerService({
-      events: (threadId) => this.runtime.agent().eventsOf(threadId),
+      events: (threadId) => this.eventsOf(threadId),
       settings: () => this.decisionSettings.get(),
     });
     // ── 编排（必须最后：以完整装配好的门面注入） ──
@@ -613,6 +616,7 @@ export class ServerServices {
     const cfg = this.options.config;
     const file = this.configStore.fileConfig();
     const sandbox = new SandboxManager(root).build((file.sandbox ?? 'policy') as SandboxProfile);
+    const approvals = this.runtime.resolveApprovals(cfg);
     const decisionEnginePort = this.resolveDecisionEnginePort(cfg);
     const rebuilt = ConfigFactory.build({
       ...ConfigRebase.forWorkspace(cfg, root),
@@ -626,8 +630,11 @@ export class ServerServices {
       model: this.modelCatalog.resolveOverride() ?? cfg.model,
       storage: cfg.storage,
       events: this.events.eventPort(),
-      approvals: this.runtime.resolveApprovals(cfg),
+      approvals,
       sandbox,
+      ...(approvals.permitsEverything === true || approvals.name === 'auto'
+        ? { riskAcknowledgement: 'unsafe-adapter-combination' as const }
+        : {}),
       escalation: cfg.escalation,
       reasoning: file.reasoning ?? cfg.reasoning,
     });
@@ -710,8 +717,19 @@ export class ServerServices {
    */
   usageThreadId(requested: string): string {
     if (requested !== '') return requested;
-    const running = this.runtime.agent().runningSessionIds();
+    const running = this.runtime.cachedAgent()?.runningSessionIds() ?? [];
     return running.length === 0 ? '' : running[running.length - 1]!;
+  }
+
+  /**
+   * 同步读取会话事件（只读服务共用）：优先取在跑会话的 Agent，其次最近装配的 Agent。
+   * 首次装配尚未完成时返回空表（构造期已预热，正常路径不会命中）。
+   * @param sessionId 会话 id
+   * @returns 事件列表
+   */
+  private async eventsOf(sessionId: string): Promise<readonly SessionEvent[]> {
+    const agent = this.runtime.agentForSession(sessionId) ?? (await this.runtime.agent());
+    return agent.eventsOf(sessionId);
   }
 
   /** 本轮可能进入模型视野的工具（直载优先，未实现 listDirect 时退回全量）。 */
@@ -720,9 +738,9 @@ export class ServerServices {
     return tools.listDirect?.() ?? tools.list();
   }
 
-  /** env `OMNI_CONTEXT_WINDOW` 覆盖值（非法/未设返回 undefined）。 */
+  /** env `ATTESTKERN_CONTEXT_WINDOW` 覆盖值（非法/未设返回 undefined）。 */
   private envWindow(): number | undefined {
-    const raw = Number(process.env.OMNI_CONTEXT_WINDOW);
+    const raw = Number(process.env.ATTESTKERN_CONTEXT_WINDOW);
     return Number.isFinite(raw) && raw > 0 ? raw : undefined;
   }
 

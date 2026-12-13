@@ -6,7 +6,7 @@ import { AsyncChildProcess, SecretRedactor } from '../../../../host/kernel/util.
 
 /** Git operations use explicit directories and temporary indices. */
 export class DeliveryGit {
-  private readonly excludes = ['.omniharness', '.omni-storage', 'node_modules'].flatMap((name) => [':(exclude,glob)**/' + name, ':(exclude,glob)**/' + name + '/**']).concat([':(exclude,glob)**/.env', ':(exclude,glob)**/.env.local']);
+  private readonly excludes = ['.attestkern', '.omni-storage', 'node_modules'].flatMap((name) => [':(exclude,glob)**/' + name, ':(exclude,glob)**/' + name + '/**']).concat([':(exclude,glob)**/.env', ':(exclude,glob)**/.env.local']);
   private queue: Promise<unknown> = Promise.resolve();
 
   public constructor(private readonly temp: string) { mkdirSync(temp, { recursive: true }); }

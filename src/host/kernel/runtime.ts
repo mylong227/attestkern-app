@@ -8,5 +8,5 @@
  * 分域原因：按域加载——根入口整包实测 ~780ms，单域 ~60ms（Node 22，见 vendor/README.md）。
  */
 
-export { LineTransport, Runtime, SdkClient, ServiceKeys, WebSocketSdkSocket, WsConnection, WsServer, jsonRpc } from '@omniharness/kernel/runtime';
-export type { RpcMessage, RpcRequest, SdkSocket, Transport } from '@omniharness/kernel/contracts';
+export { LineTransport, Runtime, SdkClient, ServiceKeys, WebSocketSdkSocket, WsConnection, WsServer, jsonRpc } from '@attestkern/kernel/runtime';
+export type { RpcMessage, RpcRequest, SdkSocket, Transport } from '@attestkern/kernel/contracts';

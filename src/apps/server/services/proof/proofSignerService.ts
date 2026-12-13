@@ -5,7 +5,7 @@ import {
   AuditBundles,
   ExecutionCertificates,
   JoseReceiptSigner,
-  OmniHome,
+  AttestHome,
 } from '../../../../host/kernel/util.ts';
 import type {
   AuditBundle,
@@ -31,11 +31,11 @@ export interface ProofSignerPort {
 }
 
 /**
- * 本机回执签名器：Ed25519 私钥落在 `~/.omniharness/receipt-signing-key.pem`（首次生成 0600）。
+ * 本机回执签名器：Ed25519 私钥落在 `~/.attestkern/receipt-signing-key.pem`（首次生成 0600）。
  *
  * 诚实边界：
  * - 这是**本机自签**信任根，不是外部 CA；UI 必须写「已签名（本机信任根）」，不能写「可信/已验证」；
- * - 私钥文件权限在 Windows 上不受 POSIX mode 完全约束，仍应放在用户级 OmniHome 而非工作区；
+ * - 私钥文件权限在 Windows 上不受 POSIX mode 完全约束，仍应放在用户级 AttestHome 而非工作区；
  * - 导入他人的包时，未知 kid 会如实 `UNPROVEN_ORIGIN`，不会被本机信任根“洗白”。
  */
 export class ProofSignerService implements ProofSignerPort {
@@ -55,7 +55,7 @@ export class ProofSignerService implements ProofSignerPort {
    * @throws Error 密钥文件损坏且无法解析时抛出（组合根应降级为未签名）。
    */
   public constructor() {
-    const home = OmniHome.dir();
+    const home = AttestHome.dir();
     const path = join(home, 'receipt-signing-key.pem');
     if (!existsSync(path)) {
       mkdirSync(dirname(path), { recursive: true });

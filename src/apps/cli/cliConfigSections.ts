@@ -1,5 +1,5 @@
 import type { CliArgs } from './argParser.ts';
-import type { OmniHarnessConfig } from '../../host/kernel/contracts.ts';
+import type { AttestConfig } from '../../host/kernel/contracts.ts';
 import { CliDecisionEngineFlags } from './cliDecisionEngineFlags.ts';
 import { EnforcementModeResolver } from '../../host/kernel/security.ts';
 import type { DecisionEngine } from '../../host/kernel/contracts.ts';
@@ -16,7 +16,7 @@ export class CliConfigSections {
    * @param args 解析后的 CLI 参数。
    * @returns 可展开进 ConfigFactory.build 的分段 partial。
    */
-  public static budgetGuard(args: CliArgs): Partial<OmniHarnessConfig> {
+  public static budgetGuard(args: CliArgs): Partial<AttestConfig> {
     return {
       // V2.1（A3）：模型重试默认开——生产环境最蠢的单点故障是一次 429 报废整回合。
       // --no-model-retry 显式关闭；策略（3 次 / 500ms 指数退避 / 尊重 Retry-After）见 RetryingModel。
@@ -97,10 +97,10 @@ export class CliConfigSections {
   public static tooling(
     args: CliArgs,
     built: {
-      readonly workers: OmniHarnessConfig['workers'];
-      readonly lspServer: OmniHarnessConfig['lspServer'];
+      readonly workers: AttestConfig['workers'];
+      readonly lspServer: AttestConfig['lspServer'];
     },
-  ): Partial<OmniHarnessConfig> {
+  ): Partial<AttestConfig> {
     return {
       spillAdapter: args.spillAdapter,
       spillMaxInlineBytes: args.spillMax,

@@ -22,7 +22,7 @@ import type { FileAttachment } from '../../types/models.ts';
 export interface ChatQueueControllerDeps {
   /** 状态宿主：`queuedMessages` / `queuePaused` / `chatMode` 的快照写到 App 状态。 */
   readonly host: AppHost;
-  /** 只用到配置写回（聊天模式落用户级 omniharness.json）。 */
+  /** 只用到配置写回（聊天模式落用户级 attestkern.json）。 */
   readonly api: Pick<ConfigApi, 'updateConfig'>;
   /** 轻提示出口。 */
   readonly toast: (message: string, kind?: 'ok' | 'err' | 'info') => void;

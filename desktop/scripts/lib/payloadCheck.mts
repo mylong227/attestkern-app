@@ -162,8 +162,8 @@ export class PackagedPayloadCheck {
       product: 'OmniHarness',
       version: typeof pkg['version'] === 'string' ? pkg['version'] : 'unknown',
       kernel:
-        typeof dependencies['@omniharness/kernel'] === 'string'
-          ? dependencies['@omniharness/kernel']
+        typeof dependencies['@attestkern/kernel'] === 'string'
+          ? dependencies['@attestkern/kernel']
           : null,
       builtAt: now.toISOString(),
       git: PackagedPayloadCheck.readGitHead(

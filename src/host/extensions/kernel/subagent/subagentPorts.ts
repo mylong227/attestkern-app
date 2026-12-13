@@ -1,5 +1,5 @@
 ﻿import type { SubagentPortsShape } from '../../../kernel/contracts.ts';
-import type { OmniHarnessRuntime } from '../../../kernel/contracts.ts';
+import type { AttestRuntime } from '../../../kernel/contracts.ts';
 
 /**
  * SubagentPortsShape —— 由本文件原顶层函数归并而来（每个方法对应一个原函数，语义与签名逐字保留）。
@@ -9,7 +9,7 @@ export class SubagentPorts {
    * @beta
    * 从运行时投影出子智能体端口集（供库使用方在装配完成后自行编排）。
    */
-  public static portsOf(runtime: OmniHarnessRuntime): SubagentPortsShape {
+  public static portsOf(runtime: AttestRuntime): SubagentPortsShape {
     return {
       model: runtime.model,
       tools: runtime.tools,

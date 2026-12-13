@@ -6,7 +6,7 @@ import { isAbsolute, relative, resolve } from 'node:path';
 const PATCH_MAX_BYTES = 512 * 1024;
 
 /** 内核约定的 patch 目录（工作区相对路径）。 */
-const PATCH_DIR = '.omniharness/subagent-patches';
+const PATCH_DIR = '.attestkern/subagent-patches';
 
 /** patch 读取成功视图。 */
 interface FleetPatchView {
@@ -41,7 +41,7 @@ export interface FleetPatchReaderDeps {
  * 编队补丁读取器（`fleet.patch` RPC 后端）：只读、限目录、限大小。
  *
  * 安全边界：
- * - 只接受 `<workspace>/.omniharness/subagent-patches/` 下的相对路径；
+ * - 只接受 `<workspace>/.attestkern/subagent-patches/` 下的相对路径；
  * - 拒绝绝对路径、`..`、目录；`realpath` 后再次确认仍在 patch 目录内（防符号链接逃逸）；
  * - 只读普通文件，最多读 512 KB；NUL / 非法 UTF-8 不冒充 diff。
  *

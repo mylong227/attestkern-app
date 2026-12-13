@@ -8,5 +8,5 @@
  * 分域原因：按域加载——根入口整包实测 ~780ms，单域 ~60ms（Node 22，见 vendor/README.md）。
  */
 
-export { Benchmark, EvolutionControllerImpl, FailClosedEvolutionGate, HashChainPromotionLedger, RlvrController, TwistDiscoveryEngine } from '@omniharness/kernel/runtime';
-export type { BenchmarkFn, FailClosedEvolutionGateOptions, RlvrEvolutionBundle, RlvrEvolutionOptions, SafetyCheck, TwistDiscoveryOptions, VerifiableRewardFn } from '@omniharness/kernel/runtime';
+export { Benchmark, EvolutionControllerImpl, FailClosedEvolutionGate, HashChainPromotionLedger, RlvrController, TwistDiscoveryEngine } from '@attestkern/kernel/runtime';
+export type { BenchmarkFn, FailClosedEvolutionGateOptions, RlvrEvolutionBundle, RlvrEvolutionOptions, SafetyCheck, TwistDiscoveryOptions, VerifiableRewardFn } from '@attestkern/kernel/runtime';

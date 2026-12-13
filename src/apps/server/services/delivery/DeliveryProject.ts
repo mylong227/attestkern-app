@@ -37,7 +37,7 @@ export class DeliveryProject {
   public constructor(
     private readonly repo: string,
     directory: string,
-    ports: () => SubagentPortsShape,
+    ports: () => Promise<SubagentPortsShape>,
     private readonly factory: () => DeliveryRuntimeFactory,
     private readonly capacity: DeliveryCapacity,
     private readonly validationCapacity: DeliveryCapacity,
@@ -154,11 +154,11 @@ export class DeliveryProject {
 
   public async start(id: string, planVersion: unknown): Promise<DeliveryOrder> {
     if (planVersion !== this.repository.get(id).planVersion) throw new Error(AppText.t('计划已变化，请重新确认'));
-    if (this.orchestrator.isActive(id)) { this.orchestrator.start(id); return this.repository.get(id); }
+    if (this.orchestrator.isActive(id)) { await this.orchestrator.start(id); return this.repository.get(id); }
     return this.operation(id, async () => {
       await this.refresh(id);
       if (planVersion !== this.repository.get(id).planVersion) throw new Error(AppText.t('计划已变化，请重新确认'));
-      this.orchestrator.start(id);
+      await this.orchestrator.start(id);
       return this.repository.get(id);
     });
   }

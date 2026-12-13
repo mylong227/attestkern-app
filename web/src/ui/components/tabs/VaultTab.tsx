@@ -10,7 +10,7 @@
  * 1. **只渲染名字**：数据来自 `vault.list`（契约就是"只回名字"），面板里不存在"取回值"的路径；
  * 2. **输入框是单向的**：写入成功后**立即清空**密码输入框（既不回显也不保留在组件状态里）；
  * 3. **未接线如实说**：`ok:false` ⇒ 显示原因与开启方式（多半是 `OMNIHARNESS_VAULT=0` 把保险库
- *    整个关掉了；serve 默认就接线 `~/.omniharness/vault.key`），**不得**渲染成"保险库为空"
+ *    整个关掉了；serve 默认就接线 `~/.attestkern/vault.key`），**不得**渲染成"保险库为空"
  *    （那会被读成"我的凭据丢了"）。
  *
  * @returns 保险库面板节点
@@ -117,7 +117,7 @@ function VaultList(props: {
     return (
       <VaultNotice
         kind="error"
-        message={t('未接线：{reason}（若设过 OMNIHARNESS_VAULT=0，去掉它后重启 serve；密钥默认来自 <OMNI_HOME>/vault.key）', { reason: data.reason })}
+        message={t('未接线：{reason}（若设过 OMNIHARNESS_VAULT=0，去掉它后重启 serve；密钥默认来自 <ATTESTKERN_HOME>/vault.key）', { reason: data.reason })}
       />
     );
   }

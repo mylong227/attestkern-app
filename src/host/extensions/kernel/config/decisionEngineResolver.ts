@@ -9,7 +9,7 @@
  */
 import type { DecisionEngine } from '../../../kernel/contracts.ts';
 import { LayaDecisionEngine } from './../adapters/laya/layaDecisionEngine.ts';
-import type { OmniHarnessConfig } from '../../../kernel/contracts.ts';
+import type { AttestConfig } from '../../../kernel/contracts.ts';
 
 /**
  * 决策引擎解析器：组合根里「配置 → 决策引擎适配器」的唯一构造点。
@@ -25,7 +25,7 @@ export class DecisionEngineResolver {
    * @returns 决策引擎；off / 缺省时为 undefined。
    */
   public resolve(
-    partial: Pick<OmniHarnessConfig, 'decisionEngine'>,
+    partial: Pick<AttestConfig, 'decisionEngine'>,
   ): DecisionEngine | undefined {
     const cfg = partial.decisionEngine;
     if (cfg === undefined || cfg.mode === 'off') {

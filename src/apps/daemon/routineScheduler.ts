@@ -19,7 +19,7 @@
  */
 import { existsSync, readFileSync, writeFileSync, mkdirSync, renameSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { OmniHome } from '../../host/kernel/util.ts';
+import { AttestHome } from '../../host/kernel/util.ts';
 import type { Routine } from '../../host/extensions/contracts/ports/daemon/routine.ts';
 import { log } from '../../host/kernel/util.ts';
 import type { RoutineModelAdapter } from '../../host/extensions/contracts/ports/daemon/routineModelAdapter.ts';
@@ -56,7 +56,7 @@ export class RoutineScheduler {
 
   /**
    * 创建调度器。
-   * @param storePath 存储文件路径（缺省 ~/.omniharness/routines.json）
+   * @param storePath 存储文件路径（缺省 ~/.attestkern/routines.json）
    * @param opts 可选能力（cron 调度实现 + 时区）；省略即既有行为
    */
   public constructor(
@@ -311,7 +311,7 @@ export class RoutineScheduler {
    * @returns {string} - result
    */
   private static defaultStorePath(): string {
-    return join(OmniHome.dir(), 'routines.json');
+    return join(AttestHome.dir(), 'routines.json');
   }
 
   /**

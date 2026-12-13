@@ -47,14 +47,14 @@ export type { AgentResult } from './host/kernel/core.ts';
 export { AppendOnlyEventLog } from './host/kernel/core.ts';
 export { Container } from './host/kernel/core.ts';
 export { Runtime, ServiceKeys } from './apps/composition/runtime.ts';
-export type { OmniHarnessRuntime } from './apps/composition/runtime.ts';
+export type { AttestRuntime } from './apps/composition/runtime.ts';
 export { SessionRecorder } from './host/kernel/core.ts';
 export { StepRunner } from './host/kernel/core.ts';
 export { TurnRunner } from './host/kernel/core.ts';
 
 // @public 配置
 export { ConfigFactory } from './host/kernel/config.ts';
-export type { ExtraTool, OmniHarnessConfig } from './host/kernel/config.ts';
+export type { ExtraTool, AttestConfig } from './host/kernel/config.ts';
 // 配置分层（#G6：多层合并 + profile 覆盖 + key 别名归一化 + 严格校验）
 export { ConfigFile } from './host/kernel/config.ts';
 export type { FileConfig, FileMcpServer, LayeredOptions } from './host/kernel/config.ts';
@@ -185,8 +185,6 @@ export type {
 export { McpToolMapper } from './host/kernel/protocols.ts';
 export { McpServer } from './host/kernel/protocols.ts';
 export type { McpServerOptions } from './host/kernel/protocols.ts';
-export { McpClient } from './host/kernel/protocols.ts';
-export type { McpClientOptions } from './host/kernel/protocols.ts';
 export { McpStatelessClient } from './host/kernel/protocols.ts';
 export type {
   McpStatelessClientOptions,

@@ -8,7 +8,7 @@ import type { FleetNode, FleetStatus } from './fleetSnapshot.ts';
  * ## 为什么解析事件流而不是调内核编排器
  *
  * 内核 `SubagentOrchestrator` 在 `configToolRegistry` 内部构造，app 拿不到实例；但 alpha.21 起
- * 宿主可注入 `SubagentTreePort`（`OmniHarnessConfig.subagentTree`），编排器在子代理启动时写入
+ * 宿主可注入 `SubagentTreePort`（`AttestConfig.subagentTree`），编排器在子代理启动时写入
  * `callId → childSessionId`，运行中子会话 id 由 `FleetRegistry` 查询补全，**不经本解析器**。
  * 派生的可观测事实仍以父事件流为准：
  *  - `tool_call(name='subagent')`：派生发生（含任务原文）——此时子代理可能仍在跑；
@@ -195,7 +195,7 @@ export class FleetLaneParser {
    */
   private static patchPathOf(output: string, childSessionId: string): string | undefined {
     const fromText = FleetLaneParser.PATCH_PATTERN.exec(output)?.[1];
-    return fromText ?? `.omniharness/subagent-patches/${childSessionId}.patch`;
+    return fromText ?? `.attestkern/subagent-patches/${childSessionId}.patch`;
   }
 
   /**

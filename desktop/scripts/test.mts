@@ -699,7 +699,7 @@ test('PackagedPayloadCheck：载荷与当前工作树逐字节比对，能识别
     mkdirSync(join(fixture, 'web', 'dist'), { recursive: true });
     writeFileSync(
       join(backend, 'package.json'),
-      `${JSON.stringify({ version: '0.6.0-alpha.2', dependencies: { '@omniharness/kernel': 'file:vendor/k.tgz' } })}\n`,
+      `${JSON.stringify({ version: '0.6.0-alpha.2', dependencies: { '@attestkern/kernel': 'file:vendor/k.tgz' } })}\n`,
     );
     writeFileSync(join(backend, 'dist', 'src', 'apps', 'cli', 'exec.js'), 'exec-v1');
     writeFileSync(join(fixture, 'web', 'dist', 'index.html'), '<html>v1</html>');

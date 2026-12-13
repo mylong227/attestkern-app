@@ -5,7 +5,7 @@
  *
  * 2026-11-29 的出包日志里出现四行
  * `no code signing certificate configured, signing is skipped`——应用 exe、侧车 `node.exe`、
- * 内核 `omni-cli.exe`、安装包全部**静默未签名**。后果不是「要不要签名」的审美问题：
+ * 内核 `attestkern-cli.exe`、安装包全部**静默未签名**。后果不是「要不要签名」的审美问题：
  *
  *   · Windows 首次运行会弹 SmartScreen「Windows 保护了你的电脑 → 更多信息 → 仍要运行」；
  *   · `app-update.yml` 没有 `publisherName`，electron-updater 不校验新安装包的发布者，

@@ -8,5 +8,5 @@
  * 分域原因：按域加载——根入口整包实测 ~780ms，单域 ~60ms（Node 22，见 vendor/README.md）。
  */
 
-export { NativeKernel, PromotionHistoryService, ProvenanceIssuer, SimpleWorker, SkillMdCodec, SkillRegistry, SupervisorKernel, WasmSkillSchema, WorkerOrchestrator, WorkerRegistry } from '@omniharness/kernel/runtime';
-export type { DelegateTask, PromotionHistoryView, ProvenanceCertificate, ProvenanceIssuerIdentity, Skill, SkillEntry, WasmSkillAsset, Worker, WorkerRequest, WorkerResult } from '@omniharness/kernel/runtime';
+export { NativeKernel, PromotionHistoryService, ProvenanceIssuer, SimpleWorker, SkillMdCodec, SkillRegistry, SupervisorKernel, WasmSkillSchema, WorkerOrchestrator, WorkerRegistry } from '@attestkern/kernel/runtime';
+export type { DelegateTask, PromotionHistoryView, ProvenanceCertificate, ProvenanceIssuerIdentity, Skill, SkillEntry, WasmSkillAsset, Worker, WorkerRequest, WorkerResult } from '@attestkern/kernel/runtime';

@@ -30,7 +30,7 @@ export class ServeAnnounce {
    * @param port 实际监听端口。
    * @param token 实际生效的 Token（可能未启用）。
    * @param configuredToken 显式配置的 Token（空串表示临时 Token）。
-   * @param manageInstance 是否写 `~/.omniharness/serve-*.pid`。
+   * @param manageInstance 是否写 `~/.attestkern/serve-*.pid`。
    * @returns 实例记录路径与就绪文件路径。
    */
   public static announce(

@@ -1,5 +1,5 @@
 /**
- * 可选**子系统段**映射：CLI 参数 → `OmniHarnessConfig` 的可选子系统片段。
+ * 可选**子系统段**映射：CLI 参数 → `AttestConfig` 的可选子系统片段。
  *
  * ## 为什么单独成类（而不是 `CliBuildConfig` 的一个私有方法）
  *
@@ -21,7 +21,7 @@
  */
 
 import type { CliArgs } from './argParser.ts';
-import type { OmniHarnessConfig } from '../../host/kernel/contracts.ts';
+import type { AttestConfig } from '../../host/kernel/contracts.ts';
 
 /** 可选子系统段映射器（无状态，纯函数式）。 */
 export class CliSubsystemSections {
@@ -38,7 +38,7 @@ export class CliSubsystemSections {
    * @param args 解析后的 CLI 参数。
    * @returns 需并入 `partial` 的可选段；**未配置的段不出现**（而不是出现为 `undefined`）。
    */
-  public static of(args: CliArgs): Partial<OmniHarnessConfig> {
+  public static of(args: CliArgs): Partial<AttestConfig> {
     return {
       ...(args.evolutionRlvr === true
         ? {

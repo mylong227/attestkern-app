@@ -33,7 +33,7 @@ const EVIDENCE = Buffer.from(
 
 /** 压缩游标事件（header + 内核同构摘要：结构标签 + 工具台账）。 */
 const COMPACTION = [
-  `OMNI_COMPACTION_V1 upTo=355 hash=5e8c42c7 evidence=${EVIDENCE}`,
+  `ATTESTKERN_COMPACTION_V1 upTo=355 hash=5e8c42c7 evidence=${EVIDENCE}`,
   '【任务目标（用户原始请求）】',
   '现在盘点当前项目信息 ---- 将存在的问题进行修改。核对前端调用的端点与后端实际路由是否一一对应，',
   '统计各路由文件的端点数，并核对残留文件情况。',

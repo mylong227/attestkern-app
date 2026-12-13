@@ -23,8 +23,8 @@ function event(index: number, content: string): SessionEvent {
 
 test('ProofSignerService：本机 Ed25519 签名可被本机信任根复核', async () => {
   const home = mkdtempSync(join(tmpdir(), 'omni-sign-'));
-  const previous = process.env['OMNI_HOME'];
-  process.env['OMNI_HOME'] = home;
+  const previous = process.env['ATTESTKERN_HOME'];
+  process.env['ATTESTKERN_HOME'] = home;
   try {
     const events = [event(0, 'do it'), event(1, 'done')];
     const certificate = ExecutionCertificates.build({ events });
@@ -35,16 +35,16 @@ test('ProofSignerService：本机 Ed25519 签名可被本机信任根复核', as
     assert.equal(signer.alg, 'EdDSA');
     assert.match(signer.kid, /^[0-9a-f]{16}$/u);
   } finally {
-    if (previous === undefined) delete process.env['OMNI_HOME'];
-    else process.env['OMNI_HOME'] = previous;
+    if (previous === undefined) delete process.env['ATTESTKERN_HOME'];
+    else process.env['ATTESTKERN_HOME'] = previous;
     rmSync(home, { recursive: true, force: true });
   }
 });
 
 test('ProofService：配置本机签名器后 state=signed 且 SIGNATURE 真正通过', async () => {
   const home = mkdtempSync(join(tmpdir(), 'omni-sign-'));
-  const previous = process.env['OMNI_HOME'];
-  process.env['OMNI_HOME'] = home;
+  const previous = process.env['ATTESTKERN_HOME'];
+  process.env['ATTESTKERN_HOME'] = home;
   try {
     const signer = new ProofSignerService();
     const events = [event(0, 'do it'), event(1, 'done')];
@@ -63,16 +63,16 @@ test('ProofService：配置本机签名器后 state=signed 且 SIGNATURE 真正�
     assert.ok(!('ok' in exported));
     assert.ok(exported.content.includes('"signature"'));
   } finally {
-    if (previous === undefined) delete process.env['OMNI_HOME'];
-    else process.env['OMNI_HOME'] = previous;
+    if (previous === undefined) delete process.env['ATTESTKERN_HOME'];
+    else process.env['ATTESTKERN_HOME'] = previous;
     rmSync(home, { recursive: true, force: true });
   }
 });
 
 test('ProofVerifier：本机签名包在 trustStore 下 signatureChecked=true', async () => {
   const home = mkdtempSync(join(tmpdir(), 'omni-sign-'));
-  const previous = process.env['OMNI_HOME'];
-  process.env['OMNI_HOME'] = home;
+  const previous = process.env['ATTESTKERN_HOME'];
+  process.env['ATTESTKERN_HOME'] = home;
   try {
     const signer = new ProofSignerService();
     const events = [event(0, 'do it'), event(1, 'done')];
@@ -85,8 +85,8 @@ test('ProofVerifier：本机签名包在 trustStore 下 signatureChecked=true', 
     assert.equal(result.verdict.signatureChecked, true);
     assert.equal(result.verdict.ok, true);
   } finally {
-    if (previous === undefined) delete process.env['OMNI_HOME'];
-    else process.env['OMNI_HOME'] = previous;
+    if (previous === undefined) delete process.env['ATTESTKERN_HOME'];
+    else process.env['ATTESTKERN_HOME'] = previous;
     rmSync(home, { recursive: true, force: true });
   }
 });

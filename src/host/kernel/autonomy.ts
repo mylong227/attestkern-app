@@ -8,6 +8,6 @@
  * 分域原因：按域加载——根入口整包实测 ~780ms，单域 ~60ms（Node 22，见 vendor/README.md）。
  */
 
-export { GoalChecker, GoalRunner, GraphStore, WorkflowRunLog, WorkflowRunner } from '@omniharness/kernel/runtime';
-export type { GraphNodeStatus, WorkflowDef } from '@omniharness/kernel/runtime';
-export type { GraphSummary } from '@omniharness/kernel/contracts';
+export { GoalChecker, GoalRunner, GraphStore, WorkflowRunLog, WorkflowRunner } from '@attestkern/kernel/runtime';
+export type { GraphNodeStatus, WorkflowDef } from '@attestkern/kernel/runtime';
+export type { GraphSummary } from '@attestkern/kernel/contracts';

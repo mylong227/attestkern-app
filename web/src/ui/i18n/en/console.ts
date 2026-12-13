@@ -96,8 +96,8 @@ export const EN_CONSOLE: Record<string, string> = {
     'Long-term memory shared across sessions; refreshes on change events.',
   '配置集与插件组合（全局；应用/保存后刷新）。':
     'Profiles and plugin sets (global; refresh after apply/save).',
-  '工作区 .omniharness/evolution 的晋升台账（逐行独立复核）。':
-    "Promotion ledger under the workspace's .omniharness/evolution (reviewed row by row).",
+  '工作区 .attestkern/evolution 的晋升台账（逐行独立复核）。':
+    "Promotion ledger under the workspace's .attestkern/evolution (reviewed row by row).",
   '本会话的检查点与回滚；切会话自动重载。':
     "This session's checkpoints and rollbacks; reloads when switching sessions.",
   '从本会话事件流中选中一条事件的详情。':
@@ -112,8 +112,8 @@ export const EN_CONSOLE: Record<string, string> = {
     'Credential vault (names only; values are never read back).',
   '本会话的只读 trace（按事件序列读取）。':
     'Read-only trace for this session (read by event sequence).',
-  '参数级权限规则（写进 omniharness.json，全局生效）。':
-    'Parameter-level permission rules (written to omniharness.json, global).',
+  '参数级权限规则（写进 attestkern.json，全局生效）。':
+    'Parameter-level permission rules (written to attestkern.json, global).',
   '全局数据。': 'Global data.',
 
   // —— 常规 ——
@@ -135,8 +135,8 @@ export const EN_CONSOLE: Record<string, string> = {
     'Command palette, new session, sidebar and right panel toggles, theme switch.',
   查看全部: 'View all',
   关于: 'About',
-  '以上是默认位置；归属根由服务端 OMNI_HOME 决定（默认 ~/.omniharness），--workspace 只切项目。':
-    'These are the defaults; the user-level root is decided by the server’s OMNI_HOME (default ~/.omniharness), and --workspace only switches the project.',
+  '以上是默认位置；归属根由服务端 ATTESTKERN_HOME 决定（默认 ~/.attestkern），--workspace 只切项目。':
+    'These are the defaults; the user-level root is decided by the server’s ATTESTKERN_HOME (default ~/.attestkern), and --workspace only switches the project.',
   产品: 'Product',
   配置文件: 'Config file',
   会话存档: 'Session archive',
@@ -176,8 +176,8 @@ export const EN_CONSOLE: Record<string, string> = {
   // —— 运行时 ——
   '适配器决定请求协议；沙箱决定命令在什么隔离层里执行。':
     'The adapter selects the request protocol; the sandbox selects the isolation layer for commands.',
-  '工作区由启动参数或用户级配置决定（--workspace / ~/.omniharness/omniharness.json），界面内不提供切换。':
-    'The workspace is set by launch flags or user-level config (--workspace / ~/.omniharness/omniharness.json) and cannot be switched in the UI.',
+  '工作区由启动参数或用户级配置决定（--workspace / ~/.attestkern/attestkern.json），界面内不提供切换。':
+    'The workspace is set by launch flags or user-level config (--workspace / ~/.attestkern/attestkern.json) and cannot be switched in the UI.',
 
   // —— 权限 ——
   审批默认: 'Approval defaults',

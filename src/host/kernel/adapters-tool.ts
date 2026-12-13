@@ -8,5 +8,5 @@
  * 分域原因：按域加载——根入口整包实测 ~780ms，单域 ~60ms（Node 22，见 vendor/README.md）。
  */
 
-export { CodeExecutorTool, CodeInterpreter, DelegateTool, RegistryToolPort, SpillReadTool } from '@omniharness/kernel/adapters';
-export type { CodeExecutorOptions, CodeInterpreterDeps, CodeRunResult } from '@omniharness/kernel/adapters';
+export { CodeExecutorTool, CodeInterpreter, DelegateTool, RegistryToolPort, SpillReadTool } from '@attestkern/kernel/adapters';
+export type { CodeExecutorOptions, CodeInterpreterDeps, CodeRunResult } from '@attestkern/kernel/adapters';

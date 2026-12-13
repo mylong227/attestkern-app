@@ -8,6 +8,6 @@
  * 分域原因：按域加载——根入口整包实测 ~780ms，单域 ~60ms（Node 22，见 vendor/README.md）。
  */
 
-export { EgressBlockedError, NetworkEgressGuard, PassthroughSandbox, SandboxCapabilityTable, SandboxManager, dangerousCommands } from '@omniharness/kernel/adapters';
-export type { NetworkEgressOptions, SandboxCapabilityEntry, SandboxProfile } from '@omniharness/kernel/adapters';
-export { IsolationLadderFactory } from '@omniharness/kernel/sandbox';
+export { EgressBlockedError, NetworkEgressGuard, PassthroughSandbox, SandboxCapabilityTable, SandboxManager, dangerousCommands } from '@attestkern/kernel/adapters';
+export type { NetworkEgressOptions, SandboxCapabilityEntry, SandboxProfile } from '@attestkern/kernel/adapters';
+export { IsolationLadderFactory } from '@attestkern/kernel/sandbox';

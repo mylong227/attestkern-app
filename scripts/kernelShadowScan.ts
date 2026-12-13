@@ -198,7 +198,7 @@ function declarationFileOf(kernelRoot: string, key: string): string {
  */
 function readPromisedNames(root: string): Map<string, string[]> {
   const names = new Map<string, string[]>();
-  const kernelRoot = join(root, 'node_modules', '@omniharness', 'kernel');
+  const kernelRoot = join(root, 'node_modules', '@attestkern', 'kernel');
   const pkgPath = join(kernelRoot, 'package.json');
   if (!existsSync(pkgPath)) return names;
   const pkg = JSON.parse(readFileSync(pkgPath, 'utf8')) as { exports?: Record<string, unknown> };
@@ -254,7 +254,7 @@ export function scanPromisedShadows(root: string = DEFAULT_ROOT): ShadowScanResu
       promisedBy: promised.get(name)!,
     }));
   return {
-    kernelPackage: existsSync(join(root, 'node_modules', '@omniharness', 'kernel', 'package.json')),
+    kernelPackage: existsSync(join(root, 'node_modules', '@attestkern', 'kernel', 'package.json')),
     promisedCount: promised.size,
     declaredCount: declared.size,
     shadows,
@@ -268,7 +268,7 @@ export function scanPromisedShadows(root: string = DEFAULT_ROOT): ShadowScanResu
  */
 export function formatShadowReport(result: ShadowScanResult): ShadowReport {
   if (!result.kernelPackage) {
-    return { ok: false, text: '未找到 @omniharness/kernel（先 npm ci 再跑影子扫描）' };
+    return { ok: false, text: '未找到 @attestkern/kernel（先 npm ci 再跑影子扫描）' };
   }
   if (result.shadows.length === 0) {
     return {

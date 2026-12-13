@@ -186,7 +186,7 @@ test('two real repositories: pinned contract, separate candidates, acceptance, r
   const baselineA = a.git('rev-parse', 'HEAD'), baselineB = b.git('rev-parse', 'HEAD');
   const calls: string[] = [];
   const model: ModelPort = { name: 'controlled', generate: async () => ({ text: '{"findings":[]}', usage: { promptTokens: 10, completionTokens: 5, totalTokens: 15 } }) };
-  const make = (): DeliveryService => new DeliveryService(() => a.path, () => ({ workspaceRoot: a.path }) as SubagentPortsShape, (override) => ({ model: override ?? model, execute: async (workspace, sessionId, prompt) => {
+  const make = (): DeliveryService => new DeliveryService(() => a.path, async () => ({ workspaceRoot: a.path } as SubagentPortsShape), (override) => ({ model: override ?? model, execute: async (workspace, sessionId, prompt) => {
     await (override ?? model).generate({ messages: [{ role: 'user', content: 'implement' }], tools: [] });
     const id = prompt.includes('IMPLEMENT_b') ? 'b' : 'a'; calls.push(id);
     assert.ok(prompt.includes('"content":"reference"')); assert.ok(!prompt.includes('updated-reference'));
@@ -236,7 +236,7 @@ test('automatic code repair reuses the failed workspace and charges diagnosis, e
   const root = mkdtempSync(join(tmpdir(), 'omni-repair-git-')), repo = repository(root, 'repo');
   let attempts = 0; const workspaces: string[] = [];
   const model: ModelPort = { name: 'controlled', generate: async (request) => ({ text: JSON.stringify(JSON.stringify(request).includes('Classify failure evidence') ? { category: 'code', hypothesis: 'wrong file contents', observation: 'original check reads a.txt', files: ['a.txt'], verification: 'rerun original check and verify source unchanged' } : { findings: [] }), usage: { promptTokens: 2, completionTokens: 1, totalTokens: 3 } }) };
-  const host = new DeliveryService(() => repo.path, () => ({ workspaceRoot: repo.path }) as SubagentPortsShape, (override) => ({ model: override ?? model, execute: async (workspace, sessionId) => {
+  const host = new DeliveryService(() => repo.path, async () => ({ workspaceRoot: repo.path } as SubagentPortsShape), (override) => ({ model: override ?? model, execute: async (workspace, sessionId) => {
     await (override ?? model).generate({ messages: [], tools: [] }); attempts++; workspaces.push(workspace);
     if (attempts === 2) assert.equal(readFileSync(join(workspace, 'a.txt'), 'utf8'), 'broken');
     writeFileSync(join(workspace, 'a.txt'), attempts === 1 ? 'broken' : 'fixed'); return { sessionId, steps: 1, events: [] };
@@ -261,7 +261,7 @@ test('automatic code repair reuses the failed workspace and charges diagnosis, e
 test('revoking a running member aborts its attempt and preserves the workspace without further paid steps', { timeout: 120000 }, async () => {
   const root = mkdtempSync(join(tmpdir(), 'omni-revoke-')), repo = repository(root, 'repo'); let workspace = '', paid = 0;
   const model: ModelPort = { name: 'controlled', generate: async () => { paid++; return { text: '{"findings":[]}', usage: { promptTokens: 2, completionTokens: 1, totalTokens: 3 } }; } };
-  const host = new DeliveryService(() => repo.path, () => ({ workspaceRoot: repo.path }) as SubagentPortsShape, (override) => ({ model: override ?? model, execute: async (path, sessionId, _prompt, signal) => {
+  const host = new DeliveryService(() => repo.path, async () => ({ workspaceRoot: repo.path } as SubagentPortsShape), (override) => ({ model: override ?? model, execute: async (path, sessionId, _prompt, signal) => {
     await (override ?? model).generate({ messages: [], tools: [] }); workspace = path; writeFileSync(join(path, 'saved.txt'), 'preserve'); await delay(30000, undefined, { signal }); return { sessionId, steps: 1, events: [] };
   } }), () => {}, join(root, 'data'));
   try {
@@ -284,7 +284,7 @@ test('revoking a running member aborts its attempt and preserves the workspace w
 test('directory write permission is enforced after isolated execution and preserves the source repository', { timeout: 120000 }, async () => {
   const root = mkdtempSync(join(tmpdir(), 'omni-path-scope-')), repo = repository(root, 'repo');
   const model: ModelPort = { name: 'controlled', generate: async (request) => ({ text: JSON.stringify(request).includes('Classify failure evidence') ? '{}' : JSON.stringify({ findings: [] }), usage: { promptTokens: 2, completionTokens: 1, totalTokens: 3 } }) };
-  const host = new DeliveryService(() => repo.path, () => ({ workspaceRoot: repo.path }) as SubagentPortsShape, (override) => ({ model: override ?? model, execute: async (workspace, sessionId) => { writeFileSync(join(workspace, 'outside.txt'), 'denied'); return { sessionId, steps: 1, events: [] }; } }), () => {}, join(root, 'data'));
+  const host = new DeliveryService(() => repo.path, async () => ({ workspaceRoot: repo.path } as SubagentPortsShape), (override) => ({ model: override ?? model, execute: async (workspace, sessionId) => { writeFileSync(join(workspace, 'outside.txt'), 'denied'); return { sessionId, steps: 1, events: [] }; } }), () => {}, join(root, 'data'));
   try {
     const service = await host.collaboration();
     await service.dispatch(owner, { op: 'repository.add', version: (await service.snapshot(owner)).data.version, name: 'repo', path: repo.path, checks: [{ name: 'noop', command: 'node -e "process.exit(0)"', timeoutMs: 30000 }] });

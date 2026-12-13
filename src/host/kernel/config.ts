@@ -8,5 +8,5 @@
  * 分域原因：按域加载——根入口整包实测 ~780ms，单域 ~60ms（Node 22，见 vendor/README.md）。
  */
 
-export { ConfigError, ConfigFactory, ConfigFile, ConfigRebase, CredentialResolver, DefaultPromptFragments, ProfileLoader, WorkspaceTrust, configFile, providerPresets } from '@omniharness/kernel/runtime';
-export type { ExtraTool, FileConfig, FileMcpServer, LayeredOptions, ModelRouterConfig, OmniHarnessConfig, PermissionRuleConfig, PermissionRuleDecision, ProviderPreset, SsrfPolicyConfig, WorkspaceTrustOptions } from '@omniharness/kernel/runtime';
+export { ConfigError, ConfigFactory, ConfigFile, ConfigRebase, CredentialResolver, DefaultPromptFragments, ProfileLoader, WorkspaceTrust, configFile, providerPresets } from '@attestkern/kernel/runtime';
+export type { AttestConfig, ExtraTool, FileConfig, FileMcpServer, LayeredOptions, ModelRouterConfig, PermissionRuleConfig, PermissionRuleDecision, ProviderPreset, SsrfPolicyConfig, WorkspaceTrustOptions } from '@attestkern/kernel/runtime';

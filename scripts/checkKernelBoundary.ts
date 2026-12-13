@@ -1,15 +1,15 @@
 #!/usr/bin/env node
 /**
- * 内核边界门禁：证明本应用**真的**在消费 `@omniharness/kernel`，而不是又长回一份内嵌副本。
+ * 内核边界门禁：证明本应用**真的**在消费 `@attestkern/kernel`，而不是又长回一份内嵌副本。
  *
  * 九条判据（任一失败退出码 1）：
- * 1. `package.json` 的 `@omniharness/kernel` 必须是 `file:vendor/*.tgz`（单一真源 + 可复现）；
+ * 1. `package.json` 的 `@attestkern/kernel` 必须是 `file:vendor/*.tgz`（单一真源 + 可复现）；
  * 2. 仓库根不得再存在 `src/{kernel,contracts,protocols}`；
  * 3. `src/**` 不得出现解析到这三个目录的相对导入（宿主的相对路径必须落在 `src/host` 内）；
  * 4. `src/host/kernel/` 必须存在指向包路径的导入（证明不是只改配置、代码没用上）；
  * 5. `vendor/*.tgz` 的 SHA-512 必须与 `package-lock.json` 里记录的 integrity 逐字节一致；
  * 6. 包内原生内核必须可加载（`NativeKernel.available() === true` 且 ping 成功）；
- * 7. **对接面单点**：`src/**` 里只有 `src/host/kernel/<area>.ts` 允许导入 `@omniharness/kernel`——
+ * 7. **对接面单点**：`src/**` 里只有 `src/host/kernel/<area>.ts` 允许导入 `@attestkern/kernel`——
  *    业务代码一律经 `src/host/kernel/` 分域对接面消费内核，内核升级只适配这一个目录
  *    （分域而非单文件桶的原因见该目录文件头注释：整包加载 ~780ms vs 单域 ~60ms）。
  * 8. **对接面不漂移且纯净**：19 个域文件必须与「业务代码实际 import + 内核包 .d.ts」一致，
@@ -24,7 +24,7 @@
  *
  * 边界说明（2026-11-06 审计）：范围是 `src/**`（web/ 与 desktop/ 不消费内核包——它们的
  * 通道是 HTTP/SSE 与侧车 spawn；scripts/ 里的门禁自身是合法消费者）。导入正则连注释里
- * 的 `from '@omniharness/kernel…'` 一起算——宁可误报让人删注释，不可漏报放行真导入。
+ * 的 `from '@attestkern/kernel…'` 一起算——宁可误报让人删注释，不可漏报放行真导入。
  *
  * 为什么需要它：迁移最容易出现的假绿是「删了目录、代码还靠 tsconfig paths / 缓存里的旧副本」。
  * 本门禁以文件系统 + 锁文件 + 真实 require 三个角度钉住。
@@ -47,9 +47,9 @@ const fail = (message: string): void => {
 const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as {
   dependencies?: Record<string, unknown>;
 };
-const dep: unknown = pkg.dependencies?.['@omniharness/kernel'];
+const dep: unknown = pkg.dependencies?.['@attestkern/kernel'];
 if (typeof dep !== 'string' || !/^file:vendor\/.+\.tgz$/.test(dep)) {
-  fail(`package.json 的 @omniharness/kernel 必须是 file:vendor/*.tgz（当前 ${String(dep)}）`);
+  fail(`package.json 的 @attestkern/kernel 必须是 file:vendor/*.tgz（当前 ${String(dep)}）`);
 }
 
 // 2. 内嵌副本目录必须消失
@@ -80,10 +80,10 @@ for (const file of srcFiles) {
   let match: RegExpExecArray | null;
   while ((match = importRe.exec(text)) !== null) {
     const spec = match[1]!;
-    if (spec.startsWith('@omniharness/kernel/') || spec === '@omniharness/kernel') {
+    if (spec.startsWith('@attestkern/kernel/') || spec === '@attestkern/kernel') {
       packageImports += 1;
       // M21：深路径 spec 收集（供「导入 ⊆ 内核承诺清单」机检）
-      if (spec.startsWith('@omniharness/kernel/')) deepSpecs.add(spec.slice('@omniharness/kernel/'.length));
+      if (spec.startsWith('@attestkern/kernel/')) deepSpecs.add(spec.slice('@attestkern/kernel/'.length));
       // 判据 7：包导入只允许出现在对接面目录
       const dir = resolve(dirname(file));
       if (dir !== surfaceDir && !dir.startsWith(surfaceDir + sep)) {
@@ -102,10 +102,10 @@ for (const file of srcFiles) {
 if (leaks.length > 0) {
   fail(`仍有相对导入穿透内嵌目录（${String(leaks.length)} 处）：\n    ${leaks.slice(0, 10).join('\n    ')}`);
 }
-if (packageImports === 0) fail('src/host/kernel/ 没有任何 @omniharness/kernel 导入：代码没有真正切到包');
+if (packageImports === 0) fail('src/host/kernel/ 没有任何 @attestkern/kernel 导入：代码没有真正切到包');
 if (offSurfaceImports.length > 0) {
   fail(
-    `对接面单点被绕过：${String(offSurfaceImports.length)} 个文件直接导入 @omniharness/kernel ` +
+    `对接面单点被绕过：${String(offSurfaceImports.length)} 个文件直接导入 @attestkern/kernel ` +
       `（只允许 src/host/kernel/<area>.ts）：\n    ` +
       [...new Set(offSurfaceImports)].slice(0, 10).join('\n    '),
   );
@@ -113,7 +113,7 @@ if (offSurfaceImports.length > 0) {
 
 // 4.5 M21 Phase 2：实际导入 ⊆ 内核 exports 显式承诺清单。
 // 内核 alpha.9 起删除 `"./*"` 通配——未列条目在 install/运行期直接 404，这里提前到门禁红。
-const kernelPkgPath = join(ROOT, 'node_modules', '@omniharness', 'kernel', 'package.json');
+const kernelPkgPath = join(ROOT, 'node_modules', '@attestkern', 'kernel', 'package.json');
 if (existsSync(kernelPkgPath)) {
   const kernelPkg = JSON.parse(readFileSync(kernelPkgPath, 'utf8')) as {
     exports?: Record<string, unknown>;
@@ -138,7 +138,7 @@ if (typeof dep === 'string' && dep.startsWith('file:')) {
     const lock = JSON.parse(readFileSync(join(ROOT, 'package-lock.json'), 'utf8')) as {
       packages?: Record<string, { integrity?: unknown }>;
     };
-    const locked = lock.packages?.['node_modules/@omniharness/kernel'];
+    const locked = lock.packages?.['node_modules/@attestkern/kernel'];
     const actual = `sha512-${createHash('sha512').update(readFileSync(tarball)).digest('base64')}`;
     if (locked?.integrity !== actual) {
       fail(
@@ -150,7 +150,7 @@ if (typeof dep === 'string' && dep.startsWith('file:')) {
 
 // 6. 原生内核真实可加载
 try {
-  const { NativeKernel } = await import('@omniharness/kernel/runtime');
+  const { NativeKernel } = await import('@attestkern/kernel/runtime');
   const native = new NativeKernel();
   if (!native.available()) {
     fail(`原生内核不可用（pluginPath=${native.modulePath()}）`);

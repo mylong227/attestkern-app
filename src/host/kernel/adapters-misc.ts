@@ -8,8 +8,8 @@
  * 分域原因：按域加载——根入口整包实测 ~780ms，单域 ~60ms（Node 22，见 vendor/README.md）。
  */
 
-export { AskEscalation, AutoEscalation, CompositeEventPort, CompositeLiveView, ConsoleEventPort, ConsoleLiveView, CryptoVault, DefaultUserResponder, DenyEscalation, Ed25519AgentIdentity, EnvVault, FileSpill, GitWorkspaceSnapshot, JsonFileKv, JsonlRuntimeTelemetry, JsonlStorage, McpServeRunner, MemoryKv, MemorySpill, MemoryStorage, ReadonlyTraceReader, SessionEventReader, SilentEventPort, SqliteKv, SqliteStorage } from '@omniharness/kernel/adapters';
-export type { JsonlRuntimeTelemetryOptions } from '@omniharness/kernel/adapters';
-export { CacheHitRateWatch, CacheMissAttributionAnalyst, SkillManifestSigner } from '@omniharness/kernel/runtime';
-export type { CacheMissAttribution, CacheMissCause } from '@omniharness/kernel/runtime';
-export { SdkPreferredMcpConnector } from '@omniharness/kernel/mcp';
+export { AskEscalation, AutoEscalation, CompositeEventPort, CompositeLiveView, ConsoleEventPort, ConsoleLiveView, CryptoVault, DefaultUserResponder, DenyEscalation, Ed25519AgentIdentity, EnvVault, FileSpill, GitWorkspaceSnapshot, JsonFileKv, JsonlRuntimeTelemetry, JsonlStorage, McpServeRunner, MemoryKv, MemorySpill, MemoryStorage, ReadonlyTraceReader, SessionEventReader, SilentEventPort, SqliteKv, SqliteStorage } from '@attestkern/kernel/adapters';
+export type { JsonlRuntimeTelemetryOptions } from '@attestkern/kernel/adapters';
+export { CacheHitRateWatch, CacheMissAttributionAnalyst, SkillManifestSigner } from '@attestkern/kernel/runtime';
+export type { CacheMissAttribution, CacheMissCause } from '@attestkern/kernel/runtime';
+export { SdkPreferredMcpConnector } from '@attestkern/kernel/mcp';

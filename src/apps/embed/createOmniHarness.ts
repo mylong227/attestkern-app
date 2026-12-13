@@ -15,7 +15,7 @@ import { MockModel } from '../../host/kernel/adapters-model.ts';
 import { AutoApproval } from '../../host/kernel/adapters-approval.ts';
 import { PassthroughSandbox } from '../../host/kernel/adapters-sandbox.ts';
 import { MemoryStorage, SilentEventPort } from '../../host/kernel/adapters-misc.ts';
-import { OmniHome } from '../../host/kernel/util.ts';
+import { AttestHome } from '../../host/kernel/util.ts';
 import { AppServer } from '../server/core/appServer.ts';
 import type { AppServerOptions } from '../server/core/appServerState.ts';
 import { defineModule, type ServerModule } from '../server/core/serverModule.ts';
@@ -71,13 +71,13 @@ export interface OmniHarnessInput {
     | Transport;
   /** 嵌入方自定义模块（与本表同权注册 RPC；同名冲突启动即抛错）。 */
   readonly modules?: readonly ServerModule[];
-  /** 插件目录（缺省 `~/.omniharness/plugins`）。 */
+  /** 插件目录（缺省 `~/.attestkern/plugins`）。 */
   readonly pluginsDir?: string;
   /** 工作台静态目录（http 模式；缺省仓库内 `web/dist`，嵌入方可指向自己的构建产物）。 */
   readonly webDir?: string;
   /**
    * 是否允许模型目录/本机配置覆盖 `model` 入参（缺省 **false**：给的模型就是生效模型）。
-   * 为什么缺省关：开启后会读本机用户级 `~/.omniharness/omniharness.json` 的 modelAdapter/baseUrl
+   * 为什么缺省关：开启后会读本机用户级 `~/.attestkern/attestkern.json` 的 modelAdapter/baseUrl
    * 并可能拿真实凭据构造真适配器——「缺省即安全」的口子不能被开发机配置静默击穿。
    */
   readonly allowModelOverride?: boolean;
@@ -153,7 +153,7 @@ function makeLineTransport(): { transport: Transport; dispose: () => void } {
  */
 export async function createOmniHarness(input: OmniHarnessInput = {}): Promise<OmniHarnessHandle> {
   const workspaceRoot = resolve(input.config?.workspaceRoot ?? input.workspace ?? process.cwd());
-  const pluginsDir = input.pluginsDir ?? join(OmniHome.dir(), 'plugins');
+  const pluginsDir = input.pluginsDir ?? join(AttestHome.dir(), 'plugins');
   const mode = resolveTransport(input);
   const basePorts = {
     workspaceRoot,
@@ -174,6 +174,8 @@ export async function createOmniHarness(input: OmniHarnessInput = {}): Promise<O
       ConfigFactory.build({
         ...basePorts,
         maxSteps: 0, // 0 = 不限（与 CLI CliDefaults.maxSteps 同口径）
+        // 缺省演示组合是「自动放行 + passthrough」：alpha.63 要求宿主显式承认该组合。
+        riskAcknowledgement: 'unsafe-adapter-combination',
         events: input.events ?? eventBridge.eventPort(),
       });
     const options: AppServerOptions = {
@@ -231,6 +233,8 @@ export async function createOmniHarness(input: OmniHarnessInput = {}): Promise<O
     ConfigFactory.build({
       ...basePorts,
       maxSteps: 0, // 0 = 不限（与 CLI CliDefaults.maxSteps 同口径）
+        // 缺省演示组合是「自动放行 + passthrough」：alpha.63 要求宿主显式承认该组合。
+        riskAcknowledgement: 'unsafe-adapter-combination',
       events: input.events ?? new SilentEventPort(),
     });
   const options: AppServerOptions = {

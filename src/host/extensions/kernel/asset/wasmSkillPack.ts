@@ -92,7 +92,7 @@ export class WasmSkillPack {
       };
     });
     const manifest: AssetPackManifest = {
-      format: 'omniharness-asset-pack',
+      format: 'attestkern-asset-pack',
       version: 1,
       name: request.name,
       publisher: {

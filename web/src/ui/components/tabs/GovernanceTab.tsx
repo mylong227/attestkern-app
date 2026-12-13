@@ -201,7 +201,7 @@ export function GovernanceTab(): ReactElement {
     return (
       <div className="governance-tab">
         <p className="err">{entitlementReasonOf(data) || t('未提供原因')}</p>
-        <p className="hint">{t('台账尚未产生时可忽略；若已产生过晋升，请检查工作区 .omniharness/evolution。')}</p>
+        <p className="hint">{t('台账尚未产生时可忽略；若已产生过晋升，请检查工作区 .attestkern/evolution。')}</p>
         <Button onClick={refresh}>
           {t('重试')}
         </Button>

@@ -33,7 +33,7 @@ interface CompactionSignalsLike {
  * 上下文工作室快照（`context.studio` RPC 的返回体，设计 §5.2）。
  *
  * 诚实边界（设计 §1.6 / §5.6，实现口径）：
- *  - 压缩记录从**事件流**的 `OMNI_COMPACTION_V1` system 事件解码（内核 `stepContextBuilder`
+ *  - 压缩记录从**事件流**的 `ATTESTKERN_COMPACTION_V1` system 事件解码（内核 `stepContextBuilder`
  *    在压缩落游标时写入）——这是本应用唯一持久化的事实源；
  *  - alpha.21 起内核把 `stateAudit` / `signals` 随游标持久化（header `evidence=`）；
  *    有证据的压缩记录 `auditRecorded: true`，旧游标仍为 false（UI 显示「未记录审计」，

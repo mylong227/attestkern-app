@@ -8,5 +8,5 @@
  * 分域原因：按域加载——根入口整包实测 ~780ms，单域 ~60ms（Node 22，见 vendor/README.md）。
  */
 
-export { Agent, AppendOnlyEventLog, CheckpointManager, Container, InterjectionClassifier, SessionRecorder, StepRunner, SubagentTree, ToolGate, TurnRunner } from '@omniharness/kernel/runtime';
-export type { AgentResult } from '@omniharness/kernel/runtime';
+export { Agent, AppendOnlyEventLog, CheckpointManager, Container, InterjectionClassifier, SessionRecorder, StepRunner, SubagentTree, ToolGate, TurnRunner } from '@attestkern/kernel/runtime';
+export type { AgentResult } from '@attestkern/kernel/runtime';

@@ -23,7 +23,13 @@ type EventType =
   /** 检查点回滚墓碑（2026-11-03 内核加）：回滚允许截断事件流，但「发生过回滚」以本事件追加。 */
   | 'rollback'
   /** 校准单元 sidecar（M47）：payload 为 full/delta 证据摘要，链只留摘要不放大数组。 */
-  | 'calibration_units';
+  | 'calibration_units'
+  /** 回合挂起（R1）：等待审批 / 提问 / 提权，payload 列挂起项。 */
+  | 'turn_interrupted'
+  /** 回合恢复（R1）：宿主注入裁决后续跑。 */
+  | 'turn_resumed'
+  /** 效果回执（alpha.63）：工具/策略产生的副作用摘要。 */
+  | 'effect';
 
 export interface ThreadEvent {
   id: string;
@@ -196,7 +202,7 @@ export interface Config {
   elevatedSandbox?: string;
   escalation?: string;
   autoApprove?: boolean;
-  /** 界面语言（zh/en）：设置「常规」页切换，随用户级 omniharness.json 持久化。 */
+  /** 界面语言（zh/en）：设置「常规」页切换，随用户级 attestkern.json 持久化。 */
   locale?: string;
   /** 聊天模式（queue=任务中发送排队 / steer=插话；2026-10-31）。 */
   chatMode?: string;
@@ -289,7 +295,7 @@ export interface ProviderPreset {
    * - undefined 或 []：UI 退回内置兜底列表（向后兼容）
    * - 非空：Composer「推理强度」下拉按此清单渲染
    * 后端单一来源：src/host/kernel/config.ts（内核 config/providerPresets 经对接面）（数据在随包发布的 defaults/providers.json，
-   * 可由 omniharness.json 的 providerPresets 段按 id 整条覆盖）。
+   * 可由 attestkern.json 的 providerPresets 段按 id 整条覆盖）。
    */
   reasoningEffort?: string[];
   /**

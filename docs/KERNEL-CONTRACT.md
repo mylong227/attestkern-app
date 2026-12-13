@@ -1,11 +1,19 @@
-# 本仓与内核（`@omniharness/kernel`）的契约
+# 本仓与内核（`@attestkern/kernel`）的契约
 
-> 实测日期 2026-11-29（alpha.56 对齐批次）。**结论**：应用消费 vendored `@omniharness/kernel@0.1.0-alpha.56`，
+> 实测日期 2026-12-13（alpha.63 对齐批次）。**结论**：应用消费 vendored `@attestkern/kernel@0.1.0-alpha.63`，
 > 全部内核导入收敛于 **`src/host/kernel/` 分域对接面**（20 个**自动生成**的域文件，
 > `npm run kernel:check` 第 7 条强制单点、第 8 条拒绝生成物漂移、第 9 条拒绝「已承诺能力的同名副本」）；
 > 内核切片清掉、app 仍需要的能力收留于 **`src/host/extensions/`**（app 自有扩展层，原 `kernel-compat/`，
 > M27 兼容层清零后更名；归属契约见[其 README](../src/host/extensions/README.md)）。
 > 后端 RPC 面由 **22 个域模块声明式注册**（139 方法，parity 快照钉住）。
+>
+> **2026-12-13 内核同步（alpha.60 → alpha.63，项目改名）**：包名由 `@attestkern/kernel`
+> 改为 `@attestkern/kernel`，公开符号统一为 `AttestKernel` / `AttestError` / `AttestConfig` /
+> `AttestRuntime` / `AttestHome` / `AttestCliLocator` / `AttestAuditBundleWriter`；环境变量前缀
+> 统一 `ATTESTKERN_*`，用户目录 `~/.attestkern`、配置文件名 `attestkern.json`，原生件
+> `attestkern_napi.node` / `attestkern-cli`；不保留别名 shim。应用侧同步完成导入、符号、
+> 配置路径、环境变量与桌面打包路径迁移；`Runtime.createRuntime` 改为异步，宿主以
+> `prepare()` 预热并用 `cachedAgent()` 兜底同步只读回调。
 >
 > **2026-11-29 内核同步（alpha.55 → alpha.56，R36 收口）**：`cmp_utf16` / `utf16_len` /
 > `utf16_prefix` 从 `FsScan.rs` 收进共享 `TextUtf16`（R36 三处使用与后续镜像 JS 字符串语义的
@@ -23,7 +31,7 @@
 > **2026-11-22 内核同步（alpha.38，R27 worker 域收编）**：`CliWorker` / `ExternalCliWorker` /
 > `WindowsShim` 三件（461 行）上内核 worker 域并承诺三条深路径；应用侧 extensions 对应件删除、
 > 消费点改指 `src/host/kernel/worker.ts`（对接面 19→20 域）。内核 17 门全绿（`cross:check`
-> 在应用侧影子清零后复绿）；应用 `kernel:check` 九条绿（285 源文件 / 294 处包导入 / 原生内核实载）。
+> 在应用侧影子清零后复绿）；应用 `kernel:check` 九条绿（367 源文件 / 51 处包导入 / 原生内核实载）。
 >
 > **2026-11-21 内核同步（alpha.37，R26 四件收编）**：`CompactionStateCodec` 深路径承诺 +
 > maintenance 域 `ServeInstance`/`MaintenanceRunner` + autonomy 域 `GraphStore`/`GraphSummary`
@@ -64,7 +72,7 @@
 >
 > **2026-11-15 内核同步（alpha.24）**：alpha.21 应用侧深度适配三项（`FileConfig` 的
 > `toolCache`/`capflow` 文件面、子代理父子树 `SubagentTree` 注入、压缩 `audit`/`signals`
-> 证据随 `OMNI_COMPACTION_V1` 游标持久化）已并入；alpha.23/24 的端到端评测、请求哈希、
+> 证据随 `ATTESTKERN_COMPACTION_V1` 游标持久化）已并入；alpha.23/24 的端到端评测、请求哈希、
 > 引用检查、压缩长段落与 checkpoint 文件态恢复均为内核/评测面，应用消费面零变化。
 
 ## 1. 现在的依赖方向
@@ -78,16 +86,16 @@ web/ + desktop/ ──HTTP/SSE──▶ src/apps（宿主：CLI / RPC 域模块 
                                    ├─▶ src/host/extensions/        app 自有扩展层
                                    │      Laya 决策引擎 / doctor / web 广播 / 资产 wasm / …
                                    │
-                                   └─▶ @omniharness/kernel@0.1.0-alpha.38（vendored tarball）
+                                   └─▶ @attestkern/kernel@0.1.0-alpha.63（vendored tarball）
                                           ├─ dist/kernel/**        主循环 / 编排单源 / 工具 / 门禁 / 存储 / Jcs
                                           ├─ dist/contracts/**     端口 / 类型 / schema
                                           ├─ dist/protocols/**     ACP / MCP
-                                          └─ native/omni_napi.node 原生内核（随包）
+                                          └─ native/attestkern_napi.node 原生内核（随包）
 ```
 
-- `src/**` 只有 `src/host/kernel/<域>.ts` 允许 `import '@omniharness/kernel…'`；
+- `src/**` 只有 `src/host/kernel/<域>.ts` 允许 `import '@attestkern/kernel…'`；
   业务代码（含 `src/host/extensions/`）一律经对接面消费——全仓不出现内核包名
-  （实测 285 源文件 / 294 处包导入全部命中，`kernel:check` 实载验证）。
+  （实测 367 源文件 / 51 处包导入全部命中，`kernel:check` 实载验证）。
 - `src/host/kernel/` 只放**自动生成**的 20 个分域 re-export，**不放实现**
   （Laya 与解析器在 `extensions/kernel/`，企业 OIDC 适配器在 `src/apps/enterprise/`）。
 - `extensions/` 只依赖 `../kernel/<域>.ts` 与目录内相对路径，同样不得绕过对接面。
@@ -149,7 +157,7 @@ M22–M31 的每一轮内核升级都走的这条回路，常态业务代码零�
 
 ## 4. 门禁：`npm run kernel:check`（9 条判据）
 
-1. `package.json` 的 `@omniharness/kernel` 必须是 `file:vendor/*.tgz`；
+1. `package.json` 的 `@attestkern/kernel` 必须是 `file:vendor/*.tgz`；
 2. 仓库根不得存在 `src/{kernel,contracts,protocols}`；
 3. `src/**` 不得有解析到这三个目录的相对导入；
 4. `src/host/kernel/` 必须存在包导入（防止「只改配置、代码没用上」）；
@@ -188,21 +196,24 @@ M22–M31 的每一轮内核升级都走的这条回路，常态业务代码零�
   `./sandbox` / `./mcp` / `./maintenance` 子路径的**再导出桶**，扫描必须穿透桶，
   否则会出现「门禁全绿、影子照留」的假绿（M31 的登记表就是这么来的）。
 - **curated 子路径不做深路径承诺**：`IsolationLadderFactory` / `SdkPreferredMcpConnector` /
-  `SessionGc` 等由桶承诺，对接面生成器把它们落到 `@omniharness/kernel/<桶>`，不新增深路径
+  `SessionGc` 等由桶承诺，对接面生成器把它们落到 `@attestkern/kernel/<桶>`，不新增深路径
   条目——深路径是「应用消费闭包」的生成产物，不该被单个消费者倒逼膨胀。
-- **vendored tarball 是二进制发行物**：不是 `npm publish` 的产物。用 `kernel:vendor`
-  重建，`kernel:check` 钉 integrity；不要手工改 tarball。
+- **vendored tarball 是二进制发行物**：alpha.63 起直接取自 npm registry 的
+  `@attestkern/kernel@0.1.0-alpha.63` 发布包（`npm pack` 产出的原始 tarball），不再由本仓
+  重新构建；`kernel:check` 钉 integrity，不要手工改 tarball。alpha.61 及更早的 tarball
+  仍由内核源码 tag 构建（`npm run kernel:vendor`）。
 - **桌面打包**：`stageHarness.mts` 会把 `vendor/` 一起带进 `.desktop-stage`，否则 stage 内
   `npm ci` 无法解析 `file:` 依赖。
-- **原生内核**：随 tarball 分发；内核升级必须用 `kernel:vendor` 重新注入与应用 ABI 匹配的
-  `native/omni_napi.node`，否则门禁第 6 条会红。
+- **原生内核**：随 tarball 分发（`native/<platform>-<arch>/attestkern_napi.node`）；alpha.63
+  发布包已含 Windows x64 原生产物。应用根 `native/attestkern_napi.node` 与包内同源同步，
+  缺失或 ABI 不匹配时门禁第 6 条会红。
 
 ## 6. 证据（2026-11-08，M31 收口后全链复跑）
 
 | 检查 | 结果 |
 | ---- | ---- |
 | `npm run typecheck`（后端 / 前端 / 桌面） | ✅ 0 error |
-| `npm run kernel:check` | ✅ 285 源文件 / 294 处包导入（20 域，全部收敛对接面）/ 内嵌副本 0 / integrity 一致 / native ping / 生成物一致 / extensions 无已承诺影子 |
+| `npm run kernel:check` | ✅ 367 源文件 / 51 处包导入（20 域，全部收敛对接面）/ 内嵌副本 0 / integrity 一致 / native ping / 生成物一致 / extensions 无已承诺影子 |
 | `npm run build` + `npm run smoke` | ✅ 8/8（banner token、healthz、readyz、HTML、config.get、sessions.list、原生内核实载） |
 | `npm run web:test` | ✅ 180 文件 / 828 用例（web 772 + 后端 56；含 parity/守卫/家具/golden/影子扫描） |
 | `npm run desktop:build` + `desktop:test` | ✅ 36/36 |

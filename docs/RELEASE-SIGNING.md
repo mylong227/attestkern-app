@@ -25,7 +25,7 @@
 
 ```text
 • no code signing certificate configured, signing is skipped  path=…\resources\harness\node.exe
-• no code signing certificate configured, signing is skipped  path=…\omni-cli.exe
+• no code signing certificate configured, signing is skipped  path=…\attestkern-cli.exe
 • no code signing certificate configured, signing is skipped  path=…\OmniHarness.exe
 • no code signing certificate configured, signing is skipped  path=release\OmniHarness Setup 0.6.0-alpha.2.exe
 ```
@@ -36,7 +36,7 @@
 | ---- | ------ | ---- |
 | `OmniHarness.exe` | `NotSigned` | 用户双击的主程序 |
 | `OmniHarness Setup <version>.exe` | `NotSigned` | 用户双击的安装包（SmartScreen 拦的就是它） |
-| `resources/harness/omni-cli.exe` | `NotSigned` | 内核原生 CLI，随包分发 |
+| `resources/harness/attestkern-cli.exe` | `NotSigned` | 内核原生 CLI，随包分发 |
 | `resources/harness/node.exe` | `Valid` | 上游 Node 发行版，OpenJS Foundation 已签（本仓只核验没被替换） |
 
 > 同日用自签名测试证书（§6.5）给前三个文件签过一轮：Status 变成 `UnknownError`、
@@ -81,7 +81,7 @@
 | [`desktop/scripts/lib/signingConfig.mts`](../desktop/scripts/lib/signingConfig.mts) | 签名配置**单一真源**：`OMNI_SIGNING_MODE=auto\|none\|pfx\|store\|azure`，启动即校验（缺字段点名变量、多套凭据要求显式模式），翻成 electron-builder 的 CLI 覆盖参数 |
 | [`desktop/scripts/signPlan.mts`](../desktop/scripts/signPlan.mts) | `npm --prefix desktop run signing:plan`：不发包，只打印「这次会怎么签」；`OMNI_SIGNING_REQUIRED=1` 且无证书时报阻断 |
 | [`desktop/scripts/packArtifacts.mts`](../desktop/scripts/packArtifacts.mts) | `pack` / `dist` / `dist:ci` 的统一入口：先裁决签名（要求签名而无证书 → **构建前失败**），再执行 electron-builder |
-| [`desktop/scripts/verifySignature.mts`](../desktop/scripts/verifySignature.mts) | 签名核验门禁：应用 exe / 侧车 `node.exe` / `omni-cli.exe` / 安装包，逐项核 `Status=Valid`、RFC3161 时间戳、发布者一致；`npm --prefix desktop run signing:check` 是硬门禁（`--require`） |
+| [`desktop/scripts/verifySignature.mts`](../desktop/scripts/verifySignature.mts) | 签名核验门禁：应用 exe / 侧车 `node.exe` / `attestkern-cli.exe` / 安装包，逐项核 `Status=Valid`、RFC3161 时间戳、发布者一致；`npm --prefix desktop run signing:check` 是硬门禁（`--require`） |
 | [`desktop/scripts/releaseManifest.mts`](../desktop/scripts/releaseManifest.mts) | `RELEASE_MANIFEST.json` 的 `installer.signed` / `installer.signature` 记**真实采样事实**（取不到写 `null`，不再硬编码 `false`） |
 | `.github/workflows/verify.yml` | `desktop-package` 手动门把签名凭据从 repo secrets/vars 注入；`OMNI_SIGNING_REQUIRED=1` 时追加 `signing:check` |
 
@@ -109,7 +109,7 @@
 
 ```powershell
 # 放在仓库外、用户目录下：不会被 .tmp 清理扫掉，也不会误进 git
-$signDir = Join-Path $env:USERPROFILE '.omniharness-dev\signing'
+$signDir = Join-Path $env:USERPROFILE '.attestkern-dev\signing'
 pwsh -NoProfile -ExecutionPolicy Bypass `
   -File desktop/scripts/makeTestSigningCert.ps1 `
   -OutDir $signDir -Password '<口令>'
@@ -128,10 +128,10 @@ pwsh -NoProfile -ExecutionPolicy Bypass `
 
 ```powershell
 $env:OMNI_SIGNING_MODE = 'pfx'
-$env:WIN_CSC_LINK = Join-Path $env:USERPROFILE '.omniharness-dev\signing\omniharness-dev.pfx'
+$env:WIN_CSC_LINK = Join-Path $env:USERPROFILE '.attestkern-dev\signing\omniharness-dev.pfx'
 $env:CSC_KEY_PASSWORD = '<口令>'
 $env:OMNI_SIGNING_PUBLISHER = 'OmniHarness Development'
-npm run desktop:dist          # electron-builder 会给应用 exe / node.exe / omni-cli.exe / 安装包签名
+npm run desktop:dist          # electron-builder 会给应用 exe / node.exe / attestkern-cli.exe / 安装包签名
 npm run desktop:signing:check # 本机未装受信根时输出 untrusted（≠ 未签名），装了则 Valid
 ```
 
@@ -206,15 +206,15 @@ $env:OMNI_SIGNING_PUBLISHER = 'OmniHarness'
 - ✅ **配置解析与采样解析有判据**：`desktop:test` 覆盖 auto/pfx/store/azure、冲突与缺字段、
   `OMNI_SIGNING_REQUIRED` 阻断、Authenticode JSON 收窄、签名三态判定（54 条判据里的 10 条）。
 - ✅ **自签名链路实测（2026-11-29）**：`makeTestSigningCert.ps1` 生成 PFX/CER（生成物放在
-  `%USERPROFILE%\.omniharness-dev\signing\`，不进仓库、不被 `.tmp` 清理扫掉）；用该 PFX 给
-  `OmniHarness.exe`、`omni-cli.exe`、重打后的安装包加签名并带 RFC3161 时间戳，`signing:check`
+  `%USERPROFILE%\.attestkern-dev\signing\`，不进仓库、不被 `.tmp` 清理扫掉）；用该 PFX 给
+  `OmniHarness.exe`、`attestkern-cli.exe`、重打后的安装包加签名并带 RFC3161 时间戳，`signing:check`
   判为 `untrusted`（已签名、链不受信）：报告模式退出码 0、`--require` 退出码 1。
   指纹 `A30C3ADB…`，有效期至 2029-11-29。
 - ⏸ **本机受信根未安装**：`certutil -addstore Root` / `X509Store` 导入都会弹 Windows 安全确认框，
   无人值守会话里挂起，所以本机签名链仍是 `UnknownError`；手动装一次 `.cer` 即可在本机看到
   `Valid`。这不是代码问题，文档已写明操作。
 - ✅ **最终发布产物按未签名打包（2026-11-29 决定）**：没有免费的公信证书，就不拿自签名证书充当
-  正式签名——`release/` 里的应用 exe / `omni-cli.exe` / 安装包恢复为未签名（`verify:package`
+  正式签名——`release/` 里的应用 exe / `attestkern-cli.exe` / 安装包恢复为未签名（`verify:package`
   会打印三项 `NotSigned` 与 SmartScreen 提示），自签名只留在 §8 的链路验证记录里。
   证书或 SignPath 到位后，设好环境变量重跑 `npm run desktop:dist` 即整包签名。
 - ⏸ **真签名未实跑**：本机没有证书（也拿不到），签名成功路径（Valid + 时间戳 + 发布者一致）

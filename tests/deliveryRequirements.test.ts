@@ -28,7 +28,7 @@ const fixture = () => {
 };
 const task = (id: string, dependsOn: string[] = []) => ({ id, title: id, prompt: 'TASK_' + id, acceptance: ['write ' + id], dependsOn, outputs: [id + '.txt'] });
 const checks = [{ name: 'node', command: 'node -e "process.exit(0)"', timeoutMs: 30000 }];
-const projectOf = (root: string, repo: string, factory: DeliveryRuntimeFactory) => new DeliveryProject(repo, join(root, 'data'), () => ({ workspaceRoot: repo }) as SubagentPortsShape, () => factory, new DeliveryCapacity(3), new DeliveryCapacity(1), () => {});
+const projectOf = (root: string, repo: string, factory: DeliveryRuntimeFactory) => new DeliveryProject(repo, join(root, 'data'), async () => ({ workspaceRoot: repo } as SubagentPortsShape), () => factory, new DeliveryCapacity(3), new DeliveryCapacity(1), () => {});
 const until = async (ready: () => boolean | Promise<boolean>, label: string): Promise<void> => { const start = Date.now(); while (!await ready()) { if (Date.now() - start > 150000) throw new Error(label); await delay(30); } };
 
 test('target drift requires explicit new baseline; candidate retries retain evidence and clear active errors on Chinese/space paths', { timeout: 300000 }, async () => {
@@ -154,7 +154,7 @@ test('multiple review findings close individually and resolved task/candidate er
 });
 
 test('isolated delivery questions use the server bridge and cancellation settles only their owning session', { timeout: 180000 }, async () => {
-  const { root, repo } = fixture(); vi.stubEnv('OMNI_HOME', join(root, 'home'));
+  const { root, repo } = fixture(); vi.stubEnv('ATTESTKERN_HOME', join(root, 'home'));
   const model: ModelPort = { name: 'ask-fixture', generate: async (input) => {
     if (JSON.stringify(input.messages).includes('OMNI_DELIVERY_REVIEW')) return { text: '{"findings":[]}' };
     if (input.messages.some((message) => message.role === 'tool')) return { text: 'completed after answer' };
@@ -190,7 +190,7 @@ test('ignored dependencies and internal directories do not break snapshots or en
   writeFileSync(join(repo, '.gitignore'), ['node_modules/', '.env'].join(String.fromCharCode(10)));
   git('add', '.gitignore'); git('-c', 'user.name=Test', '-c', 'user.email=test@localhost', 'commit', '-m', 'ignore dependencies');
   mkdirSync(join(repo, 'node_modules', 'fixture'), { recursive: true }); writeFileSync(join(repo, 'node_modules', 'fixture', 'index.js'), 'dependency');
-  mkdirSync(join(repo, '.omniharness')); writeFileSync(join(repo, '.omniharness', 'state.json'), '{}');
+  mkdirSync(join(repo, '.attestkern')); writeFileSync(join(repo, '.attestkern', 'state.json'), '{}');
   const metadata = join(root, 'metadata'); mkdirSync(metadata); writeFileSync(join(metadata, 'state.json'), '{}');
   symlinkSync(metadata, join(repo, '.omni-storage'), process.platform === 'win32' ? 'junction' : 'dir');
   writeFileSync(join(repo, '.env'), 'LOCAL_ONLY=fixture'); writeFileSync(join(repo, '.env.local'), 'LOCAL_OVERRIDE=fixture');
@@ -198,7 +198,7 @@ test('ignored dependencies and internal directories do not break snapshots or en
   assert.equal(await snapshots.revision(repo), git('rev-parse', 'HEAD^{tree}'));
   writeFileSync(join(repo, 'app.ts'), 'export const output = 1;');
   const revision = await snapshots.revision(repo); const paths = git('ls-tree', '-r', '--name-only', revision).split(String.fromCharCode(10));
-  assert.ok(paths.includes('app.ts')); assert.ok(paths.every((path) => !/^(?:node_modules|\.omniharness|\.omni-storage|\.env(?:\.local)?)(?:\/|$)/.test(path)));
+  assert.ok(paths.includes('app.ts')); assert.ok(paths.every((path) => !/^(?:node_modules|\.attestkern|\.omni-storage|\.env(?:\.local)?)(?:\/|$)/.test(path)));
   assert.equal(git('diff', '--cached'), '');
 });
 

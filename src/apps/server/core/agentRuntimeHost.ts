@@ -13,7 +13,7 @@ import { AUTO_ALLOW, DENY_ALL, RULES_DEFAULT } from './appServerState.ts';
 import { PlanApproval } from '../../../host/kernel/adapters-approval.ts';
 import { AskApproval } from '../../../host/kernel/adapters-approval.ts';
 import { ServerNoopSupervisor } from './serverNoopSupervisor.ts';
-import type { OmniHarnessRuntime, ResolvedConfig } from '../../../host/kernel/contracts.ts';
+import type { AttestRuntime, ResolvedConfig } from '../../../host/kernel/contracts.ts';
 import type { SubagentPortsShape, SubagentTreePort } from '../../../host/kernel/contracts.ts';
 import type { FleetControlRegistry } from '../services/fleet/fleetControlRegistry.ts';
 import { FleetToolPort } from '../services/fleet/fleetControlRegistry.ts';
@@ -37,7 +37,7 @@ export interface AgentRuntimeDeps {
   /**
    * 启动档位（组合根按分层配置解析出的 `args.approval`；缺省 undefined）。
    *
-   * 为什么必须有它：UI 切档经 config.update **持久化**到用户级 omniharness.json，
+   * 为什么必须有它：UI 切档经 config.update **持久化**到用户级 attestkern.json，
    * 而内存覆盖态重启即空。只看内存覆盖时，重启后生效端口回退到启动时构建的
    * `config.approvals`——`approval: 'ask'` 落盘后重启会静默变回启动端口（历史上是
    * AutoApproval 全放行），界面却仍显示「请求批准」。「档位切换不生效」类缺陷的根因即此。
@@ -78,7 +78,7 @@ export class AgentRuntimeHost {
    * 为什么不从 Agent 反取：内核 `Agent.runtime` 是私有字段；在装配点留存同一引用，
    * 读到的就是主循环实际使用的那一份运行时，不需要另建。
    */
-  private runtimeCache?: OmniHarnessRuntime | undefined;
+  private runtimeCache?: AttestRuntime | undefined;
   /**
    * 已被缓存失效但仍可能有在跑回合的 Agent（用于「停止」不失效）。
    *
@@ -90,6 +90,25 @@ export class AgentRuntimeHost {
    */
   private retiredAgents: Agent[] = [];
   private readonly isolatedAgents = new Set<Agent>();
+  /**
+   * 最近一次装配完成的 Agent（`cachedAgent()` 的只读兜底）。
+   *
+   * 为什么保留它：alpha.63 起 `Runtime.createRuntime` 变为异步，配置变更后的重建必须
+   * `await`；而事件读取 / 健康探针等同步回调不能等 Promise。重建窗口内继续用上一份
+   * Agent 读事件是**只读且事实来源相同**的（同一 storage），新回合仍走异步 `agent()`。
+   */
+  private lastAgent?: Agent | undefined;
+  /** 进行中的装配（并发调用共享同一 Promise，避免重复建运行时）。 */
+  private agentPromise?: Promise<Agent> | undefined;
+  /**
+   * 装配代际：`invalidateAgent` 自增。异步装配跨过 await 后若代际已变，说明配置在
+   * 装配期间被切换——丢弃旧运行时重装，避免旧配置的实例回写缓存（同步时代不存在此窗口）。
+   */
+  private agentGeneration = 0;
+  /** 图端口装配代际（同 {@link AgentRuntimeHost.agentGeneration}）。 */
+  private graphGeneration = 0;
+  /** 进行中的图端口装配（并发图运行共享一次建运行时）。 */
+  private portsPromise?: Promise<SubagentPortsShape> | undefined;
   /** 图存储缓存（按工作区根懒建，invalidateGraph 失效）。 */
   private storeCache?: GraphStore | undefined;
   /** 子智能体端口集缓存（图运行复用）。 */
@@ -109,7 +128,7 @@ export class AgentRuntimeHost {
    *  1. **内存覆盖**（UI 本次运行内切档，`config.update` 写入）——最 explicit、也最新；
    *  2. **autoApprove 运行态开关**（`--auto-approve` 或审批弹框里点了「总是允许」）——
    *     语义是「此后不再问」，必须压过落盘档位，否则点完「总是允许」下一回合又弹框；
-   *  3. **落盘档位**（用户级 omniharness.json 的 `approval`，UI 切档的持久化形态）——
+   *  3. **落盘档位**（用户级 attestkern.json 的 `approval`，UI 切档的持久化形态）——
    *     重启后由它保证「界面显示哪档、实际就是哪档」。
    *
    * @returns 生效档位枚举值；三者皆无时 undefined（维持启动语义）。
@@ -213,35 +232,85 @@ export class AgentRuntimeHost {
    * 构建 Agent（覆盖事件端口；审批按需上行；UI 覆盖的模型配置实时生效）。
    * @returns 缓存的 Agent 实例（首次调用时按当前配置装配）。
    */
-  public isolated(config: ResolvedConfig): { agent: Agent; dispose: () => Promise<void> } {
+  public async isolated(config: ResolvedConfig): Promise<{ agent: Agent; dispose: () => Promise<void> }> {
     const scoped = this.withDecisionAudit({ ...config, tools: new FleetToolPort(config.tools, this.deps.fleetControl), subagentTree: this.deps.subagentTree });
     const supervisor = this.bypassSupervisorKernel(scoped);
-    const runtime = Runtime.createRuntime(supervisor === undefined ? scoped : { ...scoped, supervisor });
+    const runtime = await Runtime.createRuntime(supervisor === undefined ? scoped : { ...scoped, supervisor });
     const agent = new Agent(runtime, this.deps.skills);
     this.isolatedAgents.add(agent);
     return { agent, dispose: async () => { try { await runtime.dispose?.(); } finally { this.isolatedAgents.delete(agent); } } };
   }
 
-  public agent(): Agent {
-    if (this.agentCache === undefined) {
+  /**
+   * 装配（或取缓存的）主 Agent；并发调用共享同一装配 Promise。
+   * @returns 已就绪的 Agent
+   */
+  public async agent(): Promise<Agent> {
+    if (this.agentCache !== undefined) return this.agentCache;
+    if (this.agentPromise === undefined) {
+      const pending = this.assembleAgent().finally(() => {
+        // 只清自己：失效后可能已有新的装配 Promise 接手。
+        if (this.agentPromise === pending) this.agentPromise = undefined;
+      });
+      this.agentPromise = pending;
+    }
+    return this.agentPromise;
+  }
+
+  /**
+   * 同步只读入口：返回当前缓存（或最近一次装配）的 Agent，供事件/健康等同步回调使用。
+   * 首次装配尚未完成时返回 undefined（启动期已 prewarm），调用方按空读处理。
+   * @returns 可读的 Agent 或 undefined
+   */
+  public cachedAgent(): Agent | undefined {
+    return this.agentCache ?? this.lastAgent;
+  }
+
+  /**
+   * 启动预热：装配主 Agent（失败不抛出，留给首个真实回合的 `agent()` 暴露）。
+   * @returns 装配完成
+   */
+  public async prepare(): Promise<void> {
+    try {
+      await this.agent();
+    } catch {
+      // 预热的失败不在这里吞掉语义：下一次 `agent()` 会重新装配并把错误抛给调用方。
+    }
+  }
+
+private async assembleAgent(): Promise<Agent> {
+    // 装配跨 await：期间若配置被切换（invalidateAgent 自增代际），丢弃旧实例重装，
+    // 否则旧配置的 Agent 会回写缓存，表现为「改了设置但下一回合仍按旧配置跑」。
+    for (;;) {
+      const generation = this.agentGeneration;
       const config = this.deps.baseConfig();
       const modelOverride = this.deps.modelOverride();
+      const approvals = this.resolveApprovals(config);
       const serverConfig: ResolvedConfig = this.withDecisionAudit({
         ...config,
         ...(modelOverride !== undefined ? { model: modelOverride } : {}),
         events: this.deps.eventPort(),
-        approvals: this.resolveApprovals(config),
+        approvals,
+        ...(approvals.permitsEverything === true || approvals.name === 'auto'
+          ? { riskAcknowledgement: 'unsafe-adapter-combination' as const }
+          : {}),
         tools: new FleetToolPort(config.tools, this.deps.fleetControl),
         subagentTree: this.deps.subagentTree,
       });
       const supervisor = this.bypassSupervisorKernel(serverConfig);
-      const runtime = Runtime.createRuntime(
+      const runtime = await Runtime.createRuntime(
         supervisor !== undefined ? { ...serverConfig, supervisor } : serverConfig,
       );
+      if (generation !== this.agentGeneration) {
+        await runtime.dispose?.();
+        continue;
+      }
       this.runtimeCache = runtime;
-      this.agentCache = new Agent(runtime, this.deps.skills);
+      const agent = new Agent(runtime, this.deps.skills);
+      this.agentCache = agent;
+      this.lastAgent = agent;
+      return agent;
     }
-    return this.agentCache;
   }
 
   /**
@@ -257,6 +326,8 @@ export class AgentRuntimeHost {
     }
     this.agentCache = undefined;
     this.runtimeCache = undefined;
+    this.agentGeneration += 1;
+    this.agentPromise = undefined;
     this.agents();
   }
 
@@ -328,7 +399,7 @@ export class AgentRuntimeHost {
   }
 
   /**
-   * 懒初始化图存储（工作区 .omniharness/graphs）。
+   * 懒初始化图存储（工作区 .attestkern/graphs）。
    * @returns 当前工作区的 GraphStore 实例（缓存复用）。
    */
   public graphStore(): GraphStore {
@@ -342,9 +413,24 @@ export class AgentRuntimeHost {
    * 懒初始化子智能体端口集（供图运行复用同一运行时能力）。
    * @returns 端口集（图运行审批按**生效档位**解析，见实现内注释）。
    */
-  public graphPorts(): SubagentPortsShape {
-    if (this.portsCache === undefined) {
+public async graphPorts(): Promise<SubagentPortsShape> {
+    if (this.portsCache !== undefined) return this.portsCache;
+    if (this.portsPromise === undefined) {
+      const pending = this.assembleGraphPorts().finally(() => {
+        if (this.portsPromise === pending) this.portsPromise = undefined;
+      });
+      this.portsPromise = pending;
+    }
+    return this.portsPromise;
+  }
+
+  private async assembleGraphPorts(): Promise<SubagentPortsShape> {
+    // 与 {@link AgentRuntimeHost.assembleAgent} 同一代际守卫：装配期间切换工作区
+    // 不能把旧根的端口回写缓存。
+    for (;;) {
+      const generation = this.graphGeneration;
       const config = this.deps.baseConfig();
+      const approvals = this.resolveApprovals(config);
       const serverConfig: ResolvedConfig = this.withDecisionAudit({
         ...config,
         events: this.deps.eventPort(),
@@ -353,18 +439,25 @@ export class AgentRuntimeHost {
         // 照样产生副作用——正是「切档不生效」的又一条通路。
         // 「点击运行即视为已授权」的旧口径只在 auto 档下成立；无人值守场景（ask 档弹框
         // 无人应答）由上行审批的超时 deny 兜底，不会永久挂死。
-        approvals: this.resolveApprovals(config),
+        approvals,
+        ...(approvals.permitsEverything === true || approvals.name === 'auto'
+          ? { riskAcknowledgement: 'unsafe-adapter-combination' as const }
+          : {}),
         tools: new FleetToolPort(config.tools, this.deps.fleetControl),
         subagentTree: this.deps.subagentTree,
       });
       const supervisor = this.bypassSupervisorKernel(serverConfig);
-      this.portsCache = SubagentPorts.portsOf(
-        Runtime.createRuntime(
-          supervisor !== undefined ? { ...serverConfig, supervisor } : serverConfig,
-        ),
+      const runtime = await Runtime.createRuntime(
+        supervisor !== undefined ? { ...serverConfig, supervisor } : serverConfig,
       );
+      if (generation !== this.graphGeneration) {
+        await runtime.dispose?.();
+        continue;
+      }
+      const ports = SubagentPorts.portsOf(runtime);
+      this.portsCache = ports;
+      return ports;
     }
-    return this.portsCache;
   }
 
   /**
@@ -374,5 +467,7 @@ export class AgentRuntimeHost {
   public invalidateGraph(): void {
     this.storeCache = undefined;
     this.portsCache = undefined;
+    this.portsPromise = undefined;
+    this.graphGeneration += 1;
   }
 }

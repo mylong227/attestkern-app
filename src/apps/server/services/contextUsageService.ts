@@ -134,7 +134,7 @@ export class ContextUsageService {
   private readonly breakdown = new ContextBreakdownEstimator();
   /** 模型上下文窗口表（按模型名查窗口 token 数）。 */
   private readonly windows = new ContextWindowCatalog();
-  /** 命中率坍塌观测器（阈值取自 `OMNI_CACHE_HIT_WARN`，默认 50%）。 */
+  /** 命中率坍塌观测器（阈值取自 `ATTESTKERN_CACHE_HIT_WARN`，默认 50%）。 */
   private readonly cacheWatch = new CacheHitRateWatch();
 
   /**

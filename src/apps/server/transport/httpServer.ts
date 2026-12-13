@@ -52,7 +52,7 @@ export interface HttpServerOptions {
    */
   readonly preview?: boolean | undefined;
   /**
-   * 运维限制段（`omniharness.json` 的 `limits`，2026-10-30 数据化）。
+   * 运维限制段（`attestkern.json` 的 `limits`，2026-10-30 数据化）。
    *
    * 缺省为 undefined ⇒ 用 `defaults/limits.json` 的出厂值（与迁移前逐字一致）；
    * 解析优先级：本段 > 数据里声明的环境变量（如 `OMNI_HTTP_HEADERS_TIMEOUT_MS`）> 出厂值。
@@ -123,7 +123,7 @@ export class HttpServer {
    * 生效的运维限制（构造期解析一次，全程只读）。
    *
    * 请求体上限 / 收头与请求时限 / 连接数 / 静态缓存上限**不再写死在本类**：
-   * 出厂值在 `defaults/limits.json`，用户经 `omniharness.json` 的 `limits` 段或环境变量覆盖。
+   * 出厂值在 `defaults/limits.json`，用户经 `attestkern.json` 的 `limits` 段或环境变量覆盖。
    * 改这些值不应要求改代码重发——它们全是部署环境相关的运维旋钮。
    */
   private readonly limits: ResolvedRuntimeLimits;

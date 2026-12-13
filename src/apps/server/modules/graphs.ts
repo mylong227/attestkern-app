@@ -69,7 +69,7 @@ export function graphsModule(): ServerModule {
         // 存档根必须与**图运行落盘时用的那一个**同源：`WorkflowRunner` 写的是
         // `graphPorts().workspaceRoot`（配置根），而 `effectiveWorkspace()` 是「UI 当前工作区」
         // （可随会话切换）。实测两套根会分叉：用后者读会报「找不到运行日志」，而文件其实就在前者下面。
-        const replay = new WorkflowRunLog(s.runtime.graphPorts().workspaceRoot).read(runId);
+        const replay = new WorkflowRunLog((await s.runtime.graphPorts()).workspaceRoot).read(runId);
         return startGraphRun(deps, replay.header.spec, undefined, owner, runId);
       });
       ctx.rpc('graph.status', async (params) => {
@@ -99,7 +99,7 @@ function isWorkflowDefLike(value: unknown): value is Partial<WorkflowDef> {
  * @param params `{ id?, def? }` — 已存图 id 或内联图定义（含 name 与 steps），二者必居其一
  * @returns `{ runId, nodeCount }` — 本次运行标识与节点总数
  */
-function runGraph(deps: GraphDeps, params: Record<string, unknown>): { runId: string; nodeCount: number } {
+async function runGraph(deps: GraphDeps, params: Record<string, unknown>): Promise<{ runId: string; nodeCount: number }> {
   const store = deps.runtime.graphStore();
   let def: WorkflowDef | undefined;
   const idParam = typeof params['id'] === 'string' ? params['id'] : undefined;
@@ -130,21 +130,21 @@ function runGraph(deps: GraphDeps, params: Record<string, unknown>): { runId: st
  * @param owner 归属会话 id（用于 `turns.abort` 连带取消；无归属时 undefined）。
  * @returns `{ runId, nodeCount }`。
  */
-function startGraphRun(
+async function startGraphRun(
   deps: GraphDeps,
   def: WorkflowDef,
   idParam: string | undefined,
   owner: string | undefined,
   resumeRunId?: string,
-): { runId: string; nodeCount: number } {
+): Promise<{ runId: string; nodeCount: number }> {
   const handle = deps.graphRuns.begin(def, idParam, owner, resumeRunId);
   const { runId, state } = handle;
-  const ports = deps.runtime.graphPorts();
+  const ports = await deps.runtime.graphPorts();
   const runner = new WorkflowRunner(ports, {
     maxConcurrency: def.maxConcurrency,
     signal: handle.signal,
     // 运行存档（2026-10-08）：serve 发起的图运行同样落盘到
-    // `<workspace>/.omniharness/graph-runs/<runId>.jsonl`，并用**台账 runId** 作为存档 id——
+    // `<workspace>/.attestkern/graph-runs/<runId>.jsonl`，并用**台账 runId** 作为存档 id——
     // 这样 `graph.status`/通知里的 id 与「可续跑的 runId」是同一个，用户不必在两套 id 之间对照。
     persist: true,
     runId,

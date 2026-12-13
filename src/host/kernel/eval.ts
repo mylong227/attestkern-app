@@ -8,6 +8,6 @@
  * 分域原因：按域加载——根入口整包实测 ~780ms，单域 ~60ms（Node 22，见 vendor/README.md）。
  */
 
-export { ModelCapabilityProbe } from '@omniharness/kernel/adapters';
-export { InjectionMetric } from '@omniharness/kernel/runtime';
-export type { InjectionCase, SnapshotReport } from '@omniharness/kernel/runtime';
+export { ModelCapabilityProbe } from '@attestkern/kernel/adapters';
+export { InjectionMetric } from '@attestkern/kernel/runtime';
+export type { InjectionCase, SnapshotReport } from '@attestkern/kernel/runtime';

@@ -8,5 +8,5 @@
  * 分域原因：按域加载——根入口整包实测 ~780ms，单域 ~60ms（Node 22，见 vendor/README.md）。
  */
 
-export { EnforcementModeResolver, SsrfGuard, SsrfPolicy, ToolOutputTrust } from '@omniharness/kernel/runtime';
-export type { ContentTrustTier } from '@omniharness/kernel/contracts';
+export { EnforcementModeResolver, SsrfGuard, SsrfPolicy, ToolOutputTrust } from '@attestkern/kernel/runtime';
+export type { ContentTrustTier } from '@attestkern/kernel/contracts';

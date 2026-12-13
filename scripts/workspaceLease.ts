@@ -10,7 +10,7 @@
  *
  * ## 协议（共享文件系统上的分布式租约）
  *
- * - 目录：`<root>/.omniharness/leases/<name>/`，`mkdir` 原子创建 = 抢锁；
+ * - 目录：`<root>/.attestkern/leases/<name>/`，`mkdir` 原子创建 = 抢锁；
  * - `owner.json`：`{token, pid, host, at, label}`；`token` 由同目录外的水位文件单调递增
  *   （fencing：释放后重新获取的 token 一定更大，旧持有者不能误删新锁）；
  * - 租约 `ttlMs` 内没有心跳 ⇒ 视为持有者崩溃，可 `rename` 到 `.stale.*` 后接管
@@ -113,7 +113,7 @@ export class WorkspaceLease {
   public constructor(root: string, options: WorkspaceLeaseOptions = {}) {
     this.root = root;
     this.name = options.name ?? 'workspace';
-    this.lockDir = join(root, '.omniharness', 'leases', this.name);
+    this.lockDir = join(root, '.attestkern', 'leases', this.name);
     this.watermark = `${this.lockDir}.token`;
     this.ttlMs = Math.max(1_000, options.ttlMs ?? DEFAULT_TTL_MS);
     this.pollMs = Math.max(5, options.pollMs ?? DEFAULT_POLL_MS);
@@ -141,7 +141,7 @@ export class WorkspaceLease {
             : `pid=${String(holder.pid)} host=${holder.host} token=${String(holder.token)}`;
         throw new Error(
           `获取工作区租约超时（${String(timeoutMs)}ms，name=${this.name}；${who}）；` +
-            '若确认旧持有者已崩溃，可删除 .omniharness/leases 下的陈旧锁目录。',
+            '若确认旧持有者已崩溃，可删除 .attestkern/leases 下的陈旧锁目录。',
         );
       }
       await WorkspaceLease.sleep(this.pollMs * (0.5 + Math.random()));

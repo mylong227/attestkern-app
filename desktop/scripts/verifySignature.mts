@@ -2,7 +2,7 @@
 /**
  * 签名核验门禁（2026-11-29）：产物到底签没签、签得能不能用，以操作系统结论为准。
  *
- * 覆盖四类 PE：应用 exe、侧车 `node.exe`、内核 `omni-cli.exe`、NSIS 安装包。
+ * 覆盖四类 PE：应用 exe、侧车 `node.exe`、内核 `attestkern-cli.exe`、NSIS 安装包。
  * 每类都看三件事：
  *
  *   1. `Status === 'Valid'`（未签名 / 哈希不匹配 / 证书链断都在这条上红）；
@@ -51,7 +51,7 @@ const UNPACKED_TARGETS: readonly {
   Object.freeze({ path: join('resources', 'harness', 'node.exe'), label: '侧车 Node 运行时', product: false }),
   // 内核原生 CLI 由本仓随包分发，签名覆盖范围与主程序一致。
   Object.freeze({
-    path: join('resources', 'harness', 'node_modules', '@omniharness', 'kernel', 'native', 'win32-x64', 'omni-cli.exe'),
+    path: join('resources', 'harness', 'node_modules', '@attestkern', 'kernel', 'native', 'win32-x64', 'attestkern-cli.exe'),
     label: '内核原生 CLI',
     product: true,
   }),

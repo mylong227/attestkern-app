@@ -53,7 +53,7 @@ test('FleetLaneParser：subagent 结果文本解析为诚实状态与补丁信�
   const output = [
     '[子智能体 sess_child_1] 18 步 / 1200ms 未完成：达步数上限',
     '改动文件：src/a.ts、src/b.ts',
-    'patch 在 `.omniharness/subagent-patches/sess_child_1.patch`',
+    'patch 在 `.attestkern/subagent-patches/sess_child_1.patch`',
   ].join('\n');
   const nodes = FleetLaneParser.parse(
     [
@@ -68,7 +68,7 @@ test('FleetLaneParser：subagent 结果文本解析为诚实状态与补丁信�
   assert.equal(nodes[0]?.steps, 18);
   assert.equal(nodes[0]?.durationMs, 1200);
   assert.deepEqual(nodes[0]?.changedFiles, ['src/a.ts', 'src/b.ts']);
-  assert.equal(nodes[0]?.patchPath, '.omniharness/subagent-patches/sess_child_1.patch');
+  assert.equal(nodes[0]?.patchPath, '.attestkern/subagent-patches/sess_child_1.patch');
 });
 
 test('FleetLaneParser：运行中的 lane 不补 0，保留未上报语义', () => {

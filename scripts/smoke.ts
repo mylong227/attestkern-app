@@ -10,7 +10,7 @@
  *   5. `POST /rpc config.get`（Bearer）→ JSON-RPC `result` 对象（说明 RPC 分发与会话装配可用）；
  *   6. `POST /rpc sessions.list`（Bearer）→ `result.sessions` 是数组（会话存储/工作区作用域可用）；
  *   7. `POST /rpc kernel.health`（Bearer）→ `result.sections` 是七分区数组（健康桥已接线）；
- *   8. `@omniharness/kernel` 的 `NativeKernel.available()` 为真且 `ping()` 通过（原生内核随包可加载）。
+ *   8. `@attestkern/kernel` 的 `NativeKernel.available()` 为真且 `ping()` 通过（原生内核随包可加载）。
  *
  * 用法：`npm run smoke`（可选 `--keep` 保留工作区目录便于排查）。
  * 退出码：0 全过 / 1 断言失败 / 2 启动超时。
@@ -42,7 +42,7 @@ const child = spawn(
     '0',
     '--workspace',
     workspace,
-    // 2026-11-08：冒烟必须**与用户级配置无关**。此前继承 ~/.omniharness 的
+    // 2026-11-08：冒烟必须**与用户级配置无关**。此前继承 ~/.attestkern 的
     // modelAdapter=openai，于是没有可用 OPENAI_API_KEY 的机器上 serve 启动即失败
     //（默认配置被污染时判据假红）。显式钉 mock 适配器/模型，只验证 serve+RPC+原生内核。
     '--model-adapter',
@@ -158,7 +158,7 @@ try {
     `HTTP ${String(healthRpc.status)} sections=${String(Array.isArray(sections) ? sections.length : '?')}`,
   );
 
-  const { NativeKernel } = await import('@omniharness/kernel/runtime');
+  const { NativeKernel } = await import('@attestkern/kernel/runtime');
   const native = new NativeKernel();
   const pong = native.available() ? native.ping() : { ok: false, native: false };
   check(

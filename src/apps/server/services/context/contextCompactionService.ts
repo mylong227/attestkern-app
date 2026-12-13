@@ -75,7 +75,7 @@ export interface ContextCompactionDeps {
  *
  * 只在**空闲会话**上执行：用内核 `ContextAssembler` 把事件投影成消息，调用
  * `ContextCompactor.compact(..., force=true)`（确定性摘要，零模型调用），再把
- * `OMNI_COMPACTION_V1` 游标作为 system 事件写回存档。下一次续跑由 `StepContextBuilder`
+ * `ATTESTKERN_COMPACTION_V1` 游标作为 system 事件写回存档。下一次续跑由 `StepContextBuilder`
  * 恢复游标并复用摘要——因此这不是「只改 UI 的假压缩」。
  *
  * 边界：运行中的回合禁止压缩（会与 write-behind / 内存事件流竞争）；不压缩空会话；

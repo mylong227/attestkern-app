@@ -59,7 +59,7 @@ export class CliCompareCmds extends CliDataCmds {
       import('../../host/kernel/core.ts'),
       import('../composition/runtime.ts'),
     ]);
-    const agent = new Agent(Runtime.createRuntime(config));
+    const agent = new Agent(await Runtime.createRuntime(config));
     const startedAt = Date.now();
     const result = await agent.runTask(prompt);
     return {
@@ -112,6 +112,8 @@ export class CliCompareCmds extends CliDataCmds {
       storage: new MemoryStorage(),
       approvals: new AutoApproval(),
       sandbox: new PassthroughSandbox(),
+      // alpha.63 守卫：compare 的受控基准默认就是放权审批 + passthrough，显式承认组合风险。
+      riskAcknowledgement: 'unsafe-adapter-combination',
       events: new SilentEventPort(),
     });
   }

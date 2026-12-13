@@ -17,9 +17,9 @@ import { CliArgReader } from './cliArgReader.ts';
 export type KvHandle = MemoryKv | JsonFileKv | SqliteKv;
 
 /** 默认 JSON 文件后端落盘路径。 */
-const DEFAULT_JSON_FILE = '.omniharness-kv.json';
+const DEFAULT_JSON_FILE = '.attestkern-kv.json';
 /** 默认 SQLite 后端落盘路径。 */
-const DEFAULT_SQLITE_FILE = '.omniharness-kv.db';
+const DEFAULT_SQLITE_FILE = '.attestkern-kv.db';
 
 export class KvStoreFactory {
   /**

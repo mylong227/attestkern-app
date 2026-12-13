@@ -49,8 +49,8 @@ function serviceOf(events: readonly SessionEvent[]): ContextStudioService {
   });
 }
 
-test('ContextStudioService：解码 OMNI_COMPACTION_V1 游标并如实标记未记录审计', async () => {
-  const marker = 'OMNI_COMPACTION_V1 upTo=155 hash=abc123\n## 摘要\n已改文件：a.ts';
+test('ContextStudioService：解码 ATTESTKERN_COMPACTION_V1 游标并如实标记未记录审计', async () => {
+  const marker = 'ATTESTKERN_COMPACTION_V1 upTo=155 hash=abc123\n## 摘要\n已改文件：a.ts';
   const snapshot = await serviceOf([
     event(0, 'user', { content: 'first' }),
     event(1, 'system', { content: marker }),
@@ -108,7 +108,7 @@ test('ContextStudioService：alpha.21 压缩证据随游标解码，auditRecorde
     }),
     'utf8',
   ).toString('base64url');
-  const marker = `OMNI_COMPACTION_V1 upTo=5 hash=abc evidence=${evidence}\n摘要`;
+  const marker = `ATTESTKERN_COMPACTION_V1 upTo=5 hash=abc evidence=${evidence}\n摘要`;
   const snapshot = await serviceOf([event(0, 'system', { content: marker })]).snapshotOf('sess_test');
   const mark = snapshot.compactions[0];
   assert.equal(mark?.auditRecorded, true);
@@ -119,7 +119,7 @@ test('ContextStudioService：alpha.21 压缩证据随游标解码，auditRecorde
 
 test('ContextStudioService：坏 marker 不当作压缩记录，避免“坏数据=无压缩”混淆', async () => {
   const snapshot = await serviceOf([
-    event(0, 'system', { content: 'OMNI_COMPACTION_V1 upTo=bad hash=zzz\n摘要' }),
+    event(0, 'system', { content: 'ATTESTKERN_COMPACTION_V1 upTo=bad hash=zzz\n摘要' }),
   ]).snapshotOf('sess_test');
   assert.equal(snapshot.compactions.length, 0);
 });

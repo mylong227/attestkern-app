@@ -3,14 +3,14 @@
 ## 数据流真相（2026-11-08 收敛）
 
 内核的 `builtinDefaults.locatePackageRoot` 从**内核模块目录**向上找最近的「package.json + defaults/」
-目录——即 `node_modules/@omniharness/kernel/defaults/`（随 vendored tarball 发布的那份）。
+目录——即 `node_modules/@attestkern/kernel/defaults/`（随 vendored tarball 发布的那份）。
 因此**运行时真正被读的是内核包内那份**（不做 cwd 推断；文件缺失/不可读/非法 JSON 一律抛错，
 fail-closed——安全默认档读不到时静默退化等于「护栏看着还在、实际更松」）。
 
 本仓曾长期维护 ssrf / providers / endpoints / limits / injection-snapshot 五份「文档性拷贝」，
 2026-11-08 盘点后**全部删除**：它们运行时根本不被读，且实测已与内核包逐字节漂移——
 「可 diff 自检」的声明本身成了假绿。要改默认值：改**内核仓**的 defaults → `npm run kernel:vendor`
-重建钉版。数据形状字典随内核包走（`node_modules/@omniharness/kernel/defaults/` 与内核仓文档）。
+重建钉版。数据形状字典随内核包走（`node_modules/@attestkern/kernel/defaults/` 与内核仓文档）。
 
 ## 本目录的活数据（仅两件）
 

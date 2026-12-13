@@ -87,10 +87,10 @@ export class CliSkillFlags {
       );
     }
     if (SkillManifestSigner.isSigned(parsed)) {
-      const trustedPath = process.env['OMNI_SKILL_TRUSTED_KEY'];
+      const trustedPath = process.env['ATTESTKERN_SKILL_TRUSTED_KEY'];
       if (trustedPath === undefined || trustedPath.trim() === '') {
         throw new ConfigError(
-          `${source}: 签名技能包需要 OMNI_SKILL_TRUSTED_KEY 指向可信公钥（拒绝未配置信任锚）`,
+          `${source}: 签名技能包需要 ATTESTKERN_SKILL_TRUSTED_KEY 指向可信公钥（拒绝未配置信任锚）`,
         );
       }
       const trusted = readFile(trustedPath).trim();

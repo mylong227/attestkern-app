@@ -19,8 +19,8 @@ export const CLI: Readonly<Record<string, string>> = {
     'No usable sandbox backend detected (bwrap / sandbox-exec / Windows RestrictedToken are all unavailable)',
   'OmniHarness 诊断报告': 'OmniHarness diagnostics report',
   '  Node 版本         : {version}': '  Node version      : {version}',
-  '  内核版本          : @omniharness/kernel {version}':
-    '  Kernel version    : @omniharness/kernel {version}',
+  '  内核版本          : @attestkern/kernel {version}':
+    '  Kernel version    : @attestkern/kernel {version}',
   '  配置文件          : {state} / {valid}{error}':
     '  Config file       : {state} / {valid}{error}',
   '存在': 'present',
@@ -124,8 +124,8 @@ export const CLI: Readonly<Record<string, string>> = {
     'Promotion lands in this process’s in-memory skill table (session-scoped); the ledger is the durable artifact.',
   '将删除': 'will delete',
   '已删除': 'deleted',
-  '  旋钮：OMNI_MAINTENANCE=off 停用；OMNI_GC_KEEP / OMNI_GC_MAX_AGE_DAYS / OMNI_GC_MAX_BYTES 调会话保留策略。\n':
-    '  Knobs: OMNI_MAINTENANCE=off disables it; OMNI_GC_KEEP / OMNI_GC_MAX_AGE_DAYS / OMNI_GC_MAX_BYTES tune session retention.\n',
+  '  旋钮：ATTESTKERN_MAINTENANCE=off 停用；ATTESTKERN_GC_KEEP / ATTESTKERN_GC_MAX_AGE_DAYS / ATTESTKERN_GC_MAX_BYTES 调会话保留策略。\n':
+    '  Knobs: ATTESTKERN_MAINTENANCE=off disables it; ATTESTKERN_GC_KEEP / ATTESTKERN_GC_MAX_AGE_DAYS / ATTESTKERN_GC_MAX_BYTES tune session retention.\n',
   '落盘自动经 Windows DPAPI 系统级加密': 'stored with Windows DPAPI system-level encryption',
   '落盘为明文（当前平台无系统级加密；请保证本机文件权限）':
     'stored in plaintext (this platform has no system-level encryption; secure local file permissions)',
@@ -151,8 +151,8 @@ export const CLI: Readonly<Record<string, string>> = {
   '  ② 找出占用者并让它让路（本程序不会终止非自己的进程）':
     '  ② Identify the holder and make it yield (this program never kills processes it does not own)',
   '来自 --workspace': 'from --workspace',
-  '来自本机固定项目（~/.omniharness/omniharness.json 的 workspace；用 --workspace 可覆盖）':
-    'from the pinned local project (workspace in ~/.omniharness/omniharness.json; override with --workspace)',
+  '来自本机固定项目（~/.attestkern/attestkern.json 的 workspace；用 --workspace 可覆盖）':
+    'from the pinned local project (workspace in ~/.attestkern/attestkern.json; override with --workspace)',
   '本机固定项目的路径已不存在 ⇒ 回落启动目录（请用 --workspace 指定，或在 UI 里切换项目）':
     'the pinned local project path no longer exists ⇒ falling back to the launch directory (specify --workspace or switch projects in the UI)',
   '来自启动目录': 'from the launch directory',
@@ -210,14 +210,14 @@ export const CLI: Readonly<Record<string, string>> = {
   '需指定 --every Nm 或 --cron "expr"\n': 'Specify --every Nm or --cron "expr"\n',
   '无到期任务\n': 'No due tasks\n',
   '用法: routines <add|list|remove|run>\n': 'Usage: routines <add|list|remove|run>\n',
-  '[omniharness] 未找到 omniharness.json，使用内置默认配置（mock 模型）。\n':
-    '[omniharness] omniharness.json was not found; using built-in defaults (mock model).\n',
-  '              可运行 omniharness init 一键生成（或复制 omniharness.json.example 手改）。\n':
-    '              Run omniharness init to generate one (or copy omniharness.json.example and edit it).\n',
+  '[omniharness] 未找到 attestkern.json，使用内置默认配置（mock 模型）。\n':
+    '[omniharness] attestkern.json was not found; using built-in defaults (mock model).\n',
+  '              可运行 omniharness init 一键生成（或复制 attestkern.json.example 手改）。\n':
+    '              Run omniharness init to generate one (or copy attestkern.json.example and edit it).\n',
   'TUI 需要交互式终端（TTY）。非 TTY 环境下请用 omniharness goal / 直接 `omniharness 任务描述` 等方式。\n':
     'TUI requires an interactive terminal (TTY). In non-TTY environments use omniharness goal or `omniharness <task>` instead.\n',
-  '提示：当前模型适配器为 mock（脚本化响应）。真实对话请用 --model-adapter / --api-key 或 omniharness.json。\n':
-    'Note: the current model adapter is mock (scripted responses). For real conversations use --model-adapter / --api-key or omniharness.json.\n',
+  '提示：当前模型适配器为 mock（脚本化响应）。真实对话请用 --model-adapter / --api-key 或 attestkern.json。\n':
+    'Note: the current model adapter is mock (scripted responses). For real conversations use --model-adapter / --api-key or attestkern.json.\n',
   '用法: omniharness auth login --issuer URL --client-id ID [--client-secret S] [--redirect-uri URI] [--scope S]\n':
     'Usage: omniharness auth login --issuer URL --client-id ID [--client-secret S] [--redirect-uri URI] [--scope S]\n',
   'auth login 需 --issuer 与 --client-id\n': 'auth login requires --issuer and --client-id\n',
@@ -282,14 +282,14 @@ export const CLI: Readonly<Record<string, string>> = {
     'LSP is not configured: use --lsp "server cmd" to specify a language server (e.g. --lsp "typescript-language-server --stdio")\n',
   '用法: omniharness lsp <definition|references|hover> --file PATH --line N --col N [--lsp "server cmd"]\n':
     'Usage: omniharness lsp <definition|references|hover> --file PATH --line N --col N [--lsp "server cmd"]\n',
-  '未找到 omni-cli 二进制（target/release|debug/omni-cli.exe），无法做子进程基准':
-    'omni-cli binary not found (target/release|debug/omni-cli.exe); cannot run the subprocess benchmark',
+  '未找到 attestkern-cli 二进制（target/release|debug/attestkern-cli.exe），无法做子进程基准':
+    'attestkern-cli binary not found (target/release|debug/attestkern-cli.exe); cannot run the subprocess benchmark',
   '[auth] --auth-required 需同时提供 --oidc-issuer / --oidc-client-id / --oidc-jwks-uri（真实 IdP 的 jwks_uri 端点）\n':
     '[auth] --auth-required requires --oidc-issuer / --oidc-client-id / --oidc-jwks-uri (the real IdP jwks_uri endpoint)\n',
-  '将只用用户级（~/.omniharness/omniharness.json）与内置默认。\n':
-    'Only user-level (~/.omniharness/omniharness.json) and built-in defaults will be used.\n',
-  '              需要项目级差异化配置时，复制 omniharness.json.example 到本目录改名即可。\n':
-    '              For project-level overrides, copy omniharness.json.example into this directory and rename it.\n',
+  '将只用用户级（~/.attestkern/attestkern.json）与内置默认。\n':
+    'Only user-level (~/.attestkern/attestkern.json) and built-in defaults will be used.\n',
+  '              需要项目级差异化配置时，复制 attestkern.json.example 到本目录改名即可。\n':
+    '              For project-level overrides, copy attestkern.json.example into this directory and rename it.\n',
   '可信': 'Trusted',
   '**不可信**': '**Untrusted**',
   '未签名（哈希链部分仍可独立复核）': 'Unsigned (the hash-chain part can still be checked independently)',

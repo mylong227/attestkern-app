@@ -13,7 +13,7 @@ import { existsSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { configFile } from '../../host/kernel/config.ts';
-import { OmniHome } from '../../host/kernel/util.ts';
+import { AttestHome } from '../../host/kernel/util.ts';
 import { ArgParser } from './argParser.ts';
 import { CliArgReader } from './cliArgReader.ts';
 import { PortablePath } from '../../host/kernel/util.ts';
@@ -47,7 +47,7 @@ export class ServeWorkspace {
    *
    * 为什么是这三档（2026-10-06 用户口径："项目固定、可配置，无论从哪启动都读得到；私密配置只落本地"）：
    * ① 显式旗标永远最高优先（脚本/CI 可复现）；
-   * ② 否则用**用户级配置**里记的当前项目（`~/.omniharness/omniharness.json` 的 `workspace`）——
+   * ② 否则用**用户级配置**里记的当前项目（`~/.attestkern/attestkern.json` 的 `workspace`）——
    *    它由 UI 的项目切换写入本机，因此"上次在用哪个项目"跨目录、跨重启都成立；路径不存在则跳过
    *    （绝不指向已删除的目录）；
    * ③ 最后回落到启动目录（老行为：`cd 项目 && omniharness serve` 依旧）
@@ -70,12 +70,12 @@ export class ServeWorkspace {
     if (requested !== undefined && requested !== '') {
       return { root: requested, source: 'flag' };
     }
-    // 用户级配置路径必须走 OmniHome（2026-11-01 收口）：此前手写 `homedir()/.omniharness`，
-    // 与分层加载（configFile 内部走 OmniHome.dir()，认 OMNI_HOME）读的是**两个盘上的两份文件**
-    // ——OMNI_HOME 搬盘后启动横幅回读旧盘、配置层读新盘，正是 OmniHome 注释警告的静默分裂。
-    // `home` 仍用于 `~/…` 展开（那是用户家目录语义，不是 OMNI_HOME 语义），两者职责不同。
+    // 用户级配置路径必须走 AttestHome（2026-11-01 收口）：此前手写 `homedir()/.attestkern`，
+    // 与分层加载（configFile 内部走 AttestHome.dir()，认 ATTESTKERN_HOME）读的是**两个盘上的两份文件**
+    // ——ATTESTKERN_HOME 搬盘后启动横幅回读旧盘、配置层读新盘，正是 AttestHome 注释警告的静默分裂。
+    // `home` 仍用于 `~/…` 展开（那是用户家目录语义，不是 ATTESTKERN_HOME 语义），两者职责不同。
     const home = userHomedir ?? homedir();
-    const localPath = join(OmniHome.dir(userHomedir), configFile.FILE_NAME);
+    const localPath = join(AttestHome.dir(userHomedir), configFile.FILE_NAME);
     let local: string | undefined;
     try {
       const configured = configFile.load(localPath).workspace;
@@ -105,7 +105,7 @@ export class ServeWorkspace {
       case 'flag':
         return AppText.t('来自 --workspace');
       case 'local':
-        return AppText.t('来自本机固定项目（~/.omniharness/omniharness.json 的 workspace；用 --workspace 可覆盖）');
+        return AppText.t('来自本机固定项目（~/.attestkern/attestkern.json 的 workspace；用 --workspace 可覆盖）');
       case 'local-missing':
         return AppText.t('本机固定项目的路径已不存在 ⇒ 回落启动目录（请用 --workspace 指定，或在 UI 里切换项目）');
       default:

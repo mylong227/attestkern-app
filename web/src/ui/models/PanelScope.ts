@@ -31,7 +31,7 @@ const PANEL_SCOPE: Readonly<Record<string, PanelScopeMeta>> = {
   graph: { scope: 'workspace', hint: '工作区的编排图与运行态；运行进度实时推送。' },
   memory: { scope: 'global', hint: '长期记忆（跨会话共享；变更事件会实时刷新）。' },
   profiles: { scope: 'global', hint: '配置集与插件组合（全局；应用/保存后刷新）。' },
-  governance: { scope: 'workspace', hint: '工作区 .omniharness/evolution 的晋升台账（逐行独立复核）。' },
+  governance: { scope: 'workspace', hint: '工作区 .attestkern/evolution 的晋升台账（逐行独立复核）。' },
   rollback: { scope: 'session', hint: '本会话的检查点与回滚；切会话自动重载。' },
   detail: { scope: 'session', hint: '从本会话事件流中选中一条事件的详情。' },
   plugins: { scope: 'global', hint: '已安装 / 可获取插件（全局；安装后刷新）。' },
@@ -39,7 +39,7 @@ const PANEL_SCOPE: Readonly<Record<string, PanelScopeMeta>> = {
   audit: { scope: 'global', hint: '审计事件哈希链（全局、只追加）。' },
   decision: { scope: 'session', hint: '本会话执行前决策、审批、授权与共形证据；切换会话整页跟随。' },
   trace: { scope: 'session', hint: '本会话的只读 trace（按事件序列读取）。' },
-  permission: { scope: 'global', hint: '参数级权限规则（写进 omniharness.json，全局生效）。' },
+  permission: { scope: 'global', hint: '参数级权限规则（写进 attestkern.json，全局生效）。' },
   vault: { scope: 'global', hint: '凭据保险库（只列名字，写后不回读）。' },
 };
 

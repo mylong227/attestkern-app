@@ -90,7 +90,7 @@ test('digest：短内容 truncated=false（预览即全文时不得谎称还有�
 });
 
 test('CompactionNote.parse：与后端 encodeCompactionState 格式逐字对齐', () => {
-  const encoded = 'OMNI_COMPACTION_V1 upTo=21 hash=2a8f1f50\n【任务目标】…\n【关键结论】…';
+  const encoded = 'ATTESTKERN_COMPACTION_V1 upTo=21 hash=2a8f1f50\n【任务目标】…\n【关键结论】…';
   const parts = CompactionNote.parse(encoded);
   assert.deepEqual(parts, { upTo: 21, hash: '2a8f1f50', summary: '【任务目标】…\n【关键结论】…' });
 });
@@ -99,9 +99,9 @@ test('CompactionNote.parse：fail-closed——缺正文/缺换行/格式漂移/�
   assert.strictEqual(CompactionNote.parse(''), null);
   // 同上：实现 !content 兜底 undefined，故意越界喂入验证 fail-closed（例外 a）
   assert.strictEqual(CompactionNote.parse(undefined as unknown as string), null);
-  assert.strictEqual(CompactionNote.parse('OMNI_COMPACTION_V1 upTo=21 hash=2a8f1f50'), null, '无换行=无摘要正文');
-  assert.strictEqual(CompactionNote.parse('OMNI_COMPACTION_V1 upTo=21 hash=2a8f1f50\n'), null, '摘要为空');
-  assert.strictEqual(CompactionNote.parse('OMNI_COMPACTION_V1 upTo=x hash=zz\n正文'), null, '游标非数字');
+  assert.strictEqual(CompactionNote.parse('ATTESTKERN_COMPACTION_V1 upTo=21 hash=2a8f1f50'), null, '无换行=无摘要正文');
+  assert.strictEqual(CompactionNote.parse('ATTESTKERN_COMPACTION_V1 upTo=21 hash=2a8f1f50\n'), null, '摘要为空');
+  assert.strictEqual(CompactionNote.parse('ATTESTKERN_COMPACTION_V1 upTo=x hash=zz\n正文'), null, '游标非数字');
   assert.strictEqual(CompactionNote.parse('OMNI_COMPACTION_V2 upTo=21 hash=aa\n正文'), null, '标记版本漂移');
   assert.strictEqual(CompactionNote.parse('普通系统提示\n正文'), null, '普通 sysnote 不误判');
 });

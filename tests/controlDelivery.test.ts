@@ -26,7 +26,7 @@ function event(index: number, content: string): SessionEvent {
 function withPatchWorkspace(run: (root: string) => void): void {
   const root = mkdtempSync(join(tmpdir(), 'omni-patch-'));
   try {
-    mkdirSync(join(root, '.omniharness', 'subagent-patches'), { recursive: true });
+    mkdirSync(join(root, '.attestkern', 'subagent-patches'), { recursive: true });
     run(root);
   } finally {
     rmSync(root, { recursive: true, force: true });
@@ -36,9 +36,9 @@ function withPatchWorkspace(run: (root: string) => void): void {
 test('FleetPatchReader：只读 patch 目录内的普通文件并回报大小', () => {
   withPatchWorkspace((root) => {
     const patch = 'diff --git a/a.ts b/a.ts\n+hello\n';
-    writeFileSync(join(root, '.omniharness', 'subagent-patches', 'sess_child.patch'), patch);
+    writeFileSync(join(root, '.attestkern', 'subagent-patches', 'sess_child.patch'), patch);
     const result = new FleetPatchReader({ workspaceRoot: () => root }).read(
-      '.omniharness/subagent-patches/sess_child.patch',
+      '.attestkern/subagent-patches/sess_child.patch',
     );
     assert.equal(result.ok, true);
     if (!result.ok) return;
@@ -54,8 +54,8 @@ test('FleetPatchReader：拒绝绝对路径、.. 穿越与目录', () => {
     for (const path of [
       'D:/outside.patch',
       '../outside.patch',
-      '.omniharness/subagent-patches/../../outside.patch',
-      '.omniharness/subagent-patches',
+      '.attestkern/subagent-patches/../../outside.patch',
+      '.attestkern/subagent-patches',
     ]) {
       const result = reader.read(path);
       assert.equal(result.ok, false, `${path} 必须被拒绝`);
@@ -67,9 +67,9 @@ test('FleetPatchReader：拒绝绝对路径、.. 穿越与目录', () => {
 test('FleetPatchReader：超过 512 KB 只读前 512 KB 并标截断', () => {
   withPatchWorkspace((root) => {
     const body = 'x'.repeat(600 * 1024);
-    writeFileSync(join(root, '.omniharness', 'subagent-patches', 'big.patch'), body);
+    writeFileSync(join(root, '.attestkern', 'subagent-patches', 'big.patch'), body);
     const result = new FleetPatchReader({ workspaceRoot: () => root }).read(
-      '.omniharness/subagent-patches/big.patch',
+      '.attestkern/subagent-patches/big.patch',
     );
     assert.equal(result.ok, true);
     if (!result.ok) return;
@@ -81,9 +81,9 @@ test('FleetPatchReader：超过 512 KB 只读前 512 KB 并标截断', () => {
 
 test('FleetPatchReader：NUL 字节不冒充 diff 文本', () => {
   withPatchWorkspace((root) => {
-    writeFileSync(join(root, '.omniharness', 'subagent-patches', 'bin.patch'), Buffer.from([0, 1, 2]));
+    writeFileSync(join(root, '.attestkern', 'subagent-patches', 'bin.patch'), Buffer.from([0, 1, 2]));
     const result = new FleetPatchReader({ workspaceRoot: () => root }).read(
-      '.omniharness/subagent-patches/bin.patch',
+      '.attestkern/subagent-patches/bin.patch',
     );
     assert.equal(result.ok, false);
     if (!result.ok) assert.equal(result.code, 'patch_not_text');
@@ -140,7 +140,7 @@ test('FleetPatchApplier：确认后在临时 git 工作区应用完整补丁', a
     execFileSync('git', ['init', '-q'], { cwd: root });
     execFileSync('git', ['config', 'user.email', 'test@example.com'], { cwd: root });
     execFileSync('git', ['config', 'user.name', 'test'], { cwd: root });
-    mkdirSync(join(root, '.omniharness', 'subagent-patches'), { recursive: true });
+    mkdirSync(join(root, '.attestkern', 'subagent-patches'), { recursive: true });
     const patch = [
       'diff --git a/added.txt b/added.txt',
       'new file mode 100644',
@@ -150,13 +150,13 @@ test('FleetPatchApplier：确认后在临时 git 工作区应用完整补丁', a
       '+hello',
       '',
     ].join('\n');
-    writeFileSync(join(root, '.omniharness', 'subagent-patches', 'add.patch'), patch);
+    writeFileSync(join(root, '.attestkern', 'subagent-patches', 'add.patch'), patch);
     const reader = new FleetPatchReader({ workspaceRoot: () => root });
     const applier = new FleetPatchApplier({ workspaceRoot: () => root, reader });
-    const refused = await applier.apply('.omniharness/subagent-patches/add.patch', false);
+    const refused = await applier.apply('.attestkern/subagent-patches/add.patch', false);
     assert.equal(refused.ok, false);
     if (!refused.ok) assert.equal(refused.code, 'confirm_required');
-    const applied = await applier.apply('.omniharness/subagent-patches/add.patch', true);
+    const applied = await applier.apply('.attestkern/subagent-patches/add.patch', true);
     assert.equal(applied.ok, true);
     assert.equal(readFileSync(join(root, 'added.txt'), 'utf8').trim(), 'hello');
   } finally {

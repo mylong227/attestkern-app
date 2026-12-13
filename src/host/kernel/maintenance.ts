@@ -8,5 +8,5 @@
  * 分域原因：按域加载——根入口整包实测 ~780ms，单域 ~60ms（Node 22，见 vendor/README.md）。
  */
 
-export { MaintenanceRunner, ServeInstance, SessionStorageLocation } from '@omniharness/kernel/maintenance';
-export type { MaintenanceOptions, MaintenanceReport, ServeInstanceRecord } from '@omniharness/kernel/maintenance';
+export { MaintenanceRunner, ServeInstance, SessionStorageLocation } from '@attestkern/kernel/maintenance';
+export type { MaintenanceOptions, MaintenanceReport, ServeInstanceRecord } from '@attestkern/kernel/maintenance';

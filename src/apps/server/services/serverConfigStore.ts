@@ -31,7 +31,7 @@ export interface ServerConfigStoreDeps {
    * 用户级配置的家目录覆盖（缺省 `os.homedir()`）。
    *
    * 存在理由：`fileConfig()` 现在走**分层加载**（见该方法注释），单测必须能在临时目录里造出
-   * 「用户级 providerKeys + 项目级 model」两层，否则断言会渗进真实机器上的 `~/.omniharness/`。
+   * 「用户级 providerKeys + 项目级 model」两层，否则断言会渗进真实机器上的 `~/.attestkern/`。
    */
   readonly userHomedir?: string | undefined;
 }
@@ -129,7 +129,7 @@ export class ServerConfigStore {
    * 生效的文件级配置：**分层加载**（用户级 → 项目级 → profile → bundle → 环境变量）+ UI 覆盖。
    *
    * **为什么要分层（2026-10-06 第六十二轮真机 UI 跑测实测的缺陷）**：本方法原先只读**项目级那一份**
-   * （`configFile.load(configPath)`），于是用户级 `~/.omniharness/omniharness.json` 里的
+   * （`configFile.load(configPath)`），于是用户级 `~/.attestkern/attestkern.json` 里的
    * `providerKeys` 在 RPC 面**完全不可见** ⇒ `model.probe` 与 `ModelCatalogService.resolveOverride()`
    * 在「用户级配 Key、项目级配 model」这种**最常见**的配置下抛
    * 「厂商 DeepSeek 未配置 API Key，无法启用（fail-closed）」，Web UI 一发真模型回合就在流里报错；
@@ -195,7 +195,7 @@ export class ServerConfigStore {
   }
 
   /**
-   * 更新服务端配置：autoApprove 切换 + 持久化 FileConfig 字段到 omniharness.json。
+   * 更新服务端配置：autoApprove 切换 + 持久化 FileConfig 字段到 attestkern.json。
    * 特殊动作参数（不落盘，消费后即弃）：
    *   setProviderKey: { vendor, key } —— 单厂商 Key 原子合并/清除（UI 只持有打码值，不能整表替换）。
    *   enableProvider: string（配合 model 选模型）—— 一键启用厂商：写 modelAdapter/baseUrl/model/apiKey。
@@ -342,10 +342,10 @@ export class ServerConfigStore {
   /**
    * 把覆盖配置合并进**用户级**配置文件并写盘（目录不存在自动创建）。
    *
-   * **写路径只有一个：`~/.omniharness/omniharness.json`**（2026-10-13 用户口径："都固定保存到该
-   * 目录下"）。此前写目标随启动工作区漂（项目级 omniharness.json），重启换工作区就读到另一份
+   * **写路径只有一个：`~/.attestkern/attestkern.json`**（2026-10-13 用户口径："都固定保存到该
+   * 目录下"）。此前写目标随启动工作区漂（项目级 attestkern.json），重启换工作区就读到另一份
    * ⇒ 「设置被重置」；先改凭据、本轮起**全部设置**都固定落用户级——分层加载先读用户级，重启后
-   * 无论解析到哪个工作区都恒可见。项目级 `omniharness.json` 退化为**只读覆盖层**（手写的仍生效），
+   * 无论解析到哪个工作区都恒可见。项目级 `attestkern.json` 退化为**只读覆盖层**（手写的仍生效），
    * 本仓不再写它。
    *
    * 本方法写「其余设置」（model/approval/permission 等）；本机运行态走

@@ -1,50 +1,738 @@
+// 任务交付工作台：页签路由、概览 / 仓库 / 交付详情 / PR / 执行 / 返修 / 预算 / 成员。
+//
+// 形态：内嵌在控制台面板里时直接铺页面内容（不再重复控制台的大标题）；「聚焦交付」把
+// 工作台升级成全屏浮层（portal 到 body），并保留「返回工作台」。表单弹窗统一用
+// CollabModal（z-index 1200），确保永远盖在聚焦浮层（1050）之上。
+
 import * as React from 'react';
 import { createPortal } from 'react-dom';
 import Button from 'antd/es/button';
-import Tag from 'antd/es/tag';
 import { t } from '../../i18n/i18n.ts';
 import type { CollaborationController } from './CollaborationController.ts';
 import { CollaborationForms } from './CollaborationForms.tsx';
 import { CollaborationSettings } from './CollaborationSettings.tsx';
+import { CollabHeader } from './CollabHeader.tsx';
+import { CollabInspector } from './CollabInspector.tsx';
+import { CollabOverview } from './CollabOverview.tsx';
+import {
+  CollabRepositories,
+  CollabRepositoryInspector,
+} from './CollabRepositories.tsx';
+import { CardHead, EmptyState, StatusPill } from './CollabPrimitives.tsx';
+import { statusLabelOf } from './CollabLabels.ts';
 import './collaboration.css';
 
-interface Props { controller: CollaborationController; portal?: boolean; onLegacy?: () => void; onDisconnect?: () => void; onTheme?: () => void; }
+interface Props {
+  controller: CollaborationController;
+  portal?: boolean;
+  onLegacy?: () => void;
+  onDisconnect?: () => void;
+  onTheme?: () => void;
+}
 
-export function CollaborationWorkspace({ controller: c, portal = false, onLegacy, onDisconnect, onTheme }: Props): React.ReactElement {
+/** 页签定义（顺序即导航顺序）。 */
+interface TabDef {
+  readonly id: string;
+  readonly label: string;
+  readonly description: string;
+}
+
+/**
+ * 交付工作台。
+ * @param props controller 与团队入口的三个人工动作
+ * @returns 工作台（内嵌或全屏浮层）
+ */
+export function CollaborationWorkspace({
+  controller: c,
+  portal = false,
+  onLegacy,
+  onDisconnect,
+  onTheme,
+}: Props): React.ReactElement {
   const s = React.useSyncExternalStore(c.subscribe, c.snapshot, c.snapshot);
-  const [focus, setFocus] = React.useState(portal), [left, setLeft] = React.useState(248);
+  const [focus, setFocus] = React.useState(portal);
+  const [repositoryId, setRepositoryId] = React.useState<string | null>(null);
   React.useEffect(() => c.mount(), [c]);
-  React.useEffect(() => {
-    const sidebar = document.querySelector('.col.left.side');
-    if (!sidebar) return;
-    const update = (): void => setLeft(window.innerWidth <= 880 ? 0 : sidebar.getBoundingClientRect().right);
-    update(); const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(update); observer?.observe(sidebar); window.addEventListener('resize', update);
-    return () => { observer?.disconnect(); window.removeEventListener('resize', update); };
-  }, []);
-  const snapshot = s.snapshot, data = snapshot?.data, order = c.order();
-  const can = (action: string): boolean => Boolean(snapshot?.actions.includes('*') || snapshot?.actions.includes(action));
-  const repoName = (id: string): string => data?.repositories.find((item) => item.id === id)?.name ?? id;
-  const money = (amount: number): string => c.format(amount) + ' ' + (data?.settings.currency ?? '');
-  const status = (value: string): string => ({ draft: t('草稿'), running: t('执行中'), paused: t('已暂停'), needs_attention: t('需要处理'), awaiting_acceptance: t('待人工验收'), accepted: t('已验收'), archived: t('已归档'), pending: t('等待执行'), ready: t('检查通过'), failed: t('失败'), blocked: t('等待上游'), canceled: t('已取消'), interrupted: t('已中断'), unknown: t('待确认'), preview: t('待授权发布'), publishing: t('发布中'), open: t('等待评审'), closed: t('已关闭'), merged: t('已合并'), passed: t('通过'), approved: t('已批准'), changes_requested: t('需要修改'), reserved: t('已预留'), settled: t('已结算'), released: t('已释放') }[value] ?? value);
-  const tabs = [{ id: 'overview', label: t('交付单') }, { id: 'repositories', label: t('仓库与检查') }, { id: 'pulls', label: t('PR 与评审') }, { id: 'execution', label: t('本地执行') }, { id: 'repairs', label: t('返修记录') }, { id: 'budgets', label: t('预算费用') }, { id: 'members', label: t('成员权限') }];
-  const title = s.page === 'delivery' ? order?.goal ?? t('交付详情') : tabs.find((tab) => tab.id === s.page)?.label ?? t('任务交付');
-  const taskTable = <div className="collab-table-wrap"><table><thead><tr><th>{t('任务')}</th><th>{t('仓库')}</th><th>{t('状态')}</th><th>{t('证据')}</th></tr></thead><tbody>{order?.tasks.map((task) => <tr key={task.id}><td><strong>{task.title}</strong><small>{task.dependencies.map((edge) => edge.taskId + ' · ' + edge.kind).join(', ')}</small></td><td>{repoName(task.repositoryId)}</td><td><Tag color={task.status === 'ready' ? 'success' : task.status === 'failed' ? 'error' : undefined}>{status(task.status)}</Tag>{task.error && <small>{task.error}</small>}</td><td><Button size="small" disabled={!task.childId || s.busy} onClick={() => void c.action('delivery.inspect', { taskId: task.id })}>{t('检查与差异')}</Button></td></tr>)}</tbody></table></div>;
-  const content = <section className={'collab-shell' + (focus ? ' collab-expanded' : '')} style={focus && !portal ? { left } : undefined} aria-label={t('本地协作交付工作台')}>
-    <header className="collab-header"><div><small>{t('工作区')} / {snapshot?.repo.split(/[\\/]/).at(-1) ?? t('正在连接')}</small><h2>{focus ? title : t('任务交付')}</h2></div><div className="collab-actions">{onTheme && <Button size="small" onClick={onTheme}>{t('切换主题')}</Button>}{onDisconnect && <Button size="small" onClick={onDisconnect}>{t('退出成员连接')}</Button>}{onLegacy && <Button size="small" onClick={onLegacy}>{t('单仓库历史')}</Button>}<Button size="small" onClick={() => void c.refresh()} loading={s.busy}>{t('刷新')}</Button>{!portal && <Button onClick={() => setFocus(!focus)}>{focus ? t('返回工作台') : t('聚焦交付')}</Button>}{can('run') && <Button type="primary" disabled={!data?.repositories.some((repo) => repo.active)} onClick={() => { c.open('create'); c.addTask(); setFocus(true); }}>{t('新建交付')}</Button>}</div></header>
-    {s.error && <div role="alert" className="collab-error">{s.error}</div>}
-    {!snapshot ? <div className="collab-empty">{t('正在连接本地交付服务')}</div> : <>
-      {focus && <nav className="collab-tabs" aria-label={t('交付功能导航')}>{tabs.map((tab) => <button key={tab.id} type="button" className={(s.page === tab.id || (tab.id === 'overview' && s.page === 'delivery')) ? 'active' : ''} onClick={() => c.page(tab.id)}>{tab.label}</button>)}</nav>}
-      {!focus ? <div className="collab-compact"><p className="collab-note">{t('本地执行，多仓库共同交付；检查、验收与远端状态分别记录。')}</p>{data!.orders.slice().reverse().slice(0, 5).map((item) => <button type="button" className="collab-order" key={item.id} onClick={() => { c.select(item.id); setFocus(true); }}><strong>{item.goal}</strong><Tag>{status(item.status)}</Tag></button>)}{!data!.orders.length && <div className="collab-empty">{t('尚无协作交付，先添加仓库并配置模型价格。')}</div>}<Button block type="primary" onClick={() => { c.page(data!.repositories.length ? 'overview' : 'repositories'); setFocus(true); }}>{t('打开本地交付工作区')}</Button></div> : <div className="collab-layout"><main>
-        {s.page === 'overview' && <><section className="collab-card"><div className="collab-toolbar"><h3>{t('交付单')}</h3><span className="collab-note">{data!.orders.length} {t('项')}</span></div>{!data!.orders.length ? <div className="collab-empty">{t('尚无交付单。先注册仓库、填写目标与验收要求。')}</div> : <div className="collab-table-wrap"><table><thead><tr><th>{t('交付目标')}</th><th>{t('执行')}</th><th>{t('仓库')}</th><th>{t('下一步')}</th></tr></thead><tbody>{data!.orders.slice().reverse().map((item) => <tr key={item.id}><td><button className="collab-link" onClick={() => c.select(item.id)}>{item.goal}</button><small>{new Date(item.updatedAt).toLocaleString()}</small></td><td><Tag>{status(item.status)}</Tag></td><td>{new Set(item.tasks.map((task) => task.repositoryId)).size}</td><td>{item.error ?? (item.status === 'awaiting_acceptance' ? t('核对候选并验收') : item.status === 'draft' ? t('确认计划再执行') : status(item.status))}</td></tr>)}</tbody></table></div>}</section></>}
-        {s.page === 'delivery' && order && <><section className="collab-card"><div className="collab-status"><span>{t('执行')}<Tag>{status(order.status)}</Tag></span><span>{t('质量')}<Tag color={order.tasks.some((task) => task.status === 'failed') ? 'error' : undefined}>{order.tasks.every((task) => task.status === 'ready') ? t('任务检查通过') : t('以各项证据为准')}</Tag></span><span>{t('人工验收')}<Tag>{order.status === 'accepted' ? t('已验收') : t('尚未通过')}</Tag></span><span>{t('远端')}<Tag>{data!.pullRequests.some((pull) => pull.orderId === order.id && pull.status === 'merged') ? t('查看逐仓库合并状态') : t('单独跟踪')}</Tag></span></div>{order.error && <div className="collab-callout">{order.error}</div>}</section><section className="collab-card"><div className="collab-toolbar"><h3>{t('任务与依赖')}</h3>{can('run') && <Button disabled={s.busy || ['running', 'accepted', 'archived'].includes(order.status)} onClick={() => c.open('plan')}>{t('调整计划')}</Button>}</div>{taskTable}</section><section className="collab-card"><h3>{t('交付验收要求')}</h3><ul>{order.acceptance.map((item, index) => <li key={index}>{item}</li>)}</ul>{order.candidates.map((candidate) => <div className="collab-candidate" key={candidate.repositoryId}><strong>{repoName(candidate.repositoryId)}</strong><code>{candidate.commit.slice(0, 12)}</code><Button size="small" disabled={s.busy || !can('publish')} onClick={() => void c.preview(candidate.repositoryId)}>{t('发布预览')}</Button></div>)}</section><div className="collab-actions"><Button disabled={s.busy || !can('run') || ['accepted', 'archived'].includes(order.status)} onClick={() => void c.action('delivery.start')}>{order.status === 'paused' ? t('继续调度') : t('确认计划并开始')}</Button><Button disabled={s.busy || !can('run') || order.status !== 'running'} onClick={() => void c.action('delivery.pause')}>{t('暂停调度')}</Button><Button danger disabled={s.busy || !can('run') || !['running', 'paused'].includes(order.status)} onClick={() => void c.action('delivery.stop')}>{t('停止任务')}</Button><Button disabled={s.busy || !can('run') || ['running', 'accepted', 'archived'].includes(order.status) || !order.tasks.every((task) => task.status === 'ready')} onClick={() => void c.action('delivery.integrate')}>{t('集成并检查')}</Button><Button type="primary" disabled={s.busy || !can('approve') || order.status !== 'awaiting_acceptance'} onClick={() => void c.action('delivery.accept')}>{t('验收候选')}</Button><Button onClick={() => c.export()}>{t('导出记录')}</Button><Button disabled={s.busy || order.status === 'running' || !can('run')} onClick={() => c.open('archive')}>{t('归档与清理')}</Button></div></>}
-        {s.page === 'pulls' && <section className="collab-card"><h3>{t('关联 PR')}</h3><p className="collab-note">{t('创建、更新和合并分别授权；人工正文保留。')}</p>{!data!.pullRequests.length && <div className="collab-empty">{t('候选通过后，从交付详情打开发布预览。')}</div>}{data!.pullRequests.map((pull) => <article className="collab-pr" key={pull.id}><div className="collab-toolbar"><strong>{repoName(pull.repositoryId)} {pull.number ? '#' + pull.number : ''}</strong><Tag>{status(pull.status)}</Tag></div><p><code>{pull.branch}</code> → <code>{pull.base}</code></p><p>{t('检查')} <Tag>{status(pull.checks)}</Tag> {t('评审')} <Tag>{status(pull.review)}</Tag></p>{pull.error && <p className="collab-callout">{pull.error}</p>}<div className="collab-actions">{pull.url && <a href={pull.url} target="_blank" rel="noreferrer">{t('在 GitHub 查看')}</a>}<Button size="small" disabled={s.busy} onClick={() => void c.action('pr.sync', { id: pull.id })}>{t('核对远端状态')}</Button><Button size="small" disabled={s.busy || !can('publish')} onClick={() => { c.select(pull.orderId); void c.preview(pull.repositoryId); }}>{t('更新发布预览')}</Button><Button size="small" disabled={s.busy || !can('merge') || pull.status !== 'open' || pull.checks !== 'passed' || pull.review !== 'approved'} onClick={() => c.open('merge', pull.id)}>{t('确认合并')}</Button></div></article>)}</section>}
-        {s.page === 'execution' && <section className="collab-card"><h3>{t('本地任务与工作区')}</h3><p className="collab-note">{t('运行于当前工作站；停止进程与清理工作区分别操作。')}</p>{data!.orders.filter((item) => item.status !== 'archived').map((item) => <article key={item.id} className="collab-pr"><button className="collab-link" onClick={() => c.select(item.id)}>{item.goal}</button>{item.tasks.map((task) => <div className="collab-execution-row" key={task.id}><span>{task.title}</span><Tag>{status(task.status)}</Tag><code>{task.workspace ?? t('尚未创建工作区')}</code></div>)}<Button disabled={s.busy || !can('run') || !['running', 'paused'].includes(item.status)} onClick={() => void c.action('delivery.stop', { id: item.id })}>{t('停止本交付任务')}</Button></article>)}<p>{t('成员客户端断线不等于工作站服务结束；服务结束后核对旧尝试再继续。')}</p></section>}
-        {s.page === 'repairs' && <section className="collab-card"><h3>{t('返修记录与边界')}</h3>{data!.orders.filter((item) => item.repair.enabled || item.parentId).map((item) => <article className="collab-pr" key={item.id}><button className="collab-link" onClick={() => c.select(item.id)}>{item.goal}</button><p>{t('返修轮次')} {item.repair.rounds} / {item.repair.maxRounds} · {t('独立额度')} {money(item.repair.budgetMicros)}</p>{item.parentId && <p>{t('关联原交付')} <code>{item.parentId}</code></p>}<p>{item.error ?? status(item.status)}</p><Button disabled={s.busy || !can('run') || item.repair.rounds >= item.repair.maxRounds || item.status === 'running'} onClick={() => { c.select(item.id); c.open('repair'); }}>{t('核对返修授权')}</Button></article>)}<p className="collab-note">{t('默认关闭；不得删除检查、扩大仓库范围或通过新交付清空轮次和预算。')}</p></section>}
-        {['repositories', 'budgets', 'members'].includes(s.page) && <CollaborationSettings controller={c} state={s} can={can} money={money} status={status} />}
-        {s.result !== null && s.modal === null && <section className="collab-card"><div className="collab-toolbar"><h3>{t('检查与操作记录')}</h3></div><pre className="collab-output">{JSON.stringify(s.result, null, 2)}</pre></section>}
-      </main><aside className="collab-inspector"><h3>{order?.goal ?? t('本地交付工作站')}</h3>{order ? <><Tag>{status(order.status)}</Tag><p className="collab-note">{order.error ?? t('按计划执行，保留实际证据。')}</p><hr /><h4>{t('下一步')}</h4><p>{order.status === 'awaiting_acceptance' ? t('核对当前候选，再进行人工验收。') : order.status === 'accepted' ? t('远端 PR 与合并继续单独跟踪。') : order.status === 'needs_attention' ? t('查看失败证据，核对是否返修。') : t('确认范围、预算和计划后开始。')}</p><hr /><h4>{t('本次预算')}</h4>{data!.accounts.filter((account) => account.scope === 'order' && account.ownerId === (order.parentId ?? order.id)).map((account) => <div key={account.id}><strong>{money(Math.max(0, account.limitMicros - account.spentMicros - account.reservedMicros))}</strong><small>{t('已确认')} {money(account.spentMicros)} · {t('预留')} {money(account.reservedMicros)}</small></div>)}<hr /><h4>{t('远端操作')}</h4><p className="collab-note">{t('验收不等于合并，创建 PR 不附带合并权。')}</p></> : <><p>{t('当前版本只在本地或团队指定工作站执行。')}</p><p className="collab-note">{t('先添加仓库，配置模型价格和预算，再创建交付。')}</p><hr /><p>{t('执行名额')} 3 · {t('检查名额')} 1</p><p>{t('每单最多5项任务')}</p></>}</aside></div>}
-    </>}
-    <CollaborationForms controller={c} state={s} />
-  </section>;
-  return focus && !portal ? createPortal(content, document.body) : content;
+
+  const expanded = focus && !portal;
+  const embedded = !focus && !portal;
+  const snapshot = s.snapshot;
+  const data = snapshot?.data;
+  const order = c.order();
+
+  const tabs: readonly TabDef[] = [
+    {
+      id: 'overview',
+      label: t('交付单'),
+      description: t('本地执行，多仓库共同交付；检查、验收与远端状态分别记录。'),
+    },
+    {
+      id: 'repositories',
+      label: t('仓库与检查'),
+      description: t('仓库位于执行工作站，名称变化不改变身份。'),
+    },
+    {
+      id: 'pulls',
+      label: t('PR 与评审'),
+      description: t('创建、更新和合并分别授权；人工正文保留。'),
+    },
+    {
+      id: 'execution',
+      label: t('本地执行'),
+      description: t('运行于当前工作站；停止进程与清理工作区分别操作。'),
+    },
+    {
+      id: 'repairs',
+      label: t('返修记录'),
+      description: t('默认关闭；不得删除检查、扩大仓库范围或通过新交付清空轮次和预算。'),
+    },
+    {
+      id: 'budgets',
+      label: t('预算费用'),
+      description: t('本地 CPU、磁盘不自动计费；未知费用继续占用预留。'),
+    },
+    {
+      id: 'members',
+      label: t('成员权限'),
+      description: t('成员使用独立访问入口，不共享原服务管理令牌。'),
+    },
+  ];
+
+  const currentTab = tabs.find((tab) => tab.id === s.page) ?? tabs[0];
+  const pageTitle =
+    s.page === 'delivery' ? (order?.goal ?? t('交付详情')) : currentTab.label;
+  const pageDescription =
+    s.page === 'delivery' ? t('按计划执行，保留实际证据。') : currentTab.description;
+  const repoLabel = snapshot?.repo.split(/[\\/]/).at(-1) ?? t('正在连接');
+  const can = (action: string): boolean =>
+    Boolean(snapshot?.actions.includes('*') || snapshot?.actions.includes(action));
+  const repoName = (id: string): string =>
+    data?.repositories.find((item) => item.id === id)?.name ?? id;
+  const money = (amount: number): string =>
+    c.format(amount) + ' ' + (data?.settings.currency ?? '');
+  const status = statusLabelOf;
+  const selectedRepositoryId = repositoryId ?? data?.repositories[0]?.id ?? null;
+  const selectedRepository = data?.repositories.find(
+    (item) => item.id === selectedRepositoryId,
+  );
+  const tasksFailed =
+    order !== undefined && order.tasks.some((task) => task.status === 'failed');
+  const tasksReady =
+    order !== undefined &&
+    order.tasks.length > 0 &&
+    order.tasks.every((task) => task.status === 'ready');
+  const pageOf = (tab: TabDef): boolean =>
+    s.page === tab.id || (tab.id === 'overview' && s.page === 'delivery');
+
+  const openDelivery = (orderId: string): void => c.select(orderId);
+
+  const taskTable =
+    order !== undefined && order.tasks.length > 0 ? (
+      <div className="collab-table-wrap">
+        <table className="collab-table">
+          <thead>
+            <tr>
+              <th className="is-wide">{t('任务')}</th>
+              <th>{t('仓库')}</th>
+              <th>{t('状态')}</th>
+              <th className="is-actions">{t('证据')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {order.tasks.map((task) => (
+              <tr key={task.id}>
+                <td>
+                  <strong className="collab-task-title">{task.title}</strong>
+                  <small className="collab-row-meta">
+                    {task.id}
+                    {task.dependencies.length > 0
+                      ? ' · ' +
+                        task.dependencies
+                          .map((edge) => edge.taskId + ' ' + edge.kind)
+                          .join(', ')
+                      : ''}
+                  </small>
+                </td>
+                <td>{repoName(task.repositoryId)}</td>
+                <td>
+                  <StatusPill value={task.status} label={status(task.status)} />
+                  {task.error !== undefined ? (
+                    <small className="collab-row-meta">{task.error}</small>
+                  ) : null}
+                </td>
+                <td className="is-actions">
+                  <Button
+                    size="small"
+                    disabled={task.childId === undefined || s.busy}
+                    onClick={() => void c.action('delivery.inspect', { taskId: task.id })}
+                  >
+                    {t('检查与差异')}
+                  </Button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    ) : (
+      <EmptyState title={t('尚无任务')} body={t('调整计划，补充任务与验收要求。')} />
+    );
+
+  const content = (
+    <section
+      className={'collab-shell' + (expanded ? ' collab-expanded' : '')}
+      aria-label={t('本地协作交付工作台')}
+    >
+      <CollabHeader
+        repoName={repoLabel}
+        title={pageTitle}
+        description={pageDescription}
+        showTitle={!embedded}
+        connected={snapshot !== null}
+        actions={
+          <>
+            {onTheme !== undefined ? (
+              <Button size="small" onClick={onTheme}>
+                {t('切换主题')}
+              </Button>
+            ) : null}
+            {onDisconnect !== undefined ? (
+              <Button size="small" onClick={onDisconnect}>
+                {t('退出成员连接')}
+              </Button>
+            ) : null}
+            {onLegacy !== undefined ? (
+              <Button size="small" onClick={onLegacy}>
+                {t('单仓库历史')}
+              </Button>
+            ) : null}
+            <Button size="small" onClick={() => void c.refresh()} loading={s.busy}>
+              {t('刷新')}
+            </Button>
+            {!portal ? (
+              <Button size="small" onClick={() => setFocus(!focus)}>
+                {focus ? t('返回工作台') : t('聚焦交付')}
+              </Button>
+            ) : null}
+            {can('run') ? (
+              <Button
+                type="primary"
+                disabled={!data?.repositories.some((repository) => repository.active)}
+                onClick={() => {
+                  c.open('create');
+                  c.addTask();
+                }}
+              >
+                {t('新建交付')}
+              </Button>
+            ) : null}
+          </>
+        }
+      />
+
+      {s.error !== null ? (
+        <div role="alert" className="collab-error">
+          {s.error}
+        </div>
+      ) : null}
+
+      {snapshot === null ? (
+        <div className="collab-empty is-plain">{t('正在连接本地交付服务')}</div>
+      ) : (
+        <>
+          <nav className="collab-tabs" role="tablist" aria-label={t('交付功能导航')}>
+            {tabs.map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={pageOf(tab)}
+                className={pageOf(tab) ? 'active' : ''}
+                onClick={() => c.page(tab.id)}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </nav>
+
+          <div className="collab-layout">
+            <main className="collab-main">
+              {s.page === 'overview' ? (
+                <CollabOverview
+                  orders={data!.orders}
+                  repositories={data!.repositories}
+                  accounts={data!.accounts}
+                  statusLabel={status}
+                  money={money}
+                  busy={s.busy}
+                  canRun={can('run')}
+                  onOpen={openDelivery}
+                  onNewDelivery={() => {
+                    c.open('create');
+                    c.addTask();
+                  }}
+                />
+              ) : null}
+
+              {s.page === 'delivery' && order !== undefined ? (
+                <>
+                  <section className="collab-card collab-summary">
+                    <div className="collab-summary-grid">
+                      <div className="collab-summary-item">
+                        <span>{t('执行')}</span>
+                        <StatusPill value={order.status} label={status(order.status)} />
+                      </div>
+                      <div className="collab-summary-item">
+                        <span>{t('质量')}</span>
+                        <StatusPill
+                          value={tasksFailed ? 'failed' : tasksReady ? 'ready' : 'pending'}
+                          label={tasksReady ? t('任务检查通过') : t('以各项证据为准')}
+                        />
+                      </div>
+                      <div className="collab-summary-item">
+                        <span>{t('人工验收')}</span>
+                        <StatusPill
+                          value={order.status === 'accepted' ? 'accepted' : 'pending'}
+                          label={order.status === 'accepted' ? t('已验收') : t('尚未通过')}
+                        />
+                      </div>
+                      <div className="collab-summary-item">
+                        <span>{t('远端')}</span>
+                        <StatusPill
+                          value={
+                            data!.pullRequests.some(
+                              (pull) => pull.orderId === order.id && pull.status === 'merged',
+                            )
+                              ? 'merged'
+                              : 'open'
+                          }
+                          label={
+                            data!.pullRequests.some(
+                              (pull) => pull.orderId === order.id && pull.status === 'merged',
+                            )
+                              ? t('查看逐仓库合并状态')
+                              : t('单独跟踪')
+                          }
+                        />
+                      </div>
+                    </div>
+                    {order.error !== undefined ? (
+                      <div className="collab-callout">{order.error}</div>
+                    ) : null}
+                  </section>
+
+                  <section className="collab-card">
+                    <CardHead
+                      title={t('任务与依赖')}
+                      note={`${String(order.tasks.length)} ${t('项')}`}
+                      actions={
+                        can('run') ? (
+                          <Button
+                            disabled={
+                              s.busy ||
+                              ['running', 'accepted', 'archived'].includes(order.status)
+                            }
+                            onClick={() => c.open('plan')}
+                          >
+                            {t('调整计划')}
+                          </Button>
+                        ) : null
+                      }
+                    />
+                    {taskTable}
+                  </section>
+
+                  <section className="collab-card">
+                    <CardHead title={t('交付验收要求')} />
+                    <div className="collab-card-body">
+                      {order.acceptance.length === 0 ? (
+                        <p className="collab-muted">{t('尚未填写验收要求')}</p>
+                      ) : (
+                        <ul className="collab-acceptance">
+                          {order.acceptance.map((item, index) => (
+                            <li key={String(index)}>
+                              <span className="collab-command-index">{index + 1}</span>
+                              {item}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                      {order.candidates.map((candidate) => (
+                        <div className="collab-candidate" key={candidate.repositoryId}>
+                          <div>
+                            <strong>{repoName(candidate.repositoryId)}</strong>
+                            <code>{candidate.commit.slice(0, 12)}</code>
+                          </div>
+                          <Button
+                            size="small"
+                            disabled={s.busy || !can('publish')}
+                            onClick={() => void c.preview(candidate.repositoryId)}
+                          >
+                            {t('发布预览')}
+                          </Button>
+                        </div>
+                      ))}
+                    </div>
+                  </section>
+
+                  <div className="collab-actionbar">
+                    <div className="collab-actionbar-secondary">
+                      <Button
+                        disabled={s.busy || !can('run') || order.status !== 'running'}
+                        onClick={() => void c.action('delivery.pause')}
+                      >
+                        {t('暂停调度')}
+                      </Button>
+                      <Button
+                        disabled={
+                          s.busy ||
+                          !can('run') ||
+                          ['accepted', 'archived'].includes(order.status)
+                        }
+                        onClick={() => c.open('archive')}
+                      >
+                        {t('归档与清理')}
+                      </Button>
+                      <Button danger disabled={s.busy || !can('run')} onClick={() => void c.action('delivery.stop')}>
+                        {t('停止任务')}
+                      </Button>
+                    </div>
+                    <div className="collab-actionbar-primary">
+                      <Button onClick={() => c.export()}>{t('导出记录')}</Button>
+                      <Button
+                        disabled={
+                          s.busy ||
+                          !can('run') ||
+                          ['accepted', 'archived'].includes(order.status)
+                        }
+                        onClick={() => void c.action('delivery.start')}
+                      >
+                        {order.status === 'paused' ? t('继续调度') : t('确认计划并开始')}
+                      </Button>
+                      <Button
+                        disabled={
+                          s.busy ||
+                          !can('run') ||
+                          ['running', 'accepted', 'archived'].includes(order.status) ||
+                          !order.tasks.every((task) => task.status === 'ready')
+                        }
+                        onClick={() => void c.action('delivery.integrate')}
+                      >
+                        {t('集成并检查')}
+                      </Button>
+                      <Button
+                        type="primary"
+                        disabled={
+                          s.busy ||
+                          !can('approve') ||
+                          order.status !== 'awaiting_acceptance'
+                        }
+                        onClick={() => void c.action('delivery.accept')}
+                      >
+                        {t('验收候选')}
+                      </Button>
+                    </div>
+                  </div>
+                </>
+              ) : null}
+
+              {s.page === 'delivery' && order === undefined ? (
+                <section className="collab-card">
+                  <EmptyState
+                    title={t('请选择一项交付')}
+                    body={t('从交付单列表打开，或新建一单。')}
+                    action={
+                      <Button onClick={() => c.page('overview')}>{t('返回交付单')}</Button>
+                    }
+                  />
+                </section>
+              ) : null}
+
+              {s.page === 'repositories' ? (
+                <CollabRepositories
+                  repositories={data!.repositories}
+                  webhooks={data!.webhooks}
+                  connections={snapshot!.connections}
+                  selectedId={selectedRepositoryId}
+                  busy={s.busy}
+                  canRepositories={can('repositories')}
+                  canWebhooks={can('webhooks')}
+                  onSelect={setRepositoryId}
+                  onAdd={() => c.open('repository')}
+                  onEdit={(id) => c.open('repository', id)}
+                  onGithub={(id) => c.open('github', id)}
+                  onWebhook={(id) => c.open('webhook', id)}
+                  onDisconnect={(id) =>
+                    void c.action('github.disconnect', { id: id })
+                  }
+                  onDeactivate={(id) =>
+                    void c.action('repository.deactivate', { id: id })
+                  }
+                  onDisableWebhook={(id) =>
+                    void c.action('webhook.disable', { repositoryId: id })
+                  }
+                />
+              ) : null}
+
+              {s.page === 'pulls' ? (
+                <section className="collab-card">
+                  <CardHead
+                    title={t('关联 PR')}
+                    note={`${String(data!.pullRequests.length)} ${t('项')}`}
+                  />
+                  {data!.pullRequests.length === 0 ? (
+                    <EmptyState
+                      title={t('还没有关联 PR')}
+                      body={t('候选通过后，从交付详情打开发布预览。')}
+                    />
+                  ) : (
+                    <div className="collab-card-body">
+                      {data!.pullRequests.map((pull) => (
+                        <article className="collab-pr" key={pull.id}>
+                          <header className="collab-pr-head">
+                            <strong>
+                              {repoName(pull.repositoryId)}
+                              {pull.number !== undefined
+                                ? ' #' + String(pull.number)
+                                : ''}
+                            </strong>
+                            <StatusPill value={pull.status} label={status(pull.status)} />
+                          </header>
+                          <p className="collab-pr-meta">
+                            <code>{pull.branch}</code>
+                            <span aria-hidden="true"> → </span>
+                            <code>{pull.base}</code>
+                          </p>
+                          <div className="collab-pr-flags">
+                            <span>{t('检查')}</span>
+                            <StatusPill value={pull.checks} label={status(pull.checks)} />
+                            <span>{t('评审')}</span>
+                            <StatusPill value={pull.review} label={status(pull.review)} />
+                          </div>
+                          {pull.error !== undefined ? (
+                            <p className="collab-callout">{pull.error}</p>
+                          ) : null}
+                          <div className="collab-actions">
+                            {pull.url !== undefined ? (
+                              <a href={pull.url} target="_blank" rel="noreferrer">
+                                {t('在 GitHub 查看')}
+                              </a>
+                            ) : null}
+                            <Button
+                              size="small"
+                              disabled={s.busy}
+                              onClick={() => void c.action('pr.sync', { id: pull.id })}
+                            >
+                              {t('核对远端状态')}
+                            </Button>
+                            <Button
+                              size="small"
+                              disabled={s.busy || !can('publish')}
+                              onClick={() => {
+                                c.select(pull.orderId);
+                                void c.preview(pull.repositoryId);
+                              }}
+                            >
+                              {t('更新发布预览')}
+                            </Button>
+                            <Button
+                              size="small"
+                              disabled={
+                                s.busy ||
+                                !can('merge') ||
+                                pull.status !== 'open' ||
+                                pull.checks !== 'passed' ||
+                                pull.review !== 'approved'
+                              }
+                              onClick={() => c.open('merge', pull.id)}
+                            >
+                              {t('确认合并')}
+                            </Button>
+                          </div>
+                        </article>
+                      ))}
+                    </div>
+                  )}
+                </section>
+              ) : null}
+
+              {s.page === 'execution' ? (
+                <section className="collab-card">
+                  <CardHead title={t('本地任务与工作区')} />
+                  <div className="collab-card-body">
+                    {data!.orders.filter((item) => item.status !== 'archived').length === 0 ? (
+                      <EmptyState
+                        title={t('尚无本地任务')}
+                        body={t('任务开始执行后，工作树与进程会显示在这里。')}
+                      />
+                    ) : (
+                      data!.orders
+                        .filter((item) => item.status !== 'archived')
+                        .map((item) => (
+                          <article key={item.id} className="collab-execution">
+                            <header className="collab-execution-head">
+                              <button
+                                type="button"
+                                className="collab-link"
+                                onClick={() => c.select(item.id)}
+                              >
+                                {item.goal}
+                              </button>
+                              <Button
+                                size="small"
+                                disabled={
+                                  s.busy ||
+                                  !can('run') ||
+                                  !['running', 'paused'].includes(item.status)
+                                }
+                                onClick={() =>
+                                  void c.action('delivery.stop', { id: item.id })
+                                }
+                              >
+                                {t('停止本交付任务')}
+                              </Button>
+                            </header>
+                            <ul className="collab-execution-list">
+                              {item.tasks.map((task) => (
+                                <li className="collab-execution-row" key={task.id}>
+                                  <span className="collab-execution-task">{task.title}</span>
+                                  <StatusPill value={task.status} label={status(task.status)} />
+                                  <code>{task.workspace ?? t('尚未创建工作区')}</code>
+                                </li>
+                              ))}
+                            </ul>
+                          </article>
+                        ))
+                    )}
+                    <p className="collab-note">
+                      {t(
+                        '成员客户端断线不等于工作站服务结束；服务结束后核对旧尝试再继续。',
+                      )}
+                    </p>
+                  </div>
+                </section>
+              ) : null}
+
+              {s.page === 'repairs' ? (
+                <section className="collab-card">
+                  <CardHead title={t('返修记录与边界')} />
+                  <div className="collab-card-body">
+                    {data!.orders.filter(
+                      (item) => item.repair.enabled || item.parentId !== undefined,
+                    ).length === 0 ? (
+                      <EmptyState
+                        title={t('尚无返修记录')}
+                        body={t(
+                          '默认关闭；不得删除检查、扩大仓库范围或通过新交付清空轮次和预算。',
+                        )}
+                      />
+                    ) : (
+                      <>
+                        {data!.orders
+                          .filter((item) => item.repair.enabled || item.parentId !== undefined)
+                          .map((item) => (
+                            <article className="collab-pr" key={item.id}>
+                              <button
+                                type="button"
+                                className="collab-link"
+                                onClick={() => c.select(item.id)}
+                              >
+                                {item.goal}
+                              </button>
+                              <p className="collab-pr-meta">
+                                {t('返修轮次')} {item.repair.rounds} /{' '}
+                                {item.repair.maxRounds} · {t('独立额度')}{' '}
+                                {money(item.repair.budgetMicros)}
+                              </p>
+                              {item.parentId !== undefined ? (
+                                <p className="collab-pr-meta">
+                                  {t('关联原交付')} <code>{item.parentId}</code>
+                                </p>
+                              ) : null}
+                              <p className="collab-pr-meta">{item.error ?? status(item.status)}</p>
+                              <Button
+                                disabled={
+                                  s.busy ||
+                                  !can('run') ||
+                                  item.repair.rounds >= item.repair.maxRounds ||
+                                  item.status === 'running'
+                                }
+                                onClick={() => {
+                                  c.select(item.id);
+                                  c.open('repair');
+                                }}
+                              >
+                                {t('核对返修授权')}
+                              </Button>
+                            </article>
+                          ))}
+                        <p className="collab-note">
+                          {t(
+                            '默认关闭；不得删除检查、扩大仓库范围或通过新交付清空轮次和预算。',
+                          )}
+                        </p>
+                      </>
+                    )}
+                  </div>
+                </section>
+              ) : null}
+
+              {['budgets', 'members'].includes(s.page) ? (
+                <CollaborationSettings
+                  controller={c}
+                  state={s}
+                  can={can}
+                  money={money}
+                  status={status}
+                />
+              ) : null}
+
+              {s.result !== null && s.modal === null ? (
+                <section className="collab-card">
+                  <CardHead title={t('检查与操作记录')} />
+                  <div className="collab-card-body">
+                    <pre className="collab-output">{JSON.stringify(s.result, null, 2)}</pre>
+                  </div>
+                </section>
+              ) : null}
+            </main>
+
+            <aside className="collab-aside">
+              {s.page === 'repositories' ? (
+                data!.repositories.length > 0 ? (
+                  <CollabRepositoryInspector
+                    repository={selectedRepository}
+                    webhooks={data!.webhooks}
+                    connections={snapshot!.connections}
+                    canRepositories={can('repositories')}
+                    busy={s.busy}
+                    onEdit={(id) => c.open('repository', id)}
+                    onGithub={(id) => c.open('github', id)}
+                    onWebhook={(id) => c.open('webhook', id)}
+                  />
+                ) : null
+              ) : (
+                <CollabInspector
+                  order={
+                    ['delivery', 'pulls', 'execution', 'repairs'].includes(s.page)
+                      ? order
+                      : undefined
+                  }
+                  repositories={data!.repositories}
+                  accounts={data!.accounts}
+                  pullRequests={data!.pullRequests}
+                  statusLabel={status}
+                  money={money}
+                />
+              )}
+            </aside>
+          </div>
+        </>
+      )}
+
+      <CollaborationForms controller={c} state={s} />
+    </section>
+  );
+
+  return expanded ? createPortal(content, document.body) : content;
 }

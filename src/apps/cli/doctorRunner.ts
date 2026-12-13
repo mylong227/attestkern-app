@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { createServer } from 'node:net';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { OmniHome } from '../../host/kernel/util.ts';
+import { AttestHome } from '../../host/kernel/util.ts';
 import { NetworkEgressGuard } from '../../host/kernel/adapters-sandbox.ts';
 import { SandboxCapabilityTable } from '../../host/kernel/adapters-sandbox.ts';
 import { SandboxManager } from '../../host/kernel/adapters-sandbox.ts';
@@ -68,22 +68,22 @@ export type {
  */
 export class DoctorRunner {
   /**
-   * 默认插件目录（与 CLI 一致：~/.omniharness/plugins）。
+   * 默认插件目录（与 CLI 一致：~/.attestkern/plugins）。
    * @returns 插件目录绝对路径。
    */
   private defaultPluginsDir(): string {
-    return join(OmniHome.dir(), 'plugins');
+    return join(AttestHome.dir(), 'plugins');
   }
 
   /**
-   * 从目录向上查找 omniharness.json。
+   * 从目录向上查找 attestkern.json。
    * @param startDir 查找起点目录。
    * @returns 找到的配置文件路径；到文件系统根仍未找到时返回 undefined。
    */
   private findConfig(startDir: string): string | undefined {
     let current = startDir;
     while (true) {
-      const candidate = join(current, 'omniharness.json');
+      const candidate = join(current, 'attestkern.json');
       if (existsSync(candidate)) {
         return candidate;
       }
@@ -182,18 +182,18 @@ export class DoctorRunner {
   }
 
   /**
-   * 用户级配置路径（`~/.omniharness/omniharness.json`；`init` 写的就是它）。
+   * 用户级配置路径（`~/.attestkern/attestkern.json`；`init` 写的就是它）。
    */
   private userConfigPath(): string {
-    return join(OmniHome.dir(), 'omniharness.json');
+    return join(AttestHome.dir(), 'attestkern.json');
   }
 
   /**
-   * 读内核包版本（`node_modules/@omniharness/kernel/package.json`；任何失败回 undefined）。
+   * 读内核包版本（`node_modules/@attestkern/kernel/package.json`；任何失败回 undefined）。
    */
   private kernelVersion(): string | undefined {
     try {
-      const pkg = join(this.repoRoot(), 'node_modules', '@omniharness', 'kernel', 'package.json');
+      const pkg = join(this.repoRoot(), 'node_modules', '@attestkern', 'kernel', 'package.json');
       return (JSON.parse(readFileSync(pkg, 'utf8')) as { version?: unknown }).version as
         | string
         | undefined;
@@ -325,7 +325,7 @@ export class DoctorRunner {
    *
    * 口径：所有值都取自单一事实来源（能力表 / 网络守卫 `COVERAGE` / 信任档 `thresholds()`），
    * 本方法**不新写任何声明**，只做转述与判定。
-   * @param workspaceRoot 工作区根（读其中的 `omniharness.json` 取生效档位）。
+   * @param workspaceRoot 工作区根（读其中的 `attestkern.json` 取生效档位）。
    * @param capabilities 已生成的能力自述表。
    * @param sandbox 沙箱后端可用性（Windows 提权情况）。
    * @returns 安全边界自述。
@@ -372,7 +372,7 @@ export class DoctorRunner {
   /**
    * 读工作区配置里的生效沙箱档位（缺省/非法/未声明时为 undefined，由调用方回落 `policy`）。
    *
-   * 为什么读配置文件而不是猜默认：`sandbox` 是**工作区可配**的（`omniharness.json`），
+   * 为什么读配置文件而不是猜默认：`sandbox` 是**工作区可配**的（`attestkern.json`），
    * 诊断若只报默认值，用户改了配置就会看到与实际不符的结论。
    * @param workspaceRoot 工作区根。
    * @returns 配置中的档位名；不可得时为 undefined。
@@ -395,7 +395,7 @@ export class DoctorRunner {
   /**
    * 检查配置文件存在性与 JSON 合法性。
    *
-   * 查找顺序（2026-11-06 修）：显式 --config → 项目级向上查找 → **用户级** `~/.omniharness/omniharness.json`
+   * 查找顺序（2026-11-06 修）：显式 --config → 项目级向上查找 → **用户级** `~/.attestkern/attestkern.json`
    * ——`omniharness init` 写的是用户级文件，doctor 看不见它会得出「刚 init 完仍提示没配置」的自相矛盾。
    * @param configPath 显式配置路径（优先）；undefined 时向上查找。
    * @param workspaceRoot 向上查找的起点工作区根。
@@ -410,7 +410,7 @@ export class DoctorRunner {
     const path = configPath ?? this.findConfig(workspaceRoot) ?? this.userConfigPath();
     if (path === undefined || !existsSync(path)) {
       issues.push(
-        AppText.t(`未找到 omniharness.json 配置文件（项目级或用户级均无；可运行 omniharness init 一键生成，或复制 omniharness.json.example 手改）`),
+        AppText.t(`未找到 attestkern.json 配置文件（项目级或用户级均无；可运行 omniharness init 一键生成，或复制 attestkern.json.example 手改）`),
       );
       return { exists: false, valid: false };
     }
@@ -504,7 +504,7 @@ export class DoctorRunner {
     lines.push(AppText.t('  Node 版本         : {version}', { version: report.nodeVersion }));
     if (report.kernelVersion !== undefined) {
       lines.push(
-        AppText.t('  内核版本          : @omniharness/kernel {version}', {
+        AppText.t('  内核版本          : @attestkern/kernel {version}', {
           version: report.kernelVersion,
         }),
       );

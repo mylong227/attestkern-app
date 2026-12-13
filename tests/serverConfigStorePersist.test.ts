@@ -1,5 +1,5 @@
 // ServerConfigStore 真实往返判据（2026-11-14 review P1-2，docs/design/settings-completion §4）：
-//  设置页新增的 9 个内核键经 config.update → persist 落**用户级** omniharness.json，
+//  设置页新增的 9 个内核键经 config.update → persist 落**用户级** attestkern.json，
 //  重读回得来；null = 显式清除（键从文件里删掉）；内核校验拒绝的越界值不落盘。
 //  为什么必须真往返（而不是只测白名单成员）：review 实测发现白名单之外还有
 //  normalizeConfig / clearedKeys / 用户级路径推断三层，任何一层断了 UI 都会"显示已保存"。
@@ -14,11 +14,11 @@ import type { ProviderPreset } from '../src/host/kernel/config.ts';
 /** 造一个隔离的 store（临时家目录 + 预写空配置的临时工作区，回调全部 no-op）。 */
 function storeOf(): { store: ServerConfigStore; file: string; home: string } {
   const home = mkdtempSync(join(tmpdir(), 'omni-cfg-persist-'));
-  // 工作区里预写空配置：configFilePath 推断 cwd/displayConfig 的 omniharness.json，
+  // 工作区里预写空配置：configFilePath 推断 cwd/displayConfig 的 attestkern.json，
   // 不存在时 loadLayered fail-closed（--config 明确意图），故必须给一个真实可读的空配置。
   const work = join(home, 'work');
   mkdirSync(work);
-  writeFileSync(join(work, 'omniharness.json'), '{}', 'utf8');
+  writeFileSync(join(work, 'attestkern.json'), '{}', 'utf8');
   const store = new ServerConfigStore({
     displayConfig: { workspace: work },
     autoApprove: false,
@@ -26,8 +26,8 @@ function storeOf(): { store: ServerConfigStore; file: string; home: string } {
     onChanged: () => undefined,
     userHomedir: home,
   });
-  // 用户级文件路径：~/.omniharness/omniharness.json（UserLevelConfigStore 的固定布局）。
-  return { store, file: join(home, '.omniharness', 'omniharness.json'), home };
+  // 用户级文件路径：~/.attestkern/attestkern.json（UserLevelConfigStore 的固定布局）。
+  return { store, file: join(home, '.attestkern', 'attestkern.json'), home };
 }
 
 test('配置校验失败不会改变自动审批开关，合法更新才提交', async () => {

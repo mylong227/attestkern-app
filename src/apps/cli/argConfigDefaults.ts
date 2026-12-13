@@ -23,7 +23,7 @@ export class ArgConfigDefaults {
     }
     if (file.mcpServers !== undefined) {
       // env/cwd（内核 M117 文件面补全，2026-11-20 应用侧映射补全）：连接器早已消费——
-      // 此处不映射 = 用户在 omniharness.json 写了 env/cwd 静默失效（声明-校验-接线三缺的
+      // 此处不映射 = 用户在 attestkern.json 写了 env/cwd 静默失效（声明-校验-接线三缺的
       // 接线缺）。判据 configSectionWiring 钉住。
       result.mcpServers = file.mcpServers.map((server) => ({
         ...(server.url !== undefined
@@ -137,7 +137,7 @@ export class ArgConfigDefaults {
       result.permissionDefault = file.permission.defaultDecision;
     }
     // SSRF 策略表（可配置）：**修「声明未接线」**——此前从不映射 `file.ssrfPolicy`，
-    // 于是 `args.ssrfPolicy` 恒为 undefined，写在 omniharness.json 里的策略表从未到达
+    // 于是 `args.ssrfPolicy` 恒为 undefined，写在 attestkern.json 里的策略表从未到达
     // 出站守卫与组合根（只有编程 API 路径生效）。接线完整性门禁 I5a 只对 src/cli 做字符串
     // 匹配（`args.ssrfPolicy` 足以命中），因此这条断链长期是绿的——2026-09-22 第二轮实测发现。
     if (file.ssrfPolicy !== undefined) result.ssrfPolicy = file.ssrfPolicy;

@@ -75,7 +75,7 @@ export interface KernelContextViewDeps {
 export function semanticRecallRequested(config: ResolvedConfig): boolean {
   const mode = config.semanticRecall?.mode;
   if (mode !== undefined) return mode === 'on';
-  return process.env['OMNI_SEMANTIC_RECALL'] === '1';
+  return process.env['ATTESTKERN_SEMANTIC_RECALL'] === '1';
 }
 
 /** 全关闭视图（服务端未接线时的诚实默认；不伪造任何开启态）。 */

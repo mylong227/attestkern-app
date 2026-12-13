@@ -419,7 +419,7 @@ export class AppController {
           permission: c.approval ? c.approval : s.permission,
         }));
         // 界面语言以**服务端配置为准**回灌（localStorage 只做首帧快速恢复的缓存）：
-        // 配置真源是用户级 omniharness.json，跨设备/跨浏览器以它对齐。
+        // 配置真源是用户级 attestkern.json，跨设备/跨浏览器以它对齐。
         this.children.settings.applyConfigLocale(c.locale);
         // 聊天模式同一口径：配置里有值才回灌（缺失时保留首帧的本地缓存，不覆盖成缺省）。
         if (c.chatMode !== undefined) this.children.composer.chatQueue.setMode(c.chatMode, false);

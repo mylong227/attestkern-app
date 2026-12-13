@@ -33,7 +33,7 @@ export interface FleetPatchApplierDeps {
 /**
  * 编队补丁应用器（`fleet.applyPatch` RPC 后端）。
  *
- * 只应用 `.omniharness/subagent-patches/` 内的**完整文本补丁**，且必须 `confirm:true`。
+ * 只应用 `.attestkern/subagent-patches/` 内的**完整文本补丁**，且必须 `confirm:true`。
  * 先 `git apply --check` 做冲突预检，再 `git apply` 真正写入主工作区；不自动提交、不自动回滚。
  * 任何失败都把 stderr 原文带回，绝不静默。
  */

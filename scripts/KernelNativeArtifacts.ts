@@ -11,8 +11,8 @@ export class KernelNativeArtifacts {
   private static build(worktree: string): void {
     execFileSync(process.execPath, ['scripts/NativeBuild.ts'], { cwd: worktree, stdio: 'inherit' });
     const directory = join(worktree, 'native', process.platform + '-' + process.arch);
-    const cli = process.platform === 'win32' ? 'omni-cli.exe' : 'omni-cli';
-    if (!existsSync(join(directory, 'omni_napi.node')) || !existsSync(join(directory, cli))) {
+    const cli = process.platform === 'win32' ? 'attestkern-cli.exe' : 'attestkern-cli';
+    if (!existsSync(join(directory, 'attestkern_napi.node')) || !existsSync(join(directory, cli))) {
       throw new Error('Rust build did not produce both platform native artifacts');
     }
   }
@@ -20,6 +20,6 @@ export class KernelNativeArtifacts {
     if (!existsSync(source)) throw new Error('Legacy kernel tag requires an existing native addon: ' + source);
     const directory = join(worktree, 'native');
     mkdirSync(directory, { recursive: true });
-    copyFileSync(source, join(directory, 'omni_napi.node'));
+    copyFileSync(source, join(directory, 'attestkern_napi.node'));
   }
 }

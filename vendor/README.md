@@ -4,7 +4,7 @@
 
 | 文件 | 说明 |
 | ---- | ---- |
-| `omniharness-kernel-0.1.0-alpha.59.tgz` | 从内核源码 tag `v0.1.0-alpha.59` 构建；沿用 alpha.56 Windows x64 原生产物，未重新编译 Rust，未发布到 npm |
+| `attestkern-kernel-0.1.0-alpha.63.tgz` | 取自 npm registry 的 `@attestkern/kernel@0.1.0-alpha.63` 发布包（含 `native/win32-x64` 原生产物）；该版完成 `@omniharness/kernel` → `@attestkern/kernel` 改名 |
 
 ## 重新生成
 
@@ -21,9 +21,19 @@ npm run kernel:check     # 9 条判据（含生成物不漂移 / 已承诺能力
 `integrity`；不要手工改 tarball 或只改其中一处——`kernel:check` 会逐字节比对。
 升其它版本时用 `OMNI_KERNEL_TAG=v0.1.0-alpha.X npm run kernel:vendor` 显式覆盖。
 
+**alpha.62 起走已发布包**：内核发布 tag 不再推送到源码远端时，直接取 registry 产物：
+
+```powershell
+npm pack @attestkern/kernel@0.1.0-alpha.63 --pack-destination vendor
+# 产物名 attestkern-kernel-0.1.0-alpha.63.tgz，随后改 package.json 的 file: 路径
+npm install --no-audit --no-fund
+npm run kernel:surface && npm run typecheck && npm run kernel:check
+```
+
 ## 版本史
 
-- **alpha.59**（当前）：工作流逐任务绑定，前台/后台/交互 Shell 的宿主环境透传；保留 master 的 Rust 修正与既有原生二进制。
+- **alpha.63**（当前）：项目改名 `@omniharness/kernel` → `@attestkern/kernel`（公开符号 `AttestKernel` / `AttestError` / `AttestConfig` / `AttestRuntime` / `AttestHome`，环境变量 `ATTESTKERN_*`，用户目录 `~/.attestkern`，配置 `attestkern.json`，原生件 `attestkern_napi.node` / `attestkern-cli`，不保留别名）；A2A 官方 1.0、MCP 固定 2026-07-28；`Runtime.createRuntime` 异步化。首个以新包名发布的版本。
+- **alpha.59**：工作流逐任务绑定，前台/后台/交互 Shell 的宿主环境透传；保留 master 的 Rust 修正与既有原生二进制。
 - **alpha.58**：为现有 WorkflowRunner 增加逐任务执行绑定；独立工作树可安全并行，重试、取消和回滚仍由原执行器管理。
 - **alpha.57**：执行器为文本和工具参数增量附加会话标识，修复多窗口并行混流；Responses 请求传递输出令牌上限。
 

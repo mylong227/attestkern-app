@@ -112,7 +112,7 @@ export class StoreCommand {
     if (backend !== 'crypto') {
       throw new Error(`非法 --vault-backend：${backend}（可选: crypto | env）`);
     }
-    // 2026-10-11：默认主密钥文件（`~/.omniharness/vault.key`，首次使用时生成，0600）。
+    // 2026-10-11：默认主密钥文件（`~/.attestkern/vault.key`，首次使用时生成，0600）。
     // 修之前"没给 --vault-key-file 也没设环境变量"时 CryptoVault 走**内存随机密钥**且不落盘
     // ⇒ 当次 `vault set` 看着成功，进程一退密文**永久读不回**（实测 footgun）。
     const keyFile = VaultKeyDefaults.resolveKeyFile(reader.value('--vault-key-file'));

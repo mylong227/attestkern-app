@@ -144,7 +144,7 @@ export interface CliArgs {
   outputFormat?: 'text' | 'json' | undefined;
   /** 长期记忆落盘加密（#4.4 Vault 集成，--memory-encrypt）：AES-256-GCM 逐行加密 memory.jsonl。 */
   memoryEncrypt?: boolean | undefined;
-  /** 加密密钥文件路径（--memory-key-file）：缺省为工作区 .omniharness/longterm/memory.key。 */
+  /** 加密密钥文件路径（--memory-key-file）：缺省为工作区 .attestkern/longterm/memory.key。 */
   memoryKeyFile?: string | undefined;
   /** 插件集 Profile 名（--plugin-profile，G-E 5.1）：serve/run 启动后把运行时插件集收敛为该命名组合。 */
   pluginProfile?: string | undefined;
@@ -199,7 +199,7 @@ export interface CliArgs {
    * 关 = 现状 RLVR 路径；开 = 信号→档案→级联→门禁→台账→晋升→观测全编排。
    */
   evolutionKernel?: boolean | undefined;
-  /** （Kernel 路径）晋升台账落盘目录（`--rlvr-ledger-dir`，默认 `.omniharness/evolution`；S3 起生效）。 */
+  /** （Kernel 路径）晋升台账落盘目录（`--rlvr-ledger-dir`，默认 `.attestkern/evolution`；S3 起生效）。 */
   rlvrLedgerDir?: string | undefined;
   /** （Kernel 路径）候选档案每工况桶精英上限（`--rlvr-archive-max`，默认 4）。 */
   rlvrArchiveMax?: number | undefined;
@@ -223,7 +223,7 @@ export interface CliArgs {
   /** `--skills <file.json>`（可重复）：从 JSON 文件追加技能（数组或 `{"skills":[...]}`），同名以旗标为准。 */
   skillsFile?: readonly string[] | undefined;
   /**
-   * 媒体抽帧配置（来自配置文件 `media` 键，原样透传到 `OmniHarnessConfig.media`）。
+   * 媒体抽帧配置（来自配置文件 `media` 键，原样透传到 `AttestConfig.media`）。
    *
    * 为什么整段透传而不是拆成扁平旗标：这些参数是**展示型预算**（帧数 / 尺寸 / 字节 / 阈值），
    * 逐个开旗标会得到十几个几乎没人记忆的口子（`--media-max-frames` …），而写进配置文件才是
@@ -248,7 +248,7 @@ export interface CliArgs {
    * （Laya 战略线）决策引擎段（来自配置文件 `decisionEngine`；整段透传，与编程注入同一份结构）。
    *
    * **必须在此映射**：这段此前**两条路都不通**——`FileConfig` 里没有这个 key（写进
-   * omniharness.json 会被「未知配置项」拒绝），CLI 也没有旗标 ⇒ 生产部署下引擎恒不构造，
+   * attestkern.json 会被「未知配置项」拒绝），CLI 也没有旗标 ⇒ 生产部署下引擎恒不构造，
    * 项目内 1.7GB 的 venv + 权重零调用。接线完整性门禁 I5a 专拦「FileConfig 收了字段但 CLI
    * 层零引用」这一形态，本字段与 `media` / `capability` / `rbac` 同一条路。
    */

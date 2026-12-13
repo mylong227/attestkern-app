@@ -5,7 +5,7 @@ import { AuditValues } from './auditValues.ts';
 import type { AuditParseResult, AuditRecordDraft, AuditTokenUsage } from './auditTypes.ts';
 
 /**
- * OmniHarness 自家会话（`~/.omniharness/sessions/*.jsonl`）的解析器。
+ * OmniHarness 自家会话（`~/.attestkern/sessions/*.jsonl`）的解析器。
  *
  * 事件形状（`SessionEvent`）：`{id,type,sessionId,timestamp,seq?,payload}`。本解析器只认
  * `EventType` 里的类型，未知类型记成 `other`（不丢证据、也不猜语义）。

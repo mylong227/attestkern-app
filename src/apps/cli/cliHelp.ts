@@ -1,6 +1,6 @@
 import { AppText } from '../i18n/AppText.ts';
 import { BuiltinDefaults } from '../../host/kernel/util.ts';
-import { dirname } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ACP_PERMISSION_MODES } from '../../host/kernel/protocols.ts';
 import {
@@ -281,7 +281,7 @@ class CliHelp {
  * 继续用内核默认实例会在启动期 fail-closed 报缺文件。
  */
 const appDefaults = new BuiltinDefaults(
-  BuiltinDefaults.locatePackageRoot(dirname(fileURLToPath(import.meta.url))),
+  join(BuiltinDefaults.locatePackageRoot(dirname(fileURLToPath(import.meta.url))), 'defaults'),
 );
 
 /** 默认实例：数据在构造期读出并校验，缺文件 / 结构非法 / 坏占位符即当场抛错。 */

@@ -40,7 +40,7 @@ export const SECTION_REPLACE_KEYS: readonly string[] = [
 
 /**
  * config.update 允许持久化到配置文件的字段。
- * 写路径**恒为用户级** ~/.omniharness/omniharness.json（2026-10-13 用户口径："都固定保存到该目录下"
+ * 写路径**恒为用户级** ~/.attestkern/attestkern.json（2026-10-13 用户口径："都固定保存到该目录下"
  * ——曾因落项目级、重启换工作区而「设置被重置」），与手改用户级文件等价；
  * config.get 回传对 apiKey/providerKeys 一律打码——凭据原文永不返回 UI，防泄露。
  * workspace/mcpServers 仍不由此通道写入（防篡改工作区与 MCP 面）。
@@ -59,11 +59,11 @@ export const PERSISTABLE_KEYS: readonly string[] = [
   'escalation',
   'elevatedSandbox',
   'maxSteps',
-  // A2：参数级权限规则（permission.rules / defaultDecision）。与手改 omniharness.json 等价，
+  // A2：参数级权限规则（permission.rules / defaultDecision）。与手改 attestkern.json 等价，
   // 经 configFile.save → normalizeConfig 严格校验落盘；规则只能收紧（deny）或改默认裁决，
   // 不放宽 sandbox / approval 轴，故纳管风险与既有的 approval/sandbox 同量级。
   'permission',
-  // 界面语言（Web UI 设置「外观」栏）：经 config.update 落用户级 omniharness.json，
+  // 界面语言（Web UI 设置「外观」栏）：经 config.update 落用户级 attestkern.json，
   // 枚举校验（zh/en）见 configError.ts 的 ENUM_VALUES.locale。
   'locale',
   // 聊天模式（Web UI 设置「常规」栏，2026-10-31）：queue=任务中发送排队 / steer=插话。

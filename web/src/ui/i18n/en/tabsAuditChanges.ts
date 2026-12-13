@@ -123,7 +123,7 @@ export const EN_TABS_AUDIT_CHANGES: Record<string, string> = {
   '载入晋升台账…': 'Loading promotion history…',
   '读取治理数据失败：{msg}': 'Failed to read governance data: {msg}',
   '暂无治理数据。': 'No governance data yet.',
-  '台账尚未产生时可忽略；若已产生过晋升，请检查工作区 .omniharness/evolution。': 'Safe to ignore if the ledger was never created; if promotions have happened, check .omniharness/evolution in the workspace.',
+  '台账尚未产生时可忽略；若已产生过晋升，请检查工作区 .attestkern/evolution。': 'Safe to ignore if the ledger was never created; if promotions have happened, check .attestkern/evolution in the workspace.',
   '进化治理': 'Evolution governance',
   '独立复核通过 {verified} / {total}': 'Independently verified {verified} / {total}',
   '（首个失败 #{seq}）': '(first failure #{seq})',

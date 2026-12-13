@@ -8,5 +8,5 @@
  * 分域原因：按域加载——根入口整包实测 ~780ms，单域 ~60ms（Node 22，见 vendor/README.md）。
  */
 
-export { COMPACTION_MARKER, CompactionStateCodec, ContextAssembler, ContextBreakdownEstimator, ContextCompactor, ContextWindowCatalog, SpillPolicy, TokenEstimator, ToolResultSpiller } from '@omniharness/kernel/runtime';
-export type { CompactionOptions, CompactionResult, ContextBreakdown, ContextBreakdownRow, SpillPolicyOptions, SpillerOptions } from '@omniharness/kernel/runtime';
+export { COMPACTION_MARKER, CompactionStateCodec, ContextAssembler, ContextBreakdownEstimator, ContextCompactor, ContextWindowCatalog, SpillPolicy, TokenEstimator, ToolResultSpiller } from '@attestkern/kernel/runtime';
+export type { CompactionOptions, CompactionResult, ContextBreakdown, ContextBreakdownRow, SpillPolicyOptions, SpillerOptions } from '@attestkern/kernel/runtime';

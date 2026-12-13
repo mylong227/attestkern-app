@@ -21,8 +21,8 @@ export interface SessionModes {
 /** 未设置任何模式的初始态。 */
 const EMPTY_SESSION_MODES: SessionModes = { goal: '', planMode: false, sketchMode: false };
 
-/** 落盘目录（相对工作区，与 `.omniharness/sessions` 同约定）。 */
-const MODE_DIR = '.omniharness';
+/** 落盘目录（相对工作区，与 `.attestkern/sessions` 同约定）。 */
+const MODE_DIR = '.attestkern';
 
 /** 落盘文件名。 */
 const MODE_FILE = 'session-modes.json';
@@ -107,7 +107,7 @@ export class SessionModeStore {
 
   /**
    * 设置文件绝对路径。
-   * @returns `<workspaceRoot>/.omniharness/session-modes.json`
+   * @returns `<workspaceRoot>/.attestkern/session-modes.json`
    */
   public filePath(): string {
     return join(this.workspaceRoot(), MODE_DIR, MODE_FILE);

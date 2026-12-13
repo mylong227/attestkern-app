@@ -46,14 +46,14 @@ const MODEL_DIR = 'laya-model';
 const FALLBACK_PYTHON = process.platform === 'win32' ? 'python' : 'python3';
 
 /** 项目根标志文件（命中任一即认为是仓库根）。 */
-const ROOT_MARKERS: readonly string[] = ['package.json', 'omniharness.json'];
+const ROOT_MARKERS: readonly string[] = ['package.json', 'attestkern.json'];
 
 /**
  * Laya 路径解析器（无状态；全部静态方法，便于在适配器与测试里共用同一份判据）。
  */
 export class LayaPaths {
   /**
-   * 从起始目录向上找项目根（含 `package.json` / `omniharness.json` 的最近祖先）。
+   * 从起始目录向上找项目根（含 `package.json` / `attestkern.json` 的最近祖先）。
    *
    * @param from 起始目录（通常为适配器所在目录）。
    * @returns 项目根绝对路径；一路到盘根都没找到时返回空串。

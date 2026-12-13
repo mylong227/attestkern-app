@@ -27,7 +27,7 @@ const USAGE =
   '[--storage-dir DIR] [--json]\n';
 
 /**
- * 默认会话存档目录：**与写入方同源**（`SessionStorageLocation`，用户级 `~/.omniharness/sessions`）。
+ * 默认会话存档目录：**与写入方同源**（`SessionStorageLocation`，用户级 `~/.attestkern/sessions`）。
  *
  * 2026-10-06 贴条：此前这里写的是"相对工作区（与存储层 jsonl 后端缺省一致）"——那句话是**错的**，
  * 存储层的缺省来自 `CliDefaults.storageDir`（用户级），于是默认跑一次再 `trace read` 必然找不到会话。

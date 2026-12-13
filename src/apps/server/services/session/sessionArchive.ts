@@ -25,7 +25,7 @@ import { SessionSummaryBuilder, type SessionSummary } from '../../../../host/ker
 import type { SessionEvent } from '../../../../host/kernel/contracts.ts';
 
 /** 会话存档默认子目录（相对工作区）。 */
-const DEFAULT_SESSIONS_DIR = '.omniharness/sessions';
+const DEFAULT_SESSIONS_DIR = '.attestkern/sessions';
 
 /** 单模型 token 统计。 */
 interface ModelStat {
@@ -187,7 +187,7 @@ export class SessionArchive {
    *   （跨项目视图 / `sessionExists` / `search.all` 等要看全量的调用方）。
    *
    *   **为什么需要它**（2026-10-06 第六十二轮真机 UI 跑测实测）：存储目录是**全局**的
-   *   （`~/.omniharness/sessions`），于是新建一个工作区打开 Web UI，侧栏会把**其它项目**的上千条
+   *   （`~/.attestkern/sessions`），于是新建一个工作区打开 Web UI，侧栏会把**其它项目**的上千条
    *   会话全列在当前项目节点下（实测：全新工作区里显示 1181 条，含其它项目的真实对话标题）——
    *   既有误导性（看起来像本项目的历史），也让每次刷新白搬上千行。
    *   归属标记取自 `session_meta.payload.workspace`；**无标记的历史会话（undefined）一律保留**：

@@ -8,7 +8,7 @@ import { AppText } from '../i18n/AppText.ts';
  */
 
 import { execFileSync } from 'node:child_process';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { existsSync } from 'node:fs';
 import { NativeKernel } from '../../host/kernel/platform.ts';
@@ -165,7 +165,7 @@ export class CliNativeCmds extends CliCompareCmds {
    * native bench --kind shell：OS 沙箱命令执行 native in-process vs TS 子进程（旧方式）。
    * @param kernel 已构造的原生内核实例（不可用时抛错）。
    * @param iterations 基准循环次数。
-   * @returns 进程退出码（恒为 0）；结果 JSON 打到 stdout；找不到 omni-cli 二进制时抛错。
+   * @returns 进程退出码（恒为 0）；结果 JSON 打到 stdout；找不到 attestkern-cli 二进制时抛错。
    */
   protected runNativeBenchShell(kernel: NativeKernel, iterations: number): number {
     if (!kernel.available()) {
@@ -181,7 +181,7 @@ export class CliNativeCmds extends CliCompareCmds {
     }
     const nativeNs = Number(process.hrtime.bigint() - nativeStart);
 
-    // 旧方式：TS 直接 spawn omni-cli sandbox run（每调用一个子进程）
+    // 旧方式：TS 直接 spawn attestkern-cli sandbox run（每调用一个子进程）
     const subStart = process.hrtime.bigint();
     for (let i = 0; i < iterations; i += 1) {
       execFileSync(omniCli, ['sandbox', 'run', '--command', command], { stdio: 'ignore' });
@@ -265,24 +265,24 @@ export class CliNativeCmds extends CliCompareCmds {
   }
 
   /**
-   * 定位 omni-cli 可执行文件（release 优先，其次 debug）。
+   * 定位 attestkern-cli 可执行文件（release 优先，其次 debug）。
    *
    * 2026-11-02 分层后不再用「向上 N 级」：`src/apps/cli` 与 `dist/src/apps/cli` 深度不同，
    * 写死级数必然只对其中一种布局成立。改为以包根锚点（`package.json` + `defaults/`）定位，
    * 两种布局同一条路径。
-   * @returns omni-cli.exe 的绝对路径；两种构建均不存在时抛错。
+   * @returns attestkern-cli.exe 的绝对路径；两种构建均不存在时抛错。
    */
   protected findOmniCli(): string {
     const here = dirname(fileURLToPath(import.meta.url));
-    const packageRoot = resolve(BuiltinDefaults.locatePackageRoot(here), '..');
+    const packageRoot = BuiltinDefaults.locatePackageRoot(here);
     for (const sub of ['release', 'debug']) {
-      const candidate = join(packageRoot, 'target', sub, 'omni-cli.exe');
+      const candidate = join(packageRoot, 'target', sub, 'attestkern-cli.exe');
       if (existsSync(candidate)) {
         return candidate;
       }
     }
     throw new Error(
-      AppText.t('未找到 omni-cli 二进制（target/release|debug/omni-cli.exe），无法做子进程基准'),
+      AppText.t('未找到 attestkern-cli 二进制（target/release|debug/attestkern-cli.exe），无法做子进程基准'),
     );
   }
 }

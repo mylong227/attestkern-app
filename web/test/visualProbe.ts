@@ -135,7 +135,7 @@ function probeResults() {
     // 2026-11-06：带 workspace 是真实形状（UI 按项目分组）；probe-s1 带 `pinned`，其分组与
     // 「取消置顶」菜单由 `pinned` 交互态留档。
     'sessions.list': {
-      dir: '~/.omniharness/sessions',
+      dir: '~/.attestkern/sessions',
       sessions: [
         { sessionId: 'probe-s1', label: '打磨工作台视觉层', turns: 12, updatedAt: iso(4), workspace: 'D:\\deepseek\\omniharness', pinned: true },
         { sessionId: 'probe-s2', label: '接入新的权限档位校验', turns: 6, updatedAt: iso(90), workspace: 'D:\\deepseek\\omniharness' },

@@ -16,7 +16,7 @@ import type { SandboxCapabilityEntry } from '../../../../kernel/contracts.ts';
 export interface DoctorOptions {
   /** 工作区根（缺省=process.cwd()）。 */
   readonly workspaceRoot?: string | undefined;
-  /** 显式配置文件路径（优先于向上查找 omniharness.json）。 */
+  /** 显式配置文件路径（优先于向上查找 attestkern.json）。 */
   readonly configPath?: string | undefined;
   /**
    * 是否做模型连通性探测（`--probe-model`；2026-11 新增）。
@@ -82,7 +82,7 @@ export interface SecurityBoundary {
 export interface DoctorReport {
   /** Node 版本。 */
   readonly nodeVersion: string;
-  /** 内核包版本（读自 node_modules/@omniharness/kernel/package.json；读不到为 undefined）。 */
+  /** 内核包版本（读自 node_modules/@attestkern/kernel/package.json；读不到为 undefined）。 */
   readonly kernelVersion?: string | undefined;
   /** 配置文件检查。 */
   readonly config: ConfigStatus;

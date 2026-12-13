@@ -1,5 +1,5 @@
 /**
- * 权限规则编辑器（Web 交付项，2026-10-11）：把 `omniharness.json` 的 `permission.rules` 搬进 UI。
+ * 权限规则编辑器（Web 交付项，2026-10-11）：把 `attestkern.json` 的 `permission.rules` 搬进 UI。
  *
  * ## 为什么这一屏要格外克制
  *

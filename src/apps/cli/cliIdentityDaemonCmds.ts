@@ -137,7 +137,7 @@ export class CliIdentityDaemonCmds extends CliBuildConfig {
    * 而直接调 `runServe` 要真绑端口、真起服务，成本高且易 flake。
    *
    * **为什么必须 `loadLayered` 而不是「向上找第一份 + 单文件 load」**（2026-09-27 验收实测的缺陷）：
-   * 旧写法只读**项目级那一份**，于是用户级 `~/.omniharness/omniharness.json` 里的配置
+   * 旧写法只读**项目级那一份**，于是用户级 `~/.attestkern/attestkern.json` 里的配置
    * （`modelAdapter` / `providerKeys` / `model` / `reasoning`）被**静默忽略**——UI 上 `config.get`
    * 报 `modelAdapter: mock`，而用户明明配了真实 provider 与凭据；而 CLI 的一次性执行路径走的是 loadLayered
    * （`execCli.loadDefaults`），于是同一个仓库里「一次性运行用真模型、Web UI 用 mock」这种自相矛盾

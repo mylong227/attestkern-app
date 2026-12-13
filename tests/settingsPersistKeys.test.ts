@@ -10,13 +10,13 @@ import { createRequire } from 'node:module';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PERSISTABLE_KEYS } from '../src/apps/server/services/configPersistKeys.ts';
-import { ConfigError } from '@omniharness/kernel/runtime';
+import { ConfigError } from '@attestkern/kernel/runtime';
 
 const KERNEL_DIST = join(
   dirname(fileURLToPath(import.meta.url)),
   '..',
   'node_modules',
-  '@omniharness',
+  '@attestkern',
   'kernel',
   'dist',
 );

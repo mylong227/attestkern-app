@@ -42,7 +42,7 @@ test('classify：压缩游标（带 evidence）→ 折叠视图，元信息/摘�
     audit: { ok: true, missing: [], checked: { editedFiles: 3, commands: 12, openTodos: 1 } },
     signals: { budgetRatio: 0.82, turns: 17, toolResultShare: 0.4, repetitionRate: 0.12, combinedWouldTrigger: true },
   });
-  const view = SystemNote.classify(`OMNI_COMPACTION_V1 upTo=355 hash=5e8c42c7 evidence=${evidence}\n${SUMMARY}`);
+  const view = SystemNote.classify(`ATTESTKERN_COMPACTION_V1 upTo=355 hash=5e8c42c7 evidence=${evidence}\n${SUMMARY}`);
   assert.ok(view !== null, '带证据的游标必须被识别（旧正则在这里失败，回落到全文平铺）');
   assert.strictEqual(view.kind, 'compaction');
   assert.strictEqual(view.title, '上下文压缩✓');
@@ -57,12 +57,12 @@ test('classify：压缩游标（带 evidence）→ 折叠视图，元信息/摘�
 });
 
 test('classify：证据坏掉只丢证据——游标与摘要仍在，并如实说「无法解码」', () => {
-  const view = SystemNote.classify('OMNI_COMPACTION_V1 upTo=9 hash=aa evidence=%%%\n正文');
+  const view = SystemNote.classify('ATTESTKERN_COMPACTION_V1 upTo=9 hash=aa evidence=%%%\n正文');
   assert.ok(view !== null);
   assert.strictEqual(view.kind, 'compaction');
   assert.match(view.meta, /游标 9/u);
   assert.deepEqual(view.chips, [{ text: '压缩证据无法解码', tone: 'err' }], '证据坏=err 色温');
-  const parts = CompactionNote.parse('OMNI_COMPACTION_V1 upTo=9 hash=aa evidence=%%%\n正文');
+  const parts = CompactionNote.parse('ATTESTKERN_COMPACTION_V1 upTo=9 hash=aa evidence=%%%\n正文');
   assert.strictEqual(parts?.evidenceRaw, '%%%');
   assert.strictEqual(parts?.evidence, undefined);
   assert.strictEqual(parts?.summary, '正文');
@@ -73,7 +73,7 @@ test('classify：审计缺项的 chip 走 warn 色温（展开后色点先说话
     audit: { ok: false, missing: ['command:7'], checked: { editedFiles: 1, commands: 3, openTodos: 0 } },
     signals: { budgetRatio: 0.4, turns: 5, toolResultShare: 0.3, repetitionRate: 0.1, combinedWouldTrigger: false },
   });
-  const view = SystemNote.classify(`OMNI_COMPACTION_V1 upTo=12 hash=bb evidence=${evidence}\n${SUMMARY}`);
+  const view = SystemNote.classify(`ATTESTKERN_COMPACTION_V1 upTo=12 hash=bb evidence=${evidence}\n${SUMMARY}`);
   assert.ok(view !== null);
   assert.deepEqual(view.chips[0], { text: '审计缺 1 项', tone: 'warn' }, '缺项=warn');
 });

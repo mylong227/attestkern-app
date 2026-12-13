@@ -3,7 +3,7 @@ import { AppText } from '../../i18n/AppText.ts';
 // 纯逻辑层（零 IO / 零 RPC 依赖，node 直测）——CRISPR SPI 语义的 app 侧落地：
 // 定点编辑（精确点名）+ 差异测试（fail-closed）+ 回滚（不写盘即无副作用）。
 //
-// 存储面 = config.skills[] 内联数组（用户级 omniharness.json，三条组合根通用、无信任闸；
+// 存储面 = config.skills[] 内联数组（用户级 attestkern.json，三条组合根通用、无信任闸；
 // 工作区文件面在 serve 默认不装配——须 --trust-workspace，见设计稿 §1.3）。
 // 内核语义复用：显式配置同名优先（config 覆盖 bundled/workspace 发现）= 覆盖编辑通道；
 // Report 用本地同构类型（crisprEditReport.js 不在内核 exports 承诺清单，不 import）。

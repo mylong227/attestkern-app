@@ -7,7 +7,7 @@
  *  - 共形未运行（`not_run`）与共形不适用（`not_applicable`）都不是「通过」。
  */
 
-/** 用户级决策审计设置（app 自有，不写内核 omniharness.json）。 */
+/** 用户级决策审计设置（app 自有，不写内核 attestkern.json）。 */
 export interface DecisionSettings {
   /** 是否记录执行前决策。 */
   readonly enabled: boolean;

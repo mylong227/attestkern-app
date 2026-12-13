@@ -1,17 +1,373 @@
+// 预算与成员：交付工作台里「治理」类页面。
+//
+// 仓库页已迁到 CollabRepositories（表 + 检查明细），本文件只保留预算、费用与成员权限。
+// 行式布局沿用概览页的密度与语气，避免治理页看起来像另一套产品。
+
 import * as React from 'react';
 import Button from 'antd/es/button';
-import Tag from 'antd/es/tag';
 import { t } from '../../i18n/i18n.ts';
 import type { CollaborationController } from './CollaborationController.ts';
 import type { CollaborationViewState } from './CollaborationViewState.ts';
+import { CardHead, EmptyState, StatusPill } from './CollabPrimitives.tsx';
 
-interface Props { controller: CollaborationController; state: CollaborationViewState; can: (action: string) => boolean; money: (amount: number) => string; status: (value: string) => string; }
+interface Props {
+  controller: CollaborationController;
+  state: CollaborationViewState;
+  can: (action: string) => boolean;
+  money: (amount: number) => string;
+  status: (value: string) => string;
+}
 
-export function CollaborationSettings({ controller: c, state: s, can, money, status }: Props): React.ReactElement {
-  const snapshot = s.snapshot!, data = snapshot.data;
+/** 账户范围的中文标签。 */
+const SCOPE_LABELS: Readonly<Record<string, string>> = {
+  organization: '组织',
+  project: '项目',
+  order: '交付',
+  task: '任务',
+};
+
+/** 已用额度对应的提示语。 */
+function budgetHint(used: number, limit: number): string {
+  if (limit <= 0) return '';
+  if (used >= limit) return t('预算已用尽');
+  if (used >= limit * 0.95) return t('预算达到95%，请保留收尾额度');
+  if (used >= limit * 0.8) return t('预算达到80%');
+  return '';
+}
+
+/**
+ * 预算 / 成员页。
+ * @param props controller + 视图状态 + 格式化工具
+ * @returns 治理页面
+ */
+export function CollaborationSettings({
+  controller: c,
+  state: s,
+  can,
+  money,
+  status,
+}: Props): React.ReactElement {
+  const snapshot = s.snapshot!;
+  const data = snapshot.data;
   const [teamPort, setTeamPort] = React.useState(String(data.settings.team.port));
-  if (s.page === 'repositories') return <section className="collab-card"><div className="collab-toolbar"><h3>{t('仓库与检查')}</h3><Button disabled={!can('repositories')} type="primary" onClick={() => c.open('repository')}>{t('添加本地仓库')}</Button></div><p className="collab-note">{t('仓库位于执行工作站，名称变化不改变身份。')}</p>{!data.repositories.length && <div className="collab-empty">{t('添加第一个 Git 仓库，并明确必需检查命令。')}</div>}{data.repositories.map((repo) => <article className="collab-pr" key={repo.id}><div className="collab-toolbar"><strong>{repo.name}</strong><Tag>{repo.active ? t('可用') : t('已停用')}</Tag></div><small>{repo.path}</small><p>{t('目标分支')} <code>{repo.target}</code></p><ul>{repo.checks.map((check) => <li key={check.name}><code>{check.command}</code></li>)}</ul><div className="collab-actions"><Button size="small" disabled={!can('repositories') || s.busy} onClick={() => c.open('repository', repo.id)}>{t('编辑仓库设置')}</Button>{repo.remote && <Button size="small" disabled={!can('repositories')} onClick={() => c.open('github', repo.id)}>{snapshot.connections.includes(repo.id) ? t('更新 GitHub 连接') : t('连接 GitHub')}</Button>}{snapshot.connections.includes(repo.id) && <Button size="small" disabled={!can('repositories') || s.busy} onClick={() => void c.action('github.disconnect', { id: repo.id })}>{t('断开连接')}</Button>}{repo.remote && <Button size="small" disabled={!can('webhooks') || s.busy} onClick={() => c.open('webhook', repo.id)}>{data.webhooks.some((item) => item.repositoryId === repo.id && item.enabled) ? t('更新 Webhook 返修') : t('配置 Webhook 返修')}</Button>}{data.webhooks.some((item) => item.repositoryId === repo.id && item.enabled) && <Button size="small" danger disabled={!can('webhooks') || s.busy} onClick={() => void c.action('webhook.disable', { repositoryId: repo.id })}>{t('停用 Webhook 返修')}</Button>}<Button size="small" danger disabled={!can('repositories') || !repo.active || s.busy} onClick={() => void c.action('repository.deactivate', { id: repo.id })}>{t('停用仓库')}</Button></div></article>)}</section>;
-  if (s.page === 'budgets') return <><section className="collab-card"><div className="collab-toolbar"><h3>{t('预算与模型价格')}</h3><Button disabled={!can('budget')} onClick={() => c.open('budget')}>{t('配置价格与额度')}</Button></div><p className="collab-note">{t('本地 CPU、磁盘不自动计费；未知费用继续占用预留。严格预算：')} {data.settings.strictBudget ? t('开启') : t('未开启')}</p>{data.accounts.map((account) => <article className="collab-account" key={account.id}><div><strong>{account.scope} · {account.period}</strong><small>{account.scope === 'order' ? account.ownerId : ''}</small></div><div>{t('上限')} {money(account.limitMicros)}<small>{t('已确认')} {money(account.spentMicros)} · {t('预留')} {money(account.reservedMicros)}</small></div><strong>{t('可用')} {money(Math.max(0, account.limitMicros - account.spentMicros - account.reservedMicros))}<small>{account.spentMicros + account.reservedMicros >= account.limitMicros ? t('预算已用尽') : account.spentMicros + account.reservedMicros >= account.limitMicros * 0.95 ? t('预算达到95%，请保留收尾额度') : account.spentMicros + account.reservedMicros >= account.limitMicros * 0.8 ? t('预算达到80%') : ''}</small></strong></article>)}{!data.accounts.length && <p>{t('执行首个付费步骤时创建本期账户；交付额度在创建时保存。')}</p>}<h4>{t('已配置模型价格版本')}</h4>{data.settings.prices.map((price) => <p key={price.model + price.version}><code>{price.model}</code> · v{price.version} · {t('输入')} {money(price.input)} / {t('输出')} {money(price.output)} · {price.source} · {price.capability === 'bounded' ? t('费用有界') : t('费用未知')} · {new Date(price.effectiveAt).toLocaleString()}</p>)}</section><section className="collab-card"><h3>{t('费用明细与对账')}</h3>{data.charges.slice().reverse().map((charge) => <article className="collab-account" key={charge.id}><div><strong>{charge.model}</strong><small>{charge.phase} · {charge.price.source} v{charge.price.version}{charge.revisions.length ? ' · ' + t('调整流水') + ' ' + charge.revisions.length : ''}</small></div><Tag>{status(charge.status)}</Tag><div>{money(charge.actualMicros ?? charge.reservedMicros)}</div>{(charge.status === 'unknown' || charge.status === 'settled') && <Button size="small" disabled={!can('budget')} onClick={() => c.open('reconcile', charge.id)}>{charge.status === 'unknown' ? t('核对实际费用') : t('调整已结算费用')}</Button>}</article>)}{!data.charges.length && <p className="collab-empty">{t('尚无付费请求记录')}</p>}</section></>;
-  const organization = data.organizations[0], owner = snapshot.actions.includes('*');
-  return <><section className="collab-card"><div className="collab-toolbar"><h3>{t('组织与成员权限')}</h3><div className="collab-actions"><Button disabled={!owner} onClick={() => c.open('organization-create')}>{t('创建组织')}</Button><Button disabled={!can('members')} onClick={() => c.open('invite')} type="primary">{t('邀请成员')}</Button></div></div><p><strong>{organization?.name}</strong> · {organization?.active ? t('有效') : t('已归档只读')} · {t('所有者')} <code>{organization?.ownerId}</code></p><div className="collab-actions"><Button size="small" disabled={!owner || s.busy} onClick={() => c.open('organization-rename')}>{t('重命名组织')}</Button><Button size="small" disabled={!owner || s.busy || data.members.filter((item) => item.role !== 'owner').length === 0} onClick={() => c.open('organization-transfer')}>{t('转移所有权')}</Button><Button size="small" danger disabled={!owner || s.busy} onClick={() => c.open('organization-delete')}>{t('删除组织')}</Button></div><p className="collab-note">{t('成员使用独立访问入口，不共享原服务管理令牌。目录权限留空表示仓库内全部路径。')}</p>{data.members.map((member) => <article className="collab-account" key={member.id}><div><strong>{member.name}</strong><small>{member.memberships[0]?.directories.map((scope) => scope.repositoryId + ': ' + scope.read.join('|') + ' → ' + scope.write.join('|')).join(' · ')}</small></div><Tag>{member.role}</Tag><span>{member.active ? t('有效') : t('已撤销')}</span><Button size="small" danger disabled={!can('members') || member.role === 'owner' || !member.active || member.id === snapshot.actorId || s.busy} onClick={() => void c.action('member.revoke', { id: member.id })}>{t('撤销成员')}</Button></article>)}</section><section className="collab-card"><h3>{t('团队工作站服务')}</h3><p>{t('仅开放成员交付接口，任务在工作站执行。默认监听回环地址，跨机器访问使用 TLS 反向代理；签名 Webhook 入口为 /webhooks/github。')}</p><div className="collab-actions"><label className="collab-field"><span>{t('成员服务端口（0为自动）')}</span><input type="number" min="0" max="65535" value={teamPort} onChange={(event) => setTeamPort(event.target.value)} /></label><Button disabled={!snapshot.actions.includes('*') || s.busy || snapshot.teamUrl !== null} onClick={() => void c.action('team.start', { port: Number(teamPort) })}>{t('启动成员服务')}</Button><Button disabled={!snapshot.actions.includes('*') || s.busy || snapshot.teamUrl === null} onClick={() => void c.action('team.stop')}>{t('停止成员服务')}</Button></div>{snapshot.teamUrl && <p><a href={snapshot.teamUrl} target="_blank" rel="noreferrer">{snapshot.teamUrl}</a></p>}<p className="collab-note">{t('成员客户端关闭不停止服务；工作站服务结束后核对旧尝试再继续。')}</p></section><section className="collab-card"><h3>{t('操作审计')}</h3>{data.audit.slice().reverse().slice(0, 40).map((item) => <div className="collab-audit" key={item.id}><time>{new Date(item.time).toLocaleString()}</time><code>{item.action}</code><span>{item.actorId}</span><small>{item.detail}</small></div>)}</section></>;
+
+  if (s.page === 'budgets') {
+    return (
+      <>
+        <section className="collab-card">
+          <CardHead
+            title={t('预算与模型价格')}
+            note={`${t('严格预算：')} ${data.settings.strictBudget ? t('开启') : t('未开启')}`}
+            actions={
+              <Button disabled={!can('budget')} onClick={() => c.open('budget')}>
+                {t('配置价格与额度')}
+              </Button>
+            }
+          />
+          <div className="collab-card-body">
+            {data.accounts.length === 0 ? (
+              <EmptyState
+                title={t('尚无额度账户')}
+                body={t('执行首个付费步骤时创建本期账户；交付额度在创建时保存。')}
+              />
+            ) : (
+              <ul className="collab-ledger">
+                {data.accounts.map((account) => {
+                  const used = account.spentMicros + account.reservedMicros;
+                  const hint = budgetHint(used, account.limitMicros);
+                  return (
+                    <li key={account.id} className="collab-ledger-row">
+                      <div className="collab-ledger-scope">
+                        <strong>{SCOPE_LABELS[account.scope] ?? account.scope}</strong>
+                        <small>
+                          {account.period}
+                          {account.scope === 'order' ? ' · ' + account.ownerId : ''}
+                        </small>
+                      </div>
+                      <div className="collab-ledger-figures">
+                        <span>
+                          {t('上限')} {money(account.limitMicros)}
+                        </span>
+                        <span>
+                          {t('已确认')} {money(account.spentMicros)}
+                        </span>
+                        <span>
+                          {t('预留')} {money(account.reservedMicros)}
+                        </span>
+                      </div>
+                      <div className="collab-ledger-available">
+                        <strong>
+                          {t('可用')} {money(Math.max(0, account.limitMicros - used))}
+                        </strong>
+                        {hint !== '' ? <StatusPill value="needs_attention" label={hint} /> : null}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            <p className="collab-note">
+              {t('本地 CPU、磁盘不自动计费；未知费用继续占用预留。严格预算：')}
+              {data.settings.strictBudget ? t('开启') : t('未开启')}
+            </p>
+          </div>
+        </section>
+
+        <section className="collab-card">
+          <CardHead
+            title={t('已配置模型价格版本')}
+            note={`${String(data.settings.prices.length)} ${t('项')}`}
+          />
+          <div className="collab-card-body">
+            {data.settings.prices.length === 0 ? (
+              <EmptyState
+                title={t('还没有模型价格')}
+                body={t('模型价格以每百万 token 的货币金额填写；缺少价格时禁止新增付费请求。')}
+              />
+            ) : (
+              <ul className="collab-price-list">
+                {data.settings.prices.map((price) => (
+                  <li key={price.model + String(price.version)}>
+                    <code>{price.model}</code>
+                    <span>v{price.version}</span>
+                    <span>
+                      {t('输入')} {money(price.input)} / {t('输出')} {money(price.output)}
+                    </span>
+                    <span>{price.source}</span>
+                    <StatusPill
+                      value={price.capability === 'bounded' ? 'ready' : 'unknown'}
+                      label={price.capability === 'bounded' ? t('费用有界') : t('费用未知')}
+                    />
+                    <small>{new Date(price.effectiveAt).toLocaleString()}</small>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </section>
+
+        <section className="collab-card">
+          <CardHead title={t('费用明细与对账')} />
+          <div className="collab-card-body">
+            {data.charges.length === 0 ? (
+              <EmptyState title={t('尚无付费请求记录')} />
+            ) : (
+              <ul className="collab-ledger">
+                {data.charges
+                  .slice()
+                  .reverse()
+                  .map((charge) => (
+                    <li key={charge.id} className="collab-ledger-row is-charge">
+                      <div className="collab-ledger-scope">
+                        <strong>{charge.model}</strong>
+                        <small>
+                          {charge.phase} · {charge.price.source} v{charge.price.version}
+                          {charge.revisions.length > 0
+                            ? ' · ' + t('调整流水') + ' ' + String(charge.revisions.length)
+                            : ''}
+                        </small>
+                      </div>
+                      <StatusPill value={charge.status} label={status(charge.status)} />
+                      <div className="collab-ledger-available">
+                        <strong>{money(charge.actualMicros ?? charge.reservedMicros)}</strong>
+                        {charge.status === 'unknown' || charge.status === 'settled' ? (
+                          <Button
+                            size="small"
+                            disabled={!can('budget')}
+                            onClick={() => c.open('reconcile', charge.id)}
+                          >
+                            {charge.status === 'unknown'
+                              ? t('核对实际费用')
+                              : t('调整已结算费用')}
+                          </Button>
+                        ) : null}
+                      </div>
+                    </li>
+                  ))}
+              </ul>
+            )}
+          </div>
+        </section>
+      </>
+    );
+  }
+
+  const organization = data.organizations[0];
+  const owner = snapshot.actions.includes('*');
+  return (
+    <>
+      <section className="collab-card">
+        <CardHead
+          title={t('组织与成员权限')}
+          note={organization?.active === true ? t('有效') : t('已归档只读')}
+          actions={
+            <>
+              <Button disabled={!owner} onClick={() => c.open('organization-create')}>
+                {t('创建组织')}
+              </Button>
+              <Button disabled={!can('members')} onClick={() => c.open('invite')} type="primary">
+                {t('邀请成员')}
+              </Button>
+            </>
+          }
+        />
+        <div className="collab-card-body">
+          <div className="collab-org">
+            <div>
+              <strong>{organization?.name}</strong>
+              <small>
+                {t('所有者')} <code>{organization?.ownerId}</code>
+              </small>
+            </div>
+            <div className="collab-actions">
+              <Button
+                size="small"
+                disabled={!owner || s.busy}
+                onClick={() => c.open('organization-rename')}
+              >
+                {t('重命名组织')}
+              </Button>
+              <Button
+                size="small"
+                disabled={
+                  !owner ||
+                  s.busy ||
+                  data.members.filter((item) => item.role !== 'owner').length === 0
+                }
+                onClick={() => c.open('organization-transfer')}
+              >
+                {t('转移所有权')}
+              </Button>
+              <Button
+                size="small"
+                danger
+                disabled={!owner || s.busy}
+                onClick={() => c.open('organization-delete')}
+              >
+                {t('删除组织')}
+              </Button>
+            </div>
+          </div>
+          <p className="collab-note">
+            {t('成员使用独立访问入口，不共享原服务管理令牌。目录权限留空表示仓库内全部路径。')}
+          </p>
+          <div className="collab-table-wrap">
+            <table className="collab-table">
+              <thead>
+                <tr>
+                  <th>{t('成员')}</th>
+                  <th>{t('角色')}</th>
+                  <th>{t('状态')}</th>
+                  <th className="is-actions">{t('操作')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.members.map((member) => (
+                  <tr key={member.id}>
+                    <td>
+                      <strong>{member.name}</strong>
+                      <small className="collab-row-meta">
+                        {member.memberships
+                          .flatMap((membership) => membership.repositoryIds)
+                          .join(' · ')}
+                      </small>
+                    </td>
+                    <td>{member.role}</td>
+                    <td>
+                      <StatusPill
+                        value={member.active ? 'ready' : 'closed'}
+                        label={member.active ? t('有效') : t('已撤销')}
+                      />
+                    </td>
+                    <td className="is-actions">
+                      <Button
+                        size="small"
+                        danger
+                        disabled={
+                          !can('members') ||
+                          member.role === 'owner' ||
+                          !member.active ||
+                          member.id === snapshot.actorId ||
+                          s.busy
+                        }
+                        onClick={() => void c.action('member.revoke', { id: member.id })}
+                      >
+                        {t('撤销成员')}
+                      </Button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section className="collab-card">
+        <CardHead title={t('团队工作站服务')} />
+        <div className="collab-card-body">
+          <p>{t('仅开放成员交付接口，任务在工作站执行。默认监听回环地址，跨机器访问使用 TLS 反向代理；签名 Webhook 入口为 /webhooks/github。')}</p>
+          <div className="collab-inline-form">
+            <label className="collab-field">
+              <span className="collab-field-label">{t('成员服务端口（0为自动）')}</span>
+              <input
+                className="collab-input"
+                type="number"
+                min="0"
+                max="65535"
+                value={teamPort}
+                onChange={(event) => setTeamPort(event.target.value)}
+              />
+            </label>
+            <Button
+              disabled={
+                !snapshot.actions.includes('*') || s.busy || snapshot.teamUrl !== null
+              }
+              onClick={() => void c.action('team.start', { port: Number(teamPort) })}
+            >
+              {t('启动成员服务')}
+            </Button>
+            <Button
+              disabled={
+                !snapshot.actions.includes('*') || s.busy || snapshot.teamUrl === null
+              }
+              onClick={() => void c.action('team.stop')}
+            >
+              {t('停止成员服务')}
+            </Button>
+          </div>
+          {snapshot.teamUrl !== null ? (
+            <p>
+              <a href={snapshot.teamUrl} target="_blank" rel="noreferrer">
+                {snapshot.teamUrl}
+              </a>
+            </p>
+          ) : null}
+          <p className="collab-note">
+            {t('成员客户端关闭不停止服务；工作站服务结束后核对旧尝试再继续。')}
+          </p>
+        </div>
+      </section>
+
+      <section className="collab-card">
+        <CardHead title={t('操作审计')} note={`${String(data.audit.length)} ${t('项')}`} />
+        <div className="collab-card-body">
+          <ul className="collab-audit-list">
+            {data.audit
+              .slice()
+              .reverse()
+              .slice(0, 40)
+              .map((item) => (
+                <li key={item.id}>
+                  <time>{new Date(item.time).toLocaleString()}</time>
+                  <code>{item.action}</code>
+                  <span>{item.actorId}</span>
+                  <small>{item.detail}</small>
+                </li>
+              ))}
+          </ul>
+        </div>
+      </section>
+    </>
+  );
 }

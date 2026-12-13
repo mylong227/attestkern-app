@@ -1,5 +1,5 @@
 {
-  "$comment": "随包出厂的真实技能集（`defaults/skills/harness-core.json`）。格式 = `OmniHarnessConfig.skills` / `--skills` 接受的 SkillEntry[] 包装形态；加载方式见 docs/integration.md 与本目录 README.md。这些技能面向**本仓库自身的领域**（编码标准 / 门禁 / 端口-适配器 / 评测纪律 / 工具注册 / 沙箱与审批 / 上下文压缩），内容全部可由仓库内文件核对，不复制任何外部项目的文本。注意：本文件名**不能**叫 omniharness.json——.gitignore 里的裸模式会匹配任意目录下的同名文件，导致它被静默忽略、发布时丢失。",
+  "$comment": "随包出厂的真实技能集（`defaults/skills/harness-core.json`）。格式 = `AttestConfig.skills` / `--skills` 接受的 SkillEntry[] 包装形态；加载方式见 docs/integration.md 与本目录 README.md。这些技能面向**本仓库自身的领域**（编码标准 / 门禁 / 端口-适配器 / 评测纪律 / 工具注册 / 沙箱与审批 / 上下文压缩），内容全部可由仓库内文件核对，不复制任何外部项目的文本。注意：本文件名**不能**叫 attestkern.json——.gitignore 里的裸模式会匹配任意目录下的同名文件，导致它被静默忽略、发布时丢失。",
   "skills": [
     {
       "name": "omniharness-coding-standard",

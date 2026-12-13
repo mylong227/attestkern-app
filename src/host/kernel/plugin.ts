@@ -8,6 +8,6 @@
  * 分域原因：按域加载——根入口整包实测 ~780ms，单域 ~60ms（Node 22，见 vendor/README.md）。
  */
 
-export { ALL_PERMISSIONS, AssetPackCodec, AssetPackInstaller, BundleCodec, DANGEROUS_PERMISSIONS, Manifest, PackGrader, Permission, PermissionDeniedError, PermissionGate, PluginBundler, PluginLoader, PluginManager, PluginProfileStore, PluginRegistry, PluginWorkerMetrics, PrivateSkillSource } from '@omniharness/kernel/runtime';
-export type { PackCapability, PackSigningIdentity, SandboxLegVerdict } from '@omniharness/kernel/runtime';
-export type { ApplyProfileResult, MediaAnalysisConfig, Plugin, PluginManifest, PluginPermission, PluginProfile } from '@omniharness/kernel/contracts';
+export { ALL_PERMISSIONS, AssetPackCodec, AssetPackInstaller, BundleCodec, DANGEROUS_PERMISSIONS, Manifest, PackGrader, Permission, PermissionDeniedError, PermissionGate, PluginBundler, PluginLoader, PluginManager, PluginProfileStore, PluginRegistry, PluginWorkerMetrics, PrivateSkillSource } from '@attestkern/kernel/runtime';
+export type { PackCapability, PackSigningIdentity, SandboxLegVerdict } from '@attestkern/kernel/runtime';
+export type { ApplyProfileResult, MediaAnalysisConfig, Plugin, PluginManifest, PluginPermission, PluginProfile } from '@attestkern/kernel/contracts';

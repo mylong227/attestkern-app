@@ -30,11 +30,11 @@ test('sketch_write：路径由结果回执回读，kind=sketch', () => {
   const info = ArtifactResolver.fromTool(
     'sketch_write',
     { name: '流程草图', content: 'graph TD' },
-    '草图已保存: .omniharness/sketches/20260914-1030-flow.mmd（42 字符，格式 mermaid）',
+    '草图已保存: .attestkern/sketches/20260914-1030-flow.mmd（42 字符，格式 mermaid）',
   );
   assert.deepEqual(info, {
     name: '20260914-1030-flow.mmd',
-    relPath: '.omniharness/sketches/20260914-1030-flow.mmd',
+    relPath: '.attestkern/sketches/20260914-1030-flow.mmd',
     kind: 'sketch',
   });
 });

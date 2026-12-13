@@ -6,7 +6,7 @@
     "  起工作台    npm start                      构建并启动；**复制打印出的带 token 的 URL** 打开（裸地址 401）",
     "  跑一次任务  omniharness \"列出当前目录的 .md 文件并总结\"",
     "  零额度试跑  omniharness --mock \"你好\"          不配 API Key 也能跑（脚本化响应，离线可用）",
-    "  一键初始化  omniharness init                 选厂商+填 Key，自动写 ~/.omniharness/omniharness.json",
+    "  一键初始化  omniharness init                 选厂商+填 Key，自动写 ~/.attestkern/attestkern.json",
     "  环境诊断    omniharness doctor                 构建 / 沙箱 / 配置 / 端口一次看全（--probe-model 加测模型连通）"
   ],
   "commands": [
@@ -16,7 +16,7 @@
     },
     {
       "usage": "omniharness init [--provider ID] [--api-key KEY] [--model NAME] [--workspace P] [--force] [--print]",
-      "description": "一键初始化：选厂商→填 Key→写用户级 ~/.omniharness/omniharness.json（TTY 下交互式；--print 只预览不落盘）"
+      "description": "一键初始化：选厂商→填 Key→写用户级 ~/.attestkern/attestkern.json（TTY 下交互式；--print 只预览不落盘）"
     },
     {
       "usage": "omniharness serve [选项]",
@@ -84,7 +84,7 @@
     },
     {
       "usage": "omniharness workflow --file workflow.json [--resume-run <runId>]",
-      "description": "DAG 工作流编排（#S31，多步依赖并发，前序产出注入后续；步骤可用 when 声明受控条件；运行落盘 <workspace>/.omniharness/graph-runs/，--resume-run 续跑：已完成步骤复用产出、其余重跑）"
+      "description": "DAG 工作流编排（#S31，多步依赖并发，前序产出注入后续；步骤可用 when 声明受控条件；运行落盘 <workspace>/.attestkern/graph-runs/，--resume-run 续跑：已完成步骤复用产出、其余重跑）"
     },
     {
       "usage": "omniharness lsp <definition|references|hover|status> --file PATH --line N --col N [--lsp \"server cmd\"]",
@@ -104,7 +104,7 @@
     },
     {
       "usage": "omniharness mcp auth [--port N]",
-      "description": "MCP OAuth 回环登录（拿授权码换令牌；中间态落 OmniHome）"
+      "description": "MCP OAuth 回环登录（拿授权码换令牌；中间态落 AttestHome）"
     },
     {
       "usage": "omniharness mcp registry list|call [--limit N]",
@@ -151,7 +151,7 @@
     },
     {
       "spec": "--reasoning {{reasonings}}",
-      "description": "推理强度（#B6）：与 omniharness.json reasoning / OMNIHARNESS_REASONING 同源，argv 后出现者生效"
+      "description": "推理强度（#B6）：与 attestkern.json reasoning / OMNIHARNESS_REASONING 同源，argv 后出现者生效"
     },
     {
       "spec": "--mock",
@@ -163,7 +163,7 @@
     },
     {
       "spec": "--storage-adapter {{storageAdapters}}",
-      "description": "存储端口（默认 jsonl，落盘 ~/.omniharness/sessions）"
+      "description": "存储端口（默认 jsonl，落盘 ~/.attestkern/sessions）"
     },
     {
       "spec": "--storage-dir DIR",
@@ -187,7 +187,7 @@
     },
     {
       "spec": "--memory-key-file PATH",
-      "description": "长期记忆加密密钥文件路径（缺省 <工作区>/.omniharness/longterm/memory.key）"
+      "description": "长期记忆加密密钥文件路径（缺省 <工作区>/.attestkern/longterm/memory.key）"
     },
     {
       "spec": "--model-router JSON",
@@ -299,11 +299,11 @@
     },
     {
       "spec": "--config PATH",
-      "description": "显式配置文件（优先于向上查找 omniharness.json）"
+      "description": "显式配置文件（优先于向上查找 attestkern.json）"
     },
     {
       "spec": "--profile NAME",
-      "description": "配置分层 profile：./profiles/<NAME>.json 或 ~/.omniharness/profiles/<NAME>.json，覆盖项目默认（支持 key 别名与严格校验）"
+      "description": "配置分层 profile：./profiles/<NAME>.json 或 ~/.attestkern/profiles/<NAME>.json，覆盖项目默认（支持 key 别名与严格校验）"
     },
     {
       "spec": "--plugin-profile NAME",
@@ -311,7 +311,7 @@
     },
     {
       "spec": "--spill-adapter {{spillAdapters}}",
-      "description": "工具大结果外溢后端（默认 file，落盘 .omniharness/spill）；会话级（不落盘）"
+      "description": "工具大结果外溢后端（默认 file，落盘 .attestkern/spill）；会话级（不落盘）"
     },
     {
       "spec": "--spill-bytes N",

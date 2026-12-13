@@ -21,7 +21,7 @@ export class WorkspaceApi {
   }
   /**
    * daemon 运行态（只读，2026-10-11 Web 交付）：与 `omniharness daemon status` **同一事实源**
-   * （服务端用同一个 `DaemonController`、同一默认 pid 文件 `~/.omniharness/daemon.pid`）。
+   * （服务端用同一个 `DaemonController`、同一默认 pid 文件 `~/.attestkern/daemon.pid`）。
    * @returns `{running, pid?}`；未运行时 `running:false` 且无 pid。
    */
   public addWorkspace(path: string): Promise<{ current: string; workspaces: string[] }> {

@@ -4,7 +4,7 @@
  *
  * ## 它解决什么
  *
- * `src/host/kernel/<area>.ts` 是 app 里唯一允许导入 `@omniharness/kernel` 的地方。此前这 19 个
+ * `src/host/kernel/<area>.ts` 是 app 里唯一允许导入 `@attestkern/kernel` 的地方。此前这 19 个
  * 文件是**手写**的纯 re-export：每加一个内核符号都要人去翻包的 `.d.ts`、找深路径、区分
  * `export` / `export type`。本脚本把它变成**生成物**：
  *
@@ -34,14 +34,14 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const SURFACE = join(ROOT, 'src', 'host', 'kernel');
-const KERNEL_DIST = join(ROOT, 'node_modules', '@omniharness', 'kernel', 'dist');
-const KERNEL_PKG = join(ROOT, 'node_modules', '@omniharness', 'kernel', 'package.json');
-const PKG_PREFIX = '@omniharness/kernel/';
-const ROOT_SPEC = '@omniharness/kernel';
+const KERNEL_DIST = join(ROOT, 'node_modules', '@attestkern', 'kernel', 'dist');
+const KERNEL_PKG = join(ROOT, 'node_modules', '@attestkern', 'kernel', 'package.json');
+const PKG_PREFIX = '@attestkern/kernel/';
+const ROOT_SPEC = '@attestkern/kernel';
 
 /** 一个内核符号的落点：包 spec + 是否纯类型。 */
 export interface SurfaceEntry {
-  /** 内核包 spec（`@omniharness/kernel/...`）。 */
+  /** 内核包 spec（`@attestkern/kernel/...`）。 */
   spec: string;
   /** 是否纯类型导出（`export type {...}`）。 */
   typeOnly: boolean;
@@ -76,7 +76,7 @@ export interface RunSurfaceOptions {
 /**
  * 读内核包的**承诺清单**（M21 Phase 2：exports 通配已删，显式条目即承诺面）。
  * @returns spec 集合：深路径（不带包前缀，如 `kernel/util/foo.js`）与
- *   根入口（`@omniharness/kernel`，exports 键 `.`）。
+ *   根入口（`@attestkern/kernel`，exports 键 `.`）。
  */
 function readPromisedSpecs(): Set<string> {
   const promised = new Set<string>();
@@ -168,7 +168,7 @@ function collectCuratedNames(
  * `readKernelIndex()` 只认直接声明——于是 `IsolationLadderFactory` /
  * `SdkPreferredMcpConnector` / `SessionGc` 这些**只在桶里承诺**的符号，解析时找不到
  * 已承诺落点，会被回退成未承诺的深路径（黄标 + `kernel:check` 红）。本索引把它们
- * 显式映射到 `@omniharness/kernel/<curated>`：既是内核写明的稳定入口，也避免为
+ * 显式映射到 `@attestkern/kernel/<curated>`：既是内核写明的稳定入口，也避免为
  * 「应用消费」逐个新增深路径承诺（深路径是生成闭包，不该被应用倒逼膨胀）。
  * @returns 导出名 → curated 落点。
  */
@@ -182,7 +182,7 @@ function readCuratedIndex(): Map<string, SurfaceEntry> {
     const name = key.slice('./'.length);
     const dts = join(KERNEL_DIST, `${name}.d.ts`);
     if (!existsSync(dts)) continue;
-    collectCuratedNames(dts, `@omniharness/kernel/${name}`, false, index, new Set<string>());
+    collectCuratedNames(dts, `@attestkern/kernel/${name}`, false, index, new Set<string>());
   }
   return index;
 }
@@ -368,7 +368,7 @@ function readKernelIndex(): Map<string, SurfaceEntry[]> {
   for (const file of walk(KERNEL_DIST, /\.d\.ts$/u)) {
     if (basename(file) === 'index.d.ts') continue;
     const spec =
-      '@omniharness/kernel/' + relative(KERNEL_DIST, file).replaceAll('\\', '/').replace(/\.d\.ts$/u, '.js');
+      '@attestkern/kernel/' + relative(KERNEL_DIST, file).replaceAll('\\', '/').replace(/\.d\.ts$/u, '.js');
     const text = readFileSync(file, 'utf8');
     for (const match of text.matchAll(DECLARATION_RE)) {
       add(match[2]!, spec, match[1] === 'interface' || match[1] === 'type');
