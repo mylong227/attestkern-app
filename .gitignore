@@ -30,3 +30,6 @@ Thumbs.db
 .vscode/*
 !.vscode/extensions.json
 .zcode/
+
+# vitest 缓存输出
+.vitest/
