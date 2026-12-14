@@ -2,6 +2,7 @@ import { AppText } from '../../../i18n/AppText.ts';
 import { isAbsolute } from 'node:path';
 import type { DeliveryOrder } from '../../../../types/delivery/DeliveryOrder.ts';
 import { DeliveryInput } from './DeliveryInput.ts';
+import { validateTaskContract } from '@attestkern/app-contracts/task';
 
 /** Persisted state is an untrusted boundary; malformed records are preserved and rejected. */
 export class DeliveryStoredState {
@@ -18,6 +19,13 @@ export class DeliveryStoredState {
       this.assert(isAbsolute(DeliveryInput.text(order['repo'], AppText.t('仓库'), 4096)) && this.hash(order['base']));
       this.assert(this.integer(order['planVersion'], 1) && this.integer(order['version'], 1));
       for (const key of ['requestId', 'title', 'goal', 'createdAt', 'updatedAt']) DeliveryInput.text(order[key], key);
+      if (order['contract'] !== undefined) {
+        try {
+          validateTaskContract(order['contract']);
+        } catch {
+          this.assert(false);
+        }
+      }
       DeliveryInput.strings(order['acceptance'], AppText.t('验收项')); DeliveryInput.checks(order['checks']); DeliveryInput.concurrency(order['concurrency']);
       this.assert(['draft', 'running', 'paused', 'needs_attention', 'awaiting_acceptance', 'accepted', 'archived'].includes(String(order['status'])));
       this.assert(order['workspacesDiscarded'] === undefined || typeof order['workspacesDiscarded'] === 'boolean');

@@ -19,6 +19,7 @@ import { DeliveryStoredState } from '../src/apps/server/services/delivery/Delive
 import type { DeliveryRuntimeFactory } from '../src/apps/server/services/delivery/DeliveryRuntimeFactory.ts';
 import type { DeliveryEvidence } from '../src/types/delivery/DeliveryEvidence.ts';
 import type { ModelPort, SubagentPortsShape, SessionEvent } from '../src/host/kernel/contracts.ts';
+import { TaskContractError } from '@attestkern/app-contracts/task';
 
 const fixture = () => {
   const root = mkdtempSync(join(tmpdir(), '交付 requirements ')); const repo = join(root, '项目 repo'); mkdirSync(repo);
@@ -30,6 +31,32 @@ const task = (id: string, dependsOn: string[] = []) => ({ id, title: id, prompt:
 const checks = [{ name: 'node', command: 'node -e "process.exit(0)"', timeoutMs: 30000 }];
 const projectOf = (root: string, repo: string, factory: DeliveryRuntimeFactory) => new DeliveryProject(repo, join(root, 'data'), async () => ({ workspaceRoot: repo } as SubagentPortsShape), () => factory, new DeliveryCapacity(3), new DeliveryCapacity(1), () => {});
 const until = async (ready: () => boolean | Promise<boolean>, label: string): Promise<void> => { const start = Date.now(); while (!await ready()) { if (Date.now() - start > 150000) throw new Error(label); await delay(30); } };
+
+test('delivery create consumes TaskContract and rejects invalid constraints before capture', async () => {
+  const { root, repo } = fixture();
+  const project = projectOf(root, repo, { model: { name: 'controlled', generate: async () => ({ text: '{"findings":[]}' }) }, execute: async (_workspace, sessionId) => ({ sessionId, events: [], steps: 0 }) });
+  try {
+    await assert.rejects(
+      project.create({ goal: 'invalid', acceptance: [], requestId: crypto.randomUUID(), checks }),
+      TaskContractError,
+    );
+    const order = await project.create({
+      goal: 'contract goal',
+      acceptance: ['contract acceptance'],
+      allowedPaths: ['src/app'],
+      budget: { maxSteps: 8, timeoutMs: 600000 },
+      keepOnFailure: true,
+      requestId: crypto.randomUUID(),
+      checks,
+    });
+    assert.equal(order.contract?.goal, 'contract goal');
+    assert.deepEqual(order.contract?.allowedPaths, ['src/app']);
+    assert.equal(order.contract?.budget?.maxSteps, 8);
+    assert.equal(order.contract?.keepOnFailure, true);
+  } finally {
+    await project.close();
+  }
+});
 
 test('target drift requires explicit new baseline; candidate retries retain evidence and clear active errors on Chinese/space paths', { timeout: 300000 }, async () => {
   const { root, repo, git } = fixture(); let candidateFinding = false;

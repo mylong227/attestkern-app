@@ -23,6 +23,154 @@ const EXTRA = [join(ROOT, 'web', 'src', 'core', 'ApiClient.ts')];
 
 type FieldType = 'string' | 'number' | 'boolean' | 'array' | 'object' | 'unknown';
 type Schema = Record<string, FieldType>;
+interface FieldOverride {
+  readonly type: FieldType;
+  readonly required?: boolean;
+  readonly enum?: readonly (string | number | boolean)[];
+  readonly format?: 'path' | 'id' | 'iso-time' | 'sha256' | 'url';
+  readonly items?: FieldOverride;
+  readonly properties?: Readonly<Record<string, FieldOverride>>;
+  readonly additionalProperties?: boolean;
+}
+
+const id = (required = true): FieldOverride => ({ type: 'string', format: 'id', required });
+const text = (required = true): FieldOverride => ({ type: 'string', required });
+const bool = (required = true): FieldOverride => ({ type: 'boolean', required });
+const number = (required = true): FieldOverride => ({ type: 'number', required });
+const strings = (required = true): FieldOverride => ({ type: 'array', required, items: text() });
+
+/** 人工收紧的高价值域；其余字段继续由字面量推断，未知字段保持兼容放行。 */
+const OVERRIDES: Readonly<Record<string, Readonly<Record<string, FieldOverride>>>> = {
+  'approval.respond': { requestId: id(), decision: text() },
+  'attach.read': { paths: strings() },
+  'automations.delete': { id: id() },
+  'automations.run': { id: id() },
+  'automations.setEnabled': { id: id(), enabled: bool() },
+  'bundle.unpack': { zipPath: text() },
+  'changes.comments.add': { path: text(), side: text(), line: number(), text: text() },
+  'changes.comments.delete': { id: id() },
+  'changes.list': { path: text() },
+  'changes.revertFile': { path: text() },
+  'changes.revertHunk': { path: text(), hunk: { type: 'object', required: true } },
+  'changes.stageFile': { path: text() },
+  'changes.stageHunk': { path: text(), hunk: { type: 'object', required: true }, isNew: bool(false) },
+  'context.compact': { threadId: id(), confirm: bool(false) },
+  'context.handoff.add': { text: text(), tags: strings(false) },
+  'context.studio': { threadId: id() },
+  'context.usage': { threadId: id() },
+  'decision.configure': { enabled: bool(), confirm: bool(false) },
+  'decision.detail': { threadId: id(), recordId: id() },
+  'decision.export': { threadId: id(), confirm: bool(false) },
+  'decision.session': { threadId: id() },
+  'doctor.report': { workspaceRoot: text() },
+  'fleet.applyPatch': { path: text(), confirm: bool(false) },
+  'fleet.cancel': { callId: id() },
+  'fleet.list': { threadId: id() },
+  'fleet.patch': { path: text() },
+  'fs.browse': { path: text(), includeFiles: bool(false) },
+  'fs.exists': { path: text() },
+  'fs.list': { depth: number(false) },
+  'fs.mkdir': { parent: text(), name: text() },
+  'fs.read': { path: text() },
+  'graph.delete': { id: id() },
+  'graph.get': { id: id() },
+  'graph.resume': { runId: id() },
+  'graph.run': { id: id(), def: { type: 'object', required: true } },
+  'graph.save': { def: { type: 'object', required: true } },
+  'graph.status': { runId: id() },
+  'memory.delete': { id: id() },
+  'memory.search': { query: text(), limit: number(false) },
+  'model.probe': { provider: text() },
+  'plugins.install': { name: text() },
+  'plugins.remove': { name: text() },
+  'plugins.search': { query: text() },
+  'profile.apply': { id: id() },
+  'profile.delete': { id: id() },
+  'profile.save': { profile: { type: 'object', required: true } },
+  'proof.build': { threadId: id(), turnIndex: number() },
+  'proof.export': { threadId: id(), turnIndex: number() },
+  'proof.turns': { threadId: id() },
+  'proof.verify': { bundle: { type: 'object', required: true } },
+  'question.respond': { requestId: id(), answers: { type: 'array', required: true } },
+  'search.all': { query: text(), limit: number(false) },
+  'skills.delete': { name: text() },
+  'skills.get': { name: text() },
+  'vault.delete': { name: text() },
+  'vault.set': { name: text(), secret: text() },
+  'workspace.add': { path: text() },
+  'workspace.remove': { path: text() },
+  'workspace.switch': { path: text() },
+  'sessions.list': {
+    includeArchived: bool(false),
+    includeMock: bool(false),
+    workspace: text(false),
+  },
+  'sessions.rename': { sessionId: id(), title: text() },
+  'sessions.delete': { sessionId: id() },
+  'sessions.fork': { sessionId: id() },
+  'sessions.archive': { sessionId: id(), archived: bool() },
+  'sessions.setWorkspace': { sessionId: id(), workspace: text() },
+  'sessions.setPinned': { sessionId: id(), pinned: bool() },
+  'sessions.reorder': { ids: strings() },
+  'checkpoint.list': { sessionId: id() },
+  'checkpoint.create': { sessionId: id(), label: text() },
+  'checkpoint.rollback': { sessionId: id(), label: text(false) },
+  'threads.create': { prompt: text(), threadId: id(false) },
+  'threads.continue': { threadId: id(), prompt: text() },
+  'threads.fork': { threadId: id() },
+  'threads.get': { threadId: id(), limit: number(false), before: id(false) },
+  'threads.rewind': { threadId: id(), keepEventId: id() },
+  'turns.run': { threadId: id(false), prompt: text(), images: { type: 'array', required: false }, files: { type: 'array', required: false } },
+  'turns.abort': { threadId: id(false) },
+  'turns.steer': { threadId: id(), text: text(), images: { type: 'array', required: false }, files: { type: 'array', required: false } },
+  'turns.interject': { threadId: id(), prompt: text(), images: { type: 'array', required: false }, files: { type: 'array', required: false } },
+  'modes.get': { threadId: id() },
+  'modes.set': { threadId: id(), goal: text(false), planMode: bool(false), sketchMode: bool(false) },
+  'config.update': {},
+  'delivery.create': {
+    requestId: id(),
+    goal: text(),
+    acceptance: strings(false),
+    checks: { type: 'array', required: true },
+    title: text(false),
+    concurrency: number(false),
+    targetRef: text(false),
+    baseArtifact: text(false),
+    dependencyPolicy: { type: 'string', required: false, enum: ['manual', 'lockfile'] },
+    allowedPaths: strings(false),
+    forbiddenPaths: strings(false),
+    budget: { type: 'object', required: false, additionalProperties: true },
+    evidence: { type: 'array', required: false },
+    keepOnFailure: bool(false),
+  },
+  'delivery.list': { repo: text(false) },
+  'delivery.get': { repo: text(false), id: id() },
+  'delivery.propose': { repo: text(false), id: id() },
+  'delivery.criteria': { repo: text(false), id: id(), acceptance: strings(false) },
+  'delivery.plan': { repo: text(false), id: id(), tasks: { type: 'array', required: true }, planVersion: number(), acceptance: strings(false) },
+  'delivery.applyDraft': { repo: text(false), id: id() },
+  'delivery.updateBase': { repo: text(false), id: id() },
+  'delivery.start': { repo: text(false), id: id(), planVersion: number() },
+  'delivery.pause': { repo: text(false), id: id() },
+  'delivery.stop': { repo: text(false), id: id() },
+  'delivery.cancelTask': { repo: text(false), id: id(), taskId: id() },
+  'delivery.integrate': { repo: text(false), id: id() },
+  'delivery.accept': { repo: text(false), id: id(), commit: text() },
+  'delivery.resolveFinding': {
+    repo: text(false),
+    id: id(),
+    taskId: id(),
+    findingId: id(),
+    resolution: { type: 'string', required: true, enum: ['dismissed', 'accepted'] },
+    reason: text(),
+  },
+  'delivery.inspect': { repo: text(false), id: id(), taskId: id() },
+  'delivery.archive': { repo: text(false), id: id(), discard: bool() },
+  'delivery.log': { repo: text(false), id: id(), evidenceId: id() },
+  'delivery.conversation': { repo: text(false), id: id(), taskId: id(), attemptId: id() },
+  'delivery.report': { repo: text(false), id: id() },
+  'delivery.collaboration': { op: text(), repo: text(false) },
+};
 
 /** 合并类型：冲突降级 unknown。 */
 function mergeType(left: FieldType | undefined, right: FieldType): FieldType {
@@ -173,16 +321,23 @@ for (const file of files) scanFile(file, schemas);
 const missing = RPC_METHODS.filter((method) => !schemas.has(method));
 for (const method of missing) schemas.set(method, {});
 
-const allFields = [...schemas.values()].flatMap((schema) => Object.values(schema));
-const typedFields = allFields.filter((type) => type !== 'unknown').length;
-const typedMethods = [...schemas.values()].filter((schema) =>
-  Object.values(schema).some((type) => type !== 'unknown'),
-).length;
+const mergedSchemaOf = (method: string): Readonly<Record<string, FieldOverride>> => {
+  const inferred = schemas.get(method) ?? {};
+  const schema: Record<string, FieldOverride> = Object.fromEntries(
+    Object.entries(inferred).map(([name, type]) => [name, { type }]),
+  );
+  Object.assign(schema, OVERRIDES[method] ?? {});
+  return schema;
+};
+const allFields = RPC_METHODS.flatMap((method) => Object.values(mergedSchemaOf(method)));
+const typedFields = allFields.filter((field) => field.type !== 'unknown').length;
+const requiredFields = allFields.filter((field) => field.required === true).length;
+const typedMethods = RPC_METHODS.filter((method) => Object.keys(mergedSchemaOf(method)).length > 0).length;
 
 const rows = RPC_METHODS.map((method) => {
-  const schema = schemas.get(method) ?? {};
+  const schema = mergedSchemaOf(method);
   const fields = Object.entries(schema)
-    .map(([name, type]) => `    ${JSON.stringify(name)}: { type: '${type}' },`)
+    .map(([name, field]) => `    ${JSON.stringify(name)}: ${JSON.stringify(field)},`)
     .join('\n');
   return `  '${method}': {\n${fields}\n  },`;
 }).join('\n');
@@ -199,6 +354,12 @@ export type RpcParamFieldType = 'string' | 'number' | 'boolean' | 'array' | 'obj
 /** 单个字段 schema。 */
 export interface RpcParamField {
   readonly type: RpcParamFieldType;
+  readonly required?: boolean;
+  readonly enum?: readonly (string | number | boolean)[];
+  readonly format?: 'path' | 'id' | 'iso-time' | 'sha256' | 'url';
+  readonly items?: RpcParamField;
+  readonly properties?: Readonly<Record<string, RpcParamField>>;
+  readonly additionalProperties?: boolean;
 }
 
 /** 方法 → 参数字段表；空对象表示该方法的入参尚未声明（只校验 params 是对象）。 */
@@ -212,5 +373,5 @@ ${rows}
 );
 
 process.stdout.write(
-  `rpc-params: ${String(RPC_METHODS.length)} 方法 / ${String(typedMethods)} 个有类型字段 / ${String(typedFields)} 个已推断字段 / ${String(missing.length)} 个空 schema\n`,
+  `rpc-params: ${String(RPC_METHODS.length)} 方法 / ${String(typedMethods)} 个有类型字段 / ${String(typedFields)} 个已推断字段 / ${String(requiredFields)} 个必填字段 / ${String(missing.length)} 个空 schema\n`,
 );

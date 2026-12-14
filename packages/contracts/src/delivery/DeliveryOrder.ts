@@ -2,6 +2,7 @@ import type { DeliveryCheck } from './DeliveryCheck.ts';
 import type { DeliveryTask } from './DeliveryTask.ts';
 import type { DeliveryCandidate } from './DeliveryCandidate.ts';
 import type { DeliveryPlanDraft } from './DeliveryPlanDraft.ts';
+import type { TaskContract } from '../task.ts';
 
 export interface DeliveryOrder {
   readonly id: string;
@@ -14,6 +15,7 @@ export interface DeliveryOrder {
   title: string;
   goal: string;
   acceptance: string[];
+  contract?: TaskContract;
   checks: DeliveryCheck[];
   concurrency: number;
   planVersion: number;

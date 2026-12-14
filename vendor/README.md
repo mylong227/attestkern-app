@@ -4,7 +4,7 @@
 
 | 文件 | 说明 |
 | ---- | ---- |
-| `attestkern-kernel-0.1.0-alpha.63.tgz` | 取自 npm registry 的 `@attestkern/kernel@0.1.0-alpha.63` 发布包（含 `native/win32-x64` 原生产物）；该版完成 `@attestkern/kernel` → `@attestkern/kernel` 改名 |
+| `attestkern-kernel-0.1.0-alpha.65.tgz` | 当前 vendored 发布包；新增 `RpcProtocolSchema`、`RpcClientGenerator`、`RoutineScheduler`、`AuditLog`，含 `native/win32-x64` 原生产物 |
 
 ## 重新生成
 
@@ -32,7 +32,8 @@ npm run kernel:surface && npm run typecheck && npm run kernel:check
 
 ## 版本史
 
-- **alpha.63**（当前）：项目改名 `@attestkern/kernel` → `@attestkern/kernel`（公开符号 `AttestKernel` / `AttestError` / `AttestConfig` / `AttestRuntime` / `AttestHome`，环境变量 `ATTESTKERN_*`，用户目录 `~/.attestkern`，配置 `attestkern.json`，原生件 `attestkern_napi.node` / `attestkern-cli`，不保留别名）；A2A 官方 1.0、MCP 固定 2026-07-28；`Runtime.createRuntime` 异步化。首个以新包名发布的版本。
+- **alpha.65**（当前）：新增通用 RPC 协议 schema/校验/生成器、routine 调度器与文件审计链；应用 RPC 参数契约、交付入口和 scheduler/audit 消费同步完成。
+- **alpha.63**：项目改名 `@attestkern/kernel` → `@attestkern/kernel`（公开符号 `AttestKernel` / `AttestError` / `AttestConfig` / `AttestRuntime` / `AttestHome`，环境变量 `ATTESTKERN_*`，用户目录 `~/.attestkern`，配置 `attestkern.json`，原生件 `attestkern_napi.node` / `attestkern-cli`，不保留别名）；A2A 官方 1.0、MCP 固定 2026-07-28；`Runtime.createRuntime` 异步化。首个以新包名发布的版本。
 - **alpha.59**：工作流逐任务绑定，前台/后台/交互 Shell 的宿主环境透传；保留 master 的 Rust 修正与既有原生二进制。
 - **alpha.58**：为现有 WorkflowRunner 增加逐任务执行绑定；独立工作树可安全并行，重试、取消和回滚仍由原执行器管理。
 - **alpha.57**：执行器为文本和工具参数增量附加会话标识，修复多窗口并行混流；Responses 请求传递输出令牌上限。

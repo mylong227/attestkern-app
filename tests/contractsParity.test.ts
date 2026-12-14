@@ -58,8 +58,30 @@ test('139 个方法都有参数 schema 条目，且边界校验按声明类型�
     path: 'params',
     message: '必须是对象',
   });
-  assert.deepEqual(validateRpcParams('context.compact', { confirm: 'yes' }), {
+  assert.deepEqual(validateRpcParams('context.compact', { threadId: 'thread-1', confirm: 'yes' }), {
     path: 'params.confirm',
     message: '必须是 boolean',
+  });
+  assert.deepEqual(validateRpcParams('delivery.create', { goal: 'x', checks: [] }), {
+    path: 'params.requestId',
+    message: '必填字段缺失',
+  });
+  assert.deepEqual(
+    validateRpcParams('delivery.resolveFinding', {
+      repo: 'repo',
+      id: 'order',
+      taskId: 'task',
+      findingId: 'finding',
+      resolution: 'unknown',
+      reason: 'why',
+    }),
+    {
+      path: 'params.resolution',
+      message: '必须是枚举值之一：dismissed, accepted',
+    },
+  );
+  assert.deepEqual(validateRpcParams('sessions.reorder', { ids: [1] }), {
+    path: 'params.ids[0]',
+    message: '必须是 string',
   });
 });

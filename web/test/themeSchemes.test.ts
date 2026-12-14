@@ -128,6 +128,7 @@ for (const theme of ['dark', 'light'] as const) {
         return true;
       })()`);
       await cdp.navigate((await cdp.evaluate('location.href')) as string);
+      await cdp.waitFor('!!document.head', 10000);
       // 关过渡（同 colorSystem ③：切换瞬间读 computed 会拿到过渡起点的颜色）。
       await cdp.evaluate(`(function(){
         var s = document.createElement('style');

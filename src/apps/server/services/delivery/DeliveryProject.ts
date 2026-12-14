@@ -21,6 +21,7 @@ import { VerificationService } from './VerificationService.ts';
 import { IntegrationService } from './IntegrationService.ts';
 import { DeliveryOrderState } from './DeliveryOrderState.ts';
 import type { DeliveryRuntimeFactory } from './DeliveryRuntimeFactory.ts';
+import { validateTaskContract } from '@attestkern/app-contracts/task';
 
 /** Project-scoped facade. Its root never follows the currently selected workspace. */
 export class DeliveryProject {
@@ -96,17 +97,26 @@ export class DeliveryProject {
     const requestId = DeliveryInput.text(params['requestId'], AppText.t('创建请求标识'), 100);
     const existing = this.repository.list().find((order) => order.requestId === requestId);
     if (existing !== undefined) return existing;
-    const goal = DeliveryInput.text(params['goal'], AppText.t('目标'));
+    const contract = validateTaskContract({
+      goal: params['goal'],
+      acceptance: params['acceptance'] ?? [params['goal']],
+      allowedPaths: params['allowedPaths'],
+      forbiddenPaths: params['forbiddenPaths'],
+      budget: params['budget'],
+      evidence: params['evidence'],
+      keepOnFailure: params['keepOnFailure'],
+    });
+    const goal = contract.goal;
     const checks = DeliveryInput.checks(params['checks']);
     const target = await new DeliveryTargetGuard(this.git).capture(this.repo, typeof params['targetRef'] === 'string' ? params['targetRef'] : undefined);
     if (params['baseArtifact'] !== undefined && (typeof params['baseArtifact'] !== 'string' || !/^[a-f0-9]{40,64}$/.test(params['baseArtifact']))) throw new Error('Invalid base artifact');
     const base = typeof params['baseArtifact'] === 'string' ? await this.git.run(this.repo, ['rev-parse', '--verify', params['baseArtifact'] + '^{commit}']) : target.commit;
     const now = new Date().toISOString();
-    const acceptance = DeliveryInput.strings(params['acceptance'] ?? [goal], AppText.t('验收项'));
+    const acceptance = DeliveryInput.strings(contract.acceptance, AppText.t('验收项'), 50);
     return this.repository.add({
       id: randomUUID(), requestId, repo: this.repo, base, target, dependencyPolicy: params['dependencyPolicy'] === 'lockfile' ? 'lockfile' : 'manual', createdAt: now, updatedAt: now,
       title: DeliveryInput.text(params['title'] ?? goal.slice(0, 80), AppText.t('标题'), 120),
-      goal, acceptance: acceptance.length === 0 ? [goal] : acceptance, checks,
+      goal, acceptance, contract, checks,
       concurrency: DeliveryInput.concurrency(params['concurrency'] ?? 2),
       planVersion: 1, version: 1, status: 'draft', tasks: [], plans: [],
     });
@@ -119,7 +129,7 @@ export class DeliveryProject {
     const response = await this.factory().model.generate({
       messages: [
         { role: 'system', content: 'ATTESTKERN_DELIVERY_PLAN. Propose 1-5 small coding tasks for one repository. Return JSON only: {"tasks":[{"id":"task1","title":"title","prompt":"specific work","acceptance":["verifiable criterion"],"outputs":["expected file or behavior"],"dependsOn":[]}]}. Independent tasks may run in separate worktrees. Specify dependencies for shared interfaces. Do not propose or change verification commands. The user must confirm the plan before execution.' },
-        { role: 'user', content: JSON.stringify({ goal: order.goal, acceptance: order.acceptance }) },
+        { role: 'user', content: JSON.stringify({ goal: order.goal, acceptance: order.acceptance, contract: order.contract }) },
       ], tools: [], maxOutputTokens: 4096,
     });
     const tasks = DeliveryInput.record(DeliveryInput.modelJson(response.text ?? ''))['tasks'];
@@ -144,7 +154,7 @@ export class DeliveryProject {
     return this.operation(id, async () => {
       const order = this.repository.get(id);
       const acceptanceInput = currentAcceptance === undefined ? order.acceptance : DeliveryInput.strings(currentAcceptance, AppText.t('验收项'));
-      const response = await this.factory().model.generate({ messages: [{ role: 'system', content: 'ATTESTKERN_DELIVERY_CRITERIA. Propose concrete, verifiable acceptance criteria for the entire delivery goal. Return JSON only: {"acceptance":["criterion"]}. Do not claim implementation or verification happened.' }, { role: 'user', content: JSON.stringify({ goal: order.goal, acceptance: acceptanceInput }) }], tools: [], maxOutputTokens: 2048 });
+      const response = await this.factory().model.generate({ messages: [{ role: 'system', content: 'ATTESTKERN_DELIVERY_CRITERIA. Propose concrete, verifiable acceptance criteria for the entire delivery goal. Return JSON only: {"acceptance":["criterion"]}. Do not claim implementation or verification happened.' }, { role: 'user', content: JSON.stringify({ goal: order.goal, acceptance: acceptanceInput, contract: order.contract }) }], tools: [], maxOutputTokens: 2048 });
       if (this.closed || this.repository.get(id).version !== order.version) throw new Error(AppText.t('交付单已变化，请重新生成'));
       const acceptance = DeliveryInput.strings(DeliveryInput.record(DeliveryInput.modelJson(response.text ?? ''))['acceptance'], AppText.t('验收项'));
       if (acceptance.length === 0) throw new Error(AppText.t('至少需要一项交付验收要求'));

@@ -8,6 +8,12 @@ export type RpcParamFieldType = 'string' | 'number' | 'boolean' | 'array' | 'obj
 /** 单个字段 schema。 */
 export interface RpcParamField {
   readonly type: RpcParamFieldType;
+  readonly required?: boolean;
+  readonly enum?: readonly (string | number | boolean)[];
+  readonly format?: 'path' | 'id' | 'iso-time' | 'sha256' | 'url';
+  readonly items?: RpcParamField;
+  readonly properties?: Readonly<Record<string, RpcParamField>>;
+  readonly additionalProperties?: boolean;
 }
 
 /** 方法 → 参数字段表；空对象表示该方法的入参尚未声明（只校验 params 是对象）。 */
@@ -21,14 +27,14 @@ export const RPC_PARAM_SCHEMAS: Readonly<
 
   },
   'approval.respond': {
-    "requestId": { type: 'unknown' },
-    "decision": { type: 'unknown' },
+    "requestId": {"type":"string","format":"id","required":true},
+    "decision": {"type":"string","required":true},
   },
   'approval.tiers': {
 
   },
   'attach.read': {
-    "paths": { type: 'unknown' },
+    "paths": {"type":"array","required":true,"items":{"type":"string","required":true}},
   },
   'audit.query': {
 
@@ -37,64 +43,64 @@ export const RPC_PARAM_SCHEMAS: Readonly<
 
   },
   'automations.delete': {
-    "id": { type: 'unknown' },
+    "id": {"type":"string","format":"id","required":true},
   },
   'automations.list': {
 
   },
   'automations.run': {
-    "id": { type: 'unknown' },
+    "id": {"type":"string","format":"id","required":true},
   },
   'automations.setEnabled': {
-    "id": { type: 'unknown' },
-    "enabled": { type: 'unknown' },
+    "id": {"type":"string","format":"id","required":true},
+    "enabled": {"type":"boolean","required":true},
   },
   'bundle.pack': {
 
   },
   'bundle.unpack': {
-    "zipPath": { type: 'unknown' },
+    "zipPath": {"type":"string","required":true},
   },
   'changes.comments.add': {
-    "path": { type: 'unknown' },
-    "side": { type: 'unknown' },
-    "line": { type: 'unknown' },
-    "text": { type: 'unknown' },
+    "path": {"type":"string","required":true},
+    "side": {"type":"string","required":true},
+    "line": {"type":"number","required":true},
+    "text": {"type":"string","required":true},
   },
   'changes.comments.delete': {
-    "id": { type: 'unknown' },
+    "id": {"type":"string","format":"id","required":true},
   },
   'changes.comments.list': {
 
   },
   'changes.list': {
-    "path": { type: 'unknown' },
+    "path": {"type":"string","required":true},
   },
   'changes.revertFile': {
-    "path": { type: 'unknown' },
+    "path": {"type":"string","required":true},
   },
   'changes.revertHunk': {
-    "path": { type: 'unknown' },
-    "hunk": { type: 'unknown' },
+    "path": {"type":"string","required":true},
+    "hunk": {"type":"object","required":true},
   },
   'changes.stageFile': {
-    "path": { type: 'unknown' },
+    "path": {"type":"string","required":true},
   },
   'changes.stageHunk': {
-    "path": { type: 'unknown' },
-    "hunk": { type: 'unknown' },
-    "isNew": { type: 'unknown' },
+    "path": {"type":"string","required":true},
+    "hunk": {"type":"object","required":true},
+    "isNew": {"type":"boolean","required":false},
   },
   'checkpoint.create': {
-    "sessionId": { type: 'unknown' },
-    "label": { type: 'unknown' },
+    "sessionId": {"type":"string","format":"id","required":true},
+    "label": {"type":"string","required":true},
   },
   'checkpoint.list': {
-    "sessionId": { type: 'unknown' },
+    "sessionId": {"type":"string","format":"id","required":true},
   },
   'checkpoint.rollback': {
-    "sessionId": { type: 'unknown' },
-    "label": { type: 'unknown' },
+    "sessionId": {"type":"string","format":"id","required":true},
+    "label": {"type":"string","required":false},
   },
   'config.get': {
 
@@ -103,194 +109,208 @@ export const RPC_PARAM_SCHEMAS: Readonly<
 
   },
   'context.compact': {
-    "threadId": { type: 'unknown' },
-    "confirm": { type: 'boolean' },
+    "threadId": {"type":"string","format":"id","required":true},
+    "confirm": {"type":"boolean","required":false},
   },
   'context.handoff.add': {
-    "text": { type: 'unknown' },
-    "tags": { type: 'unknown' },
+    "text": {"type":"string","required":true},
+    "tags": {"type":"array","required":false,"items":{"type":"string","required":true}},
   },
   'context.handoff.clear': {
 
   },
   'context.studio': {
-    "threadId": { type: 'unknown' },
+    "threadId": {"type":"string","format":"id","required":true},
   },
   'context.usage': {
-    "threadId": { type: 'unknown' },
+    "threadId": {"type":"string","format":"id","required":true},
   },
   'daemon.status': {
 
   },
   'decision.configure': {
-    "enabled": { type: 'unknown' },
-    "confirm": { type: 'boolean' },
+    "enabled": {"type":"boolean","required":true},
+    "confirm": {"type":"boolean","required":false},
   },
   'decision.detail': {
-    "threadId": { type: 'unknown' },
-    "recordId": { type: 'unknown' },
+    "threadId": {"type":"string","format":"id","required":true},
+    "recordId": {"type":"string","format":"id","required":true},
   },
   'decision.export': {
-    "threadId": { type: 'unknown' },
-    "confirm": { type: 'boolean' },
+    "threadId": {"type":"string","format":"id","required":true},
+    "confirm": {"type":"boolean","required":false},
   },
   'decision.session': {
-    "threadId": { type: 'unknown' },
+    "threadId": {"type":"string","format":"id","required":true},
   },
   'delivery.accept': {
-    "repo": { type: 'unknown' },
-    "id": { type: 'unknown' },
-    "commit": { type: 'unknown' },
+    "repo": {"type":"string","required":false},
+    "id": {"type":"string","format":"id","required":true},
+    "commit": {"type":"string","required":true},
   },
   'delivery.applyDraft': {
-    "repo": { type: 'unknown' },
-    "id": { type: 'unknown' },
+    "repo": {"type":"string","required":false},
+    "id": {"type":"string","format":"id","required":true},
   },
   'delivery.archive': {
-    "repo": { type: 'unknown' },
-    "id": { type: 'unknown' },
-    "discard": { type: 'unknown' },
+    "repo": {"type":"string","required":false},
+    "id": {"type":"string","format":"id","required":true},
+    "discard": {"type":"boolean","required":true},
   },
   'delivery.cancelTask': {
-    "repo": { type: 'unknown' },
-    "id": { type: 'unknown' },
-    "taskId": { type: 'unknown' },
+    "repo": {"type":"string","required":false},
+    "id": {"type":"string","format":"id","required":true},
+    "taskId": {"type":"string","format":"id","required":true},
   },
   'delivery.collaboration': {
-    "op": { type: 'unknown' },
+    "op": {"type":"string","required":true},
+    "repo": {"type":"string","required":false},
   },
   'delivery.conversation': {
-    "repo": { type: 'unknown' },
-    "id": { type: 'unknown' },
-    "taskId": { type: 'unknown' },
-    "attemptId": { type: 'unknown' },
+    "repo": {"type":"string","required":false},
+    "id": {"type":"string","format":"id","required":true},
+    "taskId": {"type":"string","format":"id","required":true},
+    "attemptId": {"type":"string","format":"id","required":true},
   },
   'delivery.create': {
-
+    "requestId": {"type":"string","format":"id","required":true},
+    "goal": {"type":"string","required":true},
+    "acceptance": {"type":"array","required":false,"items":{"type":"string","required":true}},
+    "checks": {"type":"array","required":true},
+    "title": {"type":"string","required":false},
+    "concurrency": {"type":"number","required":false},
+    "targetRef": {"type":"string","required":false},
+    "baseArtifact": {"type":"string","required":false},
+    "dependencyPolicy": {"type":"string","required":false,"enum":["manual","lockfile"]},
+    "allowedPaths": {"type":"array","required":false,"items":{"type":"string","required":true}},
+    "forbiddenPaths": {"type":"array","required":false,"items":{"type":"string","required":true}},
+    "budget": {"type":"object","required":false,"additionalProperties":true},
+    "evidence": {"type":"array","required":false},
+    "keepOnFailure": {"type":"boolean","required":false},
   },
   'delivery.criteria': {
-    "repo": { type: 'unknown' },
-    "id": { type: 'unknown' },
-    "acceptance": { type: 'unknown' },
+    "repo": {"type":"string","required":false},
+    "id": {"type":"string","format":"id","required":true},
+    "acceptance": {"type":"array","required":false,"items":{"type":"string","required":true}},
   },
   'delivery.get': {
-    "repo": { type: 'unknown' },
-    "id": { type: 'unknown' },
+    "repo": {"type":"string","required":false},
+    "id": {"type":"string","format":"id","required":true},
   },
   'delivery.inspect': {
-    "repo": { type: 'unknown' },
-    "id": { type: 'unknown' },
-    "taskId": { type: 'unknown' },
+    "repo": {"type":"string","required":false},
+    "id": {"type":"string","format":"id","required":true},
+    "taskId": {"type":"string","format":"id","required":true},
   },
   'delivery.integrate': {
-    "repo": { type: 'unknown' },
-    "id": { type: 'unknown' },
+    "repo": {"type":"string","required":false},
+    "id": {"type":"string","format":"id","required":true},
   },
   'delivery.list': {
-    "repo": { type: 'unknown' },
+    "repo": {"type":"string","required":false},
   },
   'delivery.log': {
-    "repo": { type: 'unknown' },
-    "id": { type: 'unknown' },
-    "evidenceId": { type: 'unknown' },
+    "repo": {"type":"string","required":false},
+    "id": {"type":"string","format":"id","required":true},
+    "evidenceId": {"type":"string","format":"id","required":true},
   },
   'delivery.pause': {
-    "repo": { type: 'unknown' },
-    "id": { type: 'unknown' },
+    "repo": {"type":"string","required":false},
+    "id": {"type":"string","format":"id","required":true},
   },
   'delivery.plan': {
-    "repo": { type: 'unknown' },
-    "id": { type: 'unknown' },
-    "tasks": { type: 'unknown' },
-    "planVersion": { type: 'unknown' },
-    "acceptance": { type: 'unknown' },
+    "repo": {"type":"string","required":false},
+    "id": {"type":"string","format":"id","required":true},
+    "tasks": {"type":"array","required":true},
+    "planVersion": {"type":"number","required":true},
+    "acceptance": {"type":"array","required":false,"items":{"type":"string","required":true}},
   },
   'delivery.propose': {
-    "repo": { type: 'unknown' },
-    "id": { type: 'unknown' },
+    "repo": {"type":"string","required":false},
+    "id": {"type":"string","format":"id","required":true},
   },
   'delivery.report': {
-    "repo": { type: 'unknown' },
-    "id": { type: 'unknown' },
+    "repo": {"type":"string","required":false},
+    "id": {"type":"string","format":"id","required":true},
   },
   'delivery.resolveFinding': {
-    "repo": { type: 'unknown' },
-    "id": { type: 'unknown' },
-    "taskId": { type: 'unknown' },
-    "findingId": { type: 'unknown' },
-    "resolution": { type: 'unknown' },
-    "reason": { type: 'unknown' },
+    "repo": {"type":"string","required":false},
+    "id": {"type":"string","format":"id","required":true},
+    "taskId": {"type":"string","format":"id","required":true},
+    "findingId": {"type":"string","format":"id","required":true},
+    "resolution": {"type":"string","required":true,"enum":["dismissed","accepted"]},
+    "reason": {"type":"string","required":true},
   },
   'delivery.start': {
-    "repo": { type: 'unknown' },
-    "id": { type: 'unknown' },
-    "planVersion": { type: 'unknown' },
+    "repo": {"type":"string","required":false},
+    "id": {"type":"string","format":"id","required":true},
+    "planVersion": {"type":"number","required":true},
   },
   'delivery.stop': {
-    "repo": { type: 'unknown' },
-    "id": { type: 'unknown' },
+    "repo": {"type":"string","required":false},
+    "id": {"type":"string","format":"id","required":true},
   },
   'delivery.updateBase': {
-    "repo": { type: 'unknown' },
-    "id": { type: 'unknown' },
+    "repo": {"type":"string","required":false},
+    "id": {"type":"string","format":"id","required":true},
   },
   'doctor.report': {
-    "workspaceRoot": { type: 'unknown' },
+    "workspaceRoot": {"type":"string","required":true},
   },
   'fleet.applyPatch': {
-    "path": { type: 'unknown' },
-    "confirm": { type: 'boolean' },
+    "path": {"type":"string","required":true},
+    "confirm": {"type":"boolean","required":false},
   },
   'fleet.cancel': {
-    "callId": { type: 'unknown' },
+    "callId": {"type":"string","format":"id","required":true},
   },
   'fleet.list': {
-    "threadId": { type: 'unknown' },
+    "threadId": {"type":"string","format":"id","required":true},
   },
   'fleet.patch': {
-    "path": { type: 'unknown' },
+    "path": {"type":"string","required":true},
   },
   'fs.browse': {
-    "path": { type: 'unknown' },
-    "includeFiles": { type: 'unknown' },
+    "path": {"type":"string","required":true},
+    "includeFiles": {"type":"boolean","required":false},
   },
   'fs.exists': {
-    "path": { type: 'unknown' },
+    "path": {"type":"string","required":true},
   },
   'fs.list': {
-    "depth": { type: 'unknown' },
+    "depth": {"type":"number","required":false},
   },
   'fs.mkdir': {
-    "parent": { type: 'unknown' },
-    "name": { type: 'unknown' },
+    "parent": {"type":"string","required":true},
+    "name": {"type":"string","required":true},
   },
   'fs.read': {
-    "path": { type: 'unknown' },
+    "path": {"type":"string","required":true},
   },
   'governance.history': {
 
   },
   'graph.delete': {
-    "id": { type: 'unknown' },
+    "id": {"type":"string","format":"id","required":true},
   },
   'graph.get': {
-    "id": { type: 'unknown' },
+    "id": {"type":"string","format":"id","required":true},
   },
   'graph.list': {
 
   },
   'graph.resume': {
-    "runId": { type: 'unknown' },
+    "runId": {"type":"string","format":"id","required":true},
   },
   'graph.run': {
-    "id": { type: 'unknown' },
-    "def": { type: 'unknown' },
+    "id": {"type":"string","format":"id","required":true},
+    "def": {"type":"object","required":true},
   },
   'graph.save': {
-    "def": { type: 'unknown' },
+    "def": {"type":"object","required":true},
   },
   'graph.status': {
-    "runId": { type: 'unknown' },
+    "runId": {"type":"string","format":"id","required":true},
   },
   'kernel.health': {
 
@@ -299,7 +319,7 @@ export const RPC_PARAM_SCHEMAS: Readonly<
 
   },
   'memory.delete': {
-    "id": { type: 'unknown' },
+    "id": {"type":"string","format":"id","required":true},
   },
   'memory.facts': {
 
@@ -308,8 +328,8 @@ export const RPC_PARAM_SCHEMAS: Readonly<
 
   },
   'memory.search': {
-    "query": { type: 'unknown' },
-    "limit": { type: 'unknown' },
+    "query": {"type":"string","required":true},
+    "limit": {"type":"number","required":false},
   },
   'memory.update': {
 
@@ -324,16 +344,19 @@ export const RPC_PARAM_SCHEMAS: Readonly<
 
   },
   'model.probe': {
-    "provider": { type: 'unknown' },
+    "provider": {"type":"string","required":true},
   },
   'modes.get': {
-    "threadId": { type: 'unknown' },
+    "threadId": {"type":"string","format":"id","required":true},
   },
   'modes.set': {
-    "threadId": { type: 'unknown' },
+    "threadId": {"type":"string","format":"id","required":true},
+    "goal": {"type":"string","required":false},
+    "planMode": {"type":"boolean","required":false},
+    "sketchMode": {"type":"boolean","required":false},
   },
   'plugins.install': {
-    "name": { type: 'unknown' },
+    "name": {"type":"string","required":true},
   },
   'plugins.list': {
 
@@ -342,46 +365,46 @@ export const RPC_PARAM_SCHEMAS: Readonly<
 
   },
   'plugins.remove': {
-    "name": { type: 'unknown' },
+    "name": {"type":"string","required":true},
   },
   'plugins.search': {
-    "query": { type: 'unknown' },
+    "query": {"type":"string","required":true},
   },
   'profile.active': {
 
   },
   'profile.apply': {
-    "id": { type: 'unknown' },
+    "id": {"type":"string","format":"id","required":true},
   },
   'profile.delete': {
-    "id": { type: 'unknown' },
+    "id": {"type":"string","format":"id","required":true},
   },
   'profile.list': {
 
   },
   'profile.save': {
-    "profile": { type: 'unknown' },
+    "profile": {"type":"object","required":true},
   },
   'proof.build': {
-    "threadId": { type: 'unknown' },
-    "turnIndex": { type: 'unknown' },
+    "threadId": {"type":"string","format":"id","required":true},
+    "turnIndex": {"type":"number","required":true},
   },
   'proof.export': {
-    "threadId": { type: 'unknown' },
-    "turnIndex": { type: 'unknown' },
+    "threadId": {"type":"string","format":"id","required":true},
+    "turnIndex": {"type":"number","required":true},
   },
   'proof.turns': {
-    "threadId": { type: 'unknown' },
+    "threadId": {"type":"string","format":"id","required":true},
   },
   'proof.verify': {
-    "bundle": { type: 'unknown' },
+    "bundle": {"type":"object","required":true},
   },
   'question.pending': {
 
   },
   'question.respond': {
-    "requestId": { type: 'unknown' },
-    "answers": { type: 'unknown' },
+    "requestId": {"type":"string","format":"id","required":true},
+    "answers": {"type":"array","required":true},
   },
   'quota.get': {
 
@@ -393,106 +416,121 @@ export const RPC_PARAM_SCHEMAS: Readonly<
 
   },
   'search.all': {
-    "query": { type: 'unknown' },
-    "limit": { type: 'unknown' },
+    "query": {"type":"string","required":true},
+    "limit": {"type":"number","required":false},
   },
   'sessions.archive': {
-    "sessionId": { type: 'unknown' },
-    "archived": { type: 'unknown' },
+    "sessionId": {"type":"string","format":"id","required":true},
+    "archived": {"type":"boolean","required":true},
   },
   'sessions.delete': {
-    "sessionId": { type: 'unknown' },
+    "sessionId": {"type":"string","format":"id","required":true},
   },
   'sessions.fork': {
-    "sessionId": { type: 'unknown' },
+    "sessionId": {"type":"string","format":"id","required":true},
   },
   'sessions.list': {
-    "includeArchived": { type: 'unknown' },
+    "includeArchived": {"type":"boolean","required":false},
+    "includeMock": {"type":"boolean","required":false},
+    "workspace": {"type":"string","required":false},
   },
   'sessions.rename': {
-    "sessionId": { type: 'unknown' },
-    "title": { type: 'unknown' },
+    "sessionId": {"type":"string","format":"id","required":true},
+    "title": {"type":"string","required":true},
   },
   'sessions.reorder': {
-    "ids": { type: 'unknown' },
+    "ids": {"type":"array","required":true,"items":{"type":"string","required":true}},
   },
   'sessions.setPinned': {
-    "sessionId": { type: 'unknown' },
-    "pinned": { type: 'unknown' },
+    "sessionId": {"type":"string","format":"id","required":true},
+    "pinned": {"type":"boolean","required":true},
   },
   'sessions.setWorkspace': {
-    "sessionId": { type: 'unknown' },
-    "workspace": { type: 'unknown' },
+    "sessionId": {"type":"string","format":"id","required":true},
+    "workspace": {"type":"string","required":true},
   },
   'skills.apply': {
 
   },
   'skills.delete': {
-    "name": { type: 'unknown' },
+    "name": {"type":"string","required":true},
   },
   'skills.diff': {
 
   },
   'skills.get': {
-    "name": { type: 'unknown' },
+    "name": {"type":"string","required":true},
   },
   'skills.list': {
 
   },
   'threads.continue': {
-
+    "threadId": {"type":"string","format":"id","required":true},
+    "prompt": {"type":"string","required":true},
   },
   'threads.create': {
-
+    "prompt": {"type":"string","required":true},
+    "threadId": {"type":"string","format":"id","required":false},
   },
   'threads.fork': {
-
+    "threadId": {"type":"string","format":"id","required":true},
   },
   'threads.get': {
-    "threadId": { type: 'unknown' },
+    "threadId": {"type":"string","format":"id","required":true},
+    "limit": {"type":"number","required":false},
+    "before": {"type":"string","format":"id","required":false},
   },
   'threads.rewind': {
-    "threadId": { type: 'unknown' },
-    "keepEventId": { type: 'unknown' },
+    "threadId": {"type":"string","format":"id","required":true},
+    "keepEventId": {"type":"string","format":"id","required":true},
   },
   'trace.read': {
 
   },
   'turns.abort': {
-    "threadId": { type: 'unknown' },
+    "threadId": {"type":"string","format":"id","required":false},
   },
   'turns.interject': {
-
+    "threadId": {"type":"string","format":"id","required":true},
+    "prompt": {"type":"string","required":true},
+    "images": {"type":"array","required":false},
+    "files": {"type":"array","required":false},
   },
   'turns.run': {
-
+    "threadId": {"type":"string","format":"id","required":false},
+    "prompt": {"type":"string","required":true},
+    "images": {"type":"array","required":false},
+    "files": {"type":"array","required":false},
   },
   'turns.steer': {
-
+    "threadId": {"type":"string","format":"id","required":true},
+    "text": {"type":"string","required":true},
+    "images": {"type":"array","required":false},
+    "files": {"type":"array","required":false},
   },
   'usage.stats': {
 
   },
   'vault.delete': {
-    "name": { type: 'unknown' },
+    "name": {"type":"string","required":true},
   },
   'vault.list': {
 
   },
   'vault.set': {
-    "name": { type: 'unknown' },
-    "secret": { type: 'unknown' },
+    "name": {"type":"string","required":true},
+    "secret": {"type":"string","required":true},
   },
   'workspace.add': {
-    "path": { type: 'unknown' },
+    "path": {"type":"string","required":true},
   },
   'workspace.list': {
 
   },
   'workspace.remove': {
-    "path": { type: 'unknown' },
+    "path": {"type":"string","required":true},
   },
   'workspace.switch': {
-    "path": { type: 'unknown' },
+    "path": {"type":"string","required":true},
   },
 };

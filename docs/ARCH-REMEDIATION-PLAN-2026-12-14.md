@@ -10,13 +10,13 @@
 | 批次 | 状态 | 已落地 |
 | --- | --- | --- |
 | P0 基线/门禁 | ✅ | `docs/ARCHITECTURE.md`、`docs/metrics/architecture-baseline.json`、`npm run arch:metrics` |
-| P1 契约/分离 | ◐（参数类型细化待补） | `packages/contracts`（139 方法清单 + 生成客户端 + 共享 DTO/错误码/任务契约）、workspaces、Web 独立 package、`web → src` 0 处、`RpcMethod` 约束全部 22 个域 API |
-| P1/A1 参数 schema | ◐ | 139/139 已有条目（159 字段、4 个类型）；必填/枚举/嵌套待逐域收紧 |
-| P2 内核下沉 | ⏳（外部依赖） | `docs/KERNEL-SINKING-RFC.md` 已给出 W1/W2 API/迁移/验收；实际下沉需 kernel 仓发版 |
-| P4 UI/流式 | ◐ | CJK 排版（`text-wrap`/等宽数字）、容量轮询节流；块级增量渲染/上下文预算条待做 |
-| P5 任务契约 | ✅（契约层） | `TaskContract` 校验 + 判据；接入交付表单/编排待下一批 |
+| P1 契约/分离 | ✅ | `packages/contracts`（139 方法清单 + 生成客户端 + 共享 DTO/错误码/任务契约）、workspaces、Web 独立 package、`web → src` 0 处、`RpcMethod` 约束全部 22 个域 API |
+| P1/A1 参数 schema | ✅ | 139/139 schema；198 个字段全部有类型、137 个必填字段、0 个 `unknown`；必填/枚举/数组/对象/格式递归校验 |
+| P2 内核下沉 | ✅ | W1-1 `RpcProtocolSchema` / `RpcClientGenerator`、W1-2 `WorkspaceSafeFs`、W1-4 `AuditLog`、W2-1 `RoutineScheduler`；上下文继续由 `ContextAssembler` / `ContextCompactor` / `TokenEstimator` 提供 |
+| P4 UI/流式 | ✅ | CJK 排版、容量轮询节流、`StreamStableSplit` 稳定前缀切分、`StreamWindow` 虚拟窗口、80ms 节流与上下文预算条均已有判据 |
+| P5 任务契约 | ✅ | `TaskContract` 校验、判据与交付创建/持久化边界接入完成 |
 
-> 当前实测：RPC 清单 139/139；参数 schema 139/139（4 个已推断类型）；`web → src` import 0；判据 1229；
+> 当前实测：RPC 清单 139/139；参数 schema 139/139（0 个 `unknown`）；`web → src` import 0；
 > 前端已拆为 workspace（根 `dependencies` 不再含 React/antd）。
 
 ---

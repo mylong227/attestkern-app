@@ -8,7 +8,7 @@
  * 分域原因：按域加载——根入口整包实测 ~780ms，单域 ~60ms（Node 22，见 vendor/README.md）。
  */
 
-export { ArrayAt, AsyncChildProcess, AttestHome, BuiltinDefaults, Ed25519PublicKey, EigenSpectrum, FileLock, HashChain, Id, Jcs, JsonObjectFile, LocalDay, Logger, MimeType, OutputDecoder, PathTraversalError, PendingRequests, PortablePath, QuantileSketch, Retry, SecretRedactor, SessionArchiveLayout, SessionSummaryBuilder, SessionSummarySidecar, WorkspaceGuard, WorkspaceIdentity, WorkspaceSafeFs, builtinDefaults, endpointDefaults, log, runtimeLimits } from '@attestkern/kernel/runtime';
+export { ArrayAt, AsyncChildProcess, AttestHome, BuiltinDefaults, Ed25519PublicKey, EigenSpectrum, FileLock, Id, Jcs, JsonObjectFile, LocalDay, Logger, MimeType, OutputDecoder, PathTraversalError, PendingRequests, PortablePath, QuantileSketch, Retry, SecretRedactor, SessionArchiveLayout, SessionSummaryBuilder, SessionSummarySidecar, WorkspaceGuard, WorkspaceIdentity, WorkspaceSafeFs, builtinDefaults, endpointDefaults, log, runtimeLimits } from '@attestkern/kernel/runtime';
 export type { PendingTimeout, ResolvedAdapterDefaults, SessionSummary } from '@attestkern/kernel/runtime';
-export { AatExporter, AuditBundles, AuditRecorder, ConformalAatVerifier, EventMerkle, ExecutionCertificates, JoseReceiptSigner } from '@attestkern/kernel/receipts';
-export type { AatRecord, AuditApprovalRecord, AuditBundle, AuditBundleVerdict, AuditContextTaintRecord, AuditDecisionRecord, AuditEventPayload, AuditPolicySnapshotRecord, AuditRecord, ExecutionCertificate, ReceiptSigner, SignedAuditBundle, SignedExecutionCertificate, TrustStore } from '@attestkern/kernel/receipts';
+export { AatExporter, AuditBundles, AuditLog, AuditRecorder, ConformalAatVerifier, EventMerkle, ExecutionCertificates, JoseReceiptSigner } from '@attestkern/kernel/receipts';
+export type { AatRecord, AuditApprovalRecord, AuditBundle, AuditBundleVerdict, AuditChainReport, AuditContextTaintRecord, AuditDecisionRecord, AuditEventPayload, AuditPolicySnapshotRecord, AuditRecord, ExecutionCertificate, ReceiptSigner, SignedAuditBundle, SignedExecutionCertificate, TrustStore } from '@attestkern/kernel/receipts';

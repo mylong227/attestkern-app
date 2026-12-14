@@ -58,6 +58,26 @@ function tryRemove(abs: string): string | number | undefined {
   }
 }
 
+/**
+ * Windows 目录 rename 会在杀毒/索引/子进程句柄尚未完全释放时短暂返回 EPERM。
+ * 有界重试只覆盖原子换名本身，不退化到逐文件覆盖。
+ */
+function renameWithRetry(from: string, to: string): void {
+  let last: unknown;
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    try {
+      renameSync(from, to);
+      return;
+    } catch (error) {
+      last = error;
+      const code = (error as NodeJS.ErrnoException).code;
+      if (code !== 'EPERM' && code !== 'EBUSY' && code !== 'EACCES') throw error;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50 * (attempt + 1));
+    }
+  }
+  throw last;
+}
+
 /** 跑一步子命令，失败即清理暂存并退出（绝不触碰 dist；保留子进程输出便于定位）。 */
 function run(label: string, file: string, args: readonly string[]): void {
   process.stdout.write(`[build] ${label} ...\n`);
@@ -95,15 +115,15 @@ const hadTarget = existsSync(TARGET);
 let swapped = false;
 try {
   tryRemove(BACKUP);
-  if (hadTarget) renameSync(TARGET, BACKUP);
-  renameSync(STAGING, TARGET);
+  if (hadTarget) renameWithRetry(TARGET, BACKUP);
+  renameWithRetry(STAGING, TARGET);
   swapped = true;
   process.stdout.write('[build] ✓ 已原子换入 dist\n');
 } catch (error) {
   // 回滚：把旧 dist 放回去（若已被移走），保证"构建失败不改变现状"
   if (existsSync(BACKUP) && !existsSync(TARGET)) {
     try {
-      renameSync(BACKUP, TARGET);
+      renameWithRetry(BACKUP, TARGET);
     } catch {
       process.stderr.write('[build] ⚠ 回滚失败：dist.old 未能放回 dist，请手工处理\n');
     }
