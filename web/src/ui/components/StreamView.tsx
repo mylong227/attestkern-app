@@ -52,7 +52,7 @@ import { useStreamModel } from './stream/useStreamModel.ts';
 import type { ThreadEvent, FileAttachment, QuestionRequest, QuestionAnswerSubmission, GraphRunState } from '../../types/models.ts';
 import type { ComposerSeed, LiveInput } from '../shared.ts';
 import type { ChatQueueView } from '../models/ChatMessageQueue.ts';
-import type { ApiClient } from '../../core/ApiClient.ts';
+import type { ApiClient } from '../../core/RpcError.ts';
 import type { ToolResultView } from '../shared.ts';
 import {
   renderAuditGroup,

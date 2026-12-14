@@ -17,8 +17,8 @@
 
 import type { Locale } from '../i18n/i18n.ts';
 import type { SettingsTabKey } from '../models/SettingsModel.ts';
-import type { ApiClient } from '../../core/ApiClient.ts';
-import { MethodBinder } from './methodBinder.ts';
+import type { ApiClient } from '../../core/RpcError.ts';
+import { MethodBinder } from './MethodBinder.ts';
 // `AppHost` 定义在 AppController 里。这里用 `import type`——它会被**完全擦除**，
 // 因此不构成 AppController ⇄ SettingsController 的运行时循环（既有 ComposerController /
 // FileController 同款做法）。

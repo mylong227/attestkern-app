@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { ServerServices } from '../src/apps/server/core/serverServices.ts';
+import type { ServerServices } from '../src/apps/server/core/ServerServices.ts';
 import type { SessionEvent } from '../src/host/kernel/contracts.ts';
 import type { PluginProfileStore } from '../src/host/kernel/plugin.ts';
-import type { VaultListResponse, VaultWriteResponse } from '../src/apps/server/modules/vault.ts';
+import type { VaultListResponse, VaultWriteResponse } from '../src/apps/server/modules/VaultModule.ts';
 import type {
   ContextStudioSnapshotLike,
   DecisionDetailViewLike,

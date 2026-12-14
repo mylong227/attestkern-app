@@ -8,8 +8,8 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { KernelHealthBridge } from '../src/apps/server/services/kernelHealthBridge.ts';
-import type { KernelHealthDeps, RuntimeHealthProbe } from '../src/apps/server/services/kernelHealthBridge.ts';
+import { KernelHealthBridge } from '../src/apps/server/services/KernelHealthBridge.ts';
+import type { KernelHealthDeps, RuntimeHealthProbe } from '../src/apps/server/services/KernelHealthBridge.ts';
 import type { ResolvedConfig } from '../src/host/kernel/contracts.ts';
 
 /** 装配桥：只给判据关心的依赖，其余用空实现。 */

@@ -3,7 +3,7 @@
 // 内核语义对照：temporalFactGraph.cards()（"调试/管理 UI 用"）+ activeSize(now) 的 `<=` 到点即失效。
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { factsSnapshot } from '../src/apps/server/modules/memory.ts';
+import { factsSnapshot } from '../src/apps/server/modules/MemoryModule.ts';
 
 /** 造一个最小事实图桩（与 FileLongTermMemory.factGraph 的消费面同形；active 以 1500 为界）。 */
 function graphOf(cards: readonly unknown[], active: number): object {

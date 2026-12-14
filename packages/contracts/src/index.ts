@@ -1,7 +1,8 @@
-export { RPC_METHODS, RPC_OWNERS } from './rpc-methods.ts';
-export type { RpcMethod } from './rpc-methods.ts';
+export { RPC_METHODS, RPC_OWNERS } from './RpcMethods.ts';
+export type { RpcMethod } from './RpcMethods.ts';
 export { createAppRpcClient } from './client.ts';
-export type { AppRpcClient, RpcCall, RpcParams } from './client.ts';
+export type { AppRpcClient, RpcCall, RpcParams, TypedRpcCall } from './client.ts';
+export type { RpcParamsOf } from './RpcParamsOf.ts';
 export {
   FORBIDDEN_CODE,
   INVALID_PARAMS_CODE,
@@ -13,9 +14,9 @@ export {
   rpcErrorCodeFor,
 } from './errors.ts';
 export type { RpcErrorCode } from './errors.ts';
-export { validateRpcParams } from './rpc-validation.ts';
-export type { RpcParamIssue } from './rpc-validation.ts';
-export { RPC_PARAM_SCHEMAS } from './rpc-params.ts';
-export type { RpcParamField, RpcParamFieldType } from './rpc-params.ts';
+export { validateRpcParams } from './RpcValidation.ts';
+export type { RpcParamIssue } from './RpcValidation.ts';
+export { RPC_PARAM_SCHEMAS } from './RpcParams.ts';
+export type { RpcParamField, RpcParamFieldType } from './RpcParams.ts';
 export { TaskContractError, validateTaskContract } from './task.ts';
 export type { TaskBudget, TaskContract, TaskEvidence } from './task.ts';

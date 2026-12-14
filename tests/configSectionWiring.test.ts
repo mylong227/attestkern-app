@@ -9,9 +9,9 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { ArgParser } from '../src/apps/cli/argParser.ts';
-import { CliConfigSections } from '../src/apps/cli/cliConfigSections.ts';
-import { CliSubsystemSections } from '../src/apps/cli/cliSubsystemSections.ts';
+import { ArgParser } from '../src/apps/cli/ArgParser.ts';
+import { CliConfigSections } from '../src/apps/cli/CliConfigSections.ts';
+import { CliSubsystemSections } from '../src/apps/cli/CliSubsystemSections.ts';
 import type { CliArgs } from '../src/apps/cli/cliArgs.ts';
 import type { FileConfig } from '../src/host/kernel/config.ts';
 

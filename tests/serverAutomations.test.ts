@@ -11,7 +11,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { ServerAutomations } from '../src/apps/server/services/serverAutomations.ts';
+import { ServerAutomations } from '../src/apps/server/services/ServerAutomations.ts';
 import { RoutineScheduler } from '../src/apps/daemon/routineScheduler.ts';
 
 test('ServerAutomations：旧 automations.json 一次性迁移（幂等 + 留证 + lastRun 防全量触发）', () => {

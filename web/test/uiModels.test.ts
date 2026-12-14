@@ -9,7 +9,7 @@ import { ImportanceStars } from '../src/ui/models/ImportanceStars.ts';
 import { PathJoiner } from '../src/ui/models/PathJoiner.ts';
 import { FileIconResolver } from '../src/ui/models/FileIconResolver.ts';
 import { FileSizeFormatter } from '../src/ui/models/FileSizeFormatter.ts';
-import { ProviderStatusResolver } from '../src/ui/models/ProviderStatus.ts';
+import { ProviderStatusResolver } from '../src/ui/models/ProviderStatusResolver.ts';
 import { GraphDefBuilder } from '../src/ui/models/GraphDefBuilder.ts';
 import { ComposerDraft } from '../src/ui/models/ComposerDraft.ts';
 import type { ProviderPreset } from '../src/types/models.ts';

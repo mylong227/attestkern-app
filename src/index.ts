@@ -46,8 +46,8 @@ export { Agent } from './host/kernel/core.ts';
 export type { AgentResult } from './host/kernel/core.ts';
 export { AppendOnlyEventLog } from './host/kernel/core.ts';
 export { Container } from './host/kernel/core.ts';
-export { Runtime, ServiceKeys } from './apps/composition/runtime.ts';
-export type { AttestRuntime } from './apps/composition/runtime.ts';
+export { Runtime, ServiceKeys } from './apps/composition/Runtime.ts';
+export type { AttestRuntime } from './apps/composition/Runtime.ts';
 export { SessionRecorder } from './host/kernel/core.ts';
 export { StepRunner } from './host/kernel/core.ts';
 export { TurnRunner } from './host/kernel/core.ts';
@@ -65,7 +65,7 @@ export type { OpenAiCompatibleConfig } from './host/kernel/adapters-model.ts';
 export { LlamaCppModel } from './host/kernel/adapters-model.ts';
 export type { LlamaCppConfig } from './host/kernel/adapters-model.ts';
 export { NetworkEgressGuard, EgressBlockedError } from './host/kernel/adapters-sandbox.ts';
-export { DaemonController } from './apps/daemon/daemonController.ts';
+export { DaemonController } from './apps/daemon/DaemonController.ts';
 export { RoutineScheduler } from './apps/daemon/routineScheduler.ts';
 export type { Routine, RoutineSchedule, RoutineModelAdapter } from './apps/daemon/routineScheduler.ts';
 export { ResponsesModel } from './host/kernel/adapters-model.ts';
@@ -83,9 +83,9 @@ export {
 export type { ToolHandler } from './host/kernel/contracts.ts';
 
 // @public hooks 兼容层（通用 / claude-code 事件格式映射）
-export { GenericHooksMapper } from './apps/hooksCompat/genericHooksMapper.ts';
-export { ClaudeCodeHooksMapper } from './apps/hooksCompat/claudeCodeHooksMapper.ts';
-export { HooksCompatAdapter } from './apps/hooksCompat/hooksCompatAdapter.ts';
+export { GenericHooksMapper } from './apps/hooksCompat/GenericHooksMapper.ts';
+export { ClaudeCodeHooksMapper } from './apps/hooksCompat/ClaudeCodeHooksMapper.ts';
+export { HooksCompatAdapter } from './apps/hooksCompat/HooksCompatAdapter.ts';
 export type { HookEventEnvelope, HookConsumer } from './apps/hooksCompat/formats.ts';
 
 // @public 上下文 / 工具
@@ -153,7 +153,7 @@ export type { CodeExecutorOptions } from './host/kernel/adapters-tool.ts';
 export type { Skill } from './host/kernel/platform.ts';
 export { SkillRegistry } from './host/kernel/platform.ts';
 
-export { CodeGenerator } from './host/contracts/schema/codeGenerator.ts';
+export { CodeGenerator } from './host/contracts/schema/CodeGenerator.ts';
 
 // @public 跨 harness worker 编排
 export type { Worker, WorkerRequest, WorkerResult } from './host/kernel/platform.ts';
@@ -207,7 +207,7 @@ export { McpConnector } from './host/kernel/protocols.ts';
 export type { McpConnection, McpConnectorOptions } from './host/kernel/protocols.ts';
 export { McpGateway } from './host/kernel/protocols.ts';
 export type { McpBridgeResult, McpGatewayOptions, McpServerConfig } from './host/kernel/protocols.ts';
-export { McpServerCommand } from './host/extensions/protocols/mcp/mcpServerCommand.ts';
+export { McpServerCommand } from './host/extensions/protocols/mcp/McpServerCommand.ts';
 
 
 // @public 企业管控（D2：SSO / 合规导出）
@@ -221,8 +221,8 @@ export type {
   JwtParts,
   AuthState,
 } from './apps/enterprise/index.ts';
-export { AuditExporter } from './apps/server/services/auditExporter.ts';
-export type { ComplianceReport, ComplianceReportMeta } from './apps/server/services/auditExporter.ts';
+export { AuditExporter } from './apps/server/services/AuditExporter.ts';
+export type { ComplianceReport, ComplianceReportMeta } from './apps/server/services/AuditExporter.ts';
 
 // @public 版本契约（API 版本锚点，见 docs/API_STABILITY.md）
 export { API_VERSION } from './version.ts';

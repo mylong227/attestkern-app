@@ -10,8 +10,8 @@ import { test } from 'vitest';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { ServerConfigStore } from '../src/apps/server/services/serverConfigStore.ts';
-import { ServerServices } from '../src/apps/server/core/serverServices.ts';
+import { ServerConfigStore } from '../src/apps/server/services/ServerConfigStore.ts';
+import { ServerServices } from '../src/apps/server/core/ServerServices.ts';
 
 /** 测试壳：只保留 removeWorkspace 真正读写的两个协作者。 */
 interface RemovalShell {

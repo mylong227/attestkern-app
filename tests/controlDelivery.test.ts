@@ -7,9 +7,9 @@ import { join } from 'node:path';
 import { test } from 'vitest';
 import type { SessionEvent } from '../src/host/kernel/contracts.ts';
 import { AuditBundles, ExecutionCertificates } from '../src/host/kernel/util.ts';
-import { FleetPatchReader } from '../src/apps/server/services/fleet/fleetPatchReader.ts';
-import { FleetPatchApplier } from '../src/apps/server/services/fleet/fleetPatchApplier.ts';
-import { ProofVerifier } from '../src/apps/server/services/proof/proofVerifier.ts';
+import { FleetPatchReader } from '../src/apps/server/services/fleet/FleetPatchReader.ts';
+import { FleetPatchApplier } from '../src/apps/server/services/fleet/FleetPatchApplier.ts';
+import { ProofVerifier } from '../src/apps/server/services/proof/ProofVerifier.ts';
 
 /** 构造一条最小事件。 */
 function event(index: number, content: string): SessionEvent {

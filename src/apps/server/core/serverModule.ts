@@ -1,6 +1,6 @@
 import { jsonRpc } from '../../../host/kernel/runtime.ts';
 import type { AppServerOptions } from './appServerState.ts';
-import type { ServerServices } from './serverServices.ts';
+import type { ServerServices } from './ServerServices.ts';
 
 /** RPC 处理器签名（与 handlers 表同形）。 */
 export type RpcHandler = (params: Record<string, unknown>) => Promise<unknown>;

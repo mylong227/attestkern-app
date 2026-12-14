@@ -8,7 +8,7 @@ import type {
   AuditRecord,
 } from '../src/host/kernel/util.ts';
 import type { SessionEvent } from '../src/host/kernel/contracts.ts';
-import { DecisionLedgerService } from '../src/apps/server/services/decision/decisionLedgerService.ts';
+import { DecisionLedgerService } from '../src/apps/server/services/decision/DecisionLedgerService.ts';
 import type { DecisionSettings } from '../src/apps/server/services/decision/decisionTypes.ts';
 
 const SESSION = 'sess_decision_test';

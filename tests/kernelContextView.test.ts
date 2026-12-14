@@ -11,7 +11,7 @@ import { test } from 'vitest';
 import {
   KernelContextViewBuilder,
   kernelContextOff,
-} from '../src/apps/server/services/context/kernelContextView.ts';
+} from '../src/apps/server/services/context/KernelContextViewBuilder.ts';
 import type { ResolvedConfig } from '../src/host/kernel/contracts.ts';
 
 /** 造一个只承载本测试关心字段的解析配置。 */

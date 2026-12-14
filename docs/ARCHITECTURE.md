@@ -32,12 +32,16 @@ apps/server（src/）               应用编排：交付、协作、插件、�
 ## RPC 契约
 
 - 方法清单由 `scripts/generateContracts.ts` 从 `coreModules()` 生成到
-  `packages/contracts/src/rpc-manifest.json` 与 `rpc-methods.ts`。
+  `packages/contracts/src/rpc-manifest.json` 与 `RpcMethods.ts`。
 - `RpcMethod` 联合覆盖全部方法；`web/src/core/ApiClient.ts` 与 22 个域 API 的方法名都受它约束。
 - 变更流程：改模块 → `npm run contracts:generate` → `tests/contractsParity.test.ts` → typecheck。
-- 参数 schema：`rpc-params.ts` 已覆盖 139/139 方法（159 个字段名）；其中 4 个字段已推断类型，
-  其余标 `unknown` 放行。`validateRpcParams` 在 `AppServer` 边界校验已知字段类型；
-  必填/枚举/嵌套按域收紧（旧 `protocolSchema` 仍保留 8 条强 schema 用于 SDK 生成）。
+- 参数 schema：`RpcParams.ts` 已覆盖 139/139 方法（270 个已推断字段、146 个必填）；schema 数据源
+  是 `generateRpcParams.ts` 的 OVERRIDES 表——按**服务端 handler 消费点**声明（客户端没有字面量
+  调用的方法也由此获得约束）；26 个无入参方法登记白名单机检。`validateRpcParams` 在 `AppServer`
+  边界递归校验必填/枚举/数组/对象/格式（旧 `protocolSchema` 仍保留 8 条强 schema 用于 SDK 生成）。
+- 类型化客户端：`RpcParamsOf.ts`（`RpcParamsOf` 按方法入参映射，`generateRpcClient.ts` 从同一
+  OVERRIDES 表生成）；`ApiTransport` 与 `ApiClient.rpc` 的参数受其约束，域 API 返回形状按服务端
+  handler 标注（`Promise<unknown>` 已清零）。
 
 ## 内核下沉
 

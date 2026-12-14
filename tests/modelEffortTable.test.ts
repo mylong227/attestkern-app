@@ -3,8 +3,8 @@
 // 未知厂商与未知模型回落 / catalog() 的 effortsByModel 批量合成。
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { ModelEffortTable } from '../src/apps/server/services/modelEffortTable.ts';
-import { ModelCatalogService } from '../src/apps/server/services/modelCatalogService.ts';
+import { ModelEffortTable } from '../src/apps/server/services/ModelEffortTable.ts';
+import { ModelCatalogService } from '../src/apps/server/services/ModelCatalogService.ts';
 
 test('effortsFor：openai o 系列收窄到 low–high（比厂商 5 档窄）', () => {
   const provider = ['minimal', 'low', 'medium', 'high', 'xhigh'];

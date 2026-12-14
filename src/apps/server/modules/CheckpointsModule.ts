@@ -1,0 +1,23 @@
+import type { ServerModule, ServerModuleContext } from '../core/serverModule.ts';
+
+/**
+ * 会话检查点 / 回滚模块：`checkpoint.list` / `checkpoint.create` / `checkpoint.rollback`
+ * （对话 + 代码；委托 {@link SessionCheckpoints}）。
+ *
+ * P2-7（2026-12-14）：域模块统一 class 形态。
+ */
+export class CheckpointsModule implements ServerModule {
+  public readonly name = 'checkpoints';
+
+  public register(ctx: ServerModuleContext): void {
+    const s = ctx.services;
+    ctx.rpc('checkpoint.list', (params) => s.checkpoints.list(params));
+    ctx.rpc('checkpoint.create', (params) => s.checkpoints.create(params));
+    ctx.rpc('checkpoint.rollback', (params) => s.checkpoints.rollback(params));
+  }
+}
+
+/** 便捷注册入口（与 `new CheckpointsModule()` 等价）。 */
+export function checkpointsModule(): ServerModule {
+  return new CheckpointsModule();
+}

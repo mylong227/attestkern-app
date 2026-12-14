@@ -15,12 +15,14 @@ export class TaskWorkspaceManager {
 
   public async validate(order: DeliveryOrder, taskId: string, workspace: string, branch: string, version = order.planVersion): Promise<void> {
     if (!this.same(workspace, this.path(order.id, taskId, version)) || branch !== this.branch(order.id, taskId, version)) throw new Error(AppText.t('工作树归属已变化'));
-    const offset = relative(realpathSync(this.directory), realpathSync(workspace));
+    const offset = relative(this.canon(this.directory), this.canon(workspace));
     if (offset.startsWith('..') || isAbsolute(offset)) throw new Error(AppText.t('工作树超出管理目录'));
-    if (!this.same(await this.git.root(workspace), realpathSync(workspace))) throw new Error(AppText.t('任务目录不是独立工作树'));
+    // TEMP 含 8.3 短名时（如 CODEXD~1/RUNNER~1），git 输出长名而 JS realpath 保留输入形式；
+    // 比较前必须统一经 native realpath 解析到最终长路径，否则合法工作树被误判。
+    if (!this.same(await this.git.root(workspace), this.canon(workspace))) throw new Error(AppText.t('任务目录不是独立工作树'));
     const common = await this.git.run(workspace, ['rev-parse', '--git-common-dir']);
     const expected = await this.git.run(order.repo, ['rev-parse', '--git-common-dir']);
-    if (!this.same(realpathSync(resolve(workspace, common)), realpathSync(resolve(order.repo, expected))) || await this.git.run(workspace, ['symbolic-ref', '--short', 'HEAD']) !== branch) throw new Error(AppText.t('工作树仓库或分支已被更换'));
+    if (!this.same(this.canon(resolve(workspace, common)), this.canon(resolve(order.repo, expected))) || await this.git.run(workspace, ['symbolic-ref', '--short', 'HEAD']) !== branch) throw new Error(AppText.t('工作树仓库或分支已被更换'));
   }
 
   public async ensure(order: DeliveryOrder, taskId: string, signal?: AbortSignal): Promise<{ workspace: string; branch: string }> {
@@ -51,6 +53,10 @@ export class TaskWorkspaceManager {
   }
 
   private branch(orderId: string, taskId: string, version: number): string { return 'attestkern-delivery/' + orderId + '/v' + version + '/' + taskId; }
+  /** 短路径名（CODEXD~1）解析为最终长路径；其余平台退化为 realpath。 */
+  private canon(path: string): string {
+    try { return realpathSync.native(path); } catch { return realpathSync(path); }
+  }
   private same(left: string, right: string): boolean {
     const normalize = (path: string): string => { const value = resolve(path).replaceAll('\\', '/'); return process.platform === 'win32' ? value.toLowerCase() : value; };
     return normalize(left) === normalize(right);

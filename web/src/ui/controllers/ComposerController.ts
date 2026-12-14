@@ -12,11 +12,11 @@ import type {
 } from '../../types/models.ts';
 import type { ToolResultView } from '../shared.ts';
 import type { SessionController } from './SessionController.ts';
-import { MethodBinder } from './methodBinder.ts';
+import { MethodBinder } from './MethodBinder.ts';
 import { EventFields } from '../models/EventFields.ts';
 import { MessageQuote } from '../models/MessageQuote.ts';
 import { ComposerOptions } from '../models/ComposerOptions.ts';
-import { RpcError, INVALID_PARAMS_CODE, SERVER_WAIT_TIMEOUT_CODE } from '../../core/ApiClient.ts';
+import { RpcError, INVALID_PARAMS_CODE, SERVER_WAIT_TIMEOUT_CODE } from '../../core/RpcError.ts';
 import { t } from '../i18n/i18n.ts';
 import { desktopBridge, notifyDesktop } from '../../core/desktop/DesktopBridge.ts';
 import { ChatQueueController } from './ChatQueueController.ts';

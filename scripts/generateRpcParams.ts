@@ -15,7 +15,7 @@
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { RPC_METHODS } from '../packages/contracts/src/rpc-methods.ts';
+import { RPC_METHODS } from '../packages/contracts/src/RpcMethods.ts';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const API_DIR = join(ROOT, 'web', 'src', 'core', 'api');
@@ -39,7 +39,12 @@ const bool = (required = true): FieldOverride => ({ type: 'boolean', required })
 const number = (required = true): FieldOverride => ({ type: 'number', required });
 const strings = (required = true): FieldOverride => ({ type: 'array', required, items: text() });
 
-/** 人工收紧的高价值域；其余字段继续由字面量推断，未知字段保持兼容放行。 */
+/**
+ * 服务端派生的高价值收紧域。与字面量推断的关系：本表只声明**服务端 handler 实际消费**的
+ * 字段（消费点见各域模块 `src/apps/server/modules/<domain>.ts`），在合并阶段覆盖/补充
+ * 字面量推断结果——这就是「schema 从服务端契约出发」的单一来源方向；客户端没有字面量
+ * 调用的方法（如 audit.query、trace.read）也因此能获得真实约束，而不是空 schema。
+ */
 const OVERRIDES: Readonly<Record<string, Readonly<Record<string, FieldOverride>>>> = {
   'approval.respond': { requestId: id(), decision: text() },
   'attach.read': { paths: strings() },
@@ -51,9 +56,9 @@ const OVERRIDES: Readonly<Record<string, Readonly<Record<string, FieldOverride>>
   'changes.comments.delete': { id: id() },
   'changes.list': { path: text() },
   'changes.revertFile': { path: text() },
-  'changes.revertHunk': { path: text(), hunk: { type: 'object', required: true } },
+  'changes.revertHunk': { path: text(), hunk: text() },
   'changes.stageFile': { path: text() },
-  'changes.stageHunk': { path: text(), hunk: { type: 'object', required: true }, isNew: bool(false) },
+  'changes.stageHunk': { path: text(), hunk: text(), isNew: bool(false) },
   'context.compact': { threadId: id(), confirm: bool(false) },
   'context.handoff.add': { text: text(), tags: strings(false) },
   'context.studio': { threadId: id() },
@@ -67,7 +72,7 @@ const OVERRIDES: Readonly<Record<string, Readonly<Record<string, FieldOverride>>
   'fleet.cancel': { callId: id() },
   'fleet.list': { threadId: id() },
   'fleet.patch': { path: text() },
-  'fs.browse': { path: text(), includeFiles: bool(false) },
+  'fs.browse': { path: text(false), includeFiles: bool(false) },
   'fs.exists': { path: text() },
   'fs.list': { depth: number(false) },
   'fs.mkdir': { parent: text(), name: text() },
@@ -75,7 +80,7 @@ const OVERRIDES: Readonly<Record<string, Readonly<Record<string, FieldOverride>>
   'graph.delete': { id: id() },
   'graph.get': { id: id() },
   'graph.resume': { runId: id() },
-  'graph.run': { id: id(), def: { type: 'object', required: true } },
+  'graph.run': { id: id(false), def: { type: 'object', required: false } },
   'graph.save': { def: { type: 'object', required: true } },
   'graph.status': { runId: id() },
   'memory.delete': { id: id() },
@@ -91,7 +96,7 @@ const OVERRIDES: Readonly<Record<string, Readonly<Record<string, FieldOverride>>
   'proof.export': { threadId: id(), turnIndex: number() },
   'proof.turns': { threadId: id() },
   'proof.verify': { bundle: { type: 'object', required: true } },
-  'question.respond': { requestId: id(), answers: { type: 'array', required: true } },
+  'question.respond': { requestId: id(), answers: { type: 'array', required: true, items: { type: 'object', required: true } } },
   'search.all': { query: text(), limit: number(false) },
   'skills.delete': { name: text() },
   'skills.get': { name: text() },
@@ -120,18 +125,31 @@ const OVERRIDES: Readonly<Record<string, Readonly<Record<string, FieldOverride>>
   'threads.fork': { threadId: id() },
   'threads.get': { threadId: id(), limit: number(false), before: id(false) },
   'threads.rewind': { threadId: id(), keepEventId: id() },
-  'turns.run': { threadId: id(false), prompt: text(), images: { type: 'array', required: false }, files: { type: 'array', required: false } },
+  'turns.run': { threadId: id(false), prompt: text(), images: { type: 'array', required: false, items: { type: 'object', required: true } }, files: { type: 'array', required: false, items: { type: 'object', required: true } } },
   'turns.abort': { threadId: id(false) },
-  'turns.steer': { threadId: id(), text: text(), images: { type: 'array', required: false }, files: { type: 'array', required: false } },
-  'turns.interject': { threadId: id(), prompt: text(), images: { type: 'array', required: false }, files: { type: 'array', required: false } },
+  'turns.steer': { threadId: id(), text: text(), images: { type: 'array', required: false, items: { type: 'object', required: true } }, files: { type: 'array', required: false, items: { type: 'object', required: true } } },
+  'turns.interject': { threadId: id(), prompt: text(), images: { type: 'array', required: false, items: { type: 'object', required: true } }, files: { type: 'array', required: false, items: { type: 'object', required: true } } },
   'modes.get': { threadId: id() },
   'modes.set': { threadId: id(), goal: text(false), planMode: bool(false), sketchMode: bool(false) },
-  'config.update': {},
   'delivery.create': {
+    repo: text(false),
     requestId: id(),
     goal: text(),
     acceptance: strings(false),
-    checks: { type: 'array', required: true },
+    checks: {
+      type: 'array',
+      required: true,
+      items: {
+        type: 'object',
+        required: true,
+        additionalProperties: true,
+        properties: {
+          name: text(),
+          command: text(),
+          timeoutMs: number(false),
+        },
+      },
+    },
     title: text(false),
     concurrency: number(false),
     targetRef: text(false),
@@ -139,15 +157,25 @@ const OVERRIDES: Readonly<Record<string, Readonly<Record<string, FieldOverride>>
     dependencyPolicy: { type: 'string', required: false, enum: ['manual', 'lockfile'] },
     allowedPaths: strings(false),
     forbiddenPaths: strings(false),
-    budget: { type: 'object', required: false, additionalProperties: true },
-    evidence: { type: 'array', required: false },
+    budget: {
+      type: 'object',
+      required: false,
+      additionalProperties: false,
+      properties: {
+        maxSteps: number(false),
+        maxToolCalls: number(false),
+        maxOutputTokens: number(false),
+        timeoutMs: number(false),
+      },
+    },
+    evidence: { type: 'array', required: false, items: { type: 'object', required: true } },
     keepOnFailure: bool(false),
   },
   'delivery.list': { repo: text(false) },
   'delivery.get': { repo: text(false), id: id() },
   'delivery.propose': { repo: text(false), id: id() },
   'delivery.criteria': { repo: text(false), id: id(), acceptance: strings(false) },
-  'delivery.plan': { repo: text(false), id: id(), tasks: { type: 'array', required: true }, planVersion: number(), acceptance: strings(false) },
+  'delivery.plan': { repo: text(false), id: id(), tasks: { type: 'array', required: true, items: { type: 'object', required: true } }, planVersion: number(), acceptance: strings(false) },
   'delivery.applyDraft': { repo: text(false), id: id() },
   'delivery.updateBase': { repo: text(false), id: id() },
   'delivery.start': { repo: text(false), id: id(), planVersion: number() },
@@ -170,6 +198,115 @@ const OVERRIDES: Readonly<Record<string, Readonly<Record<string, FieldOverride>>
   'delivery.conversation': { repo: text(false), id: id(), taskId: id(), attemptId: id() },
   'delivery.report': { repo: text(false), id: id() },
   'delivery.collaboration': { op: text(), repo: text(false) },
+
+  // ---- 服务端 handler 消费点收紧（2026-12-14 批次）----
+  // 依据：各域模块 handler 实际读取的 params 字段（消费点即契约）。显式登记「无入参」方法
+  //（agents.list 等 27 个）为空 schema 是**有意为之**：它们与「漏登记」必须可区分——
+  // 门禁据此能发现「新方法忘了声明 schema」；字段级约束按 handler 语义收，未知字段仍兼容。
+  // 依据：各域模块 handler 实际读取的 params 字段（消费点即契约）。可选/宽松沿用 handler
+  // 的实际语义：缺省放行、未知字段仍兼容（additionalProperties 缺省 true）。
+  'agents.list': {},
+  'approval.pending': {},
+  'approval.tiers': {},
+  'audit.query': {
+    since: text(false),
+    until: text(false),
+    type: text(false),
+    session: id(false),
+    actor: text(false),
+    limit: number(false),
+  },
+  'automations.create': {
+    name: text(),
+    prompt: text(),
+    intervalMinutes: number(),
+    enabled: bool(false),
+  },
+  'automations.list': {},
+  'bundle.pack': {
+    id: id(false),
+    profile: { type: 'object', required: false },
+    keyFile: text(false),
+  },
+  'changes.comments.list': {},
+  'config.get': {},
+  'config.update': {
+    // PERSISTABLE_KEYS 白名单（serverConfigStore）：值类型由内核 normalizeConfig 落盘校验，
+    // 这里只约束「是已知键名 + 对象段是对象」，与 handler 的宽容语义一致。
+    ...Object.fromEntries(
+      [
+        'modelAdapter', 'model', 'baseUrl', 'apiKey', 'providerKeys', 'storageAdapter', 'storageDir',
+        'approval', 'reasoning', 'sandbox', 'escalation', 'elevatedSandbox', 'maxSteps',
+        'permission',
+        'costBudgetUsd', 'costBudgetSoftRatio', 'costBudgetOnExceed',
+        'modelCircuitBreaker', 'modelCircuitBreakerThreshold', 'modelCircuitBreakerOpenMs',
+        'longTermMemoryEncryption', 'longTermMemoryGovernance', 'longTermMemoryKeyFile',
+        'retrievalContext', 'semanticRecall', 'contextPolicy', 'toolCache', 'capflow',
+        'modelRouter', 'skills', 'evolutionRlvr', 'decisionEngine', 'calibratedAutonomy', 'rbac',
+      ].map((key) => [key, { type: 'object', required: false }]),
+    ),
+    locale: { type: 'string', required: false, enum: ['zh', 'en'] },
+    chatMode: { type: 'string', required: false, enum: ['queue', 'steer'] },
+    autoApprove: bool(false),
+    setProviderKey: {
+      type: 'object',
+      required: false,
+      additionalProperties: false,
+      properties: { vendor: text(), key: text() },
+    },
+    enableProvider: text(false),
+    model: text(false),
+  },
+  'context.handoff.clear': {},
+  'daemon.status': {},
+  'governance.history': {},
+  'graph.list': {},
+  'kernel.health': {},
+  'memory.add': {
+    text: text(),
+    topic: text(false),
+    importance: number(false),
+  },
+  'memory.update': {
+    id: id(),
+    text: text(false),
+    topic: text(false),
+    importance: number(false),
+  },
+  'memory.facts': {},
+  'memory.list': {},
+  'model.adapters': {},
+  'model.catalog': {},
+  'model.pricing': {},
+  'plugins.list': {},
+  'plugins.reload': {},
+  'profile.active': {},
+  'profile.list': {},
+  'question.pending': {},
+  'quota.get': {},
+  'quota.set': { dailyTokens: number(false) },
+  'rpc.list': {},
+  'skills.apply': {
+    name: text(),
+    description: text(),
+    instructions: text(),
+    tags: strings(false),
+  },
+  'skills.diff': {
+    name: text(),
+    description: text(),
+    instructions: text(),
+    tags: strings(false),
+  },
+  'skills.list': {},
+  'trace.read': {
+    sessionId: id(),
+    kind: text(false),
+    limit: number(false),
+  },
+  'usage.stats': {},
+  'vault.list': {},
+  'workspace.list': {},
 };
 
 /** 合并类型：冲突降级 unknown。 */
@@ -343,10 +480,10 @@ const rows = RPC_METHODS.map((method) => {
 }).join('\n');
 
 writeFileSync(
-  join(ROOT, 'packages', 'contracts', 'src', 'rpc-params.ts'),
+  join(ROOT, 'packages', 'contracts', 'src', 'RpcParams.ts'),
   `// 由 scripts/generateRpcParams.ts 生成，勿手改。
 // 重新生成：node scripts/generateRpcParams.ts
-import type { RpcMethod } from './rpc-methods.ts';
+import type { RpcMethod } from './RpcMethods.ts';
 
 /** 参数字段类型（unknown = 已知字段名但类型无法从字面量推断，不校验）。 */
 export type RpcParamFieldType = 'string' | 'number' | 'boolean' | 'array' | 'object' | 'unknown';
@@ -373,5 +510,5 @@ ${rows}
 );
 
 process.stdout.write(
-  `rpc-params: ${String(RPC_METHODS.length)} 方法 / ${String(typedMethods)} 个有类型字段 / ${String(typedFields)} 个已推断字段 / ${String(requiredFields)} 个必填字段 / ${String(missing.length)} 个空 schema\n`,
+  `RpcParams: ${String(RPC_METHODS.length)} 方法 / ${String(typedMethods)} 个有类型字段 / ${String(typedFields)} 个已推断字段 / ${String(requiredFields)} 个必填字段 / ${String(missing.length)} 个空 schema\n`,
 );

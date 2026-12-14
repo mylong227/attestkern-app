@@ -11,8 +11,9 @@ export class CollaborationRepositories {
   public constructor(private readonly store: CollaborationStore, private readonly access: CollaborationAccess, private readonly git: DeliveryGit, private readonly projectId: string) {}
   public async register(actor: string, input: Record<string, unknown>, version: number): Promise<CollaborationRepository> {
     this.access.assert(actor, 'repositories');
-    const requested = realpathSync(CollaborationInput.text(input['path'], 'local repository path', 4096));
-    const path = realpathSync(await this.git.root(requested));
+    // TEMP 含 8.3 短名时，JS realpath 保留短名形式而 git 输出长路径；native realpath 对齐两者。
+    const requested = realpathSync.native(CollaborationInput.text(input['path'], 'local repository path', 4096));
+    const path = realpathSync.native(await this.git.root(requested));
     if (this.normalize(path) !== this.normalize(requested)) throw new Error('Register the Git root, not a nested directory');
     if ((await this.git.run(path, ['rev-parse', '--show-superproject-working-tree'])).trim() || /^160000 /m.test(await this.git.run(path, ['ls-files', '--stage']))) throw new Error('Submodule repositories are not supported in this version');
     const target = CollaborationInput.text(input['target'] ?? 'main', 'target branch', 200);

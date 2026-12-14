@@ -11,7 +11,7 @@
 // model 事件里的上下文快照），零额外轮询。
 
 import * as React from 'react';
-import type { ApiClient } from '../../../core/ApiClient.ts';
+import type { ApiClient } from '../../../core/RpcError.ts';
 import type { SessionEntry } from '../../shared.ts';
 import type { ThreadEvent } from '../../../types/models.ts';
 import { icon } from '../../kit/Icon.tsx';

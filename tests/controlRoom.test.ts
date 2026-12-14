@@ -2,9 +2,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import type { SessionEvent } from '../src/host/kernel/contracts.ts';
-import { ProofTurnSlicer } from '../src/apps/server/services/proof/proofTurnSlicer.ts';
-import { FleetLaneParser } from '../src/apps/server/services/fleet/fleetLaneParser.ts';
-import { FleetRegistry } from '../src/apps/server/services/fleet/fleetRegistry.ts';
+import { ProofTurnSlicer } from '../src/apps/server/services/proof/ProofTurnSlicer.ts';
+import { FleetLaneParser } from '../src/apps/server/services/fleet/FleetLaneParser.ts';
+import { FleetRegistry } from '../src/apps/server/services/fleet/FleetRegistry.ts';
 
 /** 构造一条最小会话事件。 */
 function event(index: number, type: SessionEvent['type'], payload: unknown = {}): SessionEvent {

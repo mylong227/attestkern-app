@@ -4,7 +4,7 @@
 
 import type { AppHost, AppServices } from './AppController.ts';
 import type { GraphDone, GraphProgress } from '../../types/models.ts';
-import { MethodBinder } from './methodBinder.ts';
+import { MethodBinder } from './MethodBinder.ts';
 import { t } from '../i18n/i18n.ts';
 
 /** graph 运行态控制器：单一职责，仅供 App 组合使用。 */

@@ -1,5 +1,5 @@
-import type { ContextUsageReport } from '../contextUsageService.ts';
-import type { KernelContextView } from './kernelContextView.ts';
+import type { ContextUsageReport } from '../ContextUsageService.ts';
+import type { KernelContextView } from './KernelContextViewBuilder.ts';
 
 /** 压缩状态审计证据的应用侧形状（镜像内核 `CompactionAuditEvidence`——UI 契约面）。 */
 interface CompactionAuditLike {

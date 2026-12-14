@@ -1,6 +1,6 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { ApiClient } from '../src/core/ApiClient.ts';
+import { ApiClient } from '../src/core/RpcError.ts';
 import { authToken } from '../src/core/authToken.ts';
 
 /**
@@ -22,7 +22,7 @@ function stubFetch(body: unknown) {
 test('rpc：配置了令牌时附带 Authorization: Bearer 头', async () => {
   authToken.set('test-token');
   const cap = stubFetch({ jsonrpc: '2.0', id: 1, result: { ok: true } });
-  const res = await new ApiClient().rpc<{ ok: boolean }>('config.get', {});
+  const res = await new ApiClient().rpc('config.get', {}) as { ok: boolean };
   assert.strictEqual(res.ok, true);
   assert.strictEqual(cap.url, '/rpc');
   // headers 在本桩里由 buildHeaders 构造，运行时是普通字符串表

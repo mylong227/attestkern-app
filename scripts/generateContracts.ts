@@ -50,7 +50,7 @@ const owners = methods
   .map((method) => `  '${method.name}': '${method.owner}',`)
   .join('\n');
 writeFileSync(
-  join(OUT_DIR, 'rpc-methods.ts'),
+  join(OUT_DIR, 'RpcMethods.ts'),
   `// 由 scripts/generateContracts.ts 生成，勿手改。
 // 重新生成：node scripts/generateContracts.ts
 export const RPC_METHODS = [

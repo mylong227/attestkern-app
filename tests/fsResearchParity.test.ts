@@ -15,9 +15,9 @@ import { afterAll, describe, test } from 'vitest';
 import { skipUnlessRequired } from './helpers/requireEnv.ts';
 
 import { NativeKernel } from '../src/host/kernel/platform.ts';
-import { NativeResearchFs, WorkspaceFileLister } from '../src/apps/server/services/nativeResearchFs.ts';
-import { WorkspaceTree } from '../src/apps/server/services/workspaceTree.ts';
-import { WorkspaceSearchService } from '../src/apps/server/services/workspaceSearchService.ts';
+import { NativeResearchFs, WorkspaceFileLister } from '../src/apps/server/services/NativeResearchFs.ts';
+import { WorkspaceTree } from '../src/apps/server/services/WorkspaceTree.ts';
+import { WorkspaceSearchService } from '../src/apps/server/services/WorkspaceSearchService.ts';
 
 /** 物化确定性 fixture 树（混合大小写/数字/CJK 名覆盖 UTF-16 排序口径 + 忽略目录 + 隐藏项）。 */
 const materialize = (root: string): void => {

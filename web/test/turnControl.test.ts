@@ -8,7 +8,7 @@ import type { SessionController } from '../src/ui/controllers/SessionController.
 import type { AppRoute } from '../src/ui/models/Router.ts';
 import { ViewAttachment } from '../src/ui/models/ViewAttachment.ts';
 
-const { ApiClient } = await import('../src/core/ApiClient.ts');
+const { ApiClient } = await import('../src/core/RpcError.ts');
 const { ComposerController } = await import('../src/ui/controllers/ComposerController.ts');
 
 /** 测试本地事件形状（ThreadEvent 的最小子集）。 */

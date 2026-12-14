@@ -9,7 +9,7 @@ import {
   SpeechRecognitionFactory,
   SpeechTranscript,
   type SpeechRecognitionLike,
-} from '../../models/SpeechRecognitionFactory.ts';
+} from '../../models/SpeechTranscript.ts';
 import { growComposerTextarea } from './composerCompletions.ts';
 
 /** 语音输入接口。 */

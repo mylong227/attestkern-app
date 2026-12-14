@@ -8,7 +8,7 @@ import { test } from 'vitest';
 import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { ServerConfigStore } from '../src/apps/server/services/serverConfigStore.ts';
+import { ServerConfigStore } from '../src/apps/server/services/ServerConfigStore.ts';
 import type { ProviderPreset } from '../src/host/kernel/config.ts';
 
 /** 造一个隔离的 store（临时家目录 + 预写空配置的临时工作区，回调全部 no-op）。 */

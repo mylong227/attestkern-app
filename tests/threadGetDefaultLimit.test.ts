@@ -3,9 +3,9 @@
 // 「不传 limit」的调用方也走分页语义。
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'vitest';
-import { TurnOrchestration } from '../src/apps/server/core/turnOrchestration.ts';
+import { TurnOrchestration } from '../src/apps/server/core/TurnOrchestration.ts';
 import { resetEventsCacheForTests } from '../src/apps/server/services/session/sessionEventsCache.ts';
-import type { ServerServices } from '../src/apps/server/core/serverServices.ts';
+import type { ServerServices } from '../src/apps/server/core/ServerServices.ts';
 
 /** 造 N 条事件。 */
 function eventsOf(n: number): { id: string }[] {

@@ -15,7 +15,7 @@ import { test } from 'vitest';
 
 const { DEV_DEFAULTS } = await import('../scripts/devConfig.ts');
 const launch = await import('../scripts/lib/launchReadiness.ts');
-const { ServeDefaults } = await import('../src/apps/cli/serveDefaults.ts');
+const { ServeDefaults } = await import('../src/apps/cli/ServeDefaults.ts');
 
 test('devConfig.backendPort 必须镜像 serveDefaults.DEFAULT_SERVE_PORT', () => {
   assert.equal(

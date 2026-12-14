@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { AgentRuntimeHost, type AgentRuntimeDeps } from '../src/apps/server/core/agentRuntimeHost.ts';
-import { AppServer } from '../src/apps/server/core/appServer.ts';
-import { ServerServices } from '../src/apps/server/core/serverServices.ts';
-import { TurnOrchestration } from '../src/apps/server/core/turnOrchestration.ts';
-import { SessionRewindService } from '../src/apps/server/services/session/sessionRewindService.ts';
+import { AgentRuntimeHost, type AgentRuntimeDeps } from '../src/apps/server/core/AgentRuntimeHost.ts';
+import { AppServer } from '../src/apps/server/core/AppServer.ts';
+import { ServerServices } from '../src/apps/server/core/ServerServices.ts';
+import { TurnOrchestration } from '../src/apps/server/core/TurnOrchestration.ts';
+import { SessionRewindService } from '../src/apps/server/services/session/SessionRewindService.ts';
 import type { Agent } from '../src/host/kernel/core.ts';
 import type { SessionEvent } from '../src/host/kernel/contracts.ts';
 import { createAttestKernel } from '../src/apps/embed/createAttestKernel.ts';

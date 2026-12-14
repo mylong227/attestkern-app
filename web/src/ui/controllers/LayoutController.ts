@@ -2,7 +2,7 @@
 // 单一职责：主题切换、左右面板开合、面板宽度持久化、首屏偏好恢复。全部经 AppHost.patch 驱动状态。
 
 import type { AppHost } from './AppController.ts';
-import { MethodBinder } from './methodBinder.ts';
+import { MethodBinder } from './MethodBinder.ts';
 import { setLocale as applyLocale, t, type Locale } from '../i18n/i18n.ts';
 import {
   applyScheme,

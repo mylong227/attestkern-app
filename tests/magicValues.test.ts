@@ -18,11 +18,11 @@ const DECL = /^\s*(?:export\s+)?const\s+([A-Z][A-Z0-9_]*)\s*=\s*([0-9][0-9_]*)\s
 /** C 类豁免（文件 + 常量名 + 理由）。 */
 const EXEMPT = new Map([
   [
-    'src/apps/tui/tuiAgentBridge.ts:TEXT_LIMIT',
+    'src/apps/tui/TuiAgentBridge.ts:TEXT_LIMIT',
     '纯展示截断（TUI 单行），不随部署调节',
   ],
   [
-    'src/apps/tui/tuiAgentBridge.ts:ARGS_LIMIT',
+    'src/apps/tui/TuiAgentBridge.ts:ARGS_LIMIT',
     '纯展示截断（工具参数预览），不随部署调节',
   ],
 ]);

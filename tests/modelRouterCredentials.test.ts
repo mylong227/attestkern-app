@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import type { FileConfig, ModelRouterConfig } from '../src/host/kernel/contracts.ts';
-import { ModelRouterCredentials } from '../src/apps/cli/modelRouterCredentials.ts';
+import { ModelRouterCredentials } from '../src/apps/cli/ModelRouterCredentials.ts';
 
 /**
  * 造一份最小文件配置（只填本判据消费的字段）。

@@ -1,5 +1,5 @@
-export { EnterpriseAuth, OidcClient } from './oidcClient.ts';
-export { LegacyOidcFlow } from './legacyOidcFlow.ts';
+export { EnterpriseAuth, OidcClient } from './OidcClient.ts';
+export { LegacyOidcFlow } from './LegacyOidcFlow.ts';
 export type {
   OidcProviderConfig,
   OidcDiscovery,
@@ -8,4 +8,4 @@ export type {
   Jwk,
   JwtParts,
   AuthState,
-} from './oidcClient.ts';
+} from './OidcClient.ts';

@@ -12,7 +12,7 @@
 import type { AppHost, AppServices } from './AppController.ts';
 import { PreviewUrl } from '../models/PreviewUrl.ts';
 import type { PreviewFailure } from '../models/PreviewUrl.ts';
-import { MethodBinder } from './methodBinder.ts';
+import { MethodBinder } from './MethodBinder.ts';
 import { t } from '../i18n/i18n.ts';
 
 /** 失败原因 → 用户可读文案（键必须是 t() 字面量，i18n 门禁会扫）。 */

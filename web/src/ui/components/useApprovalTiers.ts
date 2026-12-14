@@ -6,7 +6,7 @@
 
 import * as React from 'react';
 import type { ApprovalTier } from '../../types/models.ts';
-import type { ApiClient } from '../../core/ApiClient.ts';
+import type { ApiClient } from '../../core/RpcError.ts';
 
 /**
  * 拉取审批档位表。

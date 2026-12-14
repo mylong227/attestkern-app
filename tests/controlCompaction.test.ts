@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import type { SessionEvent } from '../src/host/kernel/contracts.ts';
-import { ContextCompactionService } from '../src/apps/server/services/context/contextCompactionService.ts';
+import { ContextCompactionService } from '../src/apps/server/services/context/ContextCompactionService.ts';
 import { CompactionStateCodec } from '../src/host/kernel/context.ts';
 
 /** 构造一条最小事件。 */

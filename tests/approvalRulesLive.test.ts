@@ -5,7 +5,7 @@
 // 用户看到的是「保存了但没拦住」。本判据钉住：有自定义规则时，下一回合必须用实时端口。
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { AgentRuntimeHost, type AgentRuntimeDeps } from '../src/apps/server/core/agentRuntimeHost.ts';
+import { AgentRuntimeHost, type AgentRuntimeDeps } from '../src/apps/server/core/AgentRuntimeHost.ts';
 import { RULES_DEFAULT } from '../src/apps/server/core/appServerState.ts';
 import type { ApprovalPort, ResolvedConfig } from '../src/host/kernel/contracts.ts';
 

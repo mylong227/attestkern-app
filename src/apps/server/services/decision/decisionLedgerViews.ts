@@ -3,7 +3,7 @@ import { AppText } from '../../../i18n/AppText.ts';
 // 回合摘要 / 覆盖范围 / 摘要计数 / 结构复核 / 共形复核 / 空态 / 审计状态 / 边界声明——纯函数。
 
 import type { SessionEvent } from '../../../../host/kernel/contracts.ts';
-import type { DecisionAatSnapshot } from './decisionAat.ts';
+import type { DecisionAatSnapshot } from './DecisionAat.ts';
 import type {
   DecisionAuditView,
   DecisionCheck,
@@ -17,7 +17,7 @@ import type {
   DecisionTurnSummary,
 } from './decisionTypes.ts';
 import { rawDecisionsOf } from './decisionLedgerAccess.ts';
-import type { TurnSlice } from '../proof/proofTurnSlicer.ts';
+import type { TurnSlice } from '../proof/ProofTurnSlicer.ts';
 
 /**
  * 回合摘要（只含有决策的回合）。

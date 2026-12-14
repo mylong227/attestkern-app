@@ -9,7 +9,7 @@ import { SessionSearch } from '../../models/SessionSearch.ts';
 import type { ScheduleFn } from '../../models/SessionSearch.ts';
 import type { SearchGroup } from '../../models/SearchHitGrouper.ts';
 import type { SearchHit } from '../../../types/models.ts';
-import type { ApiClient } from '../../../core/ApiClient.ts';
+import type { ApiClient } from '../../../core/RpcError.ts';
 
 /** 搜索状态机 + 渲染镜像（跨渲染复用同一个 SessionSearch 实例）。 */
 interface SearchMirror {

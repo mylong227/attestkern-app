@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, test } from 'vitest';
 
-import { WorkspaceContentSearch } from '../src/apps/server/services/workspaceContentSearch.ts';
+import { WorkspaceContentSearch } from '../src/apps/server/services/WorkspaceContentSearch.ts';
 
 /** 内容命中触达的单文件命中上限（与 appLimits 出厂值一致）。 */
 const MAX_MATCHES_PER_FILE = 5;

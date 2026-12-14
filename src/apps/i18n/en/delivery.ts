@@ -1,5 +1,12 @@
 // Delivery center messages.
 export const DELIVERY: Record<string, string> = {
+  '任务契约路径约束违规：': 'Task contract path constraint violated: ',
+  '（等共 ': ' (and ',
+  '步数 ': 'steps ',
+  '工具调用 ': 'tool calls ',
+  '输出 token ': 'output tokens ',
+  '墙钟毫秒 ': 'wall-clock ms ',
+  '任务契约预算超限：': 'Task contract budget exceeded: ',
   'Git 操作失败': 'Git operation failed',
   '工作树分支归属已变化': 'The worktree branch ownership has changed',
   '代码已变化，请重新验证和评审': 'Code has changed; run verification and review again',

@@ -4,16 +4,16 @@ import { RuleApproval } from '../../../host/kernel/adapters-approval.ts';
 import { BUILTIN_APPROVAL_RULES } from '../../../host/kernel/adapters-approval.ts';
 
 import type { SkillRegistry } from '../../../host/kernel/platform.ts';
-import type { ServerAutomations } from '../services/serverAutomations.ts';
+import type { ServerAutomations } from '../services/ServerAutomations.ts';
 import type { PluginRegistry } from '../../../host/kernel/plugin.ts';
 import type { Transport } from '../../../host/kernel/runtime.ts';
-import type { Metrics } from '../services/metrics.ts';
-import type { AuditSink } from '../services/auditSink.ts';
+import type { Metrics } from '../services/Metrics.ts';
+import type { AuditSink } from '../services/AuditSink.ts';
 import type { DoctorOptions, DoctorReport } from '../../../host/extensions/contracts/ports/observability/doctorReport.ts';
 import type { VaultPort } from '../../../host/kernel/contracts.ts';
 import type { GraphNodeStatus } from '../../../host/kernel/autonomy.ts';
 import type { ResolvedConfig, SubagentTreePort } from '../../../host/kernel/contracts.ts';
-import type { ServerEventBridge } from './serverEventBridge.ts';
+import type { ServerEventBridge } from './ServerEventBridge.ts';
 
 /** AppServer 选项。 */
 export interface AppServerOptions {

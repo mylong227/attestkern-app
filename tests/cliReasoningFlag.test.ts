@@ -4,7 +4,7 @@
 // 背景：reasoning 此前只有文件 + env 两通道（cliArgs.ts 自注「无 CLI 旗标」），旗标是三通道补齐。
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { ArgParser } from '../src/apps/cli/argParser.ts';
+import { ArgParser } from '../src/apps/cli/ArgParser.ts';
 
 test('--reasoning：独立生效（不带 --model 也要落到 CliArgs）', () => {
   const a = ArgParser.parseArgs(['--reasoning', 'high', '跑个任务']);

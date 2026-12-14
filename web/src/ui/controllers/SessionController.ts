@@ -12,11 +12,11 @@ import { DeferredModes } from '../models/DeferredModes.ts';
 import { ViewAttachment } from '../models/ViewAttachment.ts';
 import { SessionProjectBinding } from '../models/SessionProjectBinding.ts';
 import type { SessionModePatch } from '../models/PendingModes.ts';
-import { MethodBinder } from './methodBinder.ts';
-import { SessionTicker } from './sessionTicker.ts';
+import { MethodBinder } from './MethodBinder.ts';
+import { SessionTicker } from './SessionTicker.ts';
 import { EventFields } from '../models/EventFields.ts';
 import { RewindImpact } from '../models/RewindImpact.ts';
-import { CheckpointNamer } from '../models/Checkpoint.ts';
+import { CheckpointNamer } from '../models/CheckpointNamer.ts';
 import { t } from '../i18n/i18n.ts';
 
 /** 历史分页页大小（首屏只取尾部；更早内容按需补拉）。 */

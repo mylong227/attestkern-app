@@ -19,7 +19,7 @@ import { t } from '../src/ui/i18n/i18n.ts';
 import { setLocalizer } from '../src/core/localize.ts';
 
 const { ApiClient, RpcError, SERVER_WAIT_TIMEOUT_CODE, INVALID_PARAMS_CODE } = await import(
-  '../src/core/ApiClient.ts'
+  '../src/core/RpcError.ts'
 );
 const { ComposerController } = await import('../src/ui/controllers/ComposerController.ts');
 
@@ -39,7 +39,7 @@ async function rpcError(res: unknown): Promise<string | null> {
   global.fetch = async () => res as unknown as Response;
   const api = new ApiClient();
   try {
-    await api.rpc('turns.run', {});
+    await api.rpc('turns.run', { prompt: 'probe' });
   } catch (e) {
     return (e as Error).message;
   }

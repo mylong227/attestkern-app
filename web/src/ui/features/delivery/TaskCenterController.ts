@@ -89,10 +89,10 @@ export class TaskCenterController {
 
   public async propose(): Promise<void> { await this.act('生成计划', async (commit) => {
     const repo = this.repo(); const id = this.id();
-    if (this.state.planDirty) commit(await this.api.plan(repo, id, JSON.parse(this.state.planDraft) as unknown, this.state.planBaseVersion, this.state.criteriaDraft.split('\n').filter(Boolean)), true);
+    if (this.state.planDirty) commit(await this.api.plan(repo, id, JSON.parse(this.state.planDraft) as Record<string, unknown>[], this.state.planBaseVersion, this.state.criteriaDraft.split('\n').filter(Boolean)), true);
     commit(await this.api.propose(repo, id), true);
   }); }
-  public async savePlan(): Promise<void> { await this.act('保存计划', async (commit) => { const tasks: unknown = JSON.parse(this.state.planDraft); commit(await this.api.plan(this.repo(), this.id(), tasks, this.state.planBaseVersion, this.state.criteriaDraft.split('\n').filter(Boolean)), true); }); }
+  public async savePlan(): Promise<void> { await this.act('保存计划', async (commit) => { const tasks: Record<string, unknown>[] = JSON.parse(this.state.planDraft) as Record<string, unknown>[]; commit(await this.api.plan(this.repo(), this.id(), tasks, this.state.planBaseVersion, this.state.criteriaDraft.split('\n').filter(Boolean)), true); }); }
   public async proposeAcceptance(): Promise<void> { await this.act('生成验收建议', async (commit) => { const acceptance = await this.api.criteria(this.repo(), this.id(), this.state.criteriaDraft.split('\n').filter(Boolean)); commit({ criteriaDraft: acceptance.join('\n'), planDirty: true }); }); }
   public async applyDraft(): Promise<void> { await this.act('应用下一版计划', async (commit) => { commit(await this.api.applyDraft(this.repo(), this.id()), true); }); }
   public async updateBase(): Promise<void> { await this.act('更新目标基准', async (commit) => { if (this.state.planDirty) throw new Error(t('请先保存当前草稿')); commit(await this.api.updateBase(this.repo(), this.id()), true); }); }
@@ -110,7 +110,7 @@ export class TaskCenterController {
   public async inspect(taskId: string): Promise<void> { await this.act('读取改动', async (commit) => { commit({ inspection: await this.api.inspect(this.repo(), this.id(), taskId) }); }); }
   public async report(): Promise<void> { await this.act('导出记录', async (commit) => { commit({ report: await this.api.report(this.repo(), this.id()) }); }); }
   public async archive(discard: boolean): Promise<void> { await this.act('归档', async (commit) => { commit(await this.api.archive(this.repo(), this.id(), discard)); }); }
-  public async resolve(taskId: string, findingId: string, resolution: string, reason: string): Promise<void> { await this.act('处理评审问题', async (commit) => { commit(await this.api.resolveFinding(this.repo(), this.id(), taskId, findingId, resolution, reason)); }); }
+  public async resolve(taskId: string, findingId: string, resolution: 'dismissed' | 'accepted', reason: string): Promise<void> { await this.act('处理评审问题', async (commit) => { commit(await this.api.resolveFinding(this.repo(), this.id(), taskId, findingId, resolution, reason)); }); }
 
   private async act(name: string, action: (commit: (value: DeliveryOrder | Partial<DeliveryCenterState>, forcePlan?: boolean) => void) => Promise<void>): Promise<void> {
     if (this.state.operation !== null) return;

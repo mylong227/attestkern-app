@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { WindowsPowerShellModulePath } from '../src/apps/cli/windowsPowerShellModulePath.ts';
+import { WindowsPowerShellModulePath } from '../src/apps/cli/WindowsPowerShellModulePath.ts';
 
 /**
  * DPAPI 解密依赖 `powershell.exe`（5.1）能加载自带的 `Microsoft.PowerShell.Security`。

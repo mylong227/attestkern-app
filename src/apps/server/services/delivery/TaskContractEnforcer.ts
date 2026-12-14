@@ -1,0 +1,117 @@
+import { AppText } from '../../../i18n/AppText.ts';
+import { relative, isAbsolute, resolve, sep } from 'node:path';
+import { existsSync, statSync } from 'node:fs';
+import type { TaskContract } from '@attestkern/app-contracts/task';
+
+/**
+ * TaskContract 执行层强制器：把「创建时校验过」的契约变成执行/集成期真实生效的约束。
+ *
+ * 消费点（与交付状态机对齐）：
+ *  1. 路径约束（allowedPaths / forbiddenPaths）：对验证前工作区内的实际改动文件逐个裁决，
+ *     越界即抛错（验证证据仍会产生，但任务以失败收口，工作树按 keepOnFailure 决定去留）；
+ *  2. 预算约束（budget）：执行结果回报的 steps / 用量与墙钟超出上限即抛错；
+ *  3. keepOnFailure：失败收口时决定是否保留工作树（false = 清理；缺省 true = 保留，现状不变）。
+ *
+ * 约束只在「确有声明」时收紧：allowedPaths 缺省/空数组 = 未限制（契约注释即此语义）。
+ */
+export class TaskContractEnforcer {
+  /**
+   * 按契约裁决一批实际改动路径（相对工作区的 posix 风格路径）。
+   * @param contract 任务契约（可为 undefined = 无契约，直接放行）
+   * @param changedPaths 实际改动的工作区相对路径
+   * @throws Error 越界时（消息逐条列出违规路径，便于 UI 与评审引用）
+   */
+  public assertPathsAllowed(contract: TaskContract | undefined, changedPaths: readonly string[]): void {
+    if (contract === undefined || changedPaths.length === 0) return;
+    const allowed = contract.allowedPaths ?? [];
+    const forbidden = contract.forbiddenPaths ?? [];
+    const offenders = changedPaths.filter((path) => !this.isAllowed(path, allowed, forbidden));
+    if (offenders.length > 0) {
+      throw new Error(
+        AppText.t('任务契约路径约束违规：') + offenders.slice(0, 20).join(', ') +
+        (offenders.length > 20 ? AppText.t('（等共 ') + String(offenders.length) + AppText.t(' 项）') : ''),
+      );
+    }
+  }
+
+  /**
+   * 按契约裁决执行用量（步数 / 工具调用 / 输出 token / 墙钟）。
+   * @param contract 任务契约（可为 undefined）
+   * @param usage 实际用量（字段缺省 = 未上报，不裁决该维）
+   * @throws Error 超预算时（逐维列出 上限/实际）
+   */
+  public assertWithinBudget(
+    contract: TaskContract | undefined,
+    usage: { readonly steps?: number; readonly toolCalls?: number; readonly outputTokens?: number; readonly elapsedMs?: number },
+  ): void {
+    const budget = contract?.budget;
+    if (budget === undefined) return;
+    const breaches: string[] = [];
+    if (budget.maxSteps !== undefined && usage.steps !== undefined && usage.steps > budget.maxSteps) {
+      breaches.push(AppText.t('步数 ') + String(budget.maxSteps) + '/' + String(usage.steps));
+    }
+    if (budget.maxToolCalls !== undefined && usage.toolCalls !== undefined && usage.toolCalls > budget.maxToolCalls) {
+      breaches.push(AppText.t('工具调用 ') + String(budget.maxToolCalls) + '/' + String(usage.toolCalls));
+    }
+    if (budget.maxOutputTokens !== undefined && usage.outputTokens !== undefined && usage.outputTokens > budget.maxOutputTokens) {
+      breaches.push(AppText.t('输出 token ') + String(budget.maxOutputTokens) + '/' + String(usage.outputTokens));
+    }
+    if (budget.timeoutMs !== undefined && usage.elapsedMs !== undefined && usage.elapsedMs > budget.timeoutMs) {
+      breaches.push(AppText.t('墙钟毫秒 ') + String(budget.timeoutMs) + '/' + String(usage.elapsedMs));
+    }
+    if (breaches.length > 0) throw new Error(AppText.t('任务契约预算超限：') + breaches.join(', '));
+  }
+
+  /**
+   * 失败收口时是否保留工作树（契约 keepOnFailure 显式 false = 不保留；缺省 true 维持现状）。
+   * @param contract 任务契约（可为 undefined）
+   * @returns 保留为 true
+   */
+  public shouldKeepOnFailure(contract: TaskContract | undefined): boolean {
+    return contract?.keepOnFailure !== false;
+  }
+
+  /**
+   * 收集工作区相对 base 的实际改动文件（工作区未创建 / git 失败时回空表 = 不收紧）。
+   * @param gitRun git 执行器（DeliveryGit.run 同形）
+   * @param workspace 任务工作区
+   * @param base 交付单基线提交
+   * @param signal 取消信号
+   * @returns 工作区相对路径列表（posix 风格）
+   */
+  public async changedPaths(
+    gitRun: (cwd: string, args: readonly string[], signal?: AbortSignal) => Promise<string>,
+    workspace: string,
+    base: string,
+    signal?: AbortSignal,
+  ): Promise<string[]> {
+    if (!existsSync(workspace) || !statSync(workspace).isDirectory() || !/^[a-f0-9]{40,64}$/u.test(base)) return [];
+    const output = await gitRun(workspace, ['diff', '--name-only', base + '..HEAD'], signal).catch(() => '');
+    if (output === '') return [];
+    return output.split('\n').map((line) => line.trim()).filter((line) => line !== '');
+  }
+
+  /**
+   * 单条路径裁决：先禁后允（forbidden 显式禁止优先于 allowed 白名单）。
+   * allowed 为空 = 未限制（只受 forbidden 约束）。
+   */
+  private isAllowed(path: string, allowed: readonly string[], forbidden: readonly string[]): boolean {
+    const normalized = path.replaceAll('\\', '/').replace(/^\.\//u, '');
+    if (forbidden.some((entry) => this.matches(normalized, entry))) return false;
+    if (allowed.length === 0) return true;
+    return allowed.some((entry) => this.matches(normalized, entry));
+  }
+
+  /**
+   * 前缀匹配裁决：允许「目录前缀」与「精确文件」两种写法；契约校验层已保证条目
+   * 是工作区相对路径，这里对越界尝试（绝对化 / `..` 穿越）fail-closed 拒绝。
+   */
+  private matches(path: string, entry: string): boolean {
+    if (isAbsolute(path) || isAbsolute(entry)) return false;
+    const target = resolve(path).replaceAll(sep, '/');
+    const prefix = resolve(entry).replaceAll(sep, '/');
+    if (prefix.split('/').includes('..')) return false;
+    const offset = relative(prefix, target);
+    return offset === '' || (!offset.startsWith('..') && !isAbsolute(offset));
+  }
+}

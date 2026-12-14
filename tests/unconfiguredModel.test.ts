@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { CliBuildConfig } from '../src/apps/cli/cliBuildConfig.ts';
+import { CliBuildConfig } from '../src/apps/cli/CliBuildConfig.ts';
 import type { ModelPort, ModelRequest } from '../src/host/kernel/contracts.ts';
-import type { CliArgs } from '../src/apps/cli/argParser.ts';
+import type { CliArgs } from '../src/apps/cli/ArgParser.ts';
 
 /**
  * 2026-11-08 用户报障的回归判据：**没有 API Key 时应用也必须能打开**。

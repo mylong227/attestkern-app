@@ -6,9 +6,9 @@ import { join } from 'node:path';
 import { test } from 'vitest';
 import type { SessionEvent } from '../src/host/kernel/contracts.ts';
 import { AuditBundles, ExecutionCertificates } from '../src/host/kernel/util.ts';
-import { ProofSignerService } from '../src/apps/server/services/proof/proofSignerService.ts';
-import { ProofService } from '../src/apps/server/services/proof/proofService.ts';
-import { ProofVerifier } from '../src/apps/server/services/proof/proofVerifier.ts';
+import { ProofSignerService } from '../src/apps/server/services/proof/ProofSignerService.ts';
+import { ProofService } from '../src/apps/server/services/proof/ProofService.ts';
+import { ProofVerifier } from '../src/apps/server/services/proof/ProofVerifier.ts';
 
 /** 构造一条最小事件。 */
 function event(index: number, content: string): SessionEvent {

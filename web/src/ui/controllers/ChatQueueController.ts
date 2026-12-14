@@ -12,7 +12,7 @@
 // React、RPC 客户端实现或视图层，可在 node 下用桩直测。
 
 import type { AppHost } from './AppController.ts';
-import type { ConfigApi } from '../../core/api/configApi.ts';
+import type { ConfigApi } from '../../core/api/ConfigApi.ts';
 import { t } from '../i18n/i18n.ts';
 import { ChatMessageQueue, type ImageAttachment, type QueuedMessage } from '../models/ChatMessageQueue.ts';
 import { ChatModePreference, type ChatMode } from '../models/ChatModePreference.ts';

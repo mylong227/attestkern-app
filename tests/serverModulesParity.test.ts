@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { coreModules } from '../src/apps/server/modules/index.ts';
 import type { ServerModuleContext } from '../src/apps/server/core/serverModule.ts';
-import type { ServerServices } from '../src/apps/server/core/serverServices.ts';
+import type { ServerServices } from '../src/apps/server/core/ServerServices.ts';
 
 /**
  * RPC parity 快照 —— 模块化重构后的「方法全集钉子」。

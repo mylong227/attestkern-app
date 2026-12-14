@@ -10,7 +10,7 @@ import { SlashResolver } from '../../models/SlashResolver.ts';
 import { ComposerDraft } from '../../models/ComposerDraft.ts';
 import { FileTreeFlattener } from '../../models/FileTreeFlattener.ts';
 import type { ComposerSeed } from '../../shared.ts';
-import type { ApiClient } from '../../../core/ApiClient.ts';
+import type { ApiClient } from '../../../core/RpcError.ts';
 import {
   growComposerTextarea,
   insertMentionText,

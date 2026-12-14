@@ -11,7 +11,7 @@
 
 import * as React from 'react';
 import { desktopBridge } from '../../../core/desktop/DesktopBridge.ts';
-import type { ApiClient } from '../../../core/ApiClient.ts';
+import type { ApiClient } from '../../../core/RpcError.ts';
 import type { DialogService } from '../../../core/DialogService.ts';
 import type { ToastKind } from '../../../core/ToastService.ts';
 import type { FsNode } from '../../../types/models.ts';

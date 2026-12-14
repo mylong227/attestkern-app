@@ -19,7 +19,7 @@
 | --- | --- |
 | 共享契约包 | 新增 `packages/contracts`（`@attestkern/app-contracts`） |
 | RPC 清单 | `scripts/generateContracts.ts` 从 `coreModules()` 生成 **139** 个方法（名称 + owner） |
-| RPC 参数 schema | `scripts/generateRpcParams.ts` 生成 **139/139** 条目；198 个参数字段全部有类型、137 个必填字段，0 个 `unknown`；`validateRpcParams` 在 AppServer 边界递归校验必填/枚举/数组/对象/格式 |
+| RPC 参数 schema | `scripts/generateRpcParams.ts` 生成 **139/139** 条目；270 个已推断字段、146 个必填字段、112 个有类型方法；26 个无入参方法登记白名单（0 个「漏登记」）；`validateRpcParams` 在 AppServer 边界递归校验必填/枚举/数组/对象/格式 |
 | 类型化客户端 | `RpcMethod` 联合 + `createAppRpcClient`；`ApiClient` 与 22 个域 API 的方法名全部受它约束 |
 | 共享 DTO | `src/types/delivery/*` 迁到 contracts，原路径保留 type-only 转发（34 个类型） |
 | 错误码 | 错误码/可重试性/分类迁入 `contracts/errors`，服务端转发 |
@@ -28,6 +28,22 @@
 | 可调参数 | `app.json` 迁入 contracts，前后端共用 |
 | 边界 | `web/src` → `src` import **0**（原 29 处类型 + 1 处 JSON） |
 | 判据 | `tests/contractsParity.test.ts`（清单漂移）、`tests/taskContract.test.ts` |
+
+### 2026-12-14 CR 修复批次（本轮）
+
+| 项 | 结果 |
+| --- | --- |
+| TaskContract 执行层强制（P0） | 新增 `TaskContractEnforcer`：路径约束在任务执行前对实际改动文件裁决、集成期候选快照整体兜底；预算按回报 steps/toolCalls/outputTokens/墙钟裁决；`keepOnFailure:false` 失败收口清理工作树。判据 `tests/taskContractEnforcer.test.ts` |
+| 参数 schema 服务端单源（P1） | `generateRpcParams.ts` 的 OVERRIDES 表改为**服务端 handler 消费点**声明；37 个空 schema 消除（26 个为登记的无入参方法，白名单机检）；`delivery.create.checks` 数组元素/budget 子字段收紧。判据 `contractsParity` 空 schema 白名单 |
+| 类型化客户端（P1） | 新增 `packages/contracts/src/RpcParamsOf.ts`（`RpcParamsOf` 按方法入参映射，`generateRpcClient.ts` 生成）；`ApiTransport`/`ApiClient.rpc` 参数按方法约束；域 API `Promise<unknown>` 清零（返回形状按服务端 handler 标注） |
+| 前端 DTO 单源（P1） | `web/src/types/models.ts`（1307 行）迁至 `packages/contracts/src/ui/models.ts`；原路径保留 type-only 转发；`@attestkern/app-contracts/ui/models` 子路径导出 |
+| web 独立构建（P1） | `web/vite.config.ts` 本地化（root=`web/`）；`web/package.json` 声明 `vite`/`typescript` devDependencies 与 `typecheck` script |
+| 架构门禁扩面（P1） | `architectureBoundary.test.ts` 新增 desktop 域（源码 + package.json 依赖声明）、生产代码 `require()` 逃逸拦截 |
+| 模块 OOP（P2） | 22 个域模块工厂函数统一为 `XxxModule implements ServerModule` class（`register` 唯一公开副作用，便捷工厂保留） |
+| God Controller 拆分（P2） | `SessionExportController` 从 `AppController` 拆出（导出/深链单一职责）；AppController 1062→1014 行 |
+| 错误码单源（P2） | `ApiClient` 码位改为 contracts re-export，禁止新增字面量码位 |
+| core 解耦浏览器全局（P2） | `EventStream` 经 `EventStreamSourceFactory` 注入 EventSource；`ApiClient` 401 通知经 `setAuthNotifier` 注入 |
+| 命名统一（P3） | 导出 class 的文件名与类名一致（396 个文件批量改名 + import 修正，含 contracts 生成面 `RpcMethods`/`RpcParams`/`RpcParamsOf`/`RpcValidation`）；新增 `tests/namingConvention.test.ts` 门禁（含 contracts 禁止 kebab-case 多段命名） |
 
 ### P4/P3 已完成
 
@@ -58,8 +74,8 @@
 - 内核新增 `RpcProtocolSchema` / `RpcClientGenerator`：递归校验必填、枚举、嵌套、格式与扩展字段，并能生成 TS 调用面和文档。
 - 内核新增 `RoutineScheduler`：cron/interval、scope 隔离、跨进程锁、原子落盘、损坏隔离与 tick。
 - 内核新增 `AuditLog`：JSONL、HMAC/SHA-256 续链、sidecar 恢复、窗口校验与篡改检测；应用 `auditSink` 已改为兼容门面。
-- 应用 `RoutineScheduler` 已改经内核 runtime 域消费；`TaskContract` 已接入交付创建与持久化边界，非法目标/验收/路径/预算在执行前拒绝。
-- RPC 协议优先域 `delivery` / `sessions` / `threads` / `config` 已完成必填、枚举与嵌套收紧，其余字段也已消除 `unknown`。
+- 应用 `RoutineScheduler` 已改经内核 runtime 域消费；`TaskContract` 已接入交付创建、持久化边界与**执行/集成层强制**（见上表 CR 修复批次）。
+- RPC 协议优先域 `delivery` / `sessions` / `threads` / `config` 已完成必填、枚举与嵌套收紧，其余字段也已消除 `unknown`；37 个空 schema 已按服务端消费点声明（26 个登记为无入参白名单）。
 
 ## 2. 验证收据
 
@@ -69,8 +85,8 @@
 | `npm run kernel:check` | ✅ 362 源文件 / 52 包导入 / alpha.65 integrity / native ping |
 | `npm run docs:check` | ✅ 33 个 Markdown 链接与计数一致 |
 | `npm run check:exports` | ✅ exit 0 |
-| `npx vitest run --project fast` | ✅ 225 文件 / 1104 用例 |
-| `npx vitest run --project delivery` | ✅ 3 文件 / 42 用例 |
+| `npx vitest run --project fast` | ✅ 227 文件 / 1113 用例 |
+| `npx vitest run --project delivery` | ✅ 3 文件 / 42 用例（含 TEMP 8.3 短路径修复后的 worktree 归属裁决） |
 | 内核 `npm run coverage` | ✅ 1029 文件 / 7254 用例通过；statements 99.29%、branches 98.00% |
 | 内核 `npm run stress` | ✅ 9 文件 / 24 用例 |
 | 内核 `verify:static` / `verify:surface` | ✅ 边界、架构、风格、offpath、漂移、API/视图/配置文档全绿 |
@@ -79,9 +95,15 @@
 | `npm run smoke` | ✅ 8/8 + 原生 ping |
 | `npm run desktop:build` / `desktop:test` | ✅ 57/57 |
 | 真 Chrome 全量套件 | ✅ 36 文件 / 84 用例；`themeSchemes` 注入前等待新文档 `head` 就绪 |
-| `npm run web:test`（全量） | ✅ 264 文件 / 1230 用例（fast 225/1104 + delivery 3/42 + Chrome 36/84） |
+| `npm run web:test`（全量） | ✅ 264 文件 / 1239 用例（fast 227/1113 + delivery 3/42 + Chrome 36/84） |
 
 > 旧的 `startAll` 开发进程已停止；默认 `dist` 构建与冒烟均通过。
+>
+> 补充修复（本批次验证期间发现）：本机 `TEMP=D:\CODEXD~1\tmp`（8.3 短名）时，
+> JS `fs.realpathSync` 保留短名而 git 输出长路径，导致交付工作树归属校验误报
+> 「任务目录不是独立工作树」、协作仓库注册误报「Register the Git root」。已在
+> `TaskWorkspaceManager` / `DeliveryGit.root` / `CollaborationRepositories.register`
+> 统一改用 `realpathSync.native` 对齐两侧行为。
 
 ## 3. 剩余边界（非阻塞）
 

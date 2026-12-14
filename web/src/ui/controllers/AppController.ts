@@ -6,13 +6,13 @@
 // 行为与旧版 useAppController 内联实现逐字节等价。
 
 import { errorMessageOf } from '../../core/errorText.ts';
-import { ApiClient } from '../../core/ApiClient.ts';
+import { ApiClient } from '../../core/RpcError.ts';
 import type { AppRoute } from '../models/Router.ts';
 import { EventStream } from '../../core/EventStream.ts';
 import { dismissAuthBanner } from '../authRequiredBanner.ts';
 import { RouteBinding } from './RouteBinding.ts';
 import { LayoutController } from './LayoutController.ts';
-import { MethodBinder } from './methodBinder.ts';
+import { MethodBinder } from './MethodBinder.ts';
 import { ToastService } from '../../core/ToastService.ts';
 import type { ToastKind } from '../../core/ToastService.ts';
 import { DialogService } from '../../core/DialogService.ts';
@@ -41,6 +41,7 @@ import { routeStreamMessage } from './StreamEventRouter.ts';
 import { formatProfilePluginToast } from '../notify.ts';
 import { desktopBridge, notifyDesktop } from '../../core/desktop/DesktopBridge.ts';
 import { SessionController } from './SessionController.ts';
+import { SessionExportController } from './SessionExportController.ts';
 import { ComposerController } from './ComposerController.ts';
 import { GraphController } from './GraphController.ts';
 import { FileController } from './FileController.ts';
@@ -49,13 +50,10 @@ import { SettingsController } from './SettingsController.ts';
 import { ShortcutActions } from './ShortcutActions.ts';
 import type { ChatMode } from '../models/ChatModePreference.ts';
 import type { QueuedMessage } from '../models/ChatMessageQueue.ts';
-import { ClipboardCopier } from '../models/ClipboardCopier.ts';
 import { ModelPricing } from '../models/ModelPricing.ts';
 import { setLocalizer } from '../../core/localize.ts';
 import { ensureMarkdownLibs } from '../markdown.ts';
 import { EFFORTS_BY_MODEL, MODEL_OPTIONS, PROVIDER_LABEL } from '../models/StorageKeys.ts';
-import { SessionTranscript } from '../models/SessionTranscript.ts';
-import { TraceTranscript } from '../models/TraceTranscript.ts';
 import type { TraceRow } from '../models/TraceFilter.ts';
 import { t } from '../i18n/i18n.ts';
 
@@ -394,6 +392,13 @@ export class AppController {
       window.removeEventListener('attestkern:unhandled-rejection', onUnhandledRejection),
     );
     // F8：路由绑定在组合根装配（需 children.sessions 作为打开会话回调）。
+    this.exporter = new SessionExportController({
+      get events() { return this.host.getState().events; },
+      sessions: this.host.getState().sessions,
+      currentThreadId: this.host.getState().currentThreadId,
+      historyHasMore: this.host.getState().historyHasMore,
+      toast: (message, kind) => this.showToast(message, kind),
+    });
     this.routeBinding = new RouteBinding(this.host, (id: string) => void this.children.sessions.loadThread(id));
     // 绑定对外回调，保证作为 props 传递给子组件时 this 正确。
     // 2026-09-27：改为**按原型全量绑定**——手写清单曾漏掉 SessionController 的
@@ -821,48 +826,27 @@ export class AppController {
     focus();
   }
 
+  /** 会话导出 / 深链分享（P2-8 拆分：实现在 SessionExportController，本类只接线）。 */
+  private readonly exporter: SessionExportController;
+
   /**
-   * 复制当前会话的深链（不带一次性 token；同机同浏览器凭 cookie 可直接打开）。
+   * 复制当前会话的深链（转发 SessionExportController）。
    * @returns 无
    */
   public copySessionLink(): void {
-    const threadId = this.host.getState().currentThreadId;
-    if (threadId === null || threadId === '') {
-      this.showToast(t('还没有可分享的会话'), 'info');
-      return;
-    }
-    const base = typeof location === 'undefined' ? '' : location.href.split('#')[0] ?? '';
-    const link = base + '#thread=' + encodeURIComponent(threadId);
-    void ClipboardCopier.copy(link).then((ok) => {
-      this.showToast(ok ? t('已复制会话链接') : t('复制失败，请检查剪贴板权限'), ok ? 'ok' : 'err');
-    });
+    this.exporter.copySessionLink();
   }
 
   /**
-   * 把当前已加载的会话导出为 Markdown 文件（浏览器下载；不写服务端）。
+   * 导出当前会话 Markdown（转发 SessionExportController）。
    * @returns 无
    */
   public exportSession(): void {
-    const state = this.host.getState();
-    if (state.events.length === 0) {
-      this.showToast(t('当前会话还没有可导出的内容'), 'info');
-      return;
-    }
-    const entry = state.sessions.find((session) => session.id === state.currentThreadId);
-    const title = entry !== undefined ? entry.label : '';
-    const now = Date.now();
-    const body = SessionTranscript.markdown(state.events, {
-      title,
-      now,
-      partial: state.historyHasMore,
-    });
-    this.downloadText(SessionTranscript.filename(title, now), body, 'text/markdown;charset=utf-8');
-    this.showToast(t('已导出会话 Markdown'));
+    this.exporter.exportSession();
   }
 
   /**
-   * 导出工具轨迹（2026-11-17 粘性批次）：把 TraceView 当前筛选后的行整理成 Markdown 下载。
-   * 行数据由组件层传入（筛选状态是组件事实源），格式化在 TraceTranscript 纯函数。
+   * 导出轨迹 Markdown（转发 SessionExportController）。
    * @param rows 筛选后的轨迹行
    * @param options 标题 / 筛选标注
    * @returns 无
@@ -871,42 +855,10 @@ export class AppController {
     rows: readonly TraceRow[],
     options: { readonly title?: string; readonly filtered?: boolean; readonly filterLabel?: string } = {},
   ): void {
-    if (rows.length === 0) {
-      this.showToast(t('当前轨迹没有可导出的行'), 'info');
-      return;
-    }
-    const now = Date.now();
-    const body = TraceTranscript.markdown(rows, { ...options, now });
-    this.downloadText(TraceTranscript.filename(options.title ?? '', now), body, 'text/markdown;charset=utf-8');
-    this.showToast(t('已导出轨迹 Markdown'));
+    this.exporter.exportTrace(rows, options);
   }
 
   /**
-   * 浏览器下载一段文本（Blob + 匿名 anchor + 回收 URL；exportSession/exportTrace 共用）。
-   * @param filename 下载文件名
-   * @param body 文本内容
-   * @param mime MIME 类型
-   * @returns 无
-   */
-  private downloadText(filename: string, body: string, mime: string): void {
-    try {
-      const blob = new Blob([body], { type: mime });
-      const url = URL.createObjectURL(blob);
-      const anchor = document.createElement('a');
-      anchor.href = url;
-      anchor.download = filename;
-      document.body.appendChild(anchor);
-      anchor.click();
-      anchor.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 0);
-    } catch (cause) {
-      this.showToast(
-        t('导出失败：{msg}', { msg: errorMessageOf(cause) }),
-        'err',
-      );
-    }
-  }
-
   /**
    * 响应审批（允许 / 拒绝），可选「总是允许」时写回 autoApprove。
    * @param decision 决策

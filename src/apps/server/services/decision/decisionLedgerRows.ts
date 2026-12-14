@@ -7,7 +7,7 @@ import type {
   AuditContextTaintRecord,
   AuditDecisionRecord,
 } from '../../../../host/kernel/util.ts';
-import type { TurnSlice } from '../proof/proofTurnSlicer.ts';
+import type { TurnSlice } from '../proof/ProofTurnSlicer.ts';
 import type { DecisionBasis, DecisionDisposition, DecisionRow } from './decisionTypes.ts';
 import { turnOf } from './decisionLedgerAccess.ts';
 

@@ -5,7 +5,7 @@ import type { ToolCall, ToolContext, ToolPort, ToolResult } from '../src/host/ke
 import {
   FleetControlRegistry,
   FleetToolPort,
-} from '../src/apps/server/services/fleet/fleetControlRegistry.ts';
+} from '../src/apps/server/services/fleet/FleetControlRegistry.ts';
 
 test('FleetControlRegistry：单独取消只 abort 该调用，父信号仍可联动', async () => {
   const registry = new FleetControlRegistry();

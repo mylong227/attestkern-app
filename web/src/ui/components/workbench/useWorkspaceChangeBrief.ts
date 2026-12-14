@@ -6,7 +6,7 @@
 
 import { errorMessageOf } from '../../../core/errorText.ts';
 import * as React from 'react';
-import type { ApiClient } from '../../../core/ApiClient.ts';
+import type { ApiClient } from '../../../core/RpcError.ts';
 
 /** 概览里的一行变更。 */
 interface WorkspaceChangeRow {

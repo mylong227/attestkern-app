@@ -3,7 +3,7 @@
 
 import { parseHash, navigate, onRouteChange, type AppRoute } from '../models/Router.ts';
 import type { AppHost, AppState } from './AppController.ts';
-import { MethodBinder } from './methodBinder.ts';
+import { MethodBinder } from './MethodBinder.ts';
 
 /**
  * 哈希路由绑定：单一职责——哈希 ↔ 应用状态 的双向同步。

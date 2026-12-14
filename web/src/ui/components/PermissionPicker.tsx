@@ -19,7 +19,7 @@ import { useApprovalTiers } from './useApprovalTiers.ts';
 import { icon } from '../kit/Icon.tsx';
 import { t } from '../i18n/i18n.ts';
 import type { ApprovalTier } from '../../types/models.ts';
-import type { ApiClient } from '../../core/ApiClient.ts';
+import type { ApiClient } from '../../core/RpcError.ts';
 
 /** 本弹层在互斥控制器里的身份。 */
 const POPOVER_ID = 'permission';

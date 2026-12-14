@@ -37,7 +37,8 @@ export class DeliveryGit {
   }
 
   public async root(cwd: string): Promise<string> {
-    return realpathSync(await this.run(cwd, ['rev-parse', '--show-toplevel']));
+    // native realpath 把 8.3 短名（TEMP=CODEXD~1 场景）解析为 git 实际输出的长路径。
+    return realpathSync.native(await this.run(cwd, ['rev-parse', '--show-toplevel']));
   }
 
   public async serialized<T>(action: () => Promise<T>): Promise<T> {

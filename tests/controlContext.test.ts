@@ -2,8 +2,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import type { SessionEvent } from '../src/host/kernel/contracts.ts';
-import { ContextStudioService } from '../src/apps/server/services/context/contextStudioService.ts';
-import type { ContextUsageReport } from '../src/apps/server/services/contextUsageService.ts';
+import { ContextStudioService } from '../src/apps/server/services/context/ContextStudioService.ts';
+import type { ContextUsageReport } from '../src/apps/server/services/ContextUsageService.ts';
 
 /** 构造一条最小事件。 */
 function event(index: number, type: SessionEvent['type'], payload: unknown = {}): SessionEvent {

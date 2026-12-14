@@ -3,7 +3,7 @@ import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { coreModules } from '../src/apps/server/modules/index.ts';
 import type { ServerModuleContext } from '../src/apps/server/core/serverModule.ts';
-import type { ServerServices } from '../src/apps/server/core/serverServices.ts';
+import type { ServerServices } from '../src/apps/server/core/ServerServices.ts';
 
 /**
  * Web 客户端 ↔ 后端 RPC 面**漂移守卫**。
@@ -41,7 +41,7 @@ function stripComments(source: string): string {
 function clientSources(): string[] {
   const dir = resolve('web/src/core/api');
   return [
-    readFileSync(resolve('web/src/core/ApiClient.ts'), 'utf8'),
+    readFileSync(resolve('web/src/core/RpcError.ts'), 'utf8'),
     ...readdirSync(dir)
       .filter((name) => name.endsWith('.ts'))
       .sort()

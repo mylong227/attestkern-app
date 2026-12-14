@@ -1,4 +1,4 @@
-import type { CliArgs } from './argParser.ts';
+import type { CliArgs } from './ArgParser.ts';
 import { MODEL_ADAPTER_IDS } from '../../host/kernel/contracts.ts';
 
 /**

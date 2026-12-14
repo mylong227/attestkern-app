@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { DeliveryAttentionService } from '../src/ui/features/delivery/DeliveryAttentionService.ts';
 import type { DeliveryApi } from '../src/core/api/DeliveryApi.ts';
-import type { ControlApi } from '../src/core/api/controlApi.ts';
+import type { ControlApi } from '../src/core/api/ControlApi.ts';
 
 test('delivery attention filters another project session and rechecks ownership before answering', async () => {
   let active = true; let responses = 0;

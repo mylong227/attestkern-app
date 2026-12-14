@@ -3,7 +3,7 @@
 // 回调由组合根注入，本类不直接依赖任何控制器，避免出现反向依赖。
 
 import type { ShortcutAction } from '../models/KeyboardShortcuts.ts';
-import { MethodBinder } from './methodBinder.ts';
+import { MethodBinder } from './MethodBinder.ts';
 
 /** 快捷键动作的执行回调集合（由组合根注入）。 */
 export interface ShortcutHandlers {

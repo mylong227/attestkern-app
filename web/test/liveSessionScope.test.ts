@@ -4,7 +4,7 @@ import { test } from 'vitest';
 import { SessionController } from '../src/ui/controllers/SessionController.ts';
 import { AppReducers } from '../src/ui/controllers/AppReducers.ts';
 import type { AppHost, AppServices, AppState } from '../src/ui/controllers/AppController.ts';
-import { WebLiveView } from '../../src/host/extensions/kernel/adapters/live/webLiveView.ts';
+import { WebLiveView } from '../../src/host/extensions/kernel/adapters/live/WebLiveView.ts';
 
 class SessionHarness {
   public readonly state = {

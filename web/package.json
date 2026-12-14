@@ -5,8 +5,9 @@
   "type": "module",
   "description": "AttestKernel 工作台前端：只依赖 contracts 与浏览器运行时，不 import 后端实现。",
   "scripts": {
-    "build": "vite build --config ../vite.config.ts",
-    "test": "vitest run --config ../vitest.config.ts"
+    "build": "vite build",
+    "test": "vitest run --config ../vitest.config.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
     "@attestkern/app-contracts": "*",
@@ -24,6 +25,8 @@
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "axe-core": "^4.14.1",
-    "jsdom": "^29.1.1"
+    "jsdom": "^29.1.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.8"
   }
 }

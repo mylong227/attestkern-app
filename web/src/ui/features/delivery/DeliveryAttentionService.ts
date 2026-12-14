@@ -1,6 +1,6 @@
 import { t } from '../../i18n/i18n.ts';
 import type { DeliveryApi } from '../../../core/api/DeliveryApi.ts';
-import type { ControlApi } from '../../../core/api/controlApi.ts';
+import type { ControlApi } from '../../../core/api/ControlApi.ts';
 import type { QuestionAnswerSubmission } from '../../../types/models.ts';
 import type { DeliveryPendingActions } from './DeliveryPendingActions.ts';
 

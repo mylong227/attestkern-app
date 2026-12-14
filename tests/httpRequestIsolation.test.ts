@@ -5,8 +5,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { request, type IncomingMessage } from 'node:http';
 import { randomBytes } from 'node:crypto';
-import { HttpBridgeTransport } from '../src/apps/server/transport/httpBridgeTransport.ts';
-import { ServerAuthGuard } from '../src/apps/server/transport/serverAuthGuard.ts';
+import { HttpBridgeTransport } from '../src/apps/server/transport/HttpBridgeTransport.ts';
+import { ServerAuthGuard } from '../src/apps/server/transport/ServerAuthGuard.ts';
 import { jsonRpc, type RpcRequest } from '../src/host/kernel/runtime.ts';
 import { createAttestKernel } from '../src/apps/embed/createAttestKernel.ts';
 

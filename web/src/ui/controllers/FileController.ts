@@ -8,7 +8,7 @@ import { langOf } from '../highlight.ts';
 import { FileKindClassifier } from '../models/FileKindClassifier.ts';
 import { FileTabs } from '../models/FileTabs.ts';
 import type { FileView } from '../shared.ts';
-import { MethodBinder } from './methodBinder.ts';
+import { MethodBinder } from './MethodBinder.ts';
 import { t } from '../i18n/i18n.ts';
 
 /** 文件预览 / 代码查看器控制器：单一职责，仅供 App 组合使用。 */

@@ -2,8 +2,8 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { afterEach, describe, expect, it } from 'vitest';
-import { DecisionSettingsStore } from '../src/apps/server/services/decision/decisionSettingsStore.ts';
-import { DecisionSettingsService } from '../src/apps/server/services/decision/decisionSettingsService.ts';
+import { DecisionSettingsStore } from '../src/apps/server/services/decision/DecisionSettingsStore.ts';
+import { DecisionSettingsService } from '../src/apps/server/services/decision/DecisionSettingsService.ts';
 
 const dirs: string[] = [];
 

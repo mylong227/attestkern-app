@@ -16,9 +16,9 @@ import { Jcs } from '../src/host/kernel/util.ts';
 // JcsError 未进对接面承诺（业务侧无 instanceof 消费点，生成器按使用裁剪）——判据按错误名钉，
 // 与类身份判定同强（该类由 Jcs 同一模块导出，name 不会被运行时改写）。
 const JcsErrorName = 'JcsError';
-import { AuditChain } from '../src/apps/audit/auditChain.ts';
-import { AUDIT_VERIFIER_SCRIPT } from '../src/apps/audit/auditVerifierScript.ts';
-import type { AuditRecord } from '../src/apps/audit/auditTypes.ts';
+import { AuditChain } from '../src/apps/audit/AuditChain.ts';
+import { AUDIT_VERIFIER_SCRIPT } from '../src/apps/audit/AuditVerifierScript.ts';
+import type { AuditRecord } from '../src/apps/audit/AuditTypes.ts';
 
 /** 历史 AuditCanonical 语义的期望值（按其规则独立构造，作为不可漂移的 golden）。 */
 const GOLDEN_MATRIX: readonly { readonly value: unknown; readonly expected: string }[] = [

@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { test } from 'vitest';
 import type { SessionEvent } from '../src/host/kernel/contracts.ts';
 import { SubagentTree } from '../src/host/kernel/core.ts';
-import { FleetRegistry } from '../src/apps/server/services/fleet/fleetRegistry.ts';
+import { FleetRegistry } from '../src/apps/server/services/fleet/FleetRegistry.ts';
 
 /** 仓库根（本文件在 tests/ 下）。 */
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -49,7 +49,7 @@ test('父子树契约：link 之后 FleetRegistry 在结果回传前就给出 ch
 });
 
 test('接线钉：ServerServices 把共享父子树接到 FleetRegistry.childOfCall', () => {
-  const source = readFileSync(join(ROOT, 'src/apps/server/core/serverServices.ts'), 'utf8');
+  const source = readFileSync(join(ROOT, 'src/apps/server/core/ServerServices.ts'), 'utf8');
   assert.match(
     source,
     /childOfCall:\s*\(callId\)\s*=>\s*this\.subagentTree\.childOfCall\(callId\)/u,
@@ -58,12 +58,12 @@ test('接线钉：ServerServices 把共享父子树接到 FleetRegistry.childOfC
 });
 
 test('接线钉：AgentRuntimeHost 把同一父子树注入内核配置', () => {
-  const source = readFileSync(join(ROOT, 'src/apps/server/core/agentRuntimeHost.ts'), 'utf8');
+  const source = readFileSync(join(ROOT, 'src/apps/server/core/AgentRuntimeHost.ts'), 'utf8');
   assert.match(source, /subagentTree:\s*this\.deps\.subagentTree/u, '编排器与编队必须共用同一实例');
 });
 
 test('接线钉：serve 组合根在 buildConfig 之前创建父子树并注入', () => {
-  const source = readFileSync(join(ROOT, 'src/apps/cli/cliServerCmds.ts'), 'utf8');
+  const source = readFileSync(join(ROOT, 'src/apps/cli/CliServerCmds.ts'), 'utf8');
   assert.match(source, /const subagentTree = new SubagentTree\(\)/u, '必须在 buildConfig 前创建');
   assert.match(source, /subagentTree,/u, '必须随配置传给内核');
 });

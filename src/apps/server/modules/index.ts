@@ -1,26 +1,26 @@
-import { deliveryModule } from './delivery.ts';
+import { deliveryModule } from './DeliveryModule.ts';
 import type { ServerModule } from '../core/serverModule.ts';
-import { automationsModule } from './automations.ts';
-import { checkpointsModule } from './checkpoints.ts';
-import { configModule } from './config.ts';
-import { contextStudioModule } from './contextStudio.ts';
-import { fleetModule } from './fleet.ts';
-import { proofModule } from './proof.ts';
-import { decisionModule } from './decision.ts';
-import { governanceModule } from './governance.ts';
-import { introspectModule } from './introspect.ts';
-import { graphsModule } from './graphs.ts';
-import { memoryModule } from './memory.ts';
-import { observabilityModule } from './observability.ts';
-import { pluginsModule } from './plugins.ts';
-import { reviewModule } from './review.ts';
-import { sessionsModule } from './sessions.ts';
-import { skillsModule } from './skills.ts';
-import { surfaceModule } from './surface.ts';
-import { threadsModule } from './threads.ts';
-import { uplinkModule } from './uplink.ts';
-import { vaultModule } from './vault.ts';
-import { workspaceModule } from './workspace.ts';
+import { automationsModule } from './AutomationsModule.ts';
+import { checkpointsModule } from './CheckpointsModule.ts';
+import { configModule } from './ConfigModule.ts';
+import { contextStudioModule } from './ContextStudioModule.ts';
+import { fleetModule } from './FleetModule.ts';
+import { proofModule } from './ProofModule.ts';
+import { decisionModule } from './DecisionModule.ts';
+import { governanceModule } from './GovernanceModule.ts';
+import { introspectModule } from './IntrospectModule.ts';
+import { graphsModule } from './GraphsModule.ts';
+import { memoryModule } from './MemoryModule.ts';
+import { observabilityModule } from './ObservabilityModule.ts';
+import { pluginsModule } from './PluginsModule.ts';
+import { reviewModule } from './ReviewModule.ts';
+import { sessionsModule } from './SessionsModule.ts';
+import { skillsModule } from './SkillsModule.ts';
+import { surfaceModule } from './SurfaceModule.ts';
+import { threadsModule } from './ThreadsModule.ts';
+import { uplinkModule } from './UplinkModule.ts';
+import { vaultModule } from './VaultModule.ts';
+import { workspaceModule } from './WorkspaceModule.ts';
 
 /**
  * AppServer 内置模块清单 —— 117 个 RPC 方法（21 个域模块）的**唯一**注册出处（parity 快照测试钉住）。

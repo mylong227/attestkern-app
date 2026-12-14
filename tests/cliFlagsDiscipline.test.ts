@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { FLAG_TABLE, VALUE_FLAGS, KNOWN_EXTRA_FLAGS } from '../src/apps/cli/cliFlagTable.ts';
+import { FLAG_TABLE, VALUE_FLAGS, KNOWN_EXTRA_FLAGS } from '../src/apps/cli/CliFlagTable.ts';
 import cliHelp from '../defaults/cliHelp.json' with { type: 'json' };
 
 /**
@@ -76,8 +76,8 @@ describe('CLI 旗标注册纪律（双向核对）', () => {
   });
 
   it('判据③ cliHelp.json 的命令条目都有真实分发入口（帮助不许诺幽灵命令）', () => {
-    const execLocal = readFileSync(resolve('src/apps/cli/execLocal.ts'), 'utf8');
-    const execCli = readFileSync(resolve('src/apps/cli/execCli.ts'), 'utf8');
+    const execLocal = readFileSync(resolve('src/apps/cli/ExecLocal.ts'), 'utf8');
+    const execCli = readFileSync(resolve('src/apps/cli/ExecCli.ts'), 'utf8');
     const dispatched = new Set<string>();
     for (const source of [execLocal, execCli]) {
       for (const m of source.matchAll(/command\s*===\s*'([a-z][a-z0-9]*)'/g)) {

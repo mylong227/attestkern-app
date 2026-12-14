@@ -19,7 +19,7 @@ import { usePopoverMenu } from './usePopoverMenu.ts';
 import { MenuFocusModel } from '../models/MenuFocusModel.ts';
 import { useAddMenuData } from './useAddMenuData.ts';
 import type { SearchHit } from '../../types/models.ts';
-import type { ApiClient } from '../../core/ApiClient.ts';
+import type { ApiClient } from '../../core/RpcError.ts';
 import { t } from '../i18n/i18n.ts';
 
 /** 搜索防抖时长（ms）。 */

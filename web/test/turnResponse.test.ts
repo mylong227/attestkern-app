@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { ThreadsApi } from '../src/core/api/threadsApi.ts';
+import { ThreadsApi } from '../src/core/api/ThreadsApi.ts';
 import type { ApiTransport } from '../src/core/api/rpcTransport.ts';
 
 function apiOf(result: unknown): ThreadsApi {

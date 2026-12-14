@@ -7,7 +7,7 @@ import { test } from 'vitest';
 import {
   CONTENT_SEARCH_LIMITS,
   SessionContentSearch,
-} from '../src/apps/server/services/session/sessionContentSearch.ts';
+} from '../src/apps/server/services/session/SessionContentSearch.ts';
 import type { SessionEvent } from '../src/host/kernel/contracts.ts';
 
 /** 造一条会话事件（type + payload 只取服务端消费的字段）。 */

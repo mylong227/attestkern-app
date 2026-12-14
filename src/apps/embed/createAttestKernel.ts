@@ -16,12 +16,12 @@ import { AutoApproval } from '../../host/kernel/adapters-approval.ts';
 import { PassthroughSandbox } from '../../host/kernel/adapters-sandbox.ts';
 import { MemoryStorage, SilentEventPort } from '../../host/kernel/adapters-misc.ts';
 import { AttestHome } from '../../host/kernel/util.ts';
-import { AppServer } from '../server/core/appServer.ts';
+import { AppServer } from '../server/core/AppServer.ts';
 import type { AppServerOptions } from '../server/core/appServerState.ts';
 import { defineModule, type ServerModule } from '../server/core/serverModule.ts';
-import { HttpBridgeTransport } from '../server/transport/httpBridgeTransport.ts';
-import { ServerEventBridge } from '../server/core/serverEventBridge.ts';
-import { HttpServer } from '../server/transport/httpServer.ts';
+import { HttpBridgeTransport } from '../server/transport/HttpBridgeTransport.ts';
+import { ServerEventBridge } from '../server/core/ServerEventBridge.ts';
+import { HttpServer } from '../server/transport/HttpServer.ts';
 import { LineTransport, type Transport } from '../../host/kernel/runtime.ts';
 
 export { defineModule };

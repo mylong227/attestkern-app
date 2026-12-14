@@ -13,12 +13,14 @@ import { TaskWorkspaceManager } from './TaskWorkspaceManager.ts';
 import { VerificationService } from './VerificationService.ts';
 import { TaskReviewService } from './TaskReviewService.ts';
 import { DeliveryTargetGuard } from './DeliveryTargetGuard.ts';
+import { TaskContractEnforcer } from './TaskContractEnforcer.ts';
 import type { DeliveryRuntimeFactory } from './DeliveryRuntimeFactory.ts';
 
 /** Serializes candidate integration; acceptance always checks the actual source. */
 export class IntegrationService {
   private readonly active = new Map<string, AbortController>();
   private readonly environments: DeliveryEnvironmentManager;
+  private readonly contractEnforcer = new TaskContractEnforcer();
   public constructor(
     private readonly repository: DeliveryRepository,
     private readonly git: DeliveryGit,
@@ -68,6 +70,17 @@ export class IntegrationService {
         for (const task of order.tasks) {
           await this.git.run(candidate.workspace, ['-c', 'user.name=AttestKernel', '-c', 'user.email=attestkern@localhost', 'merge', '--no-edit', task.attempts.at(-1)!.artifact!], controller.signal);
         }
+        // TaskContract 集成期兜底（P0-1a）：合并后的候选快照整体再裁决一次路径约束——
+        // 任务期约束在各自工作区生效，跨任务合并可能引入新的越界组合。
+        await this.contractEnforcer.assertPathsAllowed(
+          order.contract,
+          await this.contractEnforcer.changedPaths(
+            (cwd, args, signal) => this.git.run(cwd, args, signal),
+            candidate.workspace,
+            order.base,
+            controller.signal,
+          ),
+        );
       });
       const attemptId = 'integration_' + randomUUID();
       const preparedEnvironment = await this.environments.create(attemptId, order.dependencyPolicy ?? 'manual', controller.signal);

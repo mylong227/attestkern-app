@@ -13,10 +13,12 @@ import { TaskReviewService } from './TaskReviewService.ts';
 import type { DeliveryRuntimeFactory } from './DeliveryRuntimeFactory.ts';
 import { DeliveryEnvironmentManager } from './DeliveryEnvironmentManager.ts';
 import { DeliveryUsageCollector } from './DeliveryUsageCollector.ts';
+import { TaskContractEnforcer } from './TaskContractEnforcer.ts';
 
 /** Owns one task attempt, including source-bound checks and review. */
 export class TaskExecutionService {
   private readonly cancellations = new Map<string, AbortController>();
+  private readonly contractEnforcer = new TaskContractEnforcer();
 
   public constructor(
     private readonly repository: DeliveryRepository,
@@ -98,9 +100,21 @@ export class TaskExecutionService {
         try { await environments.prepare(workspace, environment, controller.signal); }
         finally { this.update(orderId, (record) => { DeliveryOrderState.attempt(record, taskId, id).environment = environment; }); }
         this.update(orderId, (record) => { DeliveryOrderState.attempt(record, taskId, id).phase = 'implementing'; });
+        const startedAt = Date.now();
         const outcome = await factory.execute(workspace, sessionId, prompt + AppText.t('\n\n验收要求：\n') + current.acceptance.join('\n') + AppText.t('\n\n预期产出：\n') + (current.outputs ?? []).join('\n') + AppText.t('\n\n任务服务端口：') + environment.port + AppText.t('。使用环境变量 PORT；临时目录由本任务独占。') + AppText.t('\n\n前次评审待处理问题：\n') + JSON.stringify(current.attempts.at(-1)?.findings.filter((finding) => finding.status === 'open') ?? []), controller.signal, environment);
         controller.signal.throwIfAborted();
         if (outcome.aborted || outcome.truncated || outcome.persisted === false || outcome.verificationState === 'failed') throw new Error(AppText.t('任务未完成或执行记录未成功保存'));
+        // TaskContract 执行层强制（P0）：路径约束对实际改动文件裁决，预算按回报用量裁决——
+        // 违约即失败收口（keepOnFailure 决定工作树去留），而不是让约束停留在保存面。
+        const contract = fresh.contract;
+        await this.contractEnforcer.assertPathsAllowed(contract, await this.contractEnforcer.changedPaths((cwd, args, signal) => this.git.run(cwd, args, signal), workspace, fresh.base, controller.signal));
+        const toolCalls = outcome.events.filter((event) => event.type === 'tool_call').length;
+        this.contractEnforcer.assertWithinBudget(contract, {
+          steps: outcome.steps,
+          toolCalls,
+          ...(outcome.usageTokens !== undefined ? { outputTokens: outcome.usageTokens } : {}),
+          elapsedMs: Date.now() - startedAt,
+        });
         this.update(orderId, (record) => { const row = DeliveryOrderState.attempt(record, taskId, id); row.summary = outcome.finalText ?? ''; row.usage = DeliveryUsageCollector.from(outcome.events); row.phase = 'verifying'; });
         const revision = await this.verification.run(workspace, fresh.checks.filter((check) => current.checkNames.length === 0 || current.checkNames.includes(check.name)), id, join(this.repository.directory, 'tmp'), controller.signal,
           (evidence) => this.update(orderId, (record) => { DeliveryOrderState.attempt(record, taskId, id).evidence.push(evidence); }), fresh.checks.filter((check) => current.checkNames.length > 0 && !current.checkNames.includes(check.name)), environment.variables);
@@ -116,6 +130,15 @@ export class TaskExecutionService {
       await this.waitWhilePaused(orderId, controller.signal);
       }
     } catch (error) {
+      // keepOnFailure（P0-1c）：显式 false 时在失败/取消收口后清理工作树；缺省 true 保留现状。
+      const keep = this.contractEnforcer.shouldKeepOnFailure(this.repository.get(orderId).contract);
+      if (!keep && attemptId !== undefined) {
+        try {
+          const failed = this.repository.get(orderId);
+          const failedTask = DeliveryOrderState.task(failed, taskId);
+          if (failedTask.workspace !== undefined) await this.git.run(failedTask.workspace, ['worktree', 'remove', '--force', '--', failedTask.workspace], undefined).catch(() => {});
+        } catch { /* 保留兜底：清理失败不掩盖原始错误 */ }
+      }
       this.update(orderId, (record) => {
         const task = DeliveryOrderState.task(record, taskId);
         task.status = controller.signal.aborted ? 'canceled' : 'failed';

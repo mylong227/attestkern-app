@@ -5,7 +5,7 @@
 
 import * as React from 'react';
 import type { AgentCatalogEntry, PluginManifest, SessionModes } from '../../types/models.ts';
-import type { ApiClient } from '../../core/ApiClient.ts';
+import type { ApiClient } from '../../core/RpcError.ts';
 
 /** 取数依赖。 */
 export interface AddMenuDataOptions {

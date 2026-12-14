@@ -12,11 +12,11 @@ import * as React from 'react';
 import { useApp } from '../../context.ts';
 import { useSessionResource } from '../../hooks/useSessionResource.ts';
 // 领域模型下沉到 models/（零 React 依赖，可单测）；此处 re-export 保持调用方 import 路径不变。
-import { CheckpointNamer } from '../../models/Checkpoint.ts';
+import { CheckpointNamer } from '../../models/CheckpointNamer.ts';
 import { CheckpointTimeline } from '../../models/CheckpointTimeline.ts';
 import { icon } from '../../kit/Icon.tsx';
 import { emptyNote, emptyState } from '../../format.ts';
-import type { CheckpointMeta } from '../../models/Checkpoint.ts';
+import type { CheckpointMeta } from '../../models/CheckpointNamer.ts';
 import type { TimelineDay, TimelineEntry } from '../../models/CheckpointTimeline.ts';
 import { t } from '../../i18n/i18n.ts';
 import Input from 'antd/es/input';

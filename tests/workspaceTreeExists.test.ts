@@ -8,7 +8,7 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
-import { WorkspaceTree } from '../src/apps/server/services/workspaceTree.ts';
+import { WorkspaceTree } from '../src/apps/server/services/WorkspaceTree.ts';
 
 test('WorkspaceTree.exists：文件 true；缺失/目录/越界/空路径 false', () => {
   const root = mkdtempSync(join(tmpdir(), 'attestkern-tree-'));

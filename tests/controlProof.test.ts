@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import type { SessionEvent, ToolDefinition } from '../src/host/kernel/contracts.ts';
-import { ProofService } from '../src/apps/server/services/proof/proofService.ts';
+import { ProofService } from '../src/apps/server/services/proof/ProofService.ts';
 
 /** 构造一条最小会话事件。 */
 function event(index: number, type: SessionEvent['type'], payload: unknown = {}): SessionEvent {

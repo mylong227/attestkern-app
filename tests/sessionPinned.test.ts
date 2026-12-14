@@ -13,7 +13,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
-import { SessionArchive } from '../src/apps/server/services/session/sessionArchive.ts';
+import { SessionArchive } from '../src/apps/server/services/session/SessionArchive.ts';
 
 /** 会话列表结果的最小形状（SessionInfo 未导出；判据只看 id 与 pinned）。 */
 interface ListRow {
