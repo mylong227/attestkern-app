@@ -1,3 +1,4 @@
+import { CONFORMAL_STATUS, STATUS, STRUCTURAL_STATUS, VERDICT_STATUS } from '@attestkern/app-contracts';
 import { AppText } from '../../../i18n/AppText.ts';
 // 决策账本**会话视图与复核**（2026-11-21 P3 从 decisionLedgerService.ts 拆出）：
 // 回合摘要 / 覆盖范围 / 摘要计数 / 结构复核 / 共形复核 / 空态 / 审计状态 / 边界声明——纯函数。
@@ -115,36 +116,36 @@ export function structuralOf(snapshot: DecisionAatSnapshot): DecisionStructuralV
   const checks: DecisionCheck[] = [
     {
       code: 'AUDIT_CHAIN',
-      status: snapshot.rawAudit.ok ? 'pass' : 'fail',
+      status: snapshot.rawAudit.ok ? VERDICT_STATUS.pass : VERDICT_STATUS.fail,
       detail: snapshot.rawAudit.ok
         ? `原始审计链 ${String(snapshot.rawAudit.count)} 条连续。`
         : (snapshot.rawAudit.problems[0]?.detail ?? AppText.t('原始审计链复核失败。')),
     },
     {
       code: 'AAT_CHAIN',
-      status: snapshot.aatVerdict.ok ? 'pass' : 'fail',
+      status: snapshot.aatVerdict.ok ? VERDICT_STATUS.pass : VERDICT_STATUS.fail,
       detail: snapshot.aatVerdict.ok
         ? `AAT 链 ${String(snapshot.records.length)} 条一致。`
         : (snapshot.aatVerdict.problems[0]?.detail ?? AppText.t('AAT 链复核失败。')),
     },
     {
       code: 'SEQUENCE',
-      status: aatCodes.has('SEQUENCE_GAP') ? 'fail' : 'pass',
+      status: aatCodes.has('SEQUENCE_GAP') ? VERDICT_STATUS.fail : VERDICT_STATUS.pass,
       detail: aatCodes.has('SEQUENCE_GAP') ? AppText.t('AAT 序号有缺口。') : AppText.t('序号连续。'),
     },
     {
       code: 'SESSION',
-      status: aatCodes.has('SESSION_MISMATCH') ? 'fail' : 'pass',
+      status: aatCodes.has('SESSION_MISMATCH') ? VERDICT_STATUS.fail : VERDICT_STATUS.pass,
       detail: aatCodes.has('SESSION_MISMATCH') ? AppText.t('AAT 记录跨会话。') : AppText.t('记录属于同一会话。'),
     },
     {
       code: 'AUTHORIZATION',
-      status: aatCodes.has('AUTHORIZATION_REUSED') ? 'fail' : 'pass',
+      status: aatCodes.has('AUTHORIZATION_REUSED') ? VERDICT_STATUS.fail : VERDICT_STATUS.pass,
       detail: aatCodes.has('AUTHORIZATION_REUSED') ? AppText.t('单次授权被复用。') : AppText.t('未发现授权复用。'),
     },
     {
       code: 'PRINCIPAL',
-      status: missingPrincipal > 0 ? 'warn' : 'pass',
+      status: missingPrincipal > 0 ? VERDICT_STATUS.warn : VERDICT_STATUS.pass,
       detail:
         missingPrincipal > 0
           ? `${String(missingPrincipal)}/${String(decisions.length)} 条决策缺少授权主体；不影响链，但不能回答谁授权。`
@@ -152,7 +153,7 @@ export function structuralOf(snapshot: DecisionAatSnapshot): DecisionStructuralV
     },
   ];
   return {
-    status: snapshot.rawAudit.ok && snapshot.aatVerdict.ok ? 'pass' : 'fail',
+    status: snapshot.rawAudit.ok && snapshot.aatVerdict.ok ? VERDICT_STATUS.pass : VERDICT_STATUS.fail,
     checks,
     auditCount: snapshot.rawAudit.count,
     aatCount: snapshot.records.length,
@@ -169,7 +170,7 @@ export function conformalOf(snapshot: DecisionAatSnapshot): DecisionConformalVie
   const verdict = snapshot.conformalVerdict;
   if (verdict.checkedDecisions === 0) {
     return {
-      status: 'not_applicable',
+      status: CONFORMAL_STATUS.notApplicable,
       checkedDecisions: 0,
       snapshots: verdict.snapshots,
       checks: [],
@@ -185,16 +186,16 @@ export function conformalOf(snapshot: DecisionAatSnapshot): DecisionConformalVie
         codes.has('CONFORMAL_UNITS_INVALID') ||
         codes.has('CONFORMAL_FIELD_INVALID') ||
         codes.has('CONFORMAL_SNAPSHOT_MISSING')
-          ? 'fail'
-          : 'pass',
+          ? VERDICT_STATUS.fail
+          : VERDICT_STATUS.pass,
       detail: AppText.t('校准单元可还原（full / delta）。'),
     },
     {
       code: 'CONFORMAL_DIGEST',
       status:
         codes.has('CONFORMAL_DIGEST_MISMATCH') || codes.has('CONFORMAL_SNAPSHOT_MISMATCH')
-          ? 'fail'
-          : 'pass',
+          ? VERDICT_STATUS.fail
+          : VERDICT_STATUS.pass,
       detail: AppText.t('类摘要 / 全类摘要可按包内单元重算。'),
     },
     {
@@ -219,7 +220,7 @@ export function conformalOf(snapshot: DecisionAatSnapshot): DecisionConformalVie
     },
   ];
   return {
-    status: verdict.ok ? 'pass' : 'fail',
+    status: verdict.ok ? VERDICT_STATUS.pass : VERDICT_STATUS.fail,
     checkedDecisions: verdict.checkedDecisions,
     snapshots: verdict.snapshots,
     checks,
@@ -249,14 +250,14 @@ export function emptySessionOf(
     turns: [],
     rows: [],
     structural: {
-      status: settings.enabled ? 'empty' : 'disabled',
+      status: settings.enabled ? STRUCTURAL_STATUS.empty : STRUCTURAL_STATUS.disabled,
       checks: [],
       auditCount: 0,
       aatCount: 0,
       problems: [],
     },
     conformal: {
-      status: 'not_run',
+      status: STATUS.notRun,
       checkedDecisions: 0,
       snapshots: 0,
       checks: [],

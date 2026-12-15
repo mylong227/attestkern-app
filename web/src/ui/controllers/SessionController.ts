@@ -4,8 +4,10 @@ import { UI_TUNABLES } from '../../config/RuntimeConfig.ts';
 // 一律经 AppHost.patch 驱动 App 状态，行为逐字节等价。
 
 import type { AppHost, AppServices } from './AppController.ts';
+import type { StreamPhase } from '@attestkern/app-contracts';
 import type { ThreadEvent } from '../../types/models.ts';
 import type { SessionEntry, ToolItem } from '../shared.ts';
+import { STREAM_PHASE } from '@attestkern/app-contracts';
 import { TurnStreamBuffer } from '../models/TurnStreamBuffer.ts';
 import { SessionsScope } from '../models/SessionsScope.ts';
 import { DeferredModes } from '../models/DeferredModes.ts';
@@ -185,8 +187,8 @@ export class SessionController {
    * @param phase 'open' 开新回合缓冲；'flush' 把最后一段增量刷进状态并释放节流器
    * @returns 无
    */
-  public streamPhase(phase: 'open' | 'flush' | 'reset', params?: Record<string, unknown>): void {
-    if (phase === 'reset') {
+  public streamPhase(phase: StreamPhase, params?: Record<string, unknown>): void {
+    if (phase === STREAM_PHASE.reset) {
       const sessionId = params?.['sessionId'];
       const state = this.host.getState();
       if (this.viewAttachment.detached || !state.busy || !state.streamOwnedByView || !this.viewAttachment.owns(sessionId)) return;
@@ -194,7 +196,7 @@ export class SessionController {
       this.host.patch((current) => !this.viewAttachment.detached && current.busy && current.streamOwnedByView && this.viewAttachment.owns(sessionId) ? { streamText: '', liveInputs: [] } : {});
       return;
     }
-    if (phase === 'open') this.stream.open();
+    if (phase === STREAM_PHASE.open) this.stream.open();
     else this.stream.flush();
   }
 

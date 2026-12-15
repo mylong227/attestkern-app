@@ -1,3 +1,4 @@
+import { STATUS } from '@attestkern/app-contracts';
 import type { CollaborationState } from '../../../../types/delivery/CollaborationState.ts';
 import type { CollaborationMember } from '../../../../types/delivery/CollaborationMember.ts';
 import type { CollaborationMembership } from '../../../../types/delivery/CollaborationMembership.ts';
@@ -85,9 +86,9 @@ export class CollaborationStateValidator {
     const spentByAccount = new Map<string, number>();
     for (const charge of state.charges) {
       for (const accountId of charge.accountIds) {
-        if (charge.status === 'reserved' || charge.status === 'unknown') {
+        if (charge.status === STATUS.reserved || charge.status === STATUS.unknown) {
           reservedByAccount.set(accountId, (reservedByAccount.get(accountId) ?? 0) + charge.reservedMicros);
-        } else if (charge.status === 'settled') {
+        } else if (charge.status === STATUS.settled) {
           spentByAccount.set(accountId, (spentByAccount.get(accountId) ?? 0) + (charge.actualMicros ?? 0));
         }
       }

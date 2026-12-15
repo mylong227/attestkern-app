@@ -18,6 +18,8 @@
 // （会话 + 工作区文件，分组展示、命中高亮/截断）。关键字为空时**不**打远端；防抖与乱序丢弃
 // 由 models/SessionSearch 承担；↑/↓ 选中、Enter 打开走输入框的 combobox 语义。
 
+import type { ConnectionState } from '@attestkern/app-contracts';
+
 import * as React from 'react';
 import { useApp } from '../context.ts';
 import { FolderPicker } from './FolderPicker.tsx';
@@ -88,7 +90,7 @@ export interface SessionPanelProps {
   /** SSE 是否已连接（页脚徽标；单测缺省按已连接渲染）。 */
   connected?: boolean;
   /** SSE 三态（页脚徽标文案 / 配色，见 SidebarFooter）。 */
-  streamState?: 'open' | 'connecting' | 'closed';
+  streamState?: ConnectionState;
   /** 正在运行中的会话总数（页脚聚合徽标；0 时不显示）。 */
   runningCount?: number;
   open: boolean;

@@ -1,5 +1,7 @@
+import type { UsageStatus } from '../Statuses.ts';
+
 export interface DeliveryUsage {
-  status: 'reported' | 'estimated' | 'not_reported';
+  status: UsageStatus;
   inputTokens?: number;
   outputTokens?: number;
   estimatedInputTokens?: number;

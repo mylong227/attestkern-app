@@ -10,6 +10,9 @@
 // 「重连中」不显示红色「断开」的口径与原 TopBar 一致（EventSource 自动重连，抖动报红=假故障）。
 // 纯展示组件（函数组件范式）：展示 + 回调，无内部状态、无副作用。
 
+import { CONNECTION_STATE } from '@attestkern/app-contracts';
+import type { ConnectionState } from '@attestkern/app-contracts';
+
 import { icon } from '../kit/Icon.tsx';
 import { t } from '../i18n/i18n.ts';
 import { CapacityDock } from './CapacityDock.tsx';
@@ -19,7 +22,7 @@ export interface SidebarFooterProps {
   /** SSE 是否已连接（缺省三态时按它推）。 */
   connected: boolean;
   /** SSE 三态：`connecting` 显示「重连中」，`closed`（宽限期后）才显示「断开」。 */
-  streamState?: 'open' | 'connecting' | 'closed';
+  streamState?: ConnectionState;
   /** 正在运行中的会话总数（0 / 缺省不显示徽标）。 */
   runningCount?: number;
   /** 打开工作台控制台（未提供则不渲染设置按钮）。 */
@@ -34,8 +37,8 @@ export interface SidebarFooterProps {
 export function SidebarFooter(props: SidebarFooterProps): ReactElement {
   const { connected, onOpenSettings } = props;
   const state = props.streamState ?? (connected ? 'open' : 'closed');
-  const label = state === 'open' ? t('已连接') : state === 'connecting' ? t('重连中') : t('断开');
-  const pillClass = 'pill' + (state === 'open' ? ' on' : state === 'connecting' ? ' warn' : '');
+  const label = state === CONNECTION_STATE.open ? t('已连接') : state === CONNECTION_STATE.connecting ? t('重连中') : t('断开');
+  const pillClass = 'pill' + (state === CONNECTION_STATE.open ? ' on' : state === CONNECTION_STATE.connecting ? ' warn' : '');
   const running = props.runningCount ?? 0;
   return (
     <div className="side-foot-wrap">

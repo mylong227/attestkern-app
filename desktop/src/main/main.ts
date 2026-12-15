@@ -1,5 +1,6 @@
 /** AttestKernel 桌面主进程（Electron；按 Codex 官方 App 的 Electron + React/TS 形态）。 */
 import { app, BrowserWindow, globalShortcut, Notification, session, shell } from 'electron';
+import { UPDATE_STATE } from '@attestkern/app-contracts';
 import { existsSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { AutoStartService } from './autoStart.ts';
@@ -30,6 +31,8 @@ import { installGlobalGuards } from './security.ts';
 import { TrayService } from './tray.ts';
 import { UpdateService } from './updateService.ts';
 import { createMainWindow, loadHarness } from './window.ts';
+import { ENV } from '@attestkern/app-contracts';
+import { IPC } from '../shared/IpcChannels.ts';
 
 app.setName('AttestKernel');
 
@@ -44,7 +47,7 @@ const loadedConfig = loadDesktopConfig({
     ? join(process.resourcesPath, 'desktop.config.json')
     : join(app.getAppPath(), 'desktop.config.json'),
   userFile: join(app.getPath('userData'), 'desktop.config.json'),
-  envFile: (process.env['ATTESTKERN_DESKTOP_CONFIG'] ?? '').trim(),
+  envFile: (process.env[ENV.desktopConfig] ?? '').trim(),
 });
 const config: DesktopConfig = loadedConfig.config;
 
@@ -147,7 +150,7 @@ function quickCapture(): void {
   const target = context?.window ?? null;
   if (target === null || target.isDestroyed()) return;
   const send = (): void => {
-    if (!target.isDestroyed()) target.webContents.send('attestkern:quickCapture');
+    if (!target.isDestroyed()) target.webContents.send(IPC.quickCapture);
   };
   if (target.webContents.isLoadingMainFrame()) {
     target.webContents.once('did-finish-load', send);
@@ -161,10 +164,10 @@ function run(): void {
   // 开发态用 `.dev` AUMID：与已安装产品分开分组，避免 dev 的 electron.exe 窗口按同 AUMID
   // 认领产品快捷方式（或反之）导致任务栏图标错成 Electron 图标（2026-11-29 实测）。
   app.setAppUserModelId(resolveAppUserModelId(config.app.appId, app.isPackaged));
-  if (process.env['ATTESTKERN_SMOKE'] === '1') {
+  if (process.env[ENV.smoke] === '1') {
     // 冒烟超时闸：默认 90s 内没跑到结论（侧车起不来 / UI 挂了）⇒ 退出码 2，绝不吊死调用方。
     // `ATTESTKERN_SMOKE_TIMEOUT_MS` 供 CI / 慢机器放宽：首次冷启动要下载 Electron 运行时，90s 会踩线。
-    const smokeTimeoutMs = SmokeHarness.timeoutMs(process.env['ATTESTKERN_SMOKE_TIMEOUT_MS']);
+    const smokeTimeoutMs = SmokeHarness.timeoutMs(process.env[ENV.smokeTimeoutMs]);
     setTimeout(() => {
       // 超时也要给出「卡在哪」：CI 上看不到窗口，没有这行就只能猜（2026-11-10 实测）。
       const win = context?.window ?? null;
@@ -301,7 +304,7 @@ async function bootstrap(): Promise<void> {
     (sessionId) => {
       const target = context?.window;
       if (target !== null && target !== undefined && !target.isDestroyed()) {
-        target.webContents.send('attestkern:notificationClick', sessionId);
+        target.webContents.send(IPC.notificationClick, sessionId);
       }
     },
     config.notification,
@@ -450,7 +453,7 @@ async function bootstrap(): Promise<void> {
     notify: (input) => context?.notifications.show(input) === true,
     downloadUpdate: () => context?.updates.download() ?? Promise.resolve(),
     installUpdate: () => context?.updates.install() ?? Promise.resolve(),
-    updateStatus: () => context?.updates.current() ?? { state: 'idle' },
+    updateStatus: () => context?.updates.current() ?? { state: UPDATE_STATE.idle },
   });
   if (app.isPackaged && config.update.autoCheckDelayMs > 0) {
     setTimeout(() => {
@@ -471,7 +474,7 @@ async function bootstrap(): Promise<void> {
     window.webContents.once('did-finish-load', () => {
       startup.mark('ui.ready');
       deepLinks.flush();
-      if (process.env['ATTESTKERN_SMOKE'] === '1') void runSmoke(launch.hidden);
+      if (process.env[ENV.smoke] === '1') void runSmoke(launch.hidden);
     });
   } catch (error) {
     // 详情里带上侧车最近输出：只报「超时/退出码」等于让用户去猜（2026-11-14 用户报障）。
@@ -507,7 +510,7 @@ async function resolveWorkspace(
   if (remembered !== undefined && existsSync(remembered) && statSync(remembered).isDirectory()) {
     return remembered;
   }
-  if (process.env['ATTESTKERN_SMOKE'] === '1') {
+  if (process.env[ENV.smoke] === '1') {
     // 无人值守冒烟：原生目录选择框没人点，会一直挂到超时闸才退出（2026-11-10 CI 实测）。
     // 与其挂 300s 再报「TIMEOUT」，不如当场说清楚缺什么。
     process.stderr.write(
@@ -713,21 +716,21 @@ async function checkForUpdates(): Promise<void> {
   }
   await ctx.updates.check();
   const status = ctx.updates.current();
-  if (status.state === 'available') {
+  if (status.state === UPDATE_STATE.available) {
     const response = await ctx.dialogs.updateAvailable(status.version);
     if (response === 0) await ctx.updates.download();
     return;
   }
-  if (status.state === 'downloaded') {
+  if (status.state === UPDATE_STATE.downloaded) {
     const response = await ctx.dialogs.updateDownloaded(status.version);
     if (response === 0) await ctx.updates.install();
     return;
   }
-  if (status.state === 'error') {
+  if (status.state === UPDATE_STATE.error) {
     await ctx.dialogs.updateFailed(status.message);
     return;
   }
-  if (status.state === 'idle') {
+  if (status.state === UPDATE_STATE.idle) {
     await ctx.dialogs.updateLatest();
   }
 }
@@ -805,7 +808,7 @@ async function runSmoke(hiddenLaunch: boolean): Promise<void> {
     protocolRegistered: app.isDefaultProtocolClient(config.app.protocol),
   });
   const out =
-    (process.env['ATTESTKERN_SMOKE_OUT'] ?? '').trim() ||
+    (process.env[ENV.smokeOut] ?? '').trim() ||
     join(app.getPath('userData'), 'smoke-result.json');
   try {
     writeFileSync(out, `${JSON.stringify(report, null, 2)}\n`, 'utf8');

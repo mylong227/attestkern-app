@@ -18,6 +18,7 @@
  */
 import { app } from 'electron';
 import { join, resolve } from 'node:path';
+import { ENV } from '@attestkern/app-contracts';
 
 /** 环境变量优先取非空值。 */
 const envValue = (name: string): string => (process.env[name] ?? '').trim();
@@ -29,7 +30,7 @@ const envValue = (name: string): string => (process.env[name] ?? '').trim();
  * @returns 绝对路径。
  */
 export function backendRoot(): string {
-  const configured = envValue('ATTESTKERN_BACKEND_ROOT');
+  const configured = envValue(ENV.backendRoot);
   if (configured !== '') return resolve(configured);
   return app.isPackaged
     ? resolve(process.resourcesPath, 'harness')
@@ -52,7 +53,7 @@ export function harnessRoot(): string {
  * @returns 入口脚本绝对路径。
  */
 export function harnessEntry(): string {
-  const configured = envValue('ATTESTKERN_HARNESS_ENTRY');
+  const configured = envValue(ENV.harnessEntry);
   if (configured !== '') return resolve(configured);
   return join(backendRoot(), 'dist', 'src', 'apps', 'cli', 'exec.js');
 }
@@ -67,7 +68,7 @@ export function nodeBinary(): string {
   if (app.isPackaged) {
     return join(backendRoot(), process.platform === 'win32' ? 'node.exe' : 'node');
   }
-  const configured = envValue('ATTESTKERN_NODE_BIN');
+  const configured = envValue(ENV.nodeBin);
   return configured !== '' ? configured : 'node';
 }
 

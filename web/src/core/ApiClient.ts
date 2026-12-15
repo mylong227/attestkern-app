@@ -4,6 +4,7 @@ import { DeliveryApi } from './api/DeliveryApi.ts';
 
 import { errorMessageOf } from './errorText.ts';
 import { authToken } from './authToken.ts';
+import { AUTH, HEADER, JSONRPC_VERSION, MIME, ROUTE } from '@attestkern/app-contracts';
 import type { RpcMethod, RpcParamsOf } from '@attestkern/app-contracts';
 // 错误分类与错误码在 `RpcError.ts`（变化原因不同：那是被渲染层消费的稳定契约）；
 // 本文件是传输本体 + 域组合根。re-export 保留既有 import 路径。
@@ -36,6 +37,7 @@ import {
 } from './api/index.ts';
 import type { Metrics } from '../types/models.ts';
 import { L } from './localize.ts';
+import { DOM_EVENT } from './DomEvents.ts';
 
 interface JsonRpcError {
   code: number;
@@ -68,7 +70,7 @@ export class ApiClient {
   /** 401 全局通知钩子（P2-10）：缺省派发 `attestkern:auth-required` DOM 事件；非浏览器宿主可注入。 */
   private authNotifier: () => void = () => {
     if (typeof window !== 'undefined') {
-      window.dispatchEvent(new CustomEvent('attestkern:auth-required'));
+      window.dispatchEvent(new CustomEvent(DOM_EVENT.authRequired));
     }
   };
 
@@ -80,7 +82,7 @@ export class ApiClient {
   public setAuthNotifier(notifier?: () => void): void {
     const fallback = (): void => {
       if (typeof window !== 'undefined') {
-        window.dispatchEvent(new CustomEvent('attestkern:auth-required'));
+        window.dispatchEvent(new CustomEvent(DOM_EVENT.authRequired));
       }
     };
     this.authNotifier = notifier ?? fallback;
@@ -171,10 +173,10 @@ export class ApiClient {
    * @returns 合并后的请求头。
    */
   private buildHeaders(): Record<string, string> {
-    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    const headers: Record<string, string> = { [HEADER.contentType]: MIME.jsonPlain };
     const token = authToken.resolve();
     if (token !== '') {
-      headers['Authorization'] = `Bearer ${token}`;
+      headers[AUTH.header] = `${AUTH.bearerPrefix}${token}`;
     }
     return headers;
   }
@@ -185,10 +187,10 @@ export class ApiClient {
     const id = ++this.nextId;
     let res: Response;
     try {
-      res = await fetch('/rpc', {
+      res = await fetch(ROUTE.rpc, {
         method: 'POST',
         headers: this.buildHeaders(),
-        body: JSON.stringify({ jsonrpc: '2.0', id, method, params }),
+        body: JSON.stringify({ jsonrpc: JSONRPC_VERSION, id, method, params }),
       });
     } catch (error) {
       // fetch 自身失败 = 传输层不可达（服务未运行 / 断网 / 代理拒答）。此前落进通用
@@ -244,7 +246,7 @@ export class ApiClient {
   public async getPreviewPort(): Promise<number | null> {
     let res: Response;
     try {
-      res = await fetch('/healthz', { headers: this.buildHeaders() });
+      res = await fetch(ROUTE.healthz, { headers: this.buildHeaders() });
     } catch {
       return null;
     }
@@ -266,7 +268,7 @@ export class ApiClient {
   public async fetchMetrics(): Promise<Metrics> {
     let res: Response;
     try {
-      res = await fetch('/metrics', { headers: this.buildHeaders() });
+      res = await fetch(ROUTE.metrics, { headers: this.buildHeaders() });
     } catch (error) {
       // 传输层不可达与其他 rpc() 路径同一分类口径（kind=network），消费方据此给
       // 「服务端不可达」类建议而不是误导性的换模型/查 Key（2026-11-18 硬编码清理批次延续）。

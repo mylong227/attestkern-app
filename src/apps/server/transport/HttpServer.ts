@@ -1,3 +1,13 @@
+import {
+  AUTH,
+  CACHE_CONTROL,
+  EXT_MIME,
+  HEADER,
+  isFilesPath,
+  MIME,
+  ROUTE,
+} from '@attestkern/app-contracts';
+import type { HealthStatus } from '@attestkern/app-contracts';
 import { AppText } from '../../i18n/AppText.ts';
 import { HttpBridgeTransport } from './HttpBridgeTransport.ts';
 import { PreviewServer } from './PreviewServer.ts';
@@ -70,9 +80,9 @@ export interface HttpServerOptions {
 }
 
 /** 健康检查结果（供容器编排探针消费）。 */
-interface HealthStatus {
+interface HealthStatusBody {
   /** `ok` 可接流；`degraded` 核心组件缺失，不应接流。 */
-  readonly status: 'ok' | 'degraded';
+  readonly status: HealthStatus;
   /** 进程已运行秒数。 */
   readonly uptimeSeconds: number;
   /**
@@ -183,7 +193,7 @@ export class HttpServer {
           error: error instanceof Error ? error.message : String(error),
         });
         if (!response.headersSent) {
-          response.writeHead(500, { 'content-type': 'application/json' });
+          response.writeHead(500, { [HEADER.contentType]: MIME.jsonPlain });
         }
         if (!response.writableEnded) {
           response.end(JSON.stringify({ error: 'internal' }));
@@ -312,9 +322,8 @@ export class HttpServer {
   private async route(request: IncomingMessage, response: ServerResponse): Promise<void> {
     const url = request.url ?? '/';
     const path = url.split('?')[0] ?? '/';
-    const traceId = Logger.nextTraceId(
-      typeof request.headers['x-trace-id'] === 'string' ? request.headers['x-trace-id'] : undefined,
-    );
+    const inboundTrace = request.headers[HEADER.traceId.toLowerCase()];
+    const traceId = Logger.nextTraceId(typeof inboundTrace === 'string' ? inboundTrace : undefined);
     await log.withTrace(traceId, async () => {
       const started = Date.now();
       const method = request.method ?? 'GET';
@@ -324,32 +333,32 @@ export class HttpServer {
       if (!this.guard.verify(request)) {
         // 鉴权门禁（配令牌时生效）：401 + WWW-Authenticate，让客户端知道该怎么补头。
         response.writeHead(401, {
-          'content-type': 'application/json; charset=utf-8',
-          'www-authenticate': 'Bearer',
+          [HEADER.contentType]: MIME.json,
+          [AUTH.challengeHeader]: AUTH.challengeScheme,
         });
         response.end(JSON.stringify({ error: 'unauthorized' }));
         return;
       }
       if (
-        (path === '/events' || path.startsWith('/files')) &&
+        (path === ROUTE.events || isFilesPath(path)) &&
         !this.enterpriseSessionAllowed(request)
       ) {
         // 企业鉴权开启后，数据面必须由「已通过 IdP 的会话」访问，而不是仅凭 serve token。
-        response.writeHead(401, { 'content-type': 'application/json; charset=utf-8' });
+        response.writeHead(401, { [HEADER.contentType]: MIME.json });
         response.end(JSON.stringify({ error: 'unauthorized' }));
         return;
       }
-      if (request.method === 'GET' && path === '/events') {
+      if (request.method === 'GET' && path === ROUTE.events) {
         this.openSse(request, response);
-      } else if (request.method === 'GET' && path === '/metrics') {
+      } else if (request.method === 'GET' && path === ROUTE.metrics) {
         this.serveMetrics(response);
-      } else if (request.method === 'GET' && path === '/healthz') {
+      } else if (request.method === 'GET' && path === ROUTE.healthz) {
         this.serveHealth(request, response, 'live');
-      } else if (request.method === 'GET' && path === '/readyz') {
+      } else if (request.method === 'GET' && path === ROUTE.readyz) {
         this.serveHealth(request, response, 'ready');
-      } else if (request.method === 'POST' && path === '/rpc') {
+      } else if (request.method === 'POST' && path === ROUTE.rpc) {
         await this.handleRpc(request, response);
-      } else if (request.method === 'GET' && path.startsWith('/files')) {
+      } else if (request.method === 'GET' && isFilesPath(path)) {
         // #OBS-11：工作区文件下载（Agent 写出的产物、前端 artifact 卡片 download 走这里）。
         // 路径校验复用 WorkspaceGuard（与 RPC fs.read 同一套安全逻辑），越界/缺失统一 403/404。
         await this.serveWorkspaceFile(url, response);
@@ -370,7 +379,7 @@ export class HttpServer {
    */
   private serveMetrics(response: ServerResponse): void {
     const body = this.options.metrics?.toPrometheus() ?? '';
-    response.writeHead(200, { 'Content-Type': 'text/plain; version=0.0.4' });
+    response.writeHead(200, { [HEADER.contentType]: 'text/plain; version=0.0.4' });
     response.end(body);
   }
 
@@ -401,7 +410,7 @@ export class HttpServer {
       metrics: this.options.metrics !== undefined,
     };
     const ok = mode === 'live' || Object.values(core).every(Boolean);
-    const body: HealthStatus = {
+    const body: HealthStatusBody = {
       status: ok ? 'ok' : 'degraded',
       uptimeSeconds: Math.round((Date.now() - this.startedAt) / 1000),
       // PID 供"端口占用者是谁"的诊断与显式接管用（见 HealthStatus.pid 的说明）。
@@ -414,7 +423,7 @@ export class HttpServer {
         ? { previewPort: this.previewPort }
         : {}),
     };
-    response.writeHead(ok ? 200 : 503, { 'Content-Type': 'application/json' });
+    response.writeHead(ok ? 200 : 503, { [HEADER.contentType]: MIME.jsonPlain });
     response.end(JSON.stringify(body));
   }
 
@@ -429,14 +438,14 @@ export class HttpServer {
     // 终止进程（每帧通知都可能触发，2026-09-28 审计）。吞掉写失败，进程不受影响。
     response.on('error', () => {});
     response.writeHead(200, {
-      'Content-Type': 'text/event-stream',
-      'Cache-Control': 'no-cache',
+      [HEADER.contentType]: MIME.eventStream,
+      [HEADER.cacheControl]: CACHE_CONTROL.noCache,
       Connection: 'keep-alive',
     });
     // SSE 重连建议值（协议常量，不是运维旋钮）。
     response.write('retry: 1000\n\n'); // hardcode-exempt
     // EventSource 重连会自动带 Last-Event-ID 头；数值非法（或首次连接）时不重放。
-    const raw = request.headers['last-event-id'];
+    const raw = request.headers[AUTH.lastEventIdHeader.toLowerCase()];
     let lastEventId = typeof raw === 'string' ? Number(raw) : NaN;
     if (!Number.isFinite(lastEventId)) {
       // 前端显式重建 EventSource 时无法设置请求头，改用 `?lastEventId=` 携带水位。
@@ -470,7 +479,7 @@ export class HttpServer {
       // 已验签主体写入签名 cookie：SSE/文件请求由浏览器自动携带，无法伪造（HMAC 用 serve token）。
       response.setHeader('Set-Cookie', this.enterpriseCookie(subject));
     });
-    response.writeHead(200, { 'Content-Type': 'application/json' });
+    response.writeHead(200, { [HEADER.contentType]: MIME.jsonPlain });
     response.end(JSON.stringify(result));
   }
 
@@ -539,10 +548,10 @@ export class HttpServer {
         this.rememberStatic(file, asset);
       }
       const headers: Record<string, string> = {
-        'Content-Type': asset.contentType,
-        'Cache-Control': relativePath.startsWith('assets/')
-          ? 'public, max-age=31536000, immutable'
-          : 'no-cache',
+        [HEADER.contentType]: asset.contentType,
+        [HEADER.cacheControl]: relativePath.startsWith('assets/')
+          ? CACHE_CONTROL.immutable
+          : CACHE_CONTROL.noCache,
         ETag: asset.etag,
       };
       // 首屏 HTML 命中时下发 HttpOnly 会话 cookie，让后续静态资源/下载/WS 自动带鉴权；
@@ -550,7 +559,7 @@ export class HttpServer {
       // 防点击劫持：审批 UI 可被任意站点用 iframe 叠层诱导点击（尤其鉴权关闭的嵌入形态）。
       // 只对 HTML 入口下发，不影响静态资源/下载。
       if (relativePath === 'index.html') {
-        headers['X-Frame-Options'] = 'DENY';
+        headers[HEADER.frameOptions] = 'DENY';
         headers['Content-Security-Policy'] = "frame-ancestors 'none'";
       }
       if (relativePath === 'index.html' && this.options.authToken !== undefined) {
@@ -779,10 +788,10 @@ export class HttpServer {
     const fileName = rel.split(/[\\/]/).pop() || 'download';
     // RFC 5987 中文/特殊字符文件名：用 ASCII 兜底 + utf-8 编码（浏览器双解析时取 utf-8）。
     response.writeHead(200, {
-      'Content-Type': this.contentType(rel) || 'application/octet-stream',
+      [HEADER.contentType]: this.contentType(rel) || MIME.octetStream,
       'Content-Length': String(resolved.size),
       'Content-Disposition': HttpServer.attachmentDisposition(fileName),
-      'Cache-Control': 'no-store',
+      [HEADER.cacheControl]: CACHE_CONTROL.noStore,
     });
     try {
       await pipeline(createReadStream(resolved.target), response);
@@ -834,38 +843,8 @@ export class HttpServer {
    * @returns 对应 MIME 类型；未识别扩展名回退 application/octet-stream
    */
   private contentType(file: string): string {
-    switch (extname(file)) {
-      case '.html':
-        return 'text/html; charset=utf-8';
-      case '.js':
-        return 'text/javascript; charset=utf-8';
-      case '.css':
-        return 'text/css; charset=utf-8';
-      case '.json':
-      case '.map':
-        return 'application/json; charset=utf-8';
-      case '.svg':
-        return 'image/svg+xml';
-      case '.png':
-        return 'image/png';
-      case '.jpg':
-      case '.jpeg':
-        return 'image/jpeg';
-      case '.webp':
-        return 'image/webp';
-      case '.ico':
-        return 'image/x-icon';
-      case '.woff2':
-        return 'font/woff2';
-      case '.woff':
-        return 'font/woff';
-      case '.ttf':
-        return 'font/ttf';
-      case '.txt':
-        return 'text/plain; charset=utf-8';
-      default:
-        return 'application/octet-stream';
-    }
+    // 表在 contracts `EXT_MIME`（预览源与静态分发共用一张，避免同仓两套 MIME 口径）。
+    return EXT_MIME[extname(file)] ?? MIME.octetStream;
   }
 }
 

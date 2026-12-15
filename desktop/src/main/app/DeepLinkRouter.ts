@@ -5,6 +5,7 @@
  * 待处理 URL 由本类持有，`main.ts` 不再维护全局 `pendingDeepLink`。
  */
 import type { BrowserWindow } from 'electron';
+import { IPC } from '../../shared/IpcChannels.ts';
 
 /** 深链依赖（由 main 注入，便于不启动 Electron 时测试纯解析）。 */
 export interface DeepLinkDeps {
@@ -98,7 +99,7 @@ export class DeepLinkRouter {
   public flush(): void {
     const window = this.deps.getWindow();
     if (window === null || this.pending === null) return;
-    window.webContents.send('attestkern:deepLink', this.pending);
+    window.webContents.send(IPC.deepLink, this.pending);
     this.pending = null;
   }
 

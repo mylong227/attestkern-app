@@ -9,12 +9,13 @@
 // 本订阅供未来非 React 场景使用）；持久化 localStorage('attestkern-locale')，挂载时 initLocale 恢复。
 
 import { EN } from './en/index.ts';
+import * as StorageKeys from '../models/StorageKeys.ts';
 
 /** 支持的语言。 */
 export type Locale = 'zh' | 'en';
 
 /** localStorage 持久化键（与 attestkern-theme 同族）。 */
-const STORAGE_KEY = 'attestkern-locale';
+const STORAGE_KEY = StorageKeys.LOCALE;
 
 let current: Locale = 'zh';
 const listeners = new Set<() => void>();

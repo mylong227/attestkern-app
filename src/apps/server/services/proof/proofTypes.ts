@@ -1,3 +1,4 @@
+import type { VerdictStatus } from '@attestkern/app-contracts';
 import type { ExecutionCertificate } from '../../../../host/kernel/util.ts';
 
 /**
@@ -37,7 +38,7 @@ export interface ProofCheck {
   /** 检查项代码（六项矩阵）。 */
   readonly code: 'EVENT_COUNT' | 'EVENT_ROOT' | 'SESSION' | 'TOOL_SURFACE' | 'AUDIT_CHAIN' | 'SIGNATURE';
   /** 结论：pass（通过）/ warn（如实标注的未证明）/ fail（复核失败）。 */
-  readonly status: 'pass' | 'warn' | 'fail';
+  readonly status: VerdictStatus;
   /** 一句话说明（可读，含具体数字）。 */
   readonly detail: string;
   /** 内核问题码（复核失败时，如 `EVENT_ROOT_MISMATCH`）。 */

@@ -27,13 +27,14 @@ import { LicenseEngine } from './LicenseEngine.ts';
 import { FeatureEntitlements } from './FeatureEntitlements.ts';
 import { log } from '../../host/kernel/util.ts';
 import type { EntitlementObserver } from './FeatureEntitlements.ts';
+import { ENV } from '@attestkern/app-contracts';
 
 /** 内联 license 的环境变量名。 */
-const LICENSE_ENV_TEXT = 'ATTESTKERN_LICENSE';
+const LICENSE_ENV_TEXT = ENV.license;
 /** license 文件路径的环境变量名（与内联同时存在时**优先**）。 */
-const LICENSE_ENV_FILE = 'ATTESTKERN_LICENSE_FILE';
+const LICENSE_ENV_FILE = ENV.licenseFile;
 /** 验签公钥的环境变量名。 */
-const LICENSE_ENV_PUBLIC_KEY = 'ATTESTKERN_LICENSE_PUBLIC_KEY';
+const LICENSE_ENV_PUBLIC_KEY = ENV.licensePublicKey;
 
 /** license 文件字节上限（缺省 64 KiB）。 */
 const DEFAULT_MAX_LICENSE_BYTES = 64 * 1024;

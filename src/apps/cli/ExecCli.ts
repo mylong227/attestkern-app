@@ -36,6 +36,7 @@ import { WasmSkillPack } from '../../host/extensions/kernel/asset/WasmSkillPack.
 import { HashChainPromotionLedger } from '../../host/kernel/evolution.ts';
 import type { AssetPackPort } from '../../host/kernel/contracts.ts';
 import type { CapabilityStack } from '../../host/kernel/contracts.ts';
+import { ENV } from '@attestkern/app-contracts';
 
 /** 可报告体检的进化控制器（Kernel 与 RLVR 控制器都实现 `report()`；`EvolutionController` 端口未声明它）。 */
 interface ReportableController {
@@ -187,7 +188,7 @@ export class ExecCli extends CliAgentCmds {
    * @returns 无返回值。
    */
   private applyCliRetrievalDefaults(): void {
-    process.env.ATTESTKERN_SEMANTIC_RECALL ??= '1';
+    process.env[ENV.semanticRecall] ??= '1';
   }
 
   /**

@@ -17,6 +17,7 @@ import {
   assertRevealPathInside,
   trustRejection,
 } from './ipcGuards.ts';
+import { IPC } from '../shared/IpcChannels.ts';
 
 // assertDirectory 的实现移入纯逻辑模块 ipcGuards.ts（可被桌面判据直接打包测试）；此处
 // 再导出保持 main.ts 的既有导入路径不变。
@@ -75,7 +76,7 @@ export interface IpcDeps {
  * @returns 无返回值。
  */
 export function registerIpc(deps: IpcDeps): void {
-  ipcMain.handle('attestkern:getInfo', (event) => {
+  ipcMain.handle(IPC.getInfo, (event) => {
     assertTrusted(event, deps);
     return {
       appVersion: app.getVersion(),
@@ -86,18 +87,18 @@ export function registerIpc(deps: IpcDeps): void {
       openAtLogin: deps.openAtLogin(),
     };
   });
-  ipcMain.handle('attestkern:setLocale', (event, locale: unknown) => {
+  ipcMain.handle(IPC.setLocale, (event, locale: unknown) => {
     assertTrusted(event, deps);
     if (locale !== 'zh-CN' && locale !== 'en-US') throw new Error('invalid locale');
     deps.setLocale(locale);
     return locale;
   });
-  ipcMain.handle('attestkern:showDiagnostics', (event) => {
+  ipcMain.handle(IPC.showDiagnostics, (event) => {
     assertTrusted(event, deps);
     deps.showDiagnostics();
     return true;
   });
-  ipcMain.handle('attestkern:setProgress', (event, value: unknown) => {
+  ipcMain.handle(IPC.setProgress, (event, value: unknown) => {
     assertTrusted(event, deps);
     if (typeof value !== 'number' || !Number.isFinite(value)) {
       throw new Error('invalid progress');
@@ -109,68 +110,68 @@ export function registerIpc(deps: IpcDeps): void {
     deps.setTrayBusy?.(progress === 2);
     return true;
   });
-  ipcMain.handle('attestkern:setCloseToTray', (event, enabled: unknown) => {
+  ipcMain.handle(IPC.setCloseToTray, (event, enabled: unknown) => {
     assertTrusted(event, deps);
     if (typeof enabled !== 'boolean') throw new Error('invalid closeToTray');
     deps.setCloseToTray(enabled);
     return deps.closeToTray();
   });
-  ipcMain.handle('attestkern:setOpenAtLogin', (event, enabled: unknown) => {
+  ipcMain.handle(IPC.setOpenAtLogin, (event, enabled: unknown) => {
     assertTrusted(event, deps);
     if (typeof enabled !== 'boolean') throw new Error('invalid openAtLogin');
     deps.setOpenAtLogin(enabled);
     return deps.openAtLogin();
   });
-  ipcMain.handle('attestkern:openLogs', async (event) => {
+  ipcMain.handle(IPC.openLogs, async (event) => {
     assertTrusted(event, deps);
     await deps.openLogs();
   });
-  ipcMain.handle('attestkern:restartHarness', async (event) => {
+  ipcMain.handle(IPC.restartHarness, async (event) => {
     assertTrusted(event, deps);
     await deps.restartHarness();
   });
-  ipcMain.handle('attestkern:revealPath', async (event, path: unknown) => {
+  ipcMain.handle(IPC.revealPath, async (event, path: unknown) => {
     assertTrusted(event, deps);
     if (typeof path !== 'string') throw new Error('invalid path');
     // 白名单（2026-11-08 审计中危）：渲染层不可信——路径必须落在当前工作区子树内才允许
     // 唤起系统文件管理器（日志目录走语义化的 attestkern:openLogs，不经本通道）。
     await deps.revealPath(assertRevealPathInside(path, [deps.workspace()]));
   });
-  ipcMain.handle('attestkern:notify', (event, input: unknown) => {
+  ipcMain.handle(IPC.notify, (event, input: unknown) => {
     assertTrusted(event, deps);
     return deps.notify(assertNotifyInput(input, deps.limits));
   });
-  ipcMain.handle('attestkern:checkForUpdates', async (event) => {
+  ipcMain.handle(IPC.checkForUpdates, async (event) => {
     assertTrusted(event, deps);
     await deps.checkForUpdates();
   });
-  ipcMain.handle('attestkern:downloadUpdate', async (event) => {
+  ipcMain.handle(IPC.downloadUpdate, async (event) => {
     assertTrusted(event, deps);
     await deps.downloadUpdate();
   });
-  ipcMain.handle('attestkern:installUpdate', async (event) => {
+  ipcMain.handle(IPC.installUpdate, async (event) => {
     assertTrusted(event, deps);
     await deps.installUpdate();
   });
-  ipcMain.handle('attestkern:getUpdateStatus', (event) => {
+  ipcMain.handle(IPC.getUpdateStatus, (event) => {
     assertTrusted(event, deps);
     return deps.updateStatus();
   });
   // 窗口控制（win32 隐藏系统标题栏后，UI 自绘标题条的三个动作；其它平台 harmless）：
   // 目标窗口一律从 sender 反查——不可能借道操控别的窗口；close 走正常 close 事件链，
   // 与「关闭到托盘」和 bounds 记忆行为保持一致。
-  ipcMain.handle('attestkern:win:minimize', (event) => {
+  ipcMain.handle(IPC.winMinimize, (event) => {
     assertTrusted(event, deps);
     BrowserWindow.fromWebContents(event.sender)?.minimize();
   });
-  ipcMain.handle('attestkern:win:toggleMaximize', (event) => {
+  ipcMain.handle(IPC.winToggleMaximize, (event) => {
     assertTrusted(event, deps);
     const win = BrowserWindow.fromWebContents(event.sender);
     if (win === null || win.isDestroyed()) return;
     if (win.isMaximized()) win.unmaximize();
     else win.maximize();
   });
-  ipcMain.handle('attestkern:win:close', (event) => {
+  ipcMain.handle(IPC.winClose, (event) => {
     assertTrusted(event, deps);
     BrowserWindow.fromWebContents(event.sender)?.close();
   });

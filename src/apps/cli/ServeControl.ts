@@ -1,3 +1,4 @@
+import { ENV } from '@attestkern/app-contracts';
 /**
  * `serve` 的 stdin 控制通道（桌面客户端专用，2026-10-24）。
  *
@@ -16,7 +17,7 @@ export class ServeControl {
    * @returns 无返回值。
    */
   public static attach(onShutdown: (reason: string) => void): void {
-    if (process.env['ATTESTKERN_CONTROL_STDIO'] !== '1') return;
+    if (process.env[ENV.controlStdio] !== '1') return;
     process.stdin.setEncoding('utf8');
     process.stdin.resume();
     let buffer = '';

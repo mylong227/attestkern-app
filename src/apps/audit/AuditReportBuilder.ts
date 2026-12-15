@@ -1,3 +1,5 @@
+import { AUDIT_STATUS } from '@attestkern/app-contracts';
+import type { AuditStatus } from '@attestkern/app-contracts';
 import { basename } from 'node:path';
 import { Jcs } from '../../host/kernel/util.ts';
 import { AuditChain } from './AuditChain.ts';
@@ -87,7 +89,7 @@ export class AuditReportBuilder {
    * @returns 带 seq 的记录。
    */
   private stamp(drafts: readonly AuditRecordDraft[]): AuditRecord[] {
-    const statuses = new Map<string, 'ok' | 'error' | 'pending'>();
+    const statuses = new Map<string, AuditStatus>();
     for (const draft of drafts) {
       if (
         draft.kind === 'tool_result' &&
@@ -132,7 +134,7 @@ export class AuditReportBuilder {
       if (record.kind === 'tool_call') {
         toolCalls += 1;
       }
-      if (record.kind === 'tool_result' && record.status === 'error') {
+      if (record.kind === 'tool_result' && record.status === AUDIT_STATUS.error) {
         toolFailures += 1;
       }
       if (record.kind === 'approval') {

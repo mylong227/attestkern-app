@@ -1,3 +1,4 @@
+import type { PullRequestStatus } from '../Statuses.ts';
 export interface CollaborationPullRequest {
   id: string;
   orderId: string;
@@ -13,7 +14,7 @@ export interface CollaborationPullRequest {
   preview?: { repository: string; diff: string; body: string; checks: { name: string; command: string; status: string }[]; sensitive: string[] };
   number?: number;
   url?: string;
-  status: 'preview' | 'publishing' | 'unknown' | 'draft' | 'open' | 'closed' | 'merged' | 'failed';
+  status: PullRequestStatus;
   checks: 'unknown' | 'pending' | 'passed' | 'failed';
   review: 'unknown' | 'pending' | 'approved' | 'changes_requested';
   error?: string;

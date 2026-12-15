@@ -7,6 +7,7 @@ import type { OidcDiscovery } from './../../host/contracts/ports/enterprise/oidc
 import type { AuthState } from './../../host/contracts/ports/enterprise/authState.ts';
 import type { IdTokenVerifierPort } from './../../host/contracts/ports/enterprise/idTokenVerifier.ts';
 import type { PkcePair, TokenSet } from './../../host/contracts/ports/enterprise/oidcFlow.ts';
+import { ENV } from '@attestkern/app-contracts';
 
 /**
  * 企业级 SSO（OIDC）无第三方依赖实现（D2）。
@@ -549,7 +550,7 @@ export class EnterpriseAuth {
    * @returns 允许时为 true
    */
   public static subjectAllowed(sub: string): boolean {
-    const raw = (process.env['ATTESTKERN_ENTERPRISE_SUBJECTS'] ?? '').trim();
+    const raw = (process.env[ENV.enterpriseSubjects] ?? '').trim();
     if (raw === '') return true;
     return raw
       .split(',')

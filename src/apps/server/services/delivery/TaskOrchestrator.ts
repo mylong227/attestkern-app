@@ -1,3 +1,4 @@
+import { STATUS, WORKFLOW_STEP_STATUS } from '@attestkern/app-contracts';
 import { AppText } from '../../../i18n/AppText.ts';
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
@@ -26,19 +27,19 @@ export class TaskOrchestrator {
 
   public async start(id: string): Promise<void> {
     if (this.isActive(id)) {
-      this.changed(this.repository.change(id, (order) => { if (order.status === 'paused') order.status = 'running'; }));
+      this.changed(this.repository.change(id, (order) => { if (order.status === STATUS.paused) order.status = STATUS.running; }));
       return;
     }
     const order = this.repository.get(id);
-    if (order.tasks.length === 0 || order.status === 'accepted' || order.status === 'archived') throw new Error(AppText.t('该交付单不能启动'));
+    if (order.tasks.length === 0 || order.status === STATUS.accepted || order.status === STATUS.archived) throw new Error(AppText.t('该交付单不能启动'));
     const controller = new AbortController();
     const factory = this.factory();
     const ports = { ...(await this.ports()) };
     this.changed(this.repository.change(id, (record) => {
-      record.status = 'running';
-      for (const task of record.tasks) if (task.status === 'canceled' || task.status === 'blocked') { task.status = 'pending'; delete task.reason; }
+      record.status = STATUS.running;
+      for (const task of record.tasks) if (task.status === STATUS.canceled || task.status === STATUS.blocked) { task.status = STATUS.pending; delete task.reason; }
       for (const task of record.tasks) {
-        if (task.status === 'ready' || task.status === 'integrated') continue;
+        if (task.status === STATUS.ready || task.status === STATUS.integrated) continue;
         const waiting = task.dependsOn.filter((dependency) => !['ready', 'integrated'].includes(record.tasks.find((row) => row.id === dependency)?.status ?? ''));
         task.status = waiting.length > 0 ? 'blocked' : 'queued';
         task.reason = waiting.length > 0 ? AppText.t('等待上游成果：') + waiting.map((dependency) => record.tasks.find((row) => row.id === dependency)?.title ?? dependency).join('、') : AppText.t('等待执行资源，每单并发上限：') + record.concurrency;
@@ -52,7 +53,7 @@ export class TaskOrchestrator {
 
   public pause(id: string): void {
     if (!this.isActive(id)) throw new Error(AppText.t('交付单当前未运行'));
-    this.changed(this.repository.change(id, (order) => { order.status = 'paused'; }));
+    this.changed(this.repository.change(id, (order) => { order.status = STATUS.paused; }));
   }
 
   public async stop(id: string): Promise<void> {
@@ -86,11 +87,11 @@ export class TaskOrchestrator {
           return { workspaceRoot: workspace, execute: (prompt, stepSignal) => this.execution.run(id, step.id, prompt, stepSignal, factory) };
         },
         onNodeUpdate: (update) => {
-          if (update.status !== 'skipped') return;
+          if (update.status !== STATUS.skipped) return;
           this.changed(this.repository.change(id, (record) => {
             const task = record.tasks.find((row) => row.id === update.id);
-            if (task !== undefined && !['ready', 'integrated', 'canceled'].includes(task.status)) {
-              task.status = 'blocked'; task.reason = AppText.t('等待上游成果或恢复执行');
+            if (task !== undefined && !([STATUS.ready, STATUS.integrated, STATUS.canceled] as readonly string[]).includes(task.status)) {
+              task.status = STATUS.blocked; task.reason = AppText.t('等待上游成果或恢复执行');
             }
           }));
         },
@@ -98,7 +99,7 @@ export class TaskOrchestrator {
       let resume = false;
       if (order.workflowRunId !== undefined) {
         const previous = new WorkflowRunLog(directory).read(order.workflowRunId);
-        resume = [...previous.statuses].every(([taskId, status]) => status !== 'done' || ['ready', 'integrated'].includes(order.tasks.find((task) => task.id === taskId)?.status ?? ''));
+        resume = [...previous.statuses].every(([taskId, status]) => status !== WORKFLOW_STEP_STATUS.done || ([STATUS.ready, STATUS.integrated] as readonly string[]).includes(order.tasks.find((task) => task.id === taskId)?.status ?? ''));
       }
       if (resume && order.workflowRunId !== undefined) await runner.resume(order.workflowRunId, def);
       else {
@@ -107,13 +108,13 @@ export class TaskOrchestrator {
       }
     } catch (error) {
       this.changed(this.repository.change(id, (order) => {
-        for (const task of order.tasks) if (task.status === 'pending' || task.status === 'queued' || task.status === 'running') {
+        for (const task of order.tasks) if (task.status === STATUS.pending || task.status === STATUS.queued || task.status === STATUS.running) {
           task.status = signal.aborted ? 'interrupted' : 'failed';
           task.reason = error instanceof Error ? error.message : String(error);
         }
       }));
     } finally {
-      this.changed(this.repository.change(id, (order) => { if (order.status !== 'accepted' && order.status !== 'archived') order.status = 'needs_attention'; }));
+      this.changed(this.repository.change(id, (order) => { if (order.status !== STATUS.accepted && order.status !== STATUS.archived) order.status = STATUS.needsAttention; }));
     }
   }
 }

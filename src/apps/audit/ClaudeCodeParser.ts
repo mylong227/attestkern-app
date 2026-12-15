@@ -1,3 +1,4 @@
+import { AUDIT_STATUS, STATUS } from '@attestkern/app-contracts';
 import { AppText } from '../i18n/AppText.ts';
 import { AuditJsonl } from './AuditJsonl.ts';
 import { AuditToolPaths } from './AuditToolPaths.ts';
@@ -216,7 +217,7 @@ export class ClaudeCodeParser {
       text: AuditValues.truncate(command ?? AuditValues.describe(input)),
       tool: name,
       ...(id !== null ? { callId: id } : {}),
-      status: 'pending',
+      status: STATUS.pending,
       ...(files.length > 0 ? { files } : {}),
     });
   }
@@ -234,14 +235,14 @@ export class ClaudeCodeParser {
     line: Record<string, unknown>,
   ): void {
     const isError = AuditValues.boolField(block, 'is_error');
-    const status = isError === true ? 'error' : isError === false ? 'ok' : 'pending';
+    const status = isError === true ? AUDIT_STATUS.error : isError === false ? AUDIT_STATUS.ok : AUDIT_STATUS.pending;
     const id = AuditValues.stringField(block, 'tool_use_id');
     const result = AuditValues.record(line['toolUseResult']);
     const files = result === null ? [] : this.filesOfResult(result);
     this.records.push({
       ts,
       kind: 'tool_result',
-      title: status === 'error' ? AppText.t('工具失败') : AppText.t('工具结果'),
+      title: status === AUDIT_STATUS.error ? AppText.t('工具失败') : AppText.t('工具结果'),
       text: AuditValues.truncate(AuditValues.text(block['content']) ?? AuditValues.describe(block)),
       ...(id !== null ? { callId: id } : {}),
       status,

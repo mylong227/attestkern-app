@@ -26,6 +26,8 @@
 // 贴底策略：只在「此前处于底部」时才把新事件拉到屏内；用户上滚后一律保持 scrollTop 不变。
 // 可断言信号：根节点 data-virtual / data-rendered-count / data-total-count / data-event-count。
 
+import type { ConnectionState } from '@attestkern/app-contracts';
+
 import * as React from 'react';
 import { icon } from '../kit/Icon.tsx';
 import { t } from '../i18n/i18n.ts';
@@ -186,7 +188,7 @@ export interface StreamViewProps {
   /** 当前会话服务端有效时长（ms；undefined 表示历史会话没有该字段）。 */
   sessionActiveMs?: number;
   /** SSE 三态（透传给状态栏的连接口径；缺省不显示状态栏右段）。 */
-  streamState?: 'open' | 'connecting' | 'closed';
+  streamState?: ConnectionState;
   /** 模型适配器摘要（状态栏左段，如 `openai · gpt-4o`）。 */
   adapter?: string;
   /**

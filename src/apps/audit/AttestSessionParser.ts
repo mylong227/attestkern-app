@@ -1,3 +1,4 @@
+import { AUDIT_STATUS, STATUS } from '@attestkern/app-contracts';
 import { AppText } from '../i18n/AppText.ts';
 import { AuditJsonl } from './AuditJsonl.ts';
 import { AuditToolPaths } from './AuditToolPaths.ts';
@@ -241,7 +242,7 @@ export class AttestSessionParser {
       text: AuditValues.truncate(text),
       tool: name,
       ...(callId !== null ? { callId } : {}),
-      status: 'pending',
+      status: STATUS.pending,
       ...(files.length > 0 ? { files } : {}),
     });
   }
@@ -256,7 +257,7 @@ export class AttestSessionParser {
       return;
     }
     const ok = AuditValues.boolField(payload, 'ok');
-    const status = ok === null ? 'pending' : ok ? 'ok' : 'error';
+    const status = ok === null ? AUDIT_STATUS.pending : ok ? AUDIT_STATUS.ok : AUDIT_STATUS.error;
     const output =
       AuditValues.text(payload['output']) ??
       AuditValues.text(payload['content']) ??
@@ -266,7 +267,7 @@ export class AttestSessionParser {
     this.records.push({
       ts,
       kind: 'tool_result',
-      title: status === 'error' ? AppText.t('工具失败') : AppText.t('工具结果'),
+      title: status === AUDIT_STATUS.error ? AppText.t('工具失败') : AppText.t('工具结果'),
       text: AuditValues.truncate(output),
       ...(callId !== null ? { callId } : {}),
       status,

@@ -26,6 +26,9 @@
 // role=menu + roving tabindex（Tab 进菜单、↑↓ 换项），条目上的 `aria-current="page"` 仍逐个自己标
 // （不是 tablist——这里每次只挂载一个页面，用 tab 语义会要求 aria-controls 指向不存在的面板）。
 
+import { CONNECTION_STATE } from '@attestkern/app-contracts';
+import type { ConnectionState } from '@attestkern/app-contracts';
+
 import * as React from 'react';
 // Menu 走子路径（不走 'antd' 桶文件）：本组件是 lazy 块，barrel 导入会把 menu 族钉死在
 // 首屏 vendor（见 vite.config.ts「分块改造」注释）；MenuProps 是纯类型导入，不进产物。
@@ -86,7 +89,7 @@ export interface ConsoleViewProps {
   /** SSE 是否已连接。 */
   connected: boolean;
   /** SSE 三态（决定「重连中 / 断开」文案）。 */
-  streamState?: 'open' | 'connecting' | 'closed';
+  streamState?: ConnectionState;
   /**
    * 打开控制台瞬间持有焦点的元素（App 在收起抽屉**之前**捕获）。
    * 本组件是 lazy 块：挂载时触发器可能已被抽屉收起失焦，「关闭归还焦点」必须以打开瞬间为准。
@@ -380,7 +383,7 @@ function consoleNavAside(props: {
   onClose: () => void;
   setNavOpen: (next: boolean) => void;
   workspacePath: string;
-  connState: 'open' | 'connecting' | 'closed';
+  connState: ConnectionState;
   contentRef: React.RefObject<HTMLDivElement | null>;
 }): ReactElement {
   const { entry, navItems, navRef, pick, onClose, setNavOpen, workspacePath, connState, contentRef } =
@@ -446,13 +449,13 @@ function consoleNavAside(props: {
           <span
             className={
               'csl-conn-dot' +
-              (connState === 'open' ? ' on' : connState === 'connecting' ? ' warn' : '')
+              (connState === CONNECTION_STATE.open ? ' on' : connState === CONNECTION_STATE.connecting ? ' warn' : '')
             }
             aria-hidden="true"
           />
-          {connState === 'open'
+          {connState === CONNECTION_STATE.open
             ? t('已连接')
-            : connState === 'connecting'
+            : connState === CONNECTION_STATE.connecting
               ? t('重连中')
               : t('断开')}
         </div>
@@ -543,7 +546,7 @@ interface ConsoleShellProps {
   pick: (key: string) => void;
   onClose: () => void;
   workspacePath: string;
-  connState: 'open' | 'connecting' | 'closed';
+  connState: ConnectionState;
   scope: 'session' | 'workspace' | 'global' | 'server';
   scopeText: string;
   hasSession: boolean;

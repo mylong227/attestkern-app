@@ -1,3 +1,4 @@
+import { STATUS } from '@attestkern/app-contracts';
 import { randomUUID } from 'node:crypto';
 import type { CollaborationPullRequest } from '../../../../types/delivery/CollaborationPullRequest.ts';
 import type { CollaborationOrder } from '../../../../types/delivery/CollaborationOrder.ts';
@@ -20,7 +21,7 @@ export class CollaborationPullRequests {
   public connected(id: string): boolean { return this.credentials.has(id); }
   public refresh(actor: string, orderIds: ReadonlySet<string>): void {
     for (const row of this.store.read().pullRequests) {
-      if (!orderIds.has(row.orderId) || !this.connected(row.repositoryId) || this.active.has(row.id) || this.polling.has(row.id) || !['draft', 'open', 'unknown'].includes(row.status) || Date.now() - (this.polledAt.get(row.id) ?? 0) < 30000) continue;
+      if (!orderIds.has(row.orderId) || !this.connected(row.repositoryId) || this.active.has(row.id) || this.polling.has(row.id) || !([STATUS.draft, STATUS.open, STATUS.unknown] as readonly string[]).includes(row.status) || Date.now() - (this.polledAt.get(row.id) ?? 0) < 30000) continue;
       this.polledAt.set(row.id, Date.now());
       const work = this.sync(actor, row.id).then(() => {}).catch(() => { try { this.update(row.id, (item) => { item.checks = 'unknown'; item.review = 'unknown'; item.error = 'Remote synchronization failed; reconnect or retry'; }); } catch { /* Shutdown preserves the last durable remote state. */ } }).finally(() => { this.polling.delete(row.id); });
       this.polling.set(row.id, work);
@@ -48,13 +49,13 @@ export class CollaborationPullRequests {
     const preview = { repository: repo.remote.owner + '/' + repo.remote.repository, diff, body: this.body(order), checks: candidate.evidence.map((item) => ({ name: item.name, command: item.command, status: item.status })), sensitive: changed.split('\n').filter((file) => /(^|\/)(\.env|\.github|credentials|secrets?)|(?:lock|key|pem)$/.test(file)) };
     return this.store.change((state) => {
       const rootOrderId = order.parentId ?? orderId;
-      let row = state.pullRequests.find((item) => item.orderId === orderId && item.repositoryId === repositoryId) ?? state.pullRequests.find((item) => item.rootOrderId === rootOrderId && item.repositoryId === repositoryId && !['merged', 'closed'].includes(item.status));
-      if (row?.status === 'publishing' || row?.status === 'merged' || row?.status === 'closed') throw new Error('PR operation is active or terminal');
+      let row = state.pullRequests.find((item) => item.orderId === orderId && item.repositoryId === repositoryId) ?? state.pullRequests.find((item) => item.rootOrderId === rootOrderId && item.repositoryId === repositoryId && !([STATUS.merged, STATUS.closed] as readonly string[]).includes(item.status));
+      if (row?.status === STATUS.publishing || row?.status === STATUS.merged || row?.status === STATUS.closed) throw new Error('PR operation is active or terminal');
       if (!row) {
-        row = { id: randomUUID(), orderId, rootOrderId, publications: [], repositoryId, snapshot: this.execution.snapshot(order), head: candidate.commit, branch: 'attestkern-delivery/' + order.id + '/' + repositoryId.slice(0, 12), base: pinned.target, baseCommit, preview, status: 'preview', checks: 'unknown', review: 'unknown' }; state.pullRequests.push(row);
+        row = { id: randomUUID(), orderId, rootOrderId, publications: [], repositoryId, snapshot: this.execution.snapshot(order), head: candidate.commit, branch: 'attestkern-delivery/' + order.id + '/' + repositoryId.slice(0, 12), base: pinned.target, baseCommit, preview, status: STATUS.preview, checks: 'unknown', review: 'unknown' }; state.pullRequests.push(row);
       } else {
         if (row.snapshot !== this.execution.snapshot(order) || row.orderId !== orderId) row.publications.push({ orderId: row.orderId, snapshot: row.snapshot, head: row.head, time: row.syncedAt ?? new Date().toISOString() });
-        row.orderId = orderId; row.head = candidate.commit; row.snapshot = this.execution.snapshot(order); row.base = pinned.target; row.baseCommit = baseCommit; row.preview = preview; row.status = 'preview'; row.checks = 'unknown'; row.review = 'unknown'; delete row.error;
+        row.orderId = orderId; row.head = candidate.commit; row.snapshot = this.execution.snapshot(order); row.base = pinned.target; row.baseCommit = baseCommit; row.preview = preview; row.status = STATUS.preview; row.checks = 'unknown'; row.review = 'unknown'; delete row.error;
       }
       this.syncVersions.set(row.id, (this.syncVersions.get(row.id) ?? 0) + 1);
       return row;
@@ -63,7 +64,7 @@ export class CollaborationPullRequests {
   public async publish(actor: string, id: string, snapshot: string, grants: { push: boolean; create: boolean; ready: boolean }): Promise<CollaborationPullRequest> {
     const row = this.row(id); this.access.assert(actor, 'publish', [row.repositoryId]);
     if (!grants.push || !grants.create) throw new Error('Explicit push and PR creation/update authorization required');
-    if (['merged', 'closed'].includes(row.status)) throw new Error('This PR is terminal; create a new delivery');
+    if (([STATUS.merged, STATUS.closed] as readonly string[]).includes(row.status)) throw new Error('This PR is terminal; create a new delivery');
     if (this.active.has(id)) throw new Error('PR operation already running');
     const order = this.execution.order(row.orderId);
     this.access.assert(actor, 'read', [...order.tasks.map((item) => item.repositoryId), ...order.readRepositoryIds]);
@@ -74,7 +75,7 @@ export class CollaborationPullRequests {
     const origin = await this.git.run(repo.path, ['remote', 'get-url', 'origin']);
     const expected = repo.remote!.owner + '/' + repo.remote!.repository;
     if (origin.replace(/^git@github\.com:/, '').replace(/^https:\/\/github\.com\//, '').replace(/\.git$/, '').toLowerCase() !== expected.toLowerCase()) throw new Error('Registered GitHub target does not match repository origin');
-    this.active.add(id); this.update(id, (item) => { item.status = 'publishing'; delete item.error; });
+    this.active.add(id); this.update(id, (item) => { item.status = STATUS.publishing; delete item.error; });
     try {
       const target = CollaborationInput.record(await this.github.call(token, path + '/git/ref/heads/' + row.base));
       if (String(CollaborationInput.record(target['object'])['sha']) !== row.baseCommit) throw new Error('Remote target branch changed; refresh and revalidate the candidate');
@@ -108,7 +109,7 @@ export class CollaborationPullRequests {
       this.update(id, (item) => { item.number = Number(pull['number']); item.url = String(pull['html_url']); item.status = pull['draft'] ? 'draft' : 'open'; item.syncedAt = new Date().toISOString(); });
       this.store.change((state) => this.access.audit(state, actor, 'pr.publish', id, row.head));
       return this.row(id);
-    } catch (error) { this.update(id, (item) => { item.status = 'unknown'; item.error = 'Remote operation requires reconciliation; inspect remote state before retrying'; }); throw error; }
+    } catch (error) { this.update(id, (item) => { item.status = STATUS.unknown; item.error = 'Remote operation requires reconciliation; inspect remote state before retrying'; }); throw error; }
     finally { this.active.delete(id); }
   }
   public async sync(actor: string, id: string): Promise<CollaborationPullRequest> {
@@ -127,7 +128,7 @@ export class CollaborationPullRequests {
     for (const review of reviews) if (review['commit_id'] === head && review['state'] !== 'COMMENTED') latest.set(String(CollaborationInput.record(review['user'])['login']), review);
     this.access.assert(actor, 'read', [...order.tasks.map((item) => item.repositoryId), ...order.readRepositoryIds]);
     this.update(id, (item) => {
-      if (this.syncVersions.get(id) !== generation || item.status === 'merged' && pull['merged'] !== true) return;
+      if (this.syncVersions.get(id) !== generation || item.status === STATUS.merged && pull['merged'] !== true) return;
       item.number = Number(pull['number']); item.url = String(pull['html_url']); item.status = pull['merged'] ? 'merged' : pull['state'] === 'closed' ? 'closed' : pull['draft'] ? 'draft' : 'open'; item.syncedAt = new Date().toISOString();
       const base = CollaborationInput.record(pull['base']);
       const sameHead = head === item.head && base['ref'] === item.base && base['sha'] === item.baseCommit;
@@ -142,20 +143,20 @@ export class CollaborationPullRequests {
     const previous = this.row(id); this.access.assert(actor, 'merge', [previous.repositoryId]);
     if (!authorized) throw new Error('Explicit merge authorization required');
     const row = await this.sync(actor, id), order = this.execution.order(row.orderId);
-    if (row.status === 'merged') return row;
-    if (row.head !== expectedHead || row.publishedHead !== expectedHead || row.checks !== 'passed' || row.review !== 'approved' || row.status !== 'open' || order.status !== 'accepted' || row.snapshot !== this.execution.snapshot(order)) throw new Error('Current commit, checks, independent approval and accepted candidate are required');
+    if (row.status === STATUS.merged) return row;
+    if (row.head !== expectedHead || row.publishedHead !== expectedHead || row.checks !== 'passed' || row.review !== 'approved' || row.status !== STATUS.open || order.status !== STATUS.accepted || row.snapshot !== this.execution.snapshot(order)) throw new Error('Current commit, checks, independent approval and accepted candidate are required');
     const dependencies = order.tasks.filter((task) => task.repositoryId === row.repositoryId).flatMap((task) => task.dependencies.map((edge) => order.tasks.find((item) => item.id === edge.taskId)!.repositoryId)).filter((repoId) => repoId !== row.repositoryId);
-    if (dependencies.some((repoId) => !this.store.read().pullRequests.some((item) => item.orderId === row.orderId && item.repositoryId === repoId && item.status === 'merged'))) throw new Error('Merge prerequisite repositories first');
+    if (dependencies.some((repoId) => !this.store.read().pullRequests.some((item) => item.orderId === row.orderId && item.repositoryId === repoId && item.status === STATUS.merged))) throw new Error('Merge prerequisite repositories first');
     this.access.assert(actor, 'merge', [row.repositoryId]);
     await this.execution.validateCandidate(row.orderId, row.repositoryId);
     const target = CollaborationInput.record(await this.github.call(this.token(row.repositoryId), this.path(row.repositoryId) + '/git/ref/heads/' + row.base));
     if (String(CollaborationInput.record(target['object'])['sha']) !== row.baseCommit) throw new Error('Target branch changed; integrate and reapprove before merging');
     if (this.active.has(id)) throw new Error('PR operation already running');
-    this.active.add(id); this.update(id, (item) => { item.status = 'unknown'; item.error = 'Merge awaiting remote confirmation'; });
+    this.active.add(id); this.update(id, (item) => { item.status = STATUS.unknown; item.error = 'Merge awaiting remote confirmation'; });
     try {
       const result = CollaborationInput.record(await this.github.call(this.token(row.repositoryId), this.path(row.repositoryId) + '/pulls/' + row.number + '/merge', 'PUT', { sha: expectedHead, merge_method: 'merge' }));
       if (result['merged'] !== true) throw new Error('GitHub did not confirm merge');
-      this.update(id, (item) => { item.status = 'merged'; item.syncedAt = new Date().toISOString(); delete item.error; }); this.store.change((state) => this.access.audit(state, actor, 'pr.merge', id, expectedHead)); return this.row(id);
+      this.update(id, (item) => { item.status = STATUS.merged; item.syncedAt = new Date().toISOString(); delete item.error; }); this.store.change((state) => this.access.audit(state, actor, 'pr.merge', id, expectedHead)); return this.row(id);
     } finally { this.active.delete(id); }
   }
   private row(id: string): CollaborationPullRequest { const row = this.store.read().pullRequests.find((item) => item.id === id); if (!row) throw new Error('PR not found'); this.execution.order(row.orderId); return row; }

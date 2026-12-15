@@ -1,5 +1,6 @@
 import type { DeliveryEvidence } from './DeliveryEvidence.ts';
 import type { DeliveryFinding } from './DeliveryFinding.ts';
+import type { AttemptPhase, AttemptStatus } from '../Statuses.ts';
 import type { DeliveryUsage } from './DeliveryUsage.ts';
 import type { DeliveryExecutionEnvironment } from './DeliveryExecutionEnvironment.ts';
 
@@ -14,8 +15,8 @@ export interface DeliveryAttempt {
   reviewModel?: string;
   environment?: DeliveryExecutionEnvironment;
   endedAt?: string;
-  status: 'running' | 'ready' | 'failed' | 'canceled' | 'interrupted';
-  phase: 'preparing' | 'implementing' | 'verifying' | 'reviewing' | 'finished';
+  status: AttemptStatus;
+  phase: AttemptPhase;
   revision?: string;
   artifact?: string;
   summary?: string;

@@ -3,6 +3,7 @@
 // 仓库页已迁到 CollabRepositories（表 + 检查明细），本文件只保留预算、费用与成员权限。
 // 行式布局沿用概览页的密度与语气，避免治理页看起来像另一套产品。
 
+import { STATUS } from '@attestkern/app-contracts';
 import * as React from 'react';
 import Button from 'antd/es/button';
 import { t } from '../../i18n/i18n.ts';
@@ -170,13 +171,13 @@ export function CollaborationSettings({
                       <StatusPill value={charge.status} label={status(charge.status)} />
                       <div className="collab-ledger-available">
                         <strong>{money(charge.actualMicros ?? charge.reservedMicros)}</strong>
-                        {charge.status === 'unknown' || charge.status === 'settled' ? (
+                        {charge.status === STATUS.unknown || charge.status === STATUS.settled ? (
                           <Button
                             size="small"
                             disabled={!can('budget')}
                             onClick={() => c.open('reconcile', charge.id)}
                           >
-                            {charge.status === 'unknown'
+                            {charge.status === STATUS.unknown
                               ? t('核对实际费用')
                               : t('调整已结算费用')}
                           </Button>

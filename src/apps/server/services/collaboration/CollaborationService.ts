@@ -1,3 +1,4 @@
+import { STATUS } from '@attestkern/app-contracts';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import type { ModelPort } from '../../../../host/kernel/contracts.ts';
@@ -144,9 +145,9 @@ export class CollaborationService {
   private recover(): void {
     this.store.change((state) => {
       const ids = new Set(state.orders.filter((item) => item.projectId === this.projectId).map((item) => item.id));
-      for (const order of state.orders) if (ids.has(order.id) && ['running', 'paused'].includes(order.status)) { order.status = 'needs_attention'; order.error = 'Workstation process ended; review preserved work before continuing'; order.version++; for (const task of order.tasks) if (task.status === 'running') task.status = 'interrupted'; }
-      for (const charge of state.charges) if (ids.has(charge.orderId) && charge.status === 'reserved') charge.status = 'unknown';
-      for (const pull of state.pullRequests) if (ids.has(pull.orderId) && pull.status === 'publishing') pull.status = 'unknown';
+      for (const order of state.orders) if (ids.has(order.id) && ([STATUS.running, STATUS.paused] as readonly string[]).includes(order.status)) { order.status = STATUS.needsAttention; order.error = 'Workstation process ended; review preserved work before continuing'; order.version++; for (const task of order.tasks) if (task.status === STATUS.running) task.status = STATUS.interrupted; }
+      for (const charge of state.charges) if (ids.has(charge.orderId) && charge.status === STATUS.reserved) charge.status = STATUS.unknown;
+      for (const pull of state.pullRequests) if (ids.has(pull.orderId) && pull.status === STATUS.publishing) pull.status = STATUS.unknown;
     });
   }
 }

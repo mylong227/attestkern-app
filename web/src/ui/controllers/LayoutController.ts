@@ -16,6 +16,7 @@ import {
 import { RightPanePreference, RIGHT_COLLAPSED_STORAGE_KEY } from '../models/RightPanePreference.ts';
 import type { ThemeScheme } from '../theme/palette.ts';
 import { EFFORTS_BY_MODEL, MODEL_OPTIONS, PROVIDER_LABEL } from '../models/StorageKeys.ts';
+import * as StorageKeys from '../models/StorageKeys.ts';
 
 /** 布局 / 主题偏好控制器。 */
 export class LayoutController {
@@ -78,8 +79,8 @@ export class LayoutController {
           !Array.isArray(parsedEfforts);
         if (plain) this.host.patch({ effortsByModel: parsedEfforts as Record<string, string[]> });
       }
-      const cachedLeft = Number(localStorage.getItem('attestkern-left-width'));
-      const cachedRight = Number(localStorage.getItem('attestkern-right-width'));
+      const cachedLeft = Number(localStorage.getItem(StorageKeys.LEFT_WIDTH));
+      const cachedRight = Number(localStorage.getItem(StorageKeys.RIGHT_WIDTH));
       if (cachedLeft >= 180 && cachedLeft <= 600) this.host.patch({ leftWidth: cachedLeft });
       if (cachedRight >= 180 && cachedRight <= 760) this.host.patch({ rightWidth: cachedRight });
       // 右栏收起态也是本机偏好：上次收着，这次就别再撑开（2026-10-07 用户反馈「右栏也要可收起」）。
@@ -227,7 +228,7 @@ export class LayoutController {
     this.host.patch({ leftWidth: w });
     // localStorage 落盘 rAF 合并（2026-11-20 批次四 4.6）：拖拽中每个 mousemove 都会进来，
     // 同步写盘 + 整树 patch 已在 patch 侧；持久化每帧一次足够。
-    this.scheduleWidthPersist('attestkern-left-width', w);
+    this.scheduleWidthPersist(StorageKeys.LEFT_WIDTH, w);
   }
 
   /**
@@ -237,7 +238,7 @@ export class LayoutController {
    */
   public onRightWidthChange(w: number): void {
     this.host.patch({ rightWidth: w });
-    this.scheduleWidthPersist('attestkern-right-width', w);
+    this.scheduleWidthPersist(StorageKeys.RIGHT_WIDTH, w);
   }
 
   /** 待落盘的宽度（键 → 值；rAF 合并一次性写）。 */

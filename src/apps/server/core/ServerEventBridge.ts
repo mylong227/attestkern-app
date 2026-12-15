@@ -21,6 +21,7 @@ import { DefaultUserResponder } from '../../../host/kernel/adapters-misc.ts';
 import { QuestionAnswers } from './QuestionAnswers.ts';
 import type { EventPort } from '../../../host/kernel/contracts.ts';
 import { PendingRequests, type PendingTimeout } from '../../../host/kernel/util.ts';
+import { ENV } from '@attestkern/app-contracts';
 
 /** 审批上行缺省等待上限（毫秒）：超时按 deny 兑现（fail-closed）。 */
 const DEFAULT_APPROVAL_TIMEOUT_MS = RuntimeConfig.server.approvalTimeoutMs;
@@ -432,7 +433,7 @@ export class ServerEventBridge {
     if (typeof explicit === 'number' && Number.isFinite(explicit)) {
       return explicit > 0 ? Math.floor(explicit) : 0;
     }
-    const raw = process.env['ATTESTKERN_APPROVAL_UPLINK_TIMEOUT_MS'];
+    const raw = process.env[ENV.approvalUplinkTimeoutMs];
     if (raw !== undefined && raw.trim() !== '') {
       const parsed = Number(raw);
       if (Number.isFinite(parsed)) {
@@ -452,7 +453,7 @@ export class ServerEventBridge {
     if (typeof explicit === 'number' && Number.isFinite(explicit)) {
       return explicit > 0 ? Math.floor(explicit) : 0;
     }
-    const raw = process.env['ATTESTKERN_QUESTION_UPLINK_TIMEOUT_MS'];
+    const raw = process.env[ENV.questionUplinkTimeoutMs];
     if (raw !== undefined && raw.trim() !== '') {
       const parsed = Number(raw);
       if (Number.isFinite(parsed)) {

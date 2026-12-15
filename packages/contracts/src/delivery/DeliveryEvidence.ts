@@ -1,4 +1,5 @@
 import type { DeliveryCheckEnvironment } from './DeliveryCheckEnvironment.ts';
+import type { EvidenceStatus } from '../Statuses.ts';
 
 export interface DeliveryEvidence {
   readonly id: string;
@@ -12,7 +13,7 @@ export interface DeliveryEvidence {
   readonly startedAt: string;
   readonly endedAt: string;
   readonly exitCode: number | null;
-  readonly status: 'passed' | 'failed' | 'canceled' | 'stale' | 'timed_out' | 'skipped' | 'not_run';
+  readonly status: EvidenceStatus;
   readonly reason?: string;
   readonly environment?: DeliveryCheckEnvironment;
   readonly output: string;

@@ -9,11 +9,14 @@
 // 为什么单独成模型：ChatHeader 是纯展示组件；计时需要 setInterval/状态，放在展示层会把它
 // 从纯组件变成有副作用的组件。这里只做纯换算，StreamView 负责 tick，ChatHeader 只画。
 
+import { SESSION_DURATION_STATE } from '@attestkern/app-contracts';
+import type { SessionDurationState as ContractsSessionDurationState } from '@attestkern/app-contracts';
+
 import { formatDurationMs } from './DurationFormat.ts';
 import { t } from '../i18n/i18n.ts';
 
-/** 时长展示态。 */
-type SessionDurationState = 'running' | 'done';
+/** 时长展示态（值表见 contracts `SESSION_DURATION_STATE`）。 */
+type SessionDurationState = ContractsSessionDurationState;
 
 /** 时钟视图。 */
 export interface SessionDurationView {
@@ -55,10 +58,10 @@ export class SessionDuration {
         : 0;
     const elapsedMs = base + live;
     if (!busy && elapsedMs <= 0) {
-      return { visible: false, state: 'done', elapsedMs: 0, label: '' };
+      return { visible: false, state: SESSION_DURATION_STATE.done, elapsedMs: 0, label: '' };
     }
     const duration = formatDurationMs(elapsedMs);
-    const state: SessionDurationState = busy ? 'running' : 'done';
+    const state: SessionDurationState = busy ? SESSION_DURATION_STATE.running : SESSION_DURATION_STATE.done;
     const label = busy
       ? t('进行中，用时 {duration}', { duration })
       : t('已完成，用时 {duration}', { duration });

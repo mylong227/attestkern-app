@@ -1,3 +1,4 @@
+import { STATUS } from '@attestkern/app-contracts';
 import { AppText } from '../../../i18n/AppText.ts';
 import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -38,7 +39,7 @@ export class TaskExecutionService {
    * @returns 解除暂停后 resolve
    */
   private async waitWhilePaused(orderId: string, signal: AbortSignal): Promise<void> {
-    for (let wait = 100; this.repository.get(orderId).status === 'paused'; wait = Math.min(wait * 2, 2000)) {
+    for (let wait = 100; this.repository.get(orderId).status === STATUS.paused; wait = Math.min(wait * 2, 2000)) {
       await delay(wait, undefined, { signal });
     }
   }
@@ -48,7 +49,7 @@ export class TaskExecutionService {
     active?.abort('user');
     this.update(orderId, (order) => {
       const task = DeliveryOrderState.task(order, taskId);
-      if (task.status !== 'ready' && task.status !== 'integrated') { if (active === undefined) task.status = 'canceled'; task.reason = active === undefined ? AppText.t('用户已取消，改动已保留') : AppText.t('正在停止该任务'); }
+      if (task.status !== STATUS.ready && task.status !== STATUS.integrated) { if (active === undefined) task.status = STATUS.canceled; task.reason = active === undefined ? AppText.t('用户已取消，改动已保留') : AppText.t('正在停止该任务'); }
     });
   }
 
@@ -64,17 +65,17 @@ export class TaskExecutionService {
       await this.waitWhilePaused(orderId, controller.signal);
       const order = this.repository.get(orderId);
       const task = DeliveryOrderState.task(order, taskId);
-      if (task.status === 'canceled') { controller.abort('user'); throw new Error(AppText.t('任务已取消')); }
+      if (task.status === STATUS.canceled) { controller.abort('user'); throw new Error(AppText.t('任务已取消')); }
       const previous = task.attempts.at(-1);
       const inputs = Object.fromEntries(task.dependsOn.map((id) => [id, DeliveryOrderState.task(order, id).attempts.at(-1)?.artifact ?? '']));
       const inputsMatch = task.dependsOn.every((id) => inputs[id] !== '' && previous?.inputs?.[id] === inputs[id]);
-      if (inputsMatch && (task.status === 'ready' || task.status === 'integrated') && previous?.artifact !== undefined && task.workspace !== undefined && await this.git.revision(task.workspace, controller.signal) === previous.revision) {
+      if (inputsMatch && (task.status === STATUS.ready || task.status === STATUS.integrated) && previous?.artifact !== undefined && task.workspace !== undefined && await this.git.revision(task.workspace, controller.signal) === previous.revision) {
         return { sessionId: previous.sessionId, finalText: previous.summary, steps: 0, events: [] };
       }
-      this.update(orderId, (record) => { const row = DeliveryOrderState.task(record, taskId); row.status = 'queued'; row.reason = AppText.t('等待执行资源'); });
+      this.update(orderId, (record) => { const row = DeliveryOrderState.task(record, taskId); row.status = STATUS.queued; row.reason = AppText.t('等待执行资源'); });
       for (;;) {
       const admitted = await this.capacity.use(controller.signal, async () => {
-        if (this.repository.get(orderId).status === 'paused') return undefined;
+        if (this.repository.get(orderId).status === STATUS.paused) return undefined;
         const fresh = this.repository.get(orderId);
         const current = DeliveryOrderState.task(fresh, taskId);
         const inputs = Object.fromEntries(current.dependsOn.map((dependency) => [dependency, DeliveryOrderState.task(fresh, dependency).attempts.at(-1)?.artifact ?? '']));
@@ -83,7 +84,7 @@ export class TaskExecutionService {
         for (const dependency of current.dependsOn) {
           const upstream = DeliveryOrderState.task(fresh, dependency);
           const artifact = upstream.attempts.at(-1)?.artifact;
-          if (artifact === undefined || !['ready', 'integrated'].includes(upstream.status)) throw new Error(AppText.t('上游成果不可消费：') + dependency);
+          if (artifact === undefined || !([STATUS.ready, STATUS.integrated] as readonly string[]).includes(upstream.status)) throw new Error(AppText.t('上游成果不可消费：') + dependency);
           await this.git.run(workspace, ['-c', 'user.name=AttestKernel', '-c', 'user.email=attestkern@localhost', 'merge', '--no-edit', artifact], controller.signal);
         }
         attemptId = randomUUID();
@@ -94,14 +95,14 @@ export class TaskExecutionService {
         try {
         this.update(orderId, (record) => {
           const row = DeliveryOrderState.task(record, taskId);
-          row.status = 'running'; delete row.reason;
-          row.attempts.push({ id, sessionId, model: factory.model.name, startedAt: new Date().toISOString(), inputs, environment, status: 'running', phase: 'preparing', evidence: [], findings: [] });
+          row.status = STATUS.running; delete row.reason;
+          row.attempts.push({ id, sessionId, model: factory.model.name, startedAt: new Date().toISOString(), inputs, environment, status: STATUS.running, phase: STATUS.preparing, evidence: [], findings: [] });
         });
         try { await environments.prepare(workspace, environment, controller.signal); }
         finally { this.update(orderId, (record) => { DeliveryOrderState.attempt(record, taskId, id).environment = environment; }); }
-        this.update(orderId, (record) => { DeliveryOrderState.attempt(record, taskId, id).phase = 'implementing'; });
+        this.update(orderId, (record) => { DeliveryOrderState.attempt(record, taskId, id).phase = STATUS.implementing; });
         const startedAt = Date.now();
-        const outcome = await factory.execute(workspace, sessionId, prompt + AppText.t('\n\n验收要求：\n') + current.acceptance.join('\n') + AppText.t('\n\n预期产出：\n') + (current.outputs ?? []).join('\n') + AppText.t('\n\n任务服务端口：') + environment.port + AppText.t('。使用环境变量 PORT；临时目录由本任务独占。') + AppText.t('\n\n前次评审待处理问题：\n') + JSON.stringify(current.attempts.at(-1)?.findings.filter((finding) => finding.status === 'open') ?? []), controller.signal, environment);
+        const outcome = await factory.execute(workspace, sessionId, prompt + AppText.t('\n\n验收要求：\n') + current.acceptance.join('\n') + AppText.t('\n\n预期产出：\n') + (current.outputs ?? []).join('\n') + AppText.t('\n\n任务服务端口：') + environment.port + AppText.t('。使用环境变量 PORT；临时目录由本任务独占。') + AppText.t('\n\n前次评审待处理问题：\n') + JSON.stringify(current.attempts.at(-1)?.findings.filter((finding) => finding.status === STATUS.open) ?? []), controller.signal, environment);
         controller.signal.throwIfAborted();
         if (outcome.aborted || outcome.truncated || outcome.persisted === false || outcome.verificationState === 'failed') throw new Error(AppText.t('任务未完成或执行记录未成功保存'));
         // TaskContract 执行层强制（P0）：路径约束对实际改动文件裁决，预算按回报用量裁决——
@@ -115,10 +116,10 @@ export class TaskExecutionService {
           ...(outcome.usageTokens !== undefined ? { outputTokens: outcome.usageTokens } : {}),
           elapsedMs: Date.now() - startedAt,
         });
-        this.update(orderId, (record) => { const row = DeliveryOrderState.attempt(record, taskId, id); row.summary = outcome.finalText ?? ''; row.usage = DeliveryUsageCollector.from(outcome.events); row.phase = 'verifying'; });
+        this.update(orderId, (record) => { const row = DeliveryOrderState.attempt(record, taskId, id); row.summary = outcome.finalText ?? ''; row.usage = DeliveryUsageCollector.from(outcome.events); row.phase = STATUS.verifying; });
         const revision = await this.verification.run(workspace, fresh.checks.filter((check) => current.checkNames.length === 0 || current.checkNames.includes(check.name)), id, join(this.repository.directory, 'tmp'), controller.signal,
           (evidence) => this.update(orderId, (record) => { DeliveryOrderState.attempt(record, taskId, id).evidence.push(evidence); }), fresh.checks.filter((check) => current.checkNames.length > 0 && !current.checkNames.includes(check.name)), environment.variables);
-        this.update(orderId, (record) => { const row = DeliveryOrderState.attempt(record, taskId, id); row.revision = revision; row.phase = 'reviewing'; });
+        this.update(orderId, (record) => { const row = DeliveryOrderState.attempt(record, taskId, id); row.revision = revision; row.phase = STATUS.reviewing; });
         const reviewed = await this.review.review(workspace, fresh.base, current.acceptance, factory.model, controller.signal);
         this.update(orderId, (record) => { const row = DeliveryOrderState.attempt(record, taskId, id); row.reviewRevision = reviewed.revision; row.findings = reviewed.findings; row.reviewUsage = reviewed.usage; row.reviewModel = factory.model.name; });
         if (reviewed.findings.length > 0) throw new Error(AppText.t('独立评审发现问题，请处理后继续'));
@@ -166,8 +167,8 @@ export class TaskExecutionService {
       const current = DeliveryOrderState.task(record, taskId);
       const row = DeliveryOrderState.attempt(record, taskId, attempt.id);
       if (current.attempts.at(-2)?.artifact !== artifact) DeliveryOrderState.invalidate(record, taskId, AppText.t('上游成果已变化，请重新执行'), false);
-      row.artifact = artifact; row.status = 'ready'; row.phase = 'finished'; row.endedAt = new Date().toISOString(); delete row.error;
-      current.status = 'ready'; delete current.reason;
+      row.artifact = artifact; row.status = STATUS.ready; row.phase = STATUS.finished; row.endedAt = new Date().toISOString(); delete row.error;
+      current.status = STATUS.ready; delete current.reason;
     });
   }
 

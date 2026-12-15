@@ -13,6 +13,7 @@
 // 是同一份声明，不再本地手抄一份联合。
 import { CHAT_MODE_VALUES, narrowEnumValue } from '@attestkern/app-contracts';
 import type { ChatMode } from '@attestkern/app-contracts';
+import * as StorageKeys from './StorageKeys.ts';
 
 export type { ChatMode };
 
@@ -20,7 +21,7 @@ export type { ChatMode };
 export const DEFAULT_CHAT_MODE: ChatMode = 'queue';
 
 /** localStorage 键（与 attestkern-locale / attestkern-theme 同族）。 */
-const STORAGE_KEY = 'attestkern-chat-mode';
+const STORAGE_KEY = StorageKeys.CHAT_MODE;
 
 /** 聊天模式偏好的读写（localStorage 只做缓存，真源是服务端配置）。 */
 export class ChatModePreference {

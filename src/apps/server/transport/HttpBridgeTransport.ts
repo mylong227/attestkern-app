@@ -7,6 +7,7 @@ import { SseFanout } from './SseFanout.ts';
 import { EnterpriseAuth } from '../../enterprise/index.ts';
 import { PendingRequests } from '../../../host/kernel/util.ts';
 import { rpcErrorCodeFor } from '../core/rpcErrorCodes.ts';
+import { ENV } from '@attestkern/app-contracts';
 
 /**
  * 「全部客户端断开」宽限期解析：显式入参 > env `ATTESTKERN_CLIENTS_GONE_GRACE_MS` > 缺省 10s；
@@ -17,7 +18,7 @@ const resolveClientsGoneGraceMs = (explicit?: number): number => {
   if (typeof explicit === 'number' && Number.isFinite(explicit)) {
     return explicit > 0 ? Math.floor(explicit) : 0;
   }
-  const raw = process.env['ATTESTKERN_CLIENTS_GONE_GRACE_MS'];
+  const raw = process.env[ENV.clientsGoneGraceMs];
   if (raw !== undefined && raw.trim() !== '') {
     const parsed = Number(raw);
     if (Number.isFinite(parsed)) {

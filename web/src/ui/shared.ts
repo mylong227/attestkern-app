@@ -1,11 +1,13 @@
 // 组件层共享的 UI 状态类型（与后端协议无关，仅描述前端渲染所需的结构）。
 
+import type { ToolStatus } from '@attestkern/app-contracts';
+
 import type { ToastKind } from '../core/ToastService.ts';
 
 export interface ToolItem {
   callId: string;
   name: string;
-  status: 'pending' | 'ok' | 'err';
+  status: ToolStatus;
 }
 
 export interface SessionEntry {
@@ -65,7 +67,6 @@ export interface BrowserView {
   /** 最近一次导航失败的可读原因（成功为空串）。 */
   error: string;
 }
-
 
 export interface ToastState {
   message: string;

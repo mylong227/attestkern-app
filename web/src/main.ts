@@ -34,6 +34,7 @@ import '../styles/highlight.css'; // **必须最后**：语法色要盖住前面
 import { mountApp } from './ui/App.ts';
 import { authToken } from './core/authToken.ts';
 import { installAuthRequiredBanner } from './ui/authRequiredBanner.ts';
+import { DOM_EVENT } from './core/DomEvents.ts';
 
 // 令牌安置（2026-11-06 审计 P2）：URL ?token= 存在时先收进覆盖层 + sessionStorage 并把
 // token 从地址栏抹掉（防进历史/屏幕共享/复制外泄），再挂载应用——任何早于本行的
@@ -48,7 +49,7 @@ window.addEventListener('unhandledrejection', (ev) => {
   const reason: unknown = (ev as PromiseRejectionEvent).reason;
   const message = reason instanceof Error ? reason.message : String(reason ?? 'unknown');
   console.error('[attestkern] unhandled rejection:', reason);
-  window.dispatchEvent(new CustomEvent<string>('attestkern:unhandled-rejection', { detail: message }));
+  window.dispatchEvent(new CustomEvent<string>(DOM_EVENT.unhandledRejection, { detail: message }));
 });
 
 const root = document.getElementById('root');

@@ -1,3 +1,4 @@
+import { STATUS } from '@attestkern/app-contracts';
 import { AppText } from '../../../i18n/AppText.ts';
 import { randomUUID } from 'node:crypto';
 import { isAbsolute } from 'node:path';
@@ -35,7 +36,7 @@ export class TaskReviewService {
       if (isAbsolute(path) || path.split(/[\\/]/).includes('..')) throw new Error(AppText.t('问题文件必须在任务工作区内'));
       const line = row['line'];
       if (!Number.isInteger(line) || Number(line) < 1) throw new Error(AppText.t('问题行号无效'));
-      return { id: randomUUID(), revision, severity, path, line: Number(line), message: DeliveryInput.text(row['message'], AppText.t('问题说明'), 4000), evidence: DeliveryInput.text(row['evidence'], AppText.t('问题证据'), 4000), status: 'open' };
+      return { id: randomUUID(), revision, severity, path, line: Number(line), message: DeliveryInput.text(row['message'], AppText.t('问题说明'), 4000), evidence: DeliveryInput.text(row['evidence'], AppText.t('问题证据'), 4000), status: STATUS.open };
     });
     if (await this.git.revision(workspace, signal) !== revision) throw new Error(AppText.t('评审过程中代码已变化，评审已过期'));
     return { revision, findings, usage: DeliveryUsageCollector.fromUsage(response.usage) };

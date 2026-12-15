@@ -1,3 +1,4 @@
+import { STATUS } from '@attestkern/app-contracts';
 import { randomUUID } from 'node:crypto';
 import type { ModelOutput, ModelRequest } from '../../../../host/kernel/contracts.ts';
 import type { CollaborationState } from '../../../../types/delivery/CollaborationState.ts';
@@ -72,12 +73,12 @@ export class CollaborationBudget {
       if (accounts.some((item) => item.spentMicros + item.reservedMicros + amount > item.limitMicros)) throw new Error('Budget exhausted; existing work is preserved');
       if (phase.startsWith('repair')) {
         const chainIds = state.orders.filter((item) => item.organizationId === organization.id && (item.parentId ?? item.id) === root).map((item) => item.id);
-        const used = state.charges.filter((item) => chainIds.includes(item.orderId) && item.phase.startsWith('repair') && item.status !== 'released').reduce((sum, item) => sum + (item.actualMicros ?? item.reservedMicros), 0);
+        const used = state.charges.filter((item) => chainIds.includes(item.orderId) && item.phase.startsWith('repair') && item.status !== STATUS.released).reduce((sum, item) => sum + (item.actualMicros ?? item.reservedMicros), 0);
         const policy = state.orders.find((item) => item.id === root)?.repair;
         if (!policy?.enabled || used + amount > policy.budgetMicros) throw new Error('Repair budget exhausted');
       }
       for (const account of accounts) account.reservedMicros += amount;
-      state.charges.push({ id, orderId, actorId: actor, model, accountIds: accounts.map((item) => item.id), phase, reservedMicros: amount, price: { input: price.input, output: price.output, version: price.version, source: price.source, effectiveAt: price.effectiveAt, currency: price.currency, capability: price.capability }, revisions: [], status: 'reserved', createdAt: new Date().toISOString() });
+      state.charges.push({ id, orderId, actorId: actor, model, accountIds: accounts.map((item) => item.id), phase, reservedMicros: amount, price: { input: price.input, output: price.output, version: price.version, source: price.source, effectiveAt: price.effectiveAt, currency: price.currency, capability: price.capability }, revisions: [], status: STATUS.reserved, createdAt: new Date().toISOString() });
     });
     return id;
   }
@@ -98,14 +99,14 @@ export class CollaborationBudget {
     if (!usage || usage.estimated === true || usage.promptTokens === undefined || usage.completionTokens === undefined) { this.unknown(id); return; }
     this.store.change((state) => {
       const charge = state.charges.find((item) => item.id === id);
-      if (!charge || charge.status === 'settled' || charge.status === 'released') return;
+      if (!charge || charge.status === STATUS.settled || charge.status === STATUS.released) return;
       const input = CollaborationInput.integer(usage.promptTokens, 'reported input tokens');
       const outputTokens = CollaborationInput.integer(usage.completionTokens, 'reported output tokens');
       this.settle(state, id, this.cost(input, outputTokens, charge.price.input, charge.price.output), charge.actorId, 'provider usage');
     });
   }
   public unknown(id: string): void {
-    this.store.change((state) => { const row = state.charges.find((item) => item.id === id); if (row?.status === 'reserved') row.status = 'unknown'; });
+    this.store.change((state) => { const row = state.charges.find((item) => item.id === id); if (row?.status === STATUS.reserved) row.status = STATUS.unknown; });
   }
   public reconcile(actor: string, id: string, amount: number, receipt: string, version: number): void {
     this.access.assert(actor, 'budget');
@@ -132,8 +133,8 @@ export class CollaborationBudget {
     const charge = state.charges.find((item) => item.id === id);
     if (!charge) throw new Error('Charge not found');
     const current = charge.actualMicros ?? 0, difference = amount - current;
-    if ((charge.status === 'settled' || charge.status === 'released') && difference === 0) return;
-    if (charge.status === 'reserved' || charge.status === 'unknown') {
+    if ((charge.status === STATUS.settled || charge.status === STATUS.released) && difference === 0) return;
+    if (charge.status === STATUS.reserved || charge.status === STATUS.unknown) {
       for (const accountId of charge.accountIds) {
         const account = state.accounts.find((item) => item.id === accountId);
         if (!account || account.reservedMicros < charge.reservedMicros) throw new Error('Ledger reservation mismatch');

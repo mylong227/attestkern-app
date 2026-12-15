@@ -5,6 +5,7 @@
 // CollabModal 提供；字段统一走 FormField + TextInput/TextArea/SelectInput/CheckRow。
 // 这样字段边界、可选标记与帮助文案不会在 18 个弹窗里各长一套。
 
+import { STATUS } from '@attestkern/app-contracts';
 import * as React from 'react';
 import Button from 'antd/es/button';
 import { t } from '../../i18n/i18n.ts';
@@ -890,7 +891,7 @@ export function CollaborationForms({ controller: c, state: s }: Props): React.Re
               <li key={item.name}>
                 <span>{item.name}</span>
                 <code>{item.command}</code>
-                <span className={'collab-pill tone-' + (item.status === 'passed' ? 'ok' : 'err')}>
+                <span className={'collab-pill tone-' + (item.status === STATUS.passed ? 'ok' : 'err')}>
                   {item.status}
                 </span>
               </li>

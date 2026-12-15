@@ -2,6 +2,7 @@ import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { ApiClient } from '../src/core/ApiClient.ts';
 import { authToken } from '../src/core/authToken.ts';
+import { AUTH, HEADER, MIME } from '@attestkern/app-contracts';
 
 /**
  * 用最小桩替换全局 fetch，捕获 URL 与请求头，并返回合法 JSON-RPC 响应。
@@ -27,8 +28,9 @@ test('rpc：配置了令牌时附带 Authorization: Bearer 头', async () => {
   assert.strictEqual(cap.url, '/rpc');
   // headers 在本桩里由 buildHeaders 构造，运行时是普通字符串表
   const headers = cap.init!.headers as Record<string, string>;
-  assert.strictEqual(headers['Content-Type'], 'application/json');
-  assert.strictEqual(headers['Authorization'], 'Bearer test-token');
+  // 头名与取值都取自 contracts（`HEADER` / `AUTH` / `MIME`），此处按同一份常量断言。
+  assert.strictEqual(headers[HEADER.contentType], MIME.jsonPlain);
+  assert.strictEqual(headers[AUTH.header], AUTH.bearerPrefix + 'test-token');
   authToken.set('');
 });
 
@@ -37,7 +39,7 @@ test('rpc：无令牌时不附带 Authorization 头', async () => {
   const cap = stubFetch({ jsonrpc: '2.0', id: 1, result: {} });
   await new ApiClient().rpc('config.get', {});
   const headers2 = cap.init!.headers as Record<string, string>;
-  assert.strictEqual(headers2['Authorization'], undefined);
+  assert.strictEqual(headers2[AUTH.header], undefined);
   authToken.set('');
 });
 

@@ -1,3 +1,11 @@
+import type {
+  ApprovalPhase,
+  ApprovalResult,
+  ConformalStatus,
+  StructuralStatus,
+  VerdictStatus,
+} from '@attestkern/app-contracts';
+
 /**
  * 决策账本类型（`decision.*` RPC 的返回体与内部投影）。
  *
@@ -129,13 +137,13 @@ export interface DecisionCheck {
     | 'CONFORMAL_RISK_SCORE'
     | 'CONFORMAL_MODEL'
     | 'CONFORMAL_ABOVE_THRESHOLD';
-  readonly status: 'pass' | 'warn' | 'fail';
+  readonly status: VerdictStatus;
   readonly detail: string;
 }
 
 /** 结构复核视图（原始 audit 链 + AAT 链）。 */
 export interface DecisionStructuralView {
-  readonly status: 'pass' | 'fail' | 'disabled' | 'empty' | 'not_run';
+  readonly status: StructuralStatus;
   readonly checks: readonly DecisionCheck[];
   /** 原始 audit 事件数。 */
   readonly auditCount: number;
@@ -147,7 +155,7 @@ export interface DecisionStructuralView {
 
 /** 共形复核视图。 */
 export interface DecisionConformalView {
-  readonly status: 'pass' | 'fail' | 'not_applicable' | 'not_run';
+  readonly status: ConformalStatus;
   readonly checkedDecisions: number;
   readonly snapshots: number;
   readonly checks: readonly DecisionCheck[];
@@ -181,8 +189,8 @@ export interface DecisionSessionView {
 /** 一条审批轨迹。 */
 export interface DecisionApprovalView {
   readonly at: string;
-  readonly phase: 'request' | 'answer' | 'override';
-  readonly result: 'pending' | 'approved' | 'rejected' | 'expired' | 'override';
+  readonly phase: ApprovalPhase;
+  readonly result: ApprovalResult;
   readonly by?: string | undefined;
   readonly reason?: string | undefined;
 }

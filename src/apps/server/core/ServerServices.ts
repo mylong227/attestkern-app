@@ -61,6 +61,7 @@ import { DecisionSettingsStore } from '../services/decision/DecisionSettingsStor
 import { DecisionSettingsService } from '../services/decision/DecisionSettingsService.ts';
 import { TurnOrchestration } from './TurnOrchestration.ts';
 import type { ToolDefinition } from '../../../host/kernel/contracts.ts';
+import { ENV } from '@attestkern/app-contracts';
 
 /**
  * AppServer 共享服务门面 —— 原 6 层继承链（Base/Handlers/Surface/Governance/Observability/Vault）
@@ -762,7 +763,7 @@ export class ServerServices {
 
   /** env `ATTESTKERN_CONTEXT_WINDOW` 覆盖值（非法/未设返回 undefined）。 */
   private envWindow(): number | undefined {
-    const raw = Number(process.env.ATTESTKERN_CONTEXT_WINDOW);
+    const raw = Number(process.env[ENV.contextWindow]);
     return Number.isFinite(raw) && raw > 0 ? raw : undefined;
   }
 

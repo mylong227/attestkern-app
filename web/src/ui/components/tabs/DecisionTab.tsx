@@ -1,3 +1,5 @@
+import { VERDICT_STATUS } from '@attestkern/app-contracts';
+
 import * as React from 'react';
 import Alert from 'antd/es/alert';
 import Button from 'antd/es/button';
@@ -124,7 +126,7 @@ export function DecisionTab(props: DecisionTabProps): React.ReactElement {
   const view = ledger.view;
   const filtered = filterRows(view.rows, filter, turnIndex, query);
   const groups = groupsOf(view.turns, filtered);
-  const exportable = view.rows.length > 0 && view.structural.status === 'pass';
+  const exportable = view.rows.length > 0 && view.structural.status === VERDICT_STATUS.pass;
 
   return (
     <div className="decision-tab">
@@ -177,7 +179,7 @@ export function DecisionTab(props: DecisionTabProps): React.ReactElement {
         </Space>
       </header>
 
-      {view.structural.status === 'fail' ? (
+      {view.structural.status === VERDICT_STATUS.fail ? (
         <Alert
           type="error"
           showIcon
@@ -216,11 +218,11 @@ export function DecisionTab(props: DecisionTabProps): React.ReactElement {
         <Metric label={t('共形放行')} value={view.counts.conformal} tone="accent" />
         <div className="decision-summary__chain">
           <span className="decision-summary__chain-label">{t('AAT 链')}</span>
-          <span className={`decision-summary__chain-value${view.structural.status === 'pass' ? ' is-pass' : ' is-fail'}`}>
+          <span className={`decision-summary__chain-value${view.structural.status === VERDICT_STATUS.pass ? ' is-pass' : ' is-fail'}`}>
             {view.structural.aatCount}/{view.structural.aatCount}
           </span>
           <span className="decision-summary__chain-label">{t('原始')}</span>
-          <span className={`decision-summary__chain-value${view.structural.status === 'pass' ? ' is-pass' : ' is-fail'}`}>
+          <span className={`decision-summary__chain-value${view.structural.status === VERDICT_STATUS.pass ? ' is-pass' : ' is-fail'}`}>
             {view.structural.auditCount}/{view.structural.auditCount}
           </span>
           {view.truncated ? <Tag bordered>{t('仅显示最近 500 条')}</Tag> : null}

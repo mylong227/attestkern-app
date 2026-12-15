@@ -49,6 +49,7 @@ import { ServeWorkspace } from './ServeWorkspace.ts';
 import { ServePortConflict } from './ServePortConflict.ts';
 import { ServeDefaults } from './ServeDefaults.ts';
 import { CliIdentityDaemonCmds } from './CliIdentityDaemonCmds.ts';
+import { ENV } from '@attestkern/app-contracts';
 /** 服务端 / 身份 / 后台类子命令。 */
 export class CliServerCmds extends CliIdentityDaemonCmds {
   /**
@@ -76,7 +77,7 @@ export class CliServerCmds extends CliIdentityDaemonCmds {
     const { AppServer } = await import('../server/core/AppServer.ts');
     const app = new AppServer({
       config,
-      locale: process.env.ATTESTKERN_LOCALE === 'en' ? 'en' : 'zh',
+      locale: process.env[ENV.locale] === 'en' ? 'en' : 'zh',
       transport,
       pluginsDir,
       workspaceRoot: process.cwd(),
@@ -685,7 +686,7 @@ export class CliServerCmds extends CliIdentityDaemonCmds {
     const port = this.flagNumber(serveArgs, '--port') ?? ServeDefaults.resolveDefaultPort();
     // 桌面模式跳过 serve-*.pid：桌面有自己的单实例与 ready 文件，且 --port 0 时
     // sweep(pathFor(0)) 与 announce(实际端口) 的路径并不一致（见 desktop 方案 P0）。
-    const manageInstance = process.env['ATTESTKERN_NO_SERVE_INSTANCE'] !== '1';
+    const manageInstance = process.env[ENV.noServeInstance] !== '1';
     // 启动即清扫本端口的**陈旧**实例记录（进程已不在 ⇒ 删掉并如实说明）：
     // 这是"陈旧实例可识别"的自愈面——记录不会长期撒谎，也不会在下次冲突提示里冒充当前占用者。
     if (manageInstance) {

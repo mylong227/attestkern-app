@@ -17,6 +17,7 @@
 
 import type { ResolvedConfig } from '../../../../host/kernel/contracts.ts';
 import type { RuntimeHealthProbe } from '../KernelHealthBridge.ts';
+import { ENV } from '@attestkern/app-contracts';
 
 /** 检索供给视图（`retrievalContext` 段的有效值）。 */
 interface KernelRetrievalView {
@@ -75,7 +76,7 @@ export interface KernelContextViewDeps {
 export function semanticRecallRequested(config: ResolvedConfig): boolean {
   const mode = config.semanticRecall?.mode;
   if (mode !== undefined) return mode === 'on';
-  return process.env['ATTESTKERN_SEMANTIC_RECALL'] === '1';
+  return process.env[ENV.semanticRecall] === '1';
 }
 
 /** 全关闭视图（服务端未接线时的诚实默认；不伪造任何开启态）。 */

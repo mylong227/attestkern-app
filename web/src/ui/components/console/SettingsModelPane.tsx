@@ -9,6 +9,7 @@
 //   · 折叠条默认全展开导致页面超长（网格恒定 ~3 行高度）。
 // 「默认模型与端点」卡不动。
 
+import { LOAD_STATE, STATUS } from '@attestkern/app-contracts';
 import { t } from '../../i18n/i18n.ts';
 import type { SettingsModel } from '../../models/SettingsModel.ts';
 import { ConsoleCard, ConsoleSettingRow } from './ConsoleUI.tsx';
@@ -43,7 +44,7 @@ interface CatalogNoticeProps {
  * @returns 提示条；无需提示时为 null
  */
 function CatalogNotice(props: CatalogNoticeProps): ReactElement | null {
-  if (props.status === 'error') {
+  if (props.status === LOAD_STATE.error) {
     return (
       <div className="sp-load-error" role="alert">
         <span>{t('读取厂商目录失败：{msg}', { msg: props.error })}</span>
@@ -54,7 +55,7 @@ function CatalogNotice(props: CatalogNoticeProps): ReactElement | null {
     );
   }
   if (!props.empty) return null;
-  if (props.status === 'ready') {
+  if (props.status === STATUS.ready) {
     return (
       <div className="sp-load-error" role="alert">
         <span>{t('厂商目录为空：defaults/providers.json 可能缺失或不可读。')}</span>

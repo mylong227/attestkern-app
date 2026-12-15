@@ -7,6 +7,8 @@
 // 控制器只构造一次（useRef 惰性初始化），host 桥接到「稳定的 setState + 最新状态 ref」，
 // 故 patch 永不读到陈旧快照（H5）；挂载启动 / 卸载清理由依赖 [controller] 的 effect 承接。
 
+import { CONNECTION_STATE } from '@attestkern/app-contracts';
+
 import * as React from 'react';
 import { createRoot } from 'react-dom/client';
 import { AppContext } from './context.ts';
@@ -60,7 +62,7 @@ function initialState(): AppState {
   return {
     connected: false,
     // 首屏是「连接中」而不是「断开」：还没连上就报红色断开是假故障（徽标文案见 SidebarFooter）。
-    streamState: 'connecting',
+    streamState: CONNECTION_STATE.connecting,
     adapter: '',
     activePane: 'tools',
     // 控制台默认关闭、默认落在「常规」页（点左栏页脚的设置按钮即进入）。
@@ -149,7 +151,6 @@ function renderPane(ctrl: AppController, s: AppState): ReactElement {
   // key=activePane：爆炸半径收敛到单面板，切面板即重置边界（上一个面板的错误态不带走）。
   return React.createElement(RenderErrorBoundary, { key: s.activePane }, paneOf(ctrl, s));
 }
-
 
 /**
  * 打开会话，并在加载完成后补一次队列续发。

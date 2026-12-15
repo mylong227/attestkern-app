@@ -8,6 +8,8 @@
 // 2026-11-01：写类工具**不再内联产物卡**——产物只在回合结果卡里集中展示，
 //   过程行只讲「做了什么」，这样同一个文件不会在思考步骤与结果卡里各出现一次。
 
+import { TOOL_STATUS } from '@attestkern/app-contracts';
+
 import * as React from 'react';
 import { jsonView } from '../../format.ts';
 import { EventFields } from '../../models/EventFields.ts';
@@ -155,8 +157,8 @@ export function ToolCallCard(props: ToolCallCardProps): ReactElement {
           </>
         )}
         {meta === '' ? null : <span className="tc-meta">{meta}</span>}
-        {status === 'err' ? <span className="tool-status err">{statusText}</span> : null}
-        {status === 'pending' ? <span className="tool-status pending">{statusText}</span> : null}
+        {status === TOOL_STATUS.err ? <span className="tool-status err">{statusText}</span> : null}
+        {status === TOOL_STATUS.pending ? <span className="tool-status pending">{statusText}</span> : null}
       </div>
       <ToolCallDetails res={res} args={p.args} open={open} errText={errText} drill={drill} />
     </div>

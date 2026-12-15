@@ -10,6 +10,8 @@
 // 资源选择统一口径，判据 pickerUniformity 钉死）；结论用 `StatusTag` 与 `Alert`；
 // 两栏布局用 `Row/Col`。
 
+import { VERDICT_STATUS } from '@attestkern/app-contracts';
+
 import { errorMessageOf } from '../../../../core/errorText.ts';
 import * as React from 'react';
 import type { ReactElement } from 'react';
@@ -279,7 +281,7 @@ export function ProofMode(props: ProofModeProps): ReactElement {
                 <Flex vertical gap={8}>
                   <Typography.Text type="secondary">
                     {t('{passed}/{total} 项通过', {
-                      passed: bundle.checks.filter((c) => c.status === 'pass').length,
+                      passed: bundle.checks.filter((c) => c.status === VERDICT_STATUS.pass).length,
                       total: bundle.checks.length,
                     })}
                     {' · '}

@@ -1,3 +1,4 @@
+import { STATUS } from '@attestkern/app-contracts';
 import { statSync } from 'node:fs';
 import { join } from 'node:path';
 import type { SessionEvent } from '../../../../host/kernel/contracts.ts';
@@ -78,7 +79,7 @@ export class FleetRegistry {
             },
       );
     }
-    const runningCount = nodes.filter((node) => node.status === 'running' || node.status === 'queued')
+    const runningCount = nodes.filter((node) => node.status === STATUS.running || node.status === STATUS.queued)
       .length;
     return {
       parentSessionId: threadId,

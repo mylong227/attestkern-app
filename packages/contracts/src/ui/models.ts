@@ -1,6 +1,14 @@
 // 领域模型：对齐当前工作台 RPC 形体（历史 vanilla 版已删除）
 // 组件层与服务层共享这些类型，确保重构后的 UI 与后端协议逐字段一致。
 
+import type {
+  ApprovalPhase,
+  ApprovalResult,
+  ConformalStatus,
+  StructuralStatus,
+  VerdictStatus,
+} from '../Statuses.ts';
+
 /**
  * 事件类型（2026-11-21 W1 round-trip 对齐内核 `SessionEvent` 全集：补 'rollback' 与
  * 'calibration_units'——此前镜像缺这两类，属协议漂移，内核事件流里真实存在）。
@@ -425,7 +433,7 @@ export interface GraphRunResult {
   runId: string;
 }
 
-type GraphNodeStatus = 'pending' | 'running' | 'done' | 'failed' | 'skipped';
+type GraphNodeStatus = import('../Statuses.ts').GraphNodeStatus;
 
 interface GraphNode {
   id: string;
@@ -746,7 +754,7 @@ export type AuditQueryResult =
   | { ok: false; reason: string };
 
 /** 内核健康桥状态（与服务端 `KernelHealthBridge` 同词表：absent ≠ degraded）。 */
-type KernelHealthStatus = 'ok' | 'degraded' | 'absent';
+type KernelHealthStatus = import('../Statuses.ts').KernelHealthStatus;
 
 /** 内核健康桥单分区（服务端 `KernelHealthSection` 同形）。 */
 export interface KernelHealthSectionLike {
@@ -930,7 +938,7 @@ export interface HandoffNoteLike {
 /** 单项复核结论（`proof.build` 的 checks 元素）。 */
 export interface ProofCheckLike {
   code: 'EVENT_COUNT' | 'EVENT_ROOT' | 'SESSION' | 'TOOL_SURFACE' | 'AUDIT_CHAIN' | 'SIGNATURE';
-  status: 'pass' | 'warn' | 'fail';
+  status: VerdictStatus;
   detail: string;
   kernelCode?: string;
 }
@@ -1147,13 +1155,13 @@ export interface DecisionTurnSummaryLike {
 /** 单项复核。 */
 export interface DecisionCheckLike {
   code: string;
-  status: 'pass' | 'warn' | 'fail';
+  status: VerdictStatus;
   detail: string;
 }
 
 /** 结构复核。 */
 interface DecisionStructuralViewLike {
-  status: 'pass' | 'fail' | 'disabled' | 'empty' | 'not_run';
+  status: StructuralStatus;
   checks: readonly DecisionCheckLike[];
   auditCount: number;
   aatCount: number;
@@ -1162,7 +1170,7 @@ interface DecisionStructuralViewLike {
 
 /** 共形复核。 */
 interface DecisionConformalViewLike {
-  status: 'pass' | 'fail' | 'not_applicable' | 'not_run';
+  status: ConformalStatus;
   checkedDecisions: number;
   snapshots: number;
   checks: readonly DecisionCheckLike[];
@@ -1195,8 +1203,8 @@ export interface DecisionSessionViewLike {
 /** 审批轨迹。 */
 interface DecisionApprovalViewLike {
   at: string;
-  phase: 'request' | 'answer' | 'override';
-  result: 'pending' | 'approved' | 'rejected' | 'expired' | 'override';
+  phase: ApprovalPhase;
+  result: ApprovalResult;
   by?: string | undefined;
   reason?: string | undefined;
 }

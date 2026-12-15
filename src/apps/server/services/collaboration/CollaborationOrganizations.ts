@@ -1,3 +1,4 @@
+import { STATUS } from '@attestkern/app-contracts';
 import { randomUUID } from 'node:crypto';
 import type { CollaborationOrganization } from '../../../../types/delivery/CollaborationOrganization.ts';
 import type { CollaborationMembership } from '../../../../types/delivery/CollaborationMembership.ts';
@@ -81,8 +82,8 @@ export class CollaborationOrganizations {
     this.store.change((state) => {
       const organization = CollaborationOrganizations.resolve(state, this.projectId);
       const projectIds = new Set(organization.projectIds), orderIds = new Set(state.orders.filter((item) => projectIds.has(item.projectId)).map((item) => item.id));
-      if (state.orders.some((item) => orderIds.has(item.id) && ['running', 'paused'].includes(item.status))) throw new Error('Stop active deliveries before deleting the organization');
-      if (state.charges.some((item) => orderIds.has(item.orderId) && ['reserved', 'unknown'].includes(item.status))) throw new Error('Reconcile outstanding charges before deleting the organization');
+      if (state.orders.some((item) => orderIds.has(item.id) && ([STATUS.running, STATUS.paused] as readonly string[]).includes(item.status))) throw new Error('Stop active deliveries before deleting the organization');
+      if (state.charges.some((item) => orderIds.has(item.orderId) && ([STATUS.reserved, STATUS.unknown] as readonly string[]).includes(item.status))) throw new Error('Reconcile outstanding charges before deleting the organization');
       organization.active = false;
       for (const repository of state.repositories.filter((item) => organization.repositoryIds.includes(item.id))) repository.active = false;
       for (const webhook of state.webhooks.filter((item) => organization.repositoryIds.includes(item.repositoryId))) webhook.enabled = false;

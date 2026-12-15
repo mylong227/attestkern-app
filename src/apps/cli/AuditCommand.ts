@@ -24,6 +24,7 @@ import {
 import { AuditTool } from '../audit/AuditTool.ts';
 import type { AuditOutputFormat, AuditRedactMode, AuditSourceFormat } from '../audit/AuditTypes.ts';
 import { CliArgReader } from './CliArgReader.ts';
+import { ENV } from '@attestkern/app-contracts';
 
 /** 用法提示（`audit` 三种形态的完整说明）。 */
 const USAGE =
@@ -315,11 +316,11 @@ export class AuditCommand {
    * @returns 审计 sink；`--audit-hmac-key` / env `ATTESTKERN_AUDIT_HMAC_KEY` 给出时链升级为 HMAC 防篡改模式。
    */
   private buildSink(reader: CliArgReader): AuditSink {
-    const auditDir = reader.value('--audit-dir') ?? process.env['ATTESTKERN_AUDIT_DIR'];
+    const auditDir = reader.value('--audit-dir') ?? process.env[ENV.auditDir];
     const auditFile = reader.value('--audit-file');
     // 密钥只从旗标/环境变量取，绝不落盘（进日志/配置文件会让 HMAC 形同虚设）。
     // exactOptionalPropertyTypes：未配置时不产出显式 undefined 键。
-    const hmacKey = reader.value('--audit-hmac-key') ?? process.env['ATTESTKERN_AUDIT_HMAC_KEY'];
+    const hmacKey = reader.value('--audit-hmac-key') ?? process.env[ENV.auditHmacKey];
     const withKey = hmacKey !== undefined ? { hmacKey } : {};
     return new AuditSink(
       auditFile !== undefined

@@ -1,21 +1,23 @@
 /** 自动更新（electron-updater；签名/发布配置见 electron-builder.yml）。 */
 import { app, type BrowserWindow } from 'electron';
 import { autoUpdater } from 'electron-updater';
+import { UPDATE_STATE } from '@attestkern/app-contracts';
+import type { DesktopUpdateStatus } from '@attestkern/app-contracts';
 import type { DesktopUpdateConfig } from './config.ts';
+import { IPC } from '../shared/IpcChannels.ts';
 
-/** 更新状态（同时经 IPC 推给渲染层）。 */
-export type UpdateStatus =
-  | { readonly state: 'idle' }
-  | { readonly state: 'checking' }
-  | { readonly state: 'available'; readonly version: string }
-  | { readonly state: 'downloading'; readonly percent: number }
-  | { readonly state: 'downloaded'; readonly version: string }
-  | { readonly state: 'error'; readonly message: string }
-  | { readonly state: 'disabled'; readonly reason: string };
+/**
+ * 更新状态（同时经 IPC 推给渲染层）。
+ *
+ * 词表与载荷形状**单一声明**在 contracts `Statuses.ts` 的 `DesktopUpdateStatus`——主进程、
+ * preload、渲染层三处此前各抄一份长联合（`state` 字面量重复 21 次），渲染层少认一个态
+ * 就表现为「更新横幅永久停在旧态」。
+ */
+export type UpdateStatus = DesktopUpdateStatus;
 
 /** 更新服务。 */
 export class UpdateService {
-  private status: UpdateStatus = { state: 'idle' };
+  private status: UpdateStatus = { state: UPDATE_STATE.idle };
 
   /**
    * @param getWindow 主窗口（推送状态）。
@@ -34,7 +36,7 @@ export class UpdateService {
    */
   public initialize(): void {
     if (!app.isPackaged) {
-      this.set({ state: 'disabled', reason: 'development' });
+      this.set({ state: UPDATE_STATE.disabled, reason: 'development' });
       return;
     }
     autoUpdater.autoDownload = this.config.autoDownload;
@@ -44,18 +46,18 @@ export class UpdateService {
     autoUpdater.allowPrerelease = this.config.allowPrerelease || app.getVersion().includes('-');
     autoUpdater.channel = this.config.channel;
     autoUpdater.allowDowngrade = this.config.allowDowngrade;
-    autoUpdater.on('checking-for-update', () => this.set({ state: 'checking' }));
+    autoUpdater.on('checking-for-update', () => this.set({ state: UPDATE_STATE.checking }));
     autoUpdater.on('update-available', (info) =>
-      this.set({ state: 'available', version: info.version }),
+      this.set({ state: UPDATE_STATE.available, version: info.version }),
     );
-    autoUpdater.on('update-not-available', () => this.set({ state: 'idle' }));
+    autoUpdater.on('update-not-available', () => this.set({ state: UPDATE_STATE.idle }));
     autoUpdater.on('download-progress', (progress) =>
-      this.set({ state: 'downloading', percent: Math.round(progress.percent) }),
+      this.set({ state: UPDATE_STATE.downloading, percent: Math.round(progress.percent) }),
     );
     autoUpdater.on('update-downloaded', (info) =>
-      this.set({ state: 'downloaded', version: info.version }),
+      this.set({ state: UPDATE_STATE.downloaded, version: info.version }),
     );
-    autoUpdater.on('error', (error) => this.set({ state: 'error', message: error.message }));
+    autoUpdater.on('error', (error) => this.set({ state: UPDATE_STATE.error, message: error.message }));
   }
 
   /**
@@ -72,15 +74,15 @@ export class UpdateService {
    */
   public async check(): Promise<void> {
     if (!app.isPackaged) {
-      this.set({ state: 'disabled', reason: 'development' });
+      this.set({ state: UPDATE_STATE.disabled, reason: 'development' });
       return;
     }
     try {
-      this.set({ state: 'checking' });
+      this.set({ state: UPDATE_STATE.checking });
       await autoUpdater.checkForUpdates();
     } catch (error) {
       this.set({
-        state: 'error',
+        state: UPDATE_STATE.error,
         message: error instanceof Error ? error.message : String(error),
       });
     }
@@ -96,7 +98,7 @@ export class UpdateService {
       await autoUpdater.downloadUpdate();
     } catch (error) {
       this.set({
-        state: 'error',
+        state: UPDATE_STATE.error,
         message: error instanceof Error ? error.message : String(error),
       });
     }
@@ -108,7 +110,7 @@ export class UpdateService {
    */
   public async install(): Promise<void> {
     if (!app.isPackaged) return;
-    if (this.status.state !== 'downloaded') return;
+    if (this.status.state !== UPDATE_STATE.downloaded) return;
     await this.beforeInstall();
     autoUpdater.quitAndInstall(false, true);
   }
@@ -122,7 +124,7 @@ export class UpdateService {
     this.status = status;
     const window = this.getWindow();
     if (window !== null && !window.isDestroyed()) {
-      window.webContents.send('attestkern:updateStatus', status);
+      window.webContents.send(IPC.updateStatus, status);
     }
   }
 }

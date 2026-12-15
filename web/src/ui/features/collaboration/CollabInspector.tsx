@@ -3,6 +3,7 @@
 // 口径：检查栏只读——不放会改变状态的主按钮（那些按钮留在交付详情正文），避免在窄栏里
 // 误触启动/验收。
 
+import { STATUS } from '@attestkern/app-contracts';
 import * as React from 'react';
 import type { CollaborationAccount } from '@attestkern/app-contracts/delivery/CollaborationAccount.ts';
 import type { CollaborationOrder } from '@attestkern/app-contracts/delivery/CollaborationOrder.ts';
@@ -91,7 +92,7 @@ export function CollabInspector({
       ? 0
       : Math.min(1, used / account.limitMicros);
   const merged = pullRequests.some(
-    (pull) => pull.orderId === order.id && pull.status === 'merged',
+    (pull) => pull.orderId === order.id && pull.status === STATUS.merged,
   );
 
   return (
@@ -107,7 +108,7 @@ export function CollabInspector({
         <div>
           <dt>{t('已完成')}</dt>
           <dd>
-            {order.tasks.filter((task) => task.status === 'ready').length} / {order.tasks.length}
+            {order.tasks.filter((task) => task.status === STATUS.ready).length} / {order.tasks.length}
           </dd>
         </div>
         <div>

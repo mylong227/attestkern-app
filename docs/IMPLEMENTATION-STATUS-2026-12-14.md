@@ -66,6 +66,19 @@
 | 配置枚举值表单源 | 新增 `packages/contracts/src/ConfigEnums.ts`：10 组 `*_VALUES` 常量 + `typeof` 派生类型（`ModelAdapterId`/`ReasoningEffort`/`SandboxProfile`/`ApprovalMode`/…）+ `CONFIG_ENUMS` 登记表。RPC schema 引用 `*_VALUES`、`RpcParamsOf` 引用派生类型（不再展开字面量联合）；设置页下拉、`ComposerOptions` 档位序、`ModelRouterDraft`、CLI 白名单（`cliEnums.ts`）、web `ChatMode`/`ConfigEnums` 全部改为引用同一份 |
 | 门禁 | 新增 `tests/notifyParity.test.ts`：发送点/路由点裸字面量拦截、路由 case 值域登记校验、`RPC` 常量与 `RPC_METHODS` 一一对应、register/域 API 禁写方法名字面量；`contractsParity` 增加「schema 与派生类型都引用同一份值表」判据 |
 
+### 2026-12-15 硬编码集中管理批次（第二批：状态/传输/环境/存储/事件）
+
+| 项 | 结果 |
+| --- | --- |
+| 状态词表单源（21 族） | 新增 `packages/contracts/src/Statuses.ts`：`*_VALUES` 值表 + `typeof` 派生类型 + `*_STATUS` 常量 + 跨族扁平索引 `STATUS`。覆盖交付/协作全状态机（订单 7 态、任务 9/7 态、尝试 5 态 + 5 阶段、证据 7 态、问题、用量、计费、PR）、决策复核三段、内核健康、探针健康、桌面更新、SSE 连接、编队车道、侧车生命周期、审批相位/裁决、PR 检查与评审、todo、会话时长、审计结局、源归档结局、工作流步骤终态。DTO 字段改为引用派生类型（12 个交付/协作 DTO 的 `status`/`phase` 不再手抄联合） |
+| 状态字面量 codemod | 全项目 **133 处**比较/赋值/字面量对象改为常量引用（audit 解析器、交付/协作服务、决策账本、内核健康桥、HTTP 健康体、web 决策/诊断/图/工具面板、桌面更新服务/侧车监督、preload 三份重复的 `UpdateStatus` 联合合并为 contracts 单份） |
+| 传输面单源 | 新增 `packages/contracts/src/Protocol.ts`：`ROUTE`（6 条路由）+ `isFilesPath`（裸 `/files` 与 `/files/x` 都命中，修掉下载 404 风险）+ `MIME` + `EXT_MIME`（静态分发与预览源共用一张表，`contentType` 的 16 分支 switch 收敛为一次查表）+ `HEADER` + `CACHE_CONTROL` + `AUTH`（Bearer 前缀/SSE 查询参数/cookie 名）+ `JSONRPC_VERSION`。服务端分发、鉴权白名单、前端 `ApiClient`/`EventStream`、Vite 代理、eval 脚本共 6 处改为引用同一份 |
+| 环境变量名单源 | 新增 `packages/contracts/src/EnvKeys.ts`：70 个 `ATTESTKERN_*` 名字（含桌面壳与构建脚本用的 12 个）。**139 处**字符串字面量（`process.env['X']`、`process.env.X`、`envLimit('X', …)`、静态字段 `TOKEN_ENV = 'X'`）全部改为 `ENV.*` |
+| 存储键单源 | `web/src/ui/models/StorageKeys.ts` 从 3 键扩到 13 键：语言/主题/配色/聊天模式/左右栏宽度/右栏收起/会话范围/草稿/渲染现场留存；`LayoutController` 里宽度键的**读写两处**字面量、`i18n`/`ThemePreference`/`ChatModePreference`/`ComposerDraftStore`/`SessionsScope`/`RightPanePreference`/`RenderErrorBoundary` 的私有常量全部改为引用它 |
+| DOM 事件与 IPC 通道单源 | 新增 `web/src/core/DomEvents.ts`（3 个 `attestkern:*` 事件，派发点/订阅点共 6 处）与 `desktop/src/shared/IpcChannels.ts`（21 个通道，主进程 `ipcMain.handle` 与 preload `ipcRenderer.invoke` 共 38 处，另附 invoke/push 两族清单） |
+| 分组哨兵收敛 | `SessionGrouper.EARLY_KEY` 导出，`SessionViews` 里两处 `'__early__'` 字面量改为引用（此前改名会表现为分组标题显示原始哨兵值） |
+| 门禁 | 新增 `tests/statusParity.test.ts`（值表↔常量↔DTO 三方 + 生产代码裸字面量拦截 + **直接读内核 `.d.ts`** 对照工作流步骤终态镜像）；新增 `tests/hardcodedLiterals.test.ts`（路由 / env / 存储键 / 事件通道名四类只允许出现在各自注册表，存储键只锚定真实读写形态以免误伤 DOM id/临时目录前缀） |
+
 ### P4/P3 已完成
 
 - CJK 排版：`text-wrap: pretty/balance`、表格/代码等宽数字。
@@ -116,7 +129,12 @@
 | `npm run smoke` | ✅ 8/8 + 原生 ping |
 | `npm run desktop:build` / `desktop:test` | ✅ 57/57 |
 | 真 Chrome 全量套件 | ✅ 36 文件 / 84 用例；`themeSchemes` 注入前等待新文档 `head` 就绪 |
-| `npm run web:test`（全量） | ✅ 267 文件 / 1247 用例（fast 228/1121 + delivery 3/42 + Chrome 36/84） |
+| `npx vitest run --project fast`（本批次） | ✅ 230 文件 / 1130 用例（含 statusParity 4 条 + hardcodedLiterals 5 条） |
+| `npx vitest run --project delivery`（本批次） | ✅ 3 文件 / 42 用例 |
+| `npm run build` / `build:web` / `smoke`（本批次） | ✅ 原子换入 + 冒烟 8/8 + 原生 ping |
+| `npm run kernel:check` / `docs:check`（本批次） | ✅ 363 源文件 / 52 包导入；33 个 Markdown 链接与计数一致 |
+| `npm run typecheck`（5 份；本批次） | ✅ 0 error |
+| `npm run web:test`（全量；本批次） | ✅ 269 文件 / 1256 用例（fast 230/1130 + delivery 3/42 + Chrome 36/84） |
 
 > 旧的 `startAll` 开发进程已停止；默认 `dist` 构建与冒烟均通过。
 >

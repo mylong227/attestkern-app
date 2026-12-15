@@ -69,6 +69,7 @@ import type { ExtraTool } from '../../host/kernel/contracts.ts';
 import type { UserResponder } from '../../host/kernel/contracts.ts';
 import type { EventPort } from '../../host/kernel/contracts.ts';
 import { UnconfiguredModel } from './UnconfiguredModel.ts';
+import { ENV } from '@attestkern/app-contracts';
 
 /**
  * F3 凭据水合的内置默认名列表。
@@ -197,11 +198,11 @@ export class CliBuildConfig extends CliCredentialBuild {
    *   给出时链升级为 HMAC 防篡改模式（裸 SHA256 只能检测中间篡改，不能阻止整链重算）。
    */
   protected createAudit(args: readonly string[]): AuditSink {
-    const auditDir = this.flagValue(args, '--audit-dir') ?? process.env['ATTESTKERN_AUDIT_DIR'];
+    const auditDir = this.flagValue(args, '--audit-dir') ?? process.env[ENV.auditDir];
     const auditFile = this.flagValue(args, '--audit-file');
     // 密钥只从旗标/环境变量取，绝不落盘（进日志/配置文件会让 HMAC 形同虚设）。
     // exactOptionalPropertyTypes：未配置时不产出显式 undefined 键。
-    const hmacKey = this.flagValue(args, '--audit-hmac-key') ?? process.env['ATTESTKERN_AUDIT_HMAC_KEY'];
+    const hmacKey = this.flagValue(args, '--audit-hmac-key') ?? process.env[ENV.auditHmacKey];
     const withKey = hmacKey !== undefined ? { hmacKey } : {};
     return new AuditSink(
       auditFile !== undefined
@@ -228,13 +229,13 @@ export class CliBuildConfig extends CliCredentialBuild {
     const original = globalThis.fetch;
     globalThis.fetch = guard.wrapFetch(original);
     // SEC-02：把白名单标记给工具层，shell 策略据此拦截 curl/wget 等带外通道。
-    const previousAllow = process.env['ATTESTKERN_NETWORK_ALLOW'];
-    process.env['ATTESTKERN_NETWORK_ALLOW'] = allowed.join(',');
+    const previousAllow = process.env[ENV.networkAllow];
+    process.env[ENV.networkAllow] = allowed.join(',');
     process.stderr.write(`[attestkern] 网络外联策略已启用，仅放行: ${allowed.join(', ')}\n`);
     return () => {
       globalThis.fetch = original;
-      if (previousAllow === undefined) delete process.env['ATTESTKERN_NETWORK_ALLOW'];
-      else process.env['ATTESTKERN_NETWORK_ALLOW'] = previousAllow;
+      if (previousAllow === undefined) delete process.env[ENV.networkAllow];
+      else process.env[ENV.networkAllow] = previousAllow;
     };
   }
 
@@ -376,7 +377,7 @@ export class CliBuildConfig extends CliCredentialBuild {
       fragments: DefaultPromptFragments.codingAgent(),
     });
     await this.bridgeMcpServers(args, config);
-    AppText.setLocale(process.env.ATTESTKERN_LOCALE === 'en' ? 'en' : 'zh');
+    AppText.setLocale(process.env[ENV.locale] === 'en' ? 'en' : 'zh');
     return config;
   }
 

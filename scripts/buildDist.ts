@@ -35,10 +35,11 @@ import { spawnSync } from 'node:child_process';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WorkspaceLease } from './workspaceLease.ts';
+import { ENV } from '@attestkern/app-contracts';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 // 默认仍构建到 dist；`ATTESTKERN_DIST_DIR` 供 CI/并行验证构建到独立目录（不碰运行中的 dist）。
-const TARGET = resolve(process.env['ATTESTKERN_DIST_DIR'] ?? join(ROOT, 'dist'));
+const TARGET = resolve(process.env[ENV.distDir] ?? join(ROOT, 'dist'));
 const STAGING = TARGET + '.next';
 const BACKUP = TARGET + '.old';
 

@@ -1,4 +1,5 @@
 import { UI_TUNABLES } from '../../config/RuntimeConfig.ts';
+import * as StorageKeys from './StorageKeys.ts';
 // 会话草稿库（2026-11-17 粘性批次）。
 //
 // ## 为什么需要它
@@ -16,7 +17,7 @@ import { UI_TUNABLES } from '../../config/RuntimeConfig.ts';
 //   · 条目上限 32：超出时按插入序淘汰最旧（草稿不是收藏夹，太久远的必然已经发出去）。
 
 /** 存储键（localStorage）。 */
-const STORAGE_KEY = 'attestkern-composer-drafts';
+const STORAGE_KEY = StorageKeys.COMPOSER_DRAFTS;
 /** 条目上限：超出按插入序淘汰最旧。 */
 const MAX_ENTRIES = UI_TUNABLES.draftMaxEntries;
 

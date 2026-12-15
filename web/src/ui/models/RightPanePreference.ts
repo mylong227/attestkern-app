@@ -1,3 +1,4 @@
+import * as StorageKeys from './StorageKeys.ts';
 // 右栏桌面展开/收起偏好的解析规则（纯逻辑、零 React）。
 //
 // 背景（2026-11-10 体验优化）：右栏默认宽 420px，中栏在 900–1100px 视口里只剩
@@ -12,7 +13,7 @@
 // 注意不能用 `Boolean(getItem(...))`：`''` 与 `null` 必须是两种不同语义。
 
 /** 存储键（与 LayoutController 共用）。 */
-export const RIGHT_COLLAPSED_STORAGE_KEY = 'attestkern-right-collapsed';
+export const RIGHT_COLLAPSED_STORAGE_KEY = StorageKeys.RIGHT_COLLAPSED;
 
 /** 默认自动收起阈值（px）：低于它时三栏会把中栏压到不可读。 */
 export const RIGHT_AUTO_COLLAPSE_BELOW = 1180;

@@ -1,3 +1,4 @@
+import { EVIDENCE_STATUS } from '@attestkern/app-contracts';
 import { AppText } from '../../../i18n/AppText.ts';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
@@ -17,17 +18,17 @@ export class VerificationService {
   public async run(workspace: string, checks: readonly DeliveryCheck[], attemptId: string, temp: string, signal: AbortSignal, save: (evidence: DeliveryEvidence) => void, skipped: readonly DeliveryCheck[] = [], variables: Readonly<Record<string, string>> = {}): Promise<string> {
     return this.capacity.use(signal, async () => {
       const revision = await this.git.revision(workspace, signal);
-      for (const check of skipped) this.record(workspace, check, attemptId, temp, revision, 'skipped', null, AppText.t('未选择为本任务检查；候选集成时仍执行全部检查'), new Date().toISOString(), save);
+      for (const check of skipped) this.record(workspace, check, attemptId, temp, revision, EVIDENCE_STATUS.skipped, null, AppText.t('未选择为本任务检查；候选集成时仍执行全部检查'), new Date().toISOString(), save);
       for (const [index, check] of checks.entries()) {
         signal.throwIfAborted();
         const startedAt = new Date().toISOString();
         const environment = await new DeliveryEnvironmentInspector(this.processRunner).inspect(check.command, workspace, join(temp, attemptId), signal, variables);
         const result = await this.processRunner.run(check.command, workspace, join(temp, attemptId), check.timeoutMs, signal, variables);
         const fresh = await this.git.revision(workspace) === revision;
-        const status = result.reason === 'timed_out' ? 'timed_out' : result.reason === 'canceled' || signal.aborted ? 'canceled' : result.reason !== 'completed' ? 'failed' : !fresh ? 'stale' : result.exitCode === 0 ? 'passed' : 'failed';
+        const status = result.reason === 'timed_out' ? EVIDENCE_STATUS.timedOut : result.reason === 'canceled' || signal.aborted ? EVIDENCE_STATUS.canceled : result.reason !== 'completed' ? EVIDENCE_STATUS.failed : !fresh ? EVIDENCE_STATUS.stale : result.exitCode === 0 ? EVIDENCE_STATUS.passed : EVIDENCE_STATUS.failed;
         this.record(workspace, check, attemptId, temp, revision, status, result.exitCode, result.output, startedAt, save, result.reason, environment);
-        if (status !== 'passed') {
-          for (const pending of checks.slice(index + 1)) this.record(workspace, pending, attemptId, temp, revision, 'not_run', null, AppText.t('前置检查未通过，未执行后续检查'), new Date().toISOString(), save);
+        if (status !== EVIDENCE_STATUS.passed) {
+          for (const pending of checks.slice(index + 1)) this.record(workspace, pending, attemptId, temp, revision, EVIDENCE_STATUS.notRun, null, AppText.t('前置检查未通过，未执行后续检查'), new Date().toISOString(), save);
           throw new Error(AppText.t('验证未通过：') + check.name + '（' + status + '）');
         }
       }

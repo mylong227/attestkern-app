@@ -1,3 +1,4 @@
+import { STATUS } from '@attestkern/app-contracts';
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -41,47 +42,47 @@ export class CollaborationExecution {
     const order = this.order(id); this.access.assert(actor, 'run', order.tasks.map((item) => item.repositoryId)); CollaborationInput.mutable(order.status);
     this.access.assert(actor, 'read', order.readRepositoryIds); this.actors.set(id, actor);
     if (order.version !== version) throw new Error('Delivery version changed');
-    if (this.active.has(id)) { this.update(id, (row) => { row.status = 'running'; }); return this.order(id); }
-    this.update(id, (row) => { row.status = 'running'; delete row.error; for (const task of row.tasks) if (!['ready', 'running'].includes(task.status)) { task.status = 'pending'; delete task.error; } });
+    if (this.active.has(id)) { this.update(id, (row) => { row.status = STATUS.running; }); return this.order(id); }
+    this.update(id, (row) => { row.status = STATUS.running; delete row.error; for (const task of row.tasks) if (!([STATUS.ready, STATUS.running] as readonly string[]).includes(task.status)) { task.status = STATUS.pending; delete task.error; } });
     this.launch(actor, id, (signal) => this.run(actor, id, signal));
     return this.order(id);
   }
-  public pause(actor: string, id: string): void { this.access.assert(actor, 'run', this.order(id).tasks.map((item) => item.repositoryId)); CollaborationInput.mutable(this.order(id).status); this.update(id, (row) => { row.status = 'paused'; }); }
+  public pause(actor: string, id: string): void { this.access.assert(actor, 'run', this.order(id).tasks.map((item) => item.repositoryId)); CollaborationInput.mutable(this.order(id).status); this.update(id, (row) => { row.status = STATUS.paused; }); }
   public async stop(actor: string, id: string): Promise<void> {
     this.access.assert(actor, 'run', this.order(id).tasks.map((item) => item.repositoryId));
     const active = this.active.get(id); active?.controller.abort('user');
     this.diagnosing.get(id)?.abort('user');
     await this.stopChildren(id);
     await active?.completion;
-    if (!['accepted', 'archived'].includes(this.order(id).status)) this.update(id, (row) => { row.status = 'needs_attention'; row.error = 'Stopped; work and unresolved charges are retained'; });
+    if (!['accepted', 'archived'].includes(this.order(id).status)) this.update(id, (row) => { row.status = STATUS.needsAttention; row.error = 'Stopped; work and unresolved charges are retained'; });
   }
   public async refresh(id: string): Promise<void> {
-    const order = this.order(id); if (this.active.has(id) || ['accepted', 'archived'].includes(order.status)) return;
+    const order = this.order(id); if (this.active.has(id) || ([STATUS.accepted, STATUS.archived] as readonly string[]).includes(order.status)) return;
     // 没有待复核的 ready 任务时不要起 git 子进程。
-    if (!order.tasks.some((item) => item.status === 'ready' && item.childId)) return;
+    if (!order.tasks.some((item) => item.status === STATUS.ready && item.childId)) return;
     const now = Date.now();
     if ((this.refreshedAt.get(id) ?? 0) + CollaborationExecution.REFRESH_INTERVAL_MS > now) return;
     this.refreshedAt.set(id, now);
-    for (const task of order.tasks.filter((item) => item.status === 'ready' && item.childId)) {
+    for (const task of order.tasks.filter((item) => item.status === STATUS.ready && item.childId)) {
       try {
         const project = await this.unit(order.createdBy, id, task);
         const child = await project.get(task.childId!);
         if (!['ready', 'integrated'].includes(child.tasks[0]?.status ?? '')) throw new Error('Code changed; previous evidence expired');
-      } catch (error) { this.update(id, (row) => { const changed = row.tasks.find((item) => item.id === task.id)!; changed.status = 'interrupted'; changed.error = this.message(error); this.expire(row); row.status = 'needs_attention'; }); }
+      } catch (error) { this.update(id, (row) => { const changed = row.tasks.find((item) => item.id === task.id)!; changed.status = STATUS.interrupted; changed.error = this.message(error); this.expire(row); row.status = STATUS.needsAttention; }); }
     }
   }
   public integrate(actor: string, id: string, version: number): CollaborationOrder {
     const order = this.order(id); this.access.assert(actor, 'run', order.tasks.map((item) => item.repositoryId)); CollaborationInput.mutable(order.status);
-    if (this.active.has(id) || order.version !== version || order.tasks.some((item) => item.status !== 'ready')) throw new Error('Complete and verify every task before integration');
+    if (this.active.has(id) || order.version !== version || order.tasks.some((item) => item.status !== STATUS.ready)) throw new Error('Complete and verify every task before integration');
     this.actors.set(id, actor);
-    this.update(id, (row) => { this.expire(row); row.status = 'running'; });
+    this.update(id, (row) => { this.expire(row); row.status = STATUS.running; });
     this.launch(actor, id, (signal) => this.candidates(actor, id, signal)); return this.order(id);
   }
   public async accept(actor: string, id: string, snapshot: string): Promise<void> {
     const order = this.order(id); this.access.assert(actor, 'approve', [...order.tasks.map((item) => item.repositoryId), ...order.readRepositoryIds]);
     const settings = this.store.read().settings;
     if (settings.team.enabled && this.access.authorCannotApprove() && actor === order.createdBy) throw new Error('Author cannot approve their own delivery');
-    if (this.active.has(id) || order.status !== 'awaiting_acceptance' || this.snapshot(order) !== snapshot || !order.candidates.length) throw new Error('Candidate changed or is not ready for acceptance');
+    if (this.active.has(id) || order.status !== STATUS.awaitingAcceptance || this.snapshot(order) !== snapshot || !order.candidates.length) throw new Error('Candidate changed or is not ready for acceptance');
     this.assertJoint(order);
     // 先对**全部**候选完成校验（子交付单/证据/目标分支），全部通过后再逐个 accept：
     // 否则第 2 个仓校验失败时，第 1 个仓已 accepted（不可变），协作单仍 awaiting_acceptance，
@@ -98,8 +99,8 @@ export class CollaborationExecution {
     }
     this.store.change((state) => {
       const row = state.orders.find((item) => item.id === id)!;
-      if (this.snapshot(row) !== snapshot || row.status !== 'awaiting_acceptance') throw new Error('Candidate changed');
-      row.status = 'accepted'; row.approvals.push({ actorId: actor, snapshot, time: new Date().toISOString() }); row.version++;
+      if (this.snapshot(row) !== snapshot || row.status !== STATUS.awaitingAcceptance) throw new Error('Candidate changed');
+      row.status = STATUS.accepted; row.approvals.push({ actorId: actor, snapshot, time: new Date().toISOString() }); row.version++;
       this.access.audit(state, actor, 'delivery.accept', id, snapshot);
     });
   }
@@ -152,7 +153,7 @@ export class CollaborationExecution {
     if (!allowRunning) this.assertJoint(order);
     const child = await (await this.candidateProject(order.createdBy, id, candidate)).get(candidate.childId);
     const value = child.candidate;
-    if (!value || value.commit !== candidate.commit || await this.git.run(value.workspace, ['rev-parse', 'HEAD']) !== value.commit || await this.git.revision(value.workspace) !== value.reviewedRevision || value.evidence.some((item) => item.status !== 'passed' || item.revision !== value.reviewedRevision) || value.evidence.length !== child.checks.length) throw new Error('Candidate evidence expired; integrate and verify again');
+    if (!value || value.commit !== candidate.commit || await this.git.run(value.workspace, ['rev-parse', 'HEAD']) !== value.commit || await this.git.revision(value.workspace) !== value.reviewedRevision || value.evidence.some((item) => item.status !== STATUS.passed || item.revision !== value.reviewedRevision) || value.evidence.length !== child.checks.length) throw new Error('Candidate evidence expired; integrate and verify again');
     if (child.target && await this.git.run(child.repo, ['rev-parse', child.target.ref]) !== child.target.commit) throw new Error('Target branch changed; revalidate before publication');
     return value;
   }
@@ -166,11 +167,11 @@ export class CollaborationExecution {
     for (const task of [...this.order(id).tasks, ...this.order(id).taskHistory]) if (task.childId) await (await this.unit(this.order(id).createdBy, id, task)).archive(task.childId, discard);
     const order = this.order(id);
     for (const candidate of [...order.candidates, ...order.candidateHistory.flatMap((item) => item.artifacts)]) await (await this.candidateProject(order.createdBy, id, candidate)).archive(candidate.childId, discard);
-    this.update(id, (row) => { row.status = 'archived'; });
+    this.update(id, (row) => { row.status = STATUS.archived; });
   }
   public async close(): Promise<void> { for (const item of this.diagnosing.values()) item.abort('shutdown'); for (const item of this.active.values()) item.controller.abort('shutdown'); for (const id of this.active.keys()) await this.stopChildren(id); await Promise.allSettled([...this.active.values()].map((item) => item.completion)); }
   private async stopChildren(id: string): Promise<void> {
-    for (const [key, project] of this.children) if (key.startsWith(id + ':')) for (const row of project.list().orders) if (['running', 'paused'].includes(row.status)) await project.stop(row.id);
+    for (const [key, project] of this.children) if (key.startsWith(id + ':')) for (const row of project.list().orders) if (([STATUS.running, STATUS.paused] as readonly string[]).includes(row.status)) await project.stop(row.id);
   }
   private expire(row: CollaborationOrder): void {
     if (row.candidates.length) row.candidateHistory.push({ snapshot: this.snapshot(row), commits: row.candidates.map((item) => ({ repositoryId: item.repositoryId, commit: item.commit })), artifacts: structuredClone(row.candidates), jointEvidence: structuredClone(row.jointEvidence), time: new Date().toISOString() });
@@ -188,7 +189,7 @@ export class CollaborationExecution {
     const completion = Promise.resolve().then(() => work(controller.signal)).catch(async (error: unknown) => {
       const reason: unknown = controller.signal.reason; controller.abort('execution failed');
       await this.stopChildren(id).catch(() => {});
-      try { this.update(id, (row) => { if (!['accepted', 'archived'].includes(row.status)) { row.status = 'needs_attention'; row.error = (typeof reason === 'string' ? reason + ': ' : '') + this.message(error); for (const task of row.tasks) if (task.status === 'running') task.status = 'interrupted'; } }); }
+      try { this.update(id, (row) => { if (!([STATUS.accepted, STATUS.archived] as readonly string[]).includes(row.status)) { row.status = STATUS.needsAttention; row.error = (typeof reason === 'string' ? reason + ': ' : '') + this.message(error); for (const task of row.tasks) if (task.status === STATUS.running) task.status = STATUS.interrupted; } }); }
       catch { /* An unavailable ledger remains unavailable; do not invent a successful terminal record. */ }
     }).finally(() => { clearTimeout(deadline); clearInterval(watch); this.active.delete(id); });
     this.active.set(id, { controller, completion });
@@ -197,7 +198,7 @@ export class CollaborationExecution {
     for (;;) {
       const roundSignal = this.order(id).repair.rounds > 0 ? AbortSignal.any([signal, AbortSignal.timeout(600000)]) : signal;
       await this.tasks(actor, id, roundSignal);
-      const order = this.order(id), failed = order.tasks.filter((item) => item.status === 'failed');
+      const order = this.order(id), failed = order.tasks.filter((item) => item.status === STATUS.failed);
       const root = this.order(order.parentId ?? id);
       if (!failed.length || !root.repair.enabled || root.repair.rounds >= root.repair.maxRounds) return;
       const codeFailures: string[] = [];
@@ -205,7 +206,7 @@ export class CollaborationExecution {
         if (!task.childId) return;
         const child = await (await this.unit(actor, id, task)).get(task.childId);
         const attempt = child.tasks[0]?.attempts.at(-1);
-        if (!attempt || !['verifying', 'reviewing'].includes(attempt.phase)) return;
+        if (!attempt || !([STATUS.verifying, STATUS.reviewing] as readonly string[]).includes(attempt.phase)) return;
         codeFailures.push(JSON.stringify([task.id, attempt.phase, attempt.error, attempt.evidence.map((item) => [item.name, item.command, item.status, item.exitCode, item.reason, item.output.slice(0, 4000)]), attempt.findings.map((item) => [item.path, item.message])]));
       }
       const fingerprint = CollaborationInput.hash(codeFailures);
@@ -217,8 +218,8 @@ export class CollaborationExecution {
         if (policy.rounds >= policy.maxRounds) throw new Error('Repair round limit reached');
         policy.rounds++; policy.repeated = policy.lastFailure === fingerprint ? policy.repeated + 1 : 1; policy.lastFailure = fingerprint;
         const row = state.orders.find((item) => item.id === id)!;
-        row.repair = structuredClone(policy); row.status = 'running'; row.version++;
-        for (const task of row.tasks) if (task.status === 'failed' || task.status === 'blocked') task.status = 'pending';
+        row.repair = structuredClone(policy); row.status = STATUS.running; row.version++;
+        for (const task of row.tasks) if (task.status === STATUS.failed || task.status === STATUS.blocked) task.status = STATUS.pending;
       });
     }
   }
@@ -228,15 +229,15 @@ export class CollaborationExecution {
       for (;;) {
         signal.throwIfAborted(); const order = this.order(id);
         this.access.assert(actor, 'run', order.tasks.map((task) => task.repositoryId));
-        if (order.status === 'paused') { await delay(100, undefined, { signal }); continue; }
+        if (order.status === STATUS.paused) { await delay(100, undefined, { signal }); continue; }
         for (const task of order.tasks) {
-          if (task.status === 'ready' && !this.inputsMatch(order, task)) this.update(id, (row) => { row.tasks.find((item) => item.id === task.id)!.status = 'pending'; this.expire(row); });
+          if (task.status === STATUS.ready && !this.inputsMatch(order, task)) this.update(id, (row) => { row.tasks.find((item) => item.id === task.id)!.status = STATUS.pending; this.expire(row); });
         }
         const current = this.order(id);
         for (const task of current.tasks) {
           if (running.size >= current.concurrency) break;
-          if (running.has(task.id) || !['pending', 'blocked', 'interrupted'].includes(task.status)) continue;
-          if (task.dependencies.some((edge) => current.tasks.find((item) => item.id === edge.taskId)?.status !== 'ready')) continue;
+          if (running.has(task.id) || !([STATUS.pending, STATUS.blocked, STATUS.interrupted] as readonly string[]).includes(task.status)) continue;
+          if (task.dependencies.some((edge) => current.tasks.find((item) => item.id === edge.taskId)?.status !== STATUS.ready)) continue;
           const promise = this.task(actor, id, task.id, signal).catch((error: unknown) => { this.update(id, (row) => { const item = row.tasks.find((entry) => entry.id === task.id)!; item.status = signal.aborted ? 'interrupted' : 'failed'; item.error = this.message(error); }); }).finally(() => { running.delete(task.id); });
           running.set(task.id, promise);
         }
@@ -244,10 +245,10 @@ export class CollaborationExecution {
         await Promise.race([...running.values(), delay(200, undefined, { signal })]);
       }
     } catch (error) { this.active.get(id)?.controller.abort('execution interrupted'); throw error; } finally {
-      if (signal.aborted) for (const task of this.order(id).tasks) if (task.childId && task.status === 'running') await (await this.unit(actor, id, task)).stop(task.childId);
+      if (signal.aborted) for (const task of this.order(id).tasks) if (task.childId && task.status === STATUS.running) await (await this.unit(actor, id, task)).stop(task.childId);
       await Promise.allSettled(running.values());
     }
-    this.update(id, (row) => { for (const task of row.tasks) if (task.status === 'pending') { task.status = 'blocked'; task.error = 'Waiting for valid upstream work'; } row.status = row.tasks.every((task) => task.status === 'ready') ? 'draft' : 'needs_attention'; });
+    this.update(id, (row) => { for (const task of row.tasks) if (task.status === STATUS.pending) { task.status = STATUS.blocked; task.error = 'Waiting for valid upstream work'; } row.status = row.tasks.every((task) => task.status === STATUS.ready) ? 'draft' : 'needs_attention'; });
   }
   private async task(actor: string, id: string, taskId: string, signal: AbortSignal): Promise<void> {
     const order = this.order(id), task = order.tasks.find((item) => item.id === taskId)!;
@@ -261,18 +262,18 @@ export class CollaborationExecution {
       child = project.savePlan(child.id, { planVersion: child.planVersion, tasks: [{ id: 'work', title: task.title, prompt: task.prompt, acceptance: task.acceptance, dependsOn: [], checkNames: [], outputs: [task.contract || task.title] }] });
     }
     const consumed = Object.fromEntries(task.dependencies.map((edge) => { const upstream = order.tasks.find((item) => item.id === edge.taskId)!; return [edge.taskId, CollaborationInput.hash([upstream.repositoryId, upstream.commit, upstream.contract])]; }));
-    this.update(id, (row) => { const item = row.tasks.find((entry) => entry.id === taskId)!; item.childId = child.id; item.status = 'running'; item.consumed = consumed; delete item.error; });
+    this.update(id, (row) => { const item = row.tasks.find((entry) => entry.id === taskId)!; item.childId = child.id; item.status = STATUS.running; item.consumed = consumed; delete item.error; });
     await project.start(child.id, child.planVersion);
     child = await this.wait(project, child.id, signal, (current) => {
       const work = current.tasks[0], workspace = work?.workspace, branch = work?.branch;
       if (workspace && branch && this.order(id).tasks.find((item) => item.id === taskId)?.workspace !== workspace) this.update(id, (row) => { const item = row.tasks.find((entry) => entry.id === taskId)!; item.workspace = workspace; item.branch = branch; });
     });
     const work = child.tasks[0]!, artifact = work.attempts.at(-1)?.artifact;
-    if (!artifact || work.status !== 'ready' || !work.workspace || !work.branch) throw new Error(work.reason ?? child.error ?? work.attempts.at(-1)?.error ?? 'Task verification failed');
+    if (!artifact || work.status !== STATUS.ready || !work.workspace || !work.branch) throw new Error(work.reason ?? child.error ?? work.attempts.at(-1)?.error ?? 'Task verification failed');
     const workspace = work.workspace, branch = work.branch;
     const changedPaths = await this.git.run(workspace, ['diff', '--name-only', artifact + '^', artifact]);
     this.access.assertPaths(actor, task.repositoryId, changedPaths.split('\n').filter(Boolean), true);
-    this.update(id, (row) => { const item = row.tasks.find((entry) => entry.id === taskId)!; item.status = 'ready'; item.workspace = workspace; item.branch = branch; item.commit = artifact; delete item.error; });
+    this.update(id, (row) => { const item = row.tasks.find((entry) => entry.id === taskId)!; item.status = STATUS.ready; item.workspace = workspace; item.branch = branch; item.commit = artifact; delete item.error; });
   }
   private async unit(actor: string, id: string, task: CollaborationTask): Promise<DeliveryProject> {
     const key = id + ':' + task.id + ':' + this.business(task);
@@ -286,7 +287,7 @@ export class CollaborationExecution {
         const references: { repository: string; commit: string; contract: string }[] = [];
         for (const edge of item.dependencies) {
           const upstream = current.tasks.find((row) => row.id === edge.taskId)!;
-          if (upstream.status !== 'ready' || !upstream.commit) throw new Error('Upstream is no longer valid');
+          if (upstream.status !== STATUS.ready || !upstream.commit) throw new Error('Upstream is no longer valid');
           if (edge.kind === 'commit') {
             if (upstream.repositoryId !== item.repositoryId || !/^[a-f0-9]{40,64}$/.test(upstream.commit)) throw new Error('Invalid same-repository artifact');
             await this.git.run(workspace, ['-c', 'user.name=AttestKernel', '-c', 'user.email=attestkern@localhost', 'merge', '--no-edit', upstream.commit], signal);
@@ -316,15 +317,15 @@ export class CollaborationExecution {
       this.children.set(id + ':candidate:' + child.id, project);
       child = project.savePlan(child.id, { planVersion: 1, tasks: [{ id: 'work', title: order.goal.slice(0, 100), prompt: 'Integrate only this repository', acceptance: order.acceptance, dependsOn: [], checkNames: [] }] });
       await project.start(child.id, 1); await this.wait(project, child.id, signal); child = await project.integrate(child.id);
-      if (!child.candidate?.commit || child.status !== 'awaiting_acceptance') throw new Error('Integration did not produce a verified candidate');
+      if (!child.candidate?.commit || child.status !== STATUS.awaitingAcceptance) throw new Error('Integration did not produce a verified candidate');
       const candidate = child.candidate;
       this.update(id, (row) => { row.candidates.push({ repositoryId, childId: child.id, scope, commit: candidate.commit, workspace: candidate.workspace, branch: candidate.branch }); });
     }
     await this.joint(actor, id, signal);
-    this.update(id, (row) => { row.status = 'awaiting_acceptance'; delete row.error; });
+    this.update(id, (row) => { row.status = STATUS.awaitingAcceptance; delete row.error; });
   }
   private assertJoint(order: CollaborationOrder): void {
-    if (order.jointChecks.length && (order.jointSnapshot !== this.snapshot(order) || order.jointEvidence.length !== order.jointChecks.length || order.jointEvidence.some((item) => item.status !== 'passed'))) throw new Error('Required joint checks have not passed for this repository combination');
+    if (order.jointChecks.length && (order.jointSnapshot !== this.snapshot(order) || order.jointEvidence.length !== order.jointChecks.length || order.jointEvidence.some((item) => item.status !== STATUS.passed))) throw new Error('Required joint checks have not passed for this repository combination');
   }
   private async joint(actor: string, id: string, signal: AbortSignal): Promise<void> {
     const order = this.order(id); if (!order.jointChecks.length) return;
@@ -363,12 +364,12 @@ export class CollaborationExecution {
       if (signal.aborted) { await project.stop(id); signal.throwIfAborted(); }
       const row = await project.get(id);
       progress(row);
-      if (row.tasks.every((task) => task.status === 'ready' || task.status === 'integrated')) return row;
-      if (row.tasks.some((task) => ['failed', 'canceled', 'interrupted'].includes(task.status))) throw new Error(row.error ?? row.tasks.find((task) => task.reason)?.reason ?? row.tasks[0]?.attempts.at(-1)?.error ?? 'Task checks failed');
+      if (row.tasks.every((task) => task.status === STATUS.ready || task.status === STATUS.integrated)) return row;
+      if (row.tasks.some((task) => ([STATUS.failed, STATUS.canceled, STATUS.interrupted] as readonly string[]).includes(task.status))) throw new Error(row.error ?? row.tasks.find((task) => task.reason)?.reason ?? row.tasks[0]?.attempts.at(-1)?.error ?? 'Task checks failed');
       await delay(100, undefined, { signal });
     }
   }
-  private inputsMatch(order: CollaborationOrder, task: CollaborationTask): boolean { return task.dependencies.every((edge) => { const up = order.tasks.find((item) => item.id === edge.taskId); return up?.status === 'ready' && task.consumed[edge.taskId] === CollaborationInput.hash([up.repositoryId, up.commit, up.contract]); }); }
+  private inputsMatch(order: CollaborationOrder, task: CollaborationTask): boolean { return task.dependencies.every((edge) => { const up = order.tasks.find((item) => item.id === edge.taskId); return up?.status === STATUS.ready && task.consumed[edge.taskId] === CollaborationInput.hash([up.repositoryId, up.commit, up.contract]); }); }
   private business(task: CollaborationTask): string { return CollaborationInput.hash([task.repositoryId, task.title, task.prompt, task.acceptance, task.dependencies, task.contract]); }
   private update(id: string, change: (order: CollaborationOrder) => void): void { this.store.change((state) => { const row = state.orders.find((item) => item.id === id); if (!row) throw new Error('Delivery not found'); change(row); row.version++; row.updatedAt = new Date().toISOString(); }); }
   private message(error: unknown): string { return SecretRedactor.redactText(error instanceof Error ? error.message : String(error)); }

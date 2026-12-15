@@ -1,3 +1,4 @@
+import type { CollaborationTaskStatus } from '../Statuses.ts';
 export interface CollaborationTask {
   id: string;
   repositoryId: string;
@@ -7,7 +8,7 @@ export interface CollaborationTask {
   dependencies: { taskId: string; kind: 'commit' | 'contract' | 'order' }[];
   contract: string;
   budgetMicros?: number;
-  status: 'pending' | 'running' | 'ready' | 'failed' | 'blocked' | 'canceled' | 'interrupted';
+  status: CollaborationTaskStatus;
   childId?: string;
   workspace?: string;
   branch?: string;

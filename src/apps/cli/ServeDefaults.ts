@@ -9,6 +9,8 @@
  *     `上游判据 devAddressContract.test.ts（本仓未随迁）` 钉死）；
  *   · 绑定主机不在这里：`ServerAuthGuard.DEFAULT_HOST` + `ATTESTKERN_SERVE_HOST` 已是单一事实源。
  */
+import { ENV } from '@attestkern/app-contracts';
+
 export class ServeDefaults {
   /** serve 的默认端口（`--port` 旗标 > `ATTESTKERN_BACKEND_PORT` 环境变量 > 本值）。 */
   public static readonly DEFAULT_SERVE_PORT = 8787;
@@ -22,7 +24,7 @@ export class ServeDefaults {
    * @returns 端口号。
    */
   public static resolveDefaultPort(env: NodeJS.ProcessEnv = process.env): number {
-    const raw = (env['ATTESTKERN_BACKEND_PORT'] ?? '').trim();
+    const raw = (env[ENV.backendPort] ?? '').trim();
     const parsed = Number.parseInt(raw, 10);
     return Number.isFinite(parsed) && parsed > 0 ? parsed : ServeDefaults.DEFAULT_SERVE_PORT;
   }

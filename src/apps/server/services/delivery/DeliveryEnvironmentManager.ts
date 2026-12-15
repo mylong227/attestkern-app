@@ -1,3 +1,4 @@
+import { STATUS } from '@attestkern/app-contracts';
 import { SecretRedactor } from '../../../../host/kernel/util.ts';
 import { AppText } from '../../../i18n/AppText.ts';
 import { createServer } from 'node:net';
@@ -34,7 +35,7 @@ export class DeliveryEnvironmentManager {
     const command = manager === 'npm' ? 'npm ci' : manager === 'pnpm' ? 'pnpm install --frozen-lockfile' : yarn1 ? 'yarn install --frozen-lockfile' : 'yarn install --immutable';
     const observed = await new DeliveryEnvironmentInspector(this.runner).inspect(manager + ' --version', workspace, environment.temporaryDirectory, signal, environment.variables);
     const expected = typeof manifest['packageManager'] === 'string' ? manifest['packageManager'].split('@')[1]?.split('+')[0] : undefined;
-    if (observed.packageManager.status !== 'resolved' || (expected !== undefined && /^\d+\.\d+\.\d+$/.test(expected) && observed.packageManager.version !== expected)) throw new Error(AppText.t('包管理器与项目声明不一致，请先准备匹配环境：') + String(manifest['packageManager'] ?? manager) + ' / ' + String(observed.packageManager.version ?? 'unresolved'));
+    if (observed.packageManager.status !== STATUS.resolved || (expected !== undefined && /^\d+\.\d+\.\d+$/.test(expected) && observed.packageManager.version !== expected)) throw new Error(AppText.t('包管理器与项目声明不一致，请先准备匹配环境：') + String(manifest['packageManager'] ?? manager) + ' / ' + String(observed.packageManager.version ?? 'unresolved'));
     const result = await this.runner.run(command, workspace, environment.temporaryDirectory, 600000, signal, environment.variables);
     const output = SecretRedactor.redactText(result.output);
     environment.preparation = { command, exitCode: result.exitCode, reason: result.reason, output: output.slice(0, 16000) };

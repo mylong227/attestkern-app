@@ -5,7 +5,10 @@
 // SSE 路由、主题 / 面板 / 抽屉 / 布局 / 审批、context value 与命令集。
 // 行为与旧版 useAppController 内联实现逐字节等价。
 
+import { CONNECTION_STATE } from '@attestkern/app-contracts';
+import type { ConnectionState } from '@attestkern/app-contracts';
 import { NOTIFY } from '@attestkern/app-contracts';
+
 import { errorMessageOf } from '../../core/errorText.ts';
 import { ApiClient } from '../../core/ApiClient.ts';
 import type { AppRoute } from '../models/Router.ts';
@@ -57,6 +60,7 @@ import { ensureMarkdownLibs } from '../markdown.ts';
 import { EFFORTS_BY_MODEL, MODEL_OPTIONS, PROVIDER_LABEL } from '../models/StorageKeys.ts';
 import type { TraceRow } from '../models/TraceFilter.ts';
 import { t } from '../i18n/i18n.ts';
+import { DOM_EVENT } from '../../core/DomEvents.ts';
 
 /** 应用根组件的全部 UI 状态（原 useAppController 的各 useState 合集）。 */
 export interface AppState {
@@ -67,7 +71,7 @@ export interface AppState {
    *
    * `connecting` 覆盖「首次连接中」与「断线自动重连中」——两者都不该显示成红色的「断开」。
    */
-  streamState: 'open' | 'connecting' | 'closed';
+  streamState: ConnectionState;
   adapter: string;
   activePane: string;
   /** 设置页是否打开（2026-10-26 起嵌入中栏控制台，不再是模态）。 */
@@ -387,10 +391,10 @@ export class AppController {
       this.lastRejectionToastAt = now;
       this.showToast(t('内部错误：{msg}', { msg: message }), 'err');
     };
-    window.addEventListener('attestkern:unhandled-rejection', onUnhandledRejection);
+    window.addEventListener(DOM_EVENT.unhandledRejection, onUnhandledRejection);
     // 登记卸载：全局监听器不随组件销毁，重挂会叠加多份（每次 rejection 弹多条 toast）。
     this.desktopUnsubscribes.push(() =>
-      window.removeEventListener('attestkern:unhandled-rejection', onUnhandledRejection),
+      window.removeEventListener(DOM_EVENT.unhandledRejection, onUnhandledRejection),
     );
     // F8：路由绑定在组合根装配（需 children.sessions 作为打开会话回调）。
     this.exporter = new SessionExportController({
@@ -616,7 +620,7 @@ export class AppController {
     };
     stream.onClose = () => {
       this.streamDropped = true;
-      this.host.patch({ connected: true, streamState: 'connecting' });
+      this.host.patch({ connected: true, streamState: CONNECTION_STATE.connecting });
       this.clearStreamGrace();
       this.streamGraceTimer = setTimeout(() => {
         this.streamGraceTimer = null;
@@ -632,8 +636,8 @@ export class AppController {
     // 就地换令牌（2026-11-08 审计）：401 横幅提交新令牌后派发 attestkern:token-updated——这里用
     // 新令牌重建 SSE 流。订阅随 desktopUnsubscribes 统一卸载（unmount 幂等）。
     const onTokenUpdated = (): void => this.services.stream.reconnect();
-    window.addEventListener('attestkern:token-updated', onTokenUpdated);
-    this.desktopUnsubscribes.push(() => window.removeEventListener('attestkern:token-updated', onTokenUpdated));
+    window.addEventListener(DOM_EVENT.tokenUpdated, onTokenUpdated);
+    this.desktopUnsubscribes.push(() => window.removeEventListener(DOM_EVENT.tokenUpdated, onTokenUpdated));
     this.keyHandler = (e: KeyboardEvent) => {
       // 「?」速查（2026-11-17 粘性批次）：非输入焦点按 ? 开合快捷键速查浮层。
       // ? 是 Shift+/，不需要 ctrl/meta；输入焦点内让给正文（问号照打）。

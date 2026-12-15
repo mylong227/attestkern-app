@@ -917,7 +917,10 @@ test('快速提问接线：主进程注册全局键 + 托盘/菜单入口 + prel
     '菜单 accelerator 与全局注册同源（desktop.config）',
   );
   const preload = readFileSync(join(process.cwd(), 'src', 'preload', 'preload.ts'), 'utf8');
-  assert.match(preload, /onQuickCapture:[\s\S]*attestkern:quickCapture/u);
+  // 通道名单源在 `shared/IpcChannels.ts`（判据同时接受字面量与常量两种写法）。
+  assert.match(preload, /onQuickCapture:[\s\S]*IPC\.quickCapture/u, 'preload 必须订阅快速提问通道');
+  const channels = readFileSync(join(process.cwd(), 'src', 'shared', 'IpcChannels.ts'), 'utf8');
+  assert.match(channels, /quickCapture: 'attestkern:quickCapture'/u, '通道名必须在共享表里声明一次');
   const bridge = readFileSync(
     join(process.cwd(), '..', 'web', 'src', 'core', 'desktop', 'DesktopBridge.ts'),
     'utf8',

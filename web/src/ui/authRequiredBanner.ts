@@ -17,6 +17,7 @@
 
 import { authToken } from '../core/authToken.ts';
 import { t } from './i18n/i18n.ts';
+import { DOM_EVENT } from '../core/DomEvents.ts';
 
 /** 横幅是否已装监听（幂等锚点）。 */
 let installed = false;
@@ -31,7 +32,7 @@ let tokenInput: HTMLInputElement | null = null;
 export function installAuthRequiredBanner(): void {
   if (installed || typeof window === 'undefined') return;
   installed = true;
-  window.addEventListener('attestkern:auth-required', () => {
+  window.addEventListener(DOM_EVENT.authRequired, () => {
     if (document.getElementById('attestkern-auth-banner') !== null) return;
     const banner = document.createElement('div');
     banner.id = 'attestkern-auth-banner';
@@ -81,7 +82,7 @@ export function installAuthRequiredBanner(): void {
       banner.remove();
       tokenInput = null;
       // AppController 收到后重建 SSE 流（新令牌）；RPC 侧下一次请求即用新令牌。
-      window.dispatchEvent(new CustomEvent('attestkern:token-updated'));
+      window.dispatchEvent(new CustomEvent(DOM_EVENT.tokenUpdated));
     };
     submit.addEventListener('click', applyToken);
     tokenInput.addEventListener('keydown', (e) => {

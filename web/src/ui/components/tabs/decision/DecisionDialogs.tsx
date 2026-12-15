@@ -1,3 +1,4 @@
+import { CONFORMAL_STATUS, STATUS, STRUCTURAL_STATUS, VERDICT_STATUS } from '@attestkern/app-contracts';
 import * as React from 'react';
 import Alert from 'antd/es/alert';
 import Button from 'antd/es/button';
@@ -56,7 +57,7 @@ export function VerificationDrawer(props: VerificationDrawerProps): React.ReactE
           {t('原始审计链、AAT 链、共形证据三者独立；只有全部通过才显示绿色。')}
         </Typography.Paragraph>
 
-        {structural.status === 'fail' ? (
+        {structural.status === VERDICT_STATUS.fail ? (
           <Alert
             type="error"
             showIcon
@@ -64,10 +65,10 @@ export function VerificationDrawer(props: VerificationDrawerProps): React.ReactE
             description={structural.problems[0]?.detail ?? t('原始审计链或 AAT 链不连续。')}
           />
         ) : null}
-        {structural.status === 'disabled' ? (
+        {structural.status === STRUCTURAL_STATUS.disabled ? (
           <Alert type="info" showIcon message={t('决策审计当前关闭')} description={t('开启后只记录未来回合。')} />
         ) : null}
-        {structural.status === 'empty' ? (
+        {structural.status === STRUCTURAL_STATUS.empty ? (
           <Alert type="info" showIcon message={t('还没有决策记录')} description={t('审计已开启，等待下一回合的工具调用。')} />
         ) : null}
 
@@ -84,7 +85,7 @@ export function VerificationDrawer(props: VerificationDrawerProps): React.ReactE
 
         <section className="decision-verify__section" aria-label={t('共形复核')}>
           <h3 className="decision-section-title">{t('共形复核')}</h3>
-          {conformal.status === 'not_applicable' ? (
+          {conformal.status === CONFORMAL_STATUS.notApplicable ? (
             <Alert
               type="info"
               showIcon
@@ -92,10 +93,10 @@ export function VerificationDrawer(props: VerificationDrawerProps): React.ReactE
               description={t('本会话没有共形放行；这不等于共形证据通过。')}
             />
           ) : null}
-          {conformal.status === 'not_run' ? (
+          {conformal.status === STATUS.notRun ? (
             <Alert type="info" showIcon message={t('尚未复核')} description={t('开启审计并产生工具调用后再复核。')} />
           ) : null}
-          {conformal.status !== 'not_applicable' && conformal.status !== 'not_run' ? (
+          {conformal.status !== CONFORMAL_STATUS.notApplicable && conformal.status !== STATUS.notRun ? (
             <>
               <p className="decision-verify__meta">
                 {t('复核 {decisions} 条共形决策 · {snapshots} 个校准快照', {
@@ -168,7 +169,7 @@ export interface ExportDialogProps {
 export function ExportDialog(props: ExportDialogProps): React.ReactElement {
   const { toast } = useApp();
   const [exporting, setExporting] = React.useState(false);
-  const blocked = props.view.structural.status !== 'pass' || props.view.conformal.status === 'fail';
+  const blocked = props.view.structural.status !== VERDICT_STATUS.pass || props.view.conformal.status === VERDICT_STATUS.fail;
   const runExport = (): void => {
     setExporting(true);
     void props
@@ -210,11 +211,11 @@ export function ExportDialog(props: ExportDialogProps): React.ReactElement {
         </p>
         <p className="decision-export__meta">
           {t('结构：{structural} · 共形：{conformal}', {
-            structural: props.view.structural.status === 'pass' ? t('通过') : t('未通过'),
+            structural: props.view.structural.status === VERDICT_STATUS.pass ? t('通过') : t('未通过'),
             conformal:
-              props.view.conformal.status === 'not_applicable'
+              props.view.conformal.status === CONFORMAL_STATUS.notApplicable
                 ? t('未运行（不是通过）')
-                : props.view.conformal.status === 'pass'
+                : props.view.conformal.status === VERDICT_STATUS.pass
                   ? t('通过')
                   : t('未通过'),
           })}

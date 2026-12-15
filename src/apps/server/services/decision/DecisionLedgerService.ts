@@ -1,3 +1,4 @@
+import { VERDICT_STATUS } from '@attestkern/app-contracts';
 import { AppText } from '../../../i18n/AppText.ts';
 import { RuntimeConfig } from '../../../config/RuntimeConfig.ts';
 import type { SessionEvent } from '../../../../host/kernel/contracts.ts';
@@ -194,11 +195,11 @@ export class DecisionLedgerService {
     if ('ok' in inspected) return inspected;
     const { snapshot } = inspected;
     const structural = structuralOf(snapshot);
-    if (structural.status !== 'pass') {
+    if (structural.status !== VERDICT_STATUS.pass) {
       return DecisionLedgerService.failure('export_blocked', AppText.t('结构复核未通过；先处理断链/字段问题，再导出。'));
     }
     const conformal = conformalOf(snapshot);
-    if (conformal.status === 'fail') {
+    if (conformal.status === VERDICT_STATUS.fail) {
       return DecisionLedgerService.failure('export_blocked', AppText.t('共形复核未通过；先处理证据问题，再导出。'));
     }
     const content = JSON.stringify(snapshot.records, null, 2);

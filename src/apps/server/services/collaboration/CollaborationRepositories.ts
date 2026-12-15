@@ -1,3 +1,4 @@
+import { STATUS } from '@attestkern/app-contracts';
 import { randomUUID } from 'node:crypto';
 import { realpathSync } from 'node:fs';
 import type { CollaborationRepository } from '../../../../types/delivery/CollaborationRepository.ts';
@@ -55,7 +56,7 @@ export class CollaborationRepositories {
     return this.store.change((state) => {
       const organization = this.access.organization(state);
       if (!organization.active) throw new Error('Organization is archived read-only');
-      if (state.orders.some((order) => ['running', 'paused'].includes(order.status) && order.tasks.some((task) => task.repositoryId === id))) throw new Error('Stop active work before editing repository settings');
+      if (state.orders.some((order) => ([STATUS.running, STATUS.paused] as readonly string[]).includes(order.status) && order.tasks.some((task) => task.repositoryId === id))) throw new Error('Stop active work before editing repository settings');
       const index = state.repositories.findIndex((repo) => repo.id === id && repo.projectId === this.projectId); if (index < 0) throw new Error('Repository not found');
       state.repositories[index] = updated; this.access.audit(state, actor, 'repository.update', id, 'Existing deliveries retain their frozen checks and target'); return updated;
     }, version);

@@ -1,3 +1,4 @@
+import { PR_CHECK_STATUS, PR_REVIEW_STATUS, PULL_REQUEST_STATUS, SOURCE_TOOL_STATUS } from '@attestkern/app-contracts';
 import { createHash, createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import type { CollaborationWebhook } from '../../../../types/delivery/CollaborationWebhook.ts';
 import type { CollaborationPullRequest } from '../../../../types/delivery/CollaborationPullRequest.ts';
@@ -113,16 +114,16 @@ export class CollaborationWebhooks {
     const evidence = JSON.stringify({ event, deliveryRepository: repositoryId, number, sha, status: payload['action'] ?? checkRun?.['conclusion'] ?? checkSuite?.['conclusion'] ?? workflow?.['conclusion'] ?? review?.['state'], title: pull?.['title'] ?? checkRun?.['name'] ?? workflow?.['name'] ?? '' }).slice(0, 12000);
     if (sha !== row.head && sha !== row.publishedHead) return { row, stale: true, evidence, result: 'stale commit' };
     const checks = this.checks(event, checkRun ?? checkSuite ?? workflow);
-    const reviewState = review?.['state'] === 'APPROVED' ? 'pending' : review?.['state'] === 'CHANGES_REQUESTED' ? 'changes_requested' : undefined;
-    const pullStatus = event === 'pull_request' ? pull?.['merged'] === true ? 'merged' : payload['action'] === 'closed' ? 'closed' : 'open' : undefined;
+    const reviewState = review?.['state'] === 'APPROVED' ? PR_REVIEW_STATUS.pending : review?.['state'] === 'CHANGES_REQUESTED' ? PR_REVIEW_STATUS.changesRequested : undefined;
+    const pullStatus = event === 'pull_request' ? pull?.['merged'] === true ? PULL_REQUEST_STATUS.merged : payload['action'] === 'closed' ? PULL_REQUEST_STATUS.closed : PULL_REQUEST_STATUS.open : undefined;
     return { row, stale: false, ...(checks === undefined ? {} : { checks }), ...(reviewState === undefined ? {} : { review: reviewState }), ...(pullStatus === undefined ? {} : { pullStatus }), evidence, result: 'tracked' };
   }
   private checks(event: string, source: Record<string, unknown> | undefined): CollaborationPullRequest['checks'] | undefined {
     if (!['check_run', 'check_suite', 'workflow_run'].includes(event) || !source) return undefined;
     const conclusion = String(source['conclusion'] ?? ''), status = String(source['status'] ?? '');
-    if (['success', 'neutral', 'skipped'].includes(conclusion)) return 'pending';
-    if (['failure', 'cancelled', 'timed_out', 'action_required', 'startup_failure'].includes(conclusion)) return 'failed';
-    return status === 'completed' ? 'unknown' : 'pending';
+    if (['success', 'neutral', 'skipped'].includes(conclusion)) return PR_CHECK_STATUS.pending;
+    if (['failure', 'cancelled', 'timed_out', 'action_required', 'startup_failure'].includes(conclusion)) return PR_CHECK_STATUS.failed;
+    return status === SOURCE_TOOL_STATUS.completed ? PR_CHECK_STATUS.unknown : PR_CHECK_STATUS.pending;
   }
   private optionalRecord(value: unknown): Record<string, unknown> | undefined { return value === null || typeof value !== 'object' || Array.isArray(value) ? undefined : value as Record<string, unknown>; }
 }

@@ -1,3 +1,5 @@
+import { AUDIT_STATUS, SOURCE_TOOL_STATUS } from '@attestkern/app-contracts';
+import type { AuditStatus } from '@attestkern/app-contracts';
 import { AppText } from '../i18n/AppText.ts';
 import { AuditToolPaths } from './AuditToolPaths.ts';
 import { AuditValues } from './AuditValues.ts';
@@ -171,12 +173,12 @@ export class CodexLineWriter {
   ): void {
     const callId = AuditValues.stringField(payload, 'call_id');
     const success = AuditValues.boolField(payload, 'success');
-    const status = success === null ? 'pending' : success ? 'ok' : 'error';
+    const status = success === null ? AUDIT_STATUS.pending : success ? AUDIT_STATUS.ok : AUDIT_STATUS.error;
     const text = AuditValues.text(payload['output']) ?? AuditValues.describe(payload);
     context.records.push({
       ts,
       kind: 'tool_result',
-      title: status === 'error' ? AppText.t('工具失败') : AppText.t('工具结果'),
+      title: status === AUDIT_STATUS.error ? AppText.t('工具失败') : AppText.t('工具结果'),
       text: AuditValues.truncate(text),
       ...(callId !== null ? { callId } : {}),
       status,
@@ -210,7 +212,7 @@ export class CodexLineWriter {
       [],
       callId,
       ts,
-      status === 'failed' ? 'error' : status === 'completed' ? 'ok' : 'pending',
+      status === SOURCE_TOOL_STATUS.failed ? AUDIT_STATUS.error : status === SOURCE_TOOL_STATUS.completed ? AUDIT_STATUS.ok : AUDIT_STATUS.pending,
     );
   }
 
@@ -350,7 +352,7 @@ export class CodexLineWriter {
       return;
     }
     const exitCode = AuditValues.numberField(payload, 'exit_code');
-    const status = exitCode === null ? 'pending' : exitCode === 0 ? 'ok' : 'error';
+    const status = exitCode === null ? AUDIT_STATUS.pending : exitCode === 0 ? AUDIT_STATUS.ok : AUDIT_STATUS.error;
     const output =
       AuditValues.stringField(payload, 'stdout') ??
       AuditValues.stringField(payload, 'stderr') ??
@@ -358,7 +360,7 @@ export class CodexLineWriter {
     context.records.push({
       ts,
       kind: 'tool_result',
-      title: status === 'error' ? AppText.t('工具失败') : AppText.t('工具结果'),
+      title: status === AUDIT_STATUS.error ? AppText.t('工具失败') : AppText.t('工具结果'),
       text: AuditValues.truncate(output),
       ...(callId !== null ? { callId } : {}),
       status,
@@ -383,7 +385,7 @@ export class CodexLineWriter {
     files: readonly string[],
     callId: string | null,
     ts: string | null,
-    status: 'ok' | 'error' | 'pending' = 'pending',
+    status: AuditStatus = AUDIT_STATUS.pending,
   ): void {
     context.records.push({
       ts,

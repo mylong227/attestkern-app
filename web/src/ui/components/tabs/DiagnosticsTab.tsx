@@ -1,3 +1,4 @@
+
 /**
  * 诊断面板（Web 交付项，2026-10-11；2026-11-15 增内核健康桥）：把 **daemon 运行态**、
  * **内核健康（哨兵桥）**与**环境诊断报告**放在同一屏。
@@ -20,6 +21,8 @@
  * @returns 诊断面板节点
  */
 // 标准 React 项目写法：`import * as React from 'react'`（Vite 负责解析裸标识符）。
+
+import { KERNEL_HEALTH } from '@attestkern/app-contracts';
 import * as React from 'react';
 import { useApp } from '../../context.ts';
 import { useSessionResource } from '../../hooks/useSessionResource.ts';
@@ -138,8 +141,8 @@ function DoctorReport({ report }: { report: DoctorReportLike }): ReactElement {
  * @returns 标签
  */
 function statusLabel(status: KernelHealthSectionLike['status']): string {
-  if (status === 'degraded') return t('降级');
-  if (status === 'absent') return t('未配置');
+  if (status === KERNEL_HEALTH.degraded) return t('降级');
+  if (status === KERNEL_HEALTH.absent) return t('未配置');
   return t('正常');
 }
 
@@ -191,7 +194,7 @@ export function DiagnosticsTab(): ReactElement {
         name: section.name,
         status: statusLabel(section.status),
         summary: sectionSummary(section),
-        degraded: section.status === 'degraded',
+        degraded: section.status === KERNEL_HEALTH.degraded,
       }))
     : [];
   const healthColumns: ColumnsType<(typeof healthRows)[number]> = [

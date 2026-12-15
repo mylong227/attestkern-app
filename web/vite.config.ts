@@ -13,6 +13,7 @@
 
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import { ROUTE } from '@attestkern/app-contracts';
 import { resolveDevAddress } from './devConfig.ts';
 
 const dev = resolveDevAddress();
@@ -77,13 +78,14 @@ export default defineConfig({
     strictPort: false,
     // 前后端分离开发：RPC 走 POST /rpc（JSON-RPC 2.0），事件走 GET /events（SSE）。
     // 前端代码里仍用同源相对路径（`/rpc`），无需读环境变量拼地址。
+    // 路由字符串取自 contracts `ROUTE`——代理与客户端/服务端必须指同一批路径。
     proxy: {
-      '/rpc': { target: backendOrigin, changeOrigin: false },
-      '/events': { target: backendOrigin, changeOrigin: false },
+      [ROUTE.rpc]: { target: backendOrigin, changeOrigin: false },
+      [ROUTE.events]: { target: backendOrigin, changeOrigin: false },
       // 工作区文件下载 / 预览（GET /files）
-      '/files': { target: backendOrigin, changeOrigin: false },
+      [ROUTE.files]: { target: backendOrigin, changeOrigin: false },
       // 运行时自述（右栏网页标签从 `/healthz.previewPort` 取工作区预览源端口）。
-      '/healthz': { target: backendOrigin, changeOrigin: false },
+      [ROUTE.healthz]: { target: backendOrigin, changeOrigin: false },
     },
   },
   optimizeDeps: {

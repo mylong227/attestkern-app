@@ -1,3 +1,4 @@
+import { STATUS } from '@attestkern/app-contracts';
 import { RuntimeConfig } from '../../config/RuntimeConfig.ts';
 import { AppText } from '../../i18n/AppText.ts';
 /**
@@ -82,7 +83,7 @@ export class GraphRunRegistry {
       startedAt: Date.now(),
     };
     for (const step of def.steps) {
-      state.nodes[step.id] = { id: step.id, status: 'pending' };
+      state.nodes[step.id] = { id: step.id, status: STATUS.pending };
     }
     this.runs.set(runId, state);
     while (this.runs.size > GraphRunRegistry.MAX_RUNS) {

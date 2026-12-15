@@ -5,6 +5,8 @@
 // 的一条带，把「有运行时没跑完 + 一键续跑」放在这里，就不需要先学会导航。
 // 纯展示组件（函数组件范式）：状态由父注入，点击回调上抛，无副作用。
 
+import { GRAPH_NODE_STATUS } from '@attestkern/app-contracts';
+
 import { t } from '../i18n/i18n.ts';
 import type { GraphRunState } from '../../types/models.ts';
 
@@ -42,7 +44,7 @@ function latestFailed(runs: Record<string, GraphRunState>): GraphRunState | unde
 export function GraphResumeChip(props: GraphResumeChipProps): ReactElement | null {
   const run = latestFailed(props.runs);
   if (run === undefined) return null;
-  const done = run.nodes.filter((n) => n.status === 'done').length;
+  const done = run.nodes.filter((n) => n.status === GRAPH_NODE_STATUS.done).length;
   const rest = Math.max(0, run.nodes.length - done);
   return (
     <button

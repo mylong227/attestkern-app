@@ -1,3 +1,4 @@
+import { VERDICT_STATUS } from '@attestkern/app-contracts';
 import { AppText } from '../../../i18n/AppText.ts';
 import type { SessionEvent, ToolDefinition } from '../../../../host/kernel/contracts.ts';
 import { AuditBundles, EventMerkle, ExecutionCertificates, Jcs } from '../../../../host/kernel/util.ts';
@@ -92,7 +93,7 @@ export class ProofService {
     }
     const signed = await this.signOf(certificate);
     const checks = this.checksOf(threadId, turnEvents, certificate, signed);
-    const failed = checks.some((check) => check.status === 'fail');
+    const failed = checks.some((check) => check.status === VERDICT_STATUS.fail);
     return {
       sessionId: threadId,
       turnIndex,

@@ -1,3 +1,4 @@
+import { STATUS } from '@attestkern/app-contracts';
 import { AppText } from '../../../i18n/AppText.ts';
 import type { DeliveryOrder } from '../../../../types/delivery/DeliveryOrder.ts';
 import type { DeliveryTask } from '../../../../types/delivery/DeliveryTask.ts';
@@ -48,7 +49,7 @@ export class DeliveryPlanService {
   private replace(order: DeliveryOrder, tasks: DeliveryTask[], acceptance: string[]): void {
     if (order.tasks.length > 0) { order.plans.push({ version: order.planVersion, tasks: order.tasks, base: order.base, acceptance: [...order.acceptance] }); order.planVersion++; }
     DeliveryOrderState.archiveCandidate(order);
-    order.tasks = tasks; order.acceptance = acceptance; order.status = 'draft';
+    order.tasks = tasks; order.acceptance = acceptance; order.status = STATUS.draft;
     delete order.pendingPlan; delete order.workflowRunId; delete order.error;
   }
 

@@ -10,6 +10,8 @@
  * @param fallback 出厂默认值
  * @returns 非负整数；缺省/非法值回落出厂值
  */
+import { ENV } from '@attestkern/app-contracts';
+
 function envLimit(name: string, fallback: number): number {
   const raw = process.env[name];
   if (raw === undefined || raw.trim() === '') return fallback;
@@ -18,22 +20,22 @@ function envLimit(name: string, fallback: number): number {
 }
 
 /** attach.read 单文件上限（出厂 20MB）。 */
-export const ATTACH_FILE_MAX_BYTES = envLimit('ATTESTKERN_ATTACH_FILE_MAX_BYTES', 20 * 1024 * 1024);
+export const ATTACH_FILE_MAX_BYTES = envLimit(ENV.attachFileMaxBytes, 20 * 1024 * 1024);
 /** attach.read 单次总字节上限（出厂 32MB）。 */
-export const ATTACH_TOTAL_MAX_BYTES = envLimit('ATTESTKERN_ATTACH_TOTAL_MAX_BYTES', 32 * 1024 * 1024);
+export const ATTACH_TOTAL_MAX_BYTES = envLimit(ENV.attachTotalMaxBytes, 32 * 1024 * 1024);
 /** SSE 断线重放缓冲上限（出厂 8MB）。 */
-export const SSE_HISTORY_MAX_BYTES = envLimit('ATTESTKERN_SSE_HISTORY_MAX_BYTES', 8 * 1024 * 1024);
+export const SSE_HISTORY_MAX_BYTES = envLimit(ENV.sseHistoryMaxBytes, 8 * 1024 * 1024);
 /** 预览源响应上限（出厂 64MB）。 */
-export const PREVIEW_SOURCE_MAX_BYTES = envLimit('ATTESTKERN_PREVIEW_SOURCE_MAX_BYTES', 64 * 1024 * 1024);
+export const PREVIEW_SOURCE_MAX_BYTES = envLimit(ENV.previewSourceMaxBytes, 64 * 1024 * 1024);
 /** 工作区搜索访问条目上限（出厂 6000）。 */
-export const SEARCH_MAX_VISITED = envLimit('ATTESTKERN_SEARCH_MAX_VISITED', 6000);
+export const SEARCH_MAX_VISITED = envLimit(ENV.searchMaxVisited, 6000);
 /** 工作区内容搜索命中上限（出厂 20；R36 内容搜索组）。 */
-export const SEARCH_CONTENT_MAX_HITS = envLimit('ATTESTKERN_SEARCH_CONTENT_MAX_HITS', 20);
+export const SEARCH_CONTENT_MAX_HITS = envLimit(ENV.searchContentMaxHits, 20);
 /** 工作区内容搜索单文件读取上限（出厂 2MB，超限跳过——与内核 grep 同值）。 */
-export const SEARCH_CONTENT_MAX_FILE_BYTES = envLimit('ATTESTKERN_SEARCH_CONTENT_MAX_FILE_BYTES', 2 * 1024 * 1024);
+export const SEARCH_CONTENT_MAX_FILE_BYTES = envLimit(ENV.searchContentMaxFileBytes, 2 * 1024 * 1024);
 /** 工作区内容搜索单文件命中上限（出厂 5，避免单文件刷屏）。 */
-export const SEARCH_CONTENT_MAX_MATCHES_PER_FILE = envLimit('ATTESTKERN_SEARCH_CONTENT_MAX_MATCHES_PER_FILE', 5);
+export const SEARCH_CONTENT_MAX_MATCHES_PER_FILE = envLimit(ENV.searchContentMaxMatchesPerFile, 5);
 /** 审计源单文件上限（出厂 64MB）。 */
-export const AUDIT_SOURCE_MAX_BYTES = envLimit('ATTESTKERN_AUDIT_SOURCE_MAX_BYTES', 64 * 1024 * 1024);
+export const AUDIT_SOURCE_MAX_BYTES = envLimit(ENV.auditSourceMaxBytes, 64 * 1024 * 1024);
 /** 审计目录展开文件数上限（出厂 2000）。 */
-export const AUDIT_SOURCE_MAX_FILES = envLimit('ATTESTKERN_AUDIT_SOURCE_MAX_FILES', 2000);
+export const AUDIT_SOURCE_MAX_FILES = envLimit(ENV.auditSourceMaxFiles, 2000);

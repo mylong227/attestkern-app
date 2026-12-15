@@ -3,8 +3,13 @@
 
 import { WorkspacePath } from './WorkspacePath.ts';
 
-/** 无工作区标记的历史会话归入此键（升级前创建的会话）。 */
-const EARLY_KEY = '__early__';
+/**
+ * 无工作区标记的历史会话归入此键（升级前创建的会话）。
+ *
+ * 导出供展示层比较：此前 `SessionViews` 里把它写成字面量 `'__early__'` 两遍，
+ * 分组键改名时漏改就表现为「早期会话分组标题显示原始哨兵值」。
+ */
+export const EARLY_KEY = '__early__';
 
 /** 置顶会话的伪分组键（2026-11-06 实用性打磨；仅存在于分组视图，不是真实工作区）。 */
 export const PINNED_KEY = '__pinned__';

@@ -1,3 +1,4 @@
+import { STATUS } from '@attestkern/app-contracts';
 import { DeliveryEnvironmentDetails } from './DeliveryEnvironmentDetails.tsx';
 import * as React from 'react';
 import Alert from 'antd/es/alert';
@@ -30,7 +31,7 @@ export function LegacyDeliveryTab(): React.ReactElement {
   React.useEffect(() => controller.mount(), [controller]);
   const order = state.order;
   const busy = state.operation !== null;
-  const running = order?.status === 'running' || order?.status === 'paused';
+  const running = order?.status === STATUS.running || order?.status === STATUS.paused;
   return <section className="delivery-center" aria-label={t('任务交付中心')}>
     <div className="delivery-toolbar"><Typography.Title level={4} style={{ margin: 0 }}>{t('任务交付中心')}</Typography.Title><Button onClick={() => void controller.refresh()} loading={state.loading}>{t('刷新')}</Button></div>
     <Typography.Paragraph type="secondary">{t('规划工作，在独立工作区执行，用验证和评审结果验收交付。')}</Typography.Paragraph>
@@ -57,29 +58,29 @@ export function LegacyDeliveryTab(): React.ReactElement {
         <div className="delivery-meta">{order.repo}<br />{t('目标分支')}：{order.target?.ref.replace(/^refs\/heads\//, '') ?? t('旧记录，更新基准时使用当前分支')}<br />{t('基准版本')}：{order.base}</div>
         {order.error && <Alert type="warning" message={order.error} />}
         <Space wrap className="delivery-actions">
-          <Button disabled={busy || running || order.status === 'accepted' || order.status === 'archived'} onClick={() => void controller.propose()}>{t('AI 拆分计划')}</Button>
-          <Button disabled={busy || !state.planDirty || order.status === 'accepted' || order.status === 'archived'} onClick={() => void controller.savePlan()}>{running ? t('保存下一版草稿') : t('保存计划')}</Button>
-          <Button disabled={busy || running || order.status === 'accepted' || order.status === 'archived'} onClick={() => void controller.proposeAcceptance()}>{t('AI 完善交付验收要求')}</Button>
-          <Button disabled={busy || running || state.planDirty || order.status === 'accepted' || order.status === 'archived'} onClick={() => void controller.updateBase()}>{t('更新目标基准并重新规划')}</Button>
-          <Button type="primary" disabled={busy || state.planDirty || order.tasks.length === 0 || order.status === 'accepted' || order.status === 'archived'} onClick={() => void controller.start()}>{order.status === 'paused' ? t('继续调度') : t('确认计划并开始')}</Button>
-          <Button disabled={busy || order.status !== 'running'} onClick={() => void controller.pause()}>{t('暂停调度')}</Button>
+          <Button disabled={busy || running || order.status === STATUS.accepted || order.status === STATUS.archived} onClick={() => void controller.propose()}>{t('AI 拆分计划')}</Button>
+          <Button disabled={busy || !state.planDirty || order.status === STATUS.accepted || order.status === STATUS.archived} onClick={() => void controller.savePlan()}>{running ? t('保存下一版草稿') : t('保存计划')}</Button>
+          <Button disabled={busy || running || order.status === STATUS.accepted || order.status === STATUS.archived} onClick={() => void controller.proposeAcceptance()}>{t('AI 完善交付验收要求')}</Button>
+          <Button disabled={busy || running || state.planDirty || order.status === STATUS.accepted || order.status === STATUS.archived} onClick={() => void controller.updateBase()}>{t('更新目标基准并重新规划')}</Button>
+          <Button type="primary" disabled={busy || state.planDirty || order.tasks.length === 0 || order.status === STATUS.accepted || order.status === STATUS.archived} onClick={() => void controller.start()}>{order.status === STATUS.paused ? t('继续调度') : t('确认计划并开始')}</Button>
+          <Button disabled={busy || order.status !== STATUS.running} onClick={() => void controller.pause()}>{t('暂停调度')}</Button>
           <Button danger disabled={!running && !busy} onClick={() => void controller.stop()}>{t('停止当前执行')}</Button>
-          <Button disabled={busy || running || order.status === 'accepted' || order.status === 'archived' || !order.tasks.every((task) => task.status === 'ready' || task.status === 'integrated') || order.tasks.length === 0} onClick={() => void controller.integrate()}>{t('集成并验证')}</Button>
+          <Button disabled={busy || running || order.status === STATUS.accepted || order.status === STATUS.archived || !order.tasks.every((task) => task.status === STATUS.ready || task.status === STATUS.integrated) || order.tasks.length === 0} onClick={() => void controller.integrate()}>{t('集成并验证')}</Button>
           <Button disabled={busy} onClick={() => void controller.report()}>{t('导出记录')}</Button>
         </Space>
-        <Collapse items={[{ key: 'plan', label: t('任务计划与依赖'), children: <DeliveryPlanEditor controller={controller} disabled={busy || order.status === 'accepted' || order.status === 'archived'} /> },
+        <Collapse items={[{ key: 'plan', label: t('任务计划与依赖'), children: <DeliveryPlanEditor controller={controller} disabled={busy || order.status === STATUS.accepted || order.status === STATUS.archived} /> },
           { key: 'checks', label: t('已授权的验证命令'), children: <pre className="delivery-output">{order.checks.map((check) => check.command).join('\n')}</pre> }]} />
         {running && <Alert type="info" message={t('编辑并保存的是下一版草稿；当前执行仍使用已确认计划。停止当前执行后才能应用下一版。')} />}
-        {order.pendingPlan && <Alert type="info" message={t('下一版计划') + ' ' + order.pendingPlan.version} description={<>{t('受影响任务')}：{order.pendingPlan.affectedTaskIds.map((id) => order.pendingPlan?.tasks.find((task) => task.id === id)?.title ?? order.tasks.find((task) => task.id === id)?.title ?? id).join('、')}<br /><Button disabled={busy || running || state.planDirty || order.status === 'accepted' || order.status === 'archived'} onClick={() => void controller.applyDraft()}>{t('应用下一版计划')}</Button></>} />}
+        {order.pendingPlan && <Alert type="info" message={t('下一版计划') + ' ' + order.pendingPlan.version} description={<>{t('受影响任务')}：{order.pendingPlan.affectedTaskIds.map((id) => order.pendingPlan?.tasks.find((task) => task.id === id)?.title ?? order.tasks.find((task) => task.id === id)?.title ?? id).join('、')}<br /><Button disabled={busy || running || state.planDirty || order.status === STATUS.accepted || order.status === STATUS.archived} onClick={() => void controller.applyDraft()}>{t('应用下一版计划')}</Button></>} />}
         <DeliveryTaskBoard order={order} controller={controller} busy={busy} running={running} />
         {order.candidate && <Card title={t('交付候选')}>
           <Space direction="vertical" style={{ width: '100%' }}>
             <div className="delivery-meta">{order.candidate.branch}<br />{t(order.candidate.commit ? '候选提交' : '读回提交')}：{order.candidate.commit || order.candidate.observedHead || '—'}<br />{order.candidate.workspace}</div>
             <DeliveryAcceptanceSnapshot acceptance={order.candidate.acceptance} /><DeliveryEnvironmentDetails environment={order.candidate.environment} title={t('候选环境')} /><DeliveryUsageView label="独立评审用量" usage={order.candidate.reviewUsage} model={order.candidate.reviewModel} />
             <DeliveryEvidenceList repo={order.repo} orderId={order.id} evidence={order.candidate.evidence} />
-            {order.candidate.findings.map((finding) => <DeliveryFindings key={finding.id} finding={finding} taskId="candidate" controller={controller} disabled={busy || running || order.status === 'accepted' || order.status === 'archived'} />)}
+            {order.candidate.findings.map((finding) => <DeliveryFindings key={finding.id} finding={finding} taskId="candidate" controller={controller} disabled={busy || running || order.status === STATUS.accepted || order.status === STATUS.archived} />)}
             <Space wrap><Button disabled={busy || order.workspacesDiscarded === true} onClick={() => void controller.inspect('candidate')}>{t('查看集成改动')}</Button>
-              <Button type="primary" disabled={busy || order.status !== 'awaiting_acceptance'} onClick={() => void controller.accept()}>{t('验收此版本')}</Button></Space>
+              <Button type="primary" disabled={busy || order.status !== STATUS.awaitingAcceptance} onClick={() => void controller.accept()}>{t('验收此版本')}</Button></Space>
           </Space>
         </Card>}
         <DeliveryHistory order={order} controller={controller} />

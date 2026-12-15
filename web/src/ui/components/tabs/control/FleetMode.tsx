@@ -6,6 +6,7 @@
 // 2026-11-11 控制台 antd 化：车道列表用 `Collapse`（标题即行、展开即详情，键盘可达），
 // 状态用 `StatusTag`，事实表用 `Descriptions`，动作与补丁预览用 `Button` / `Alert` / `Skeleton`。
 
+import { STATUS } from '@attestkern/app-contracts';
 import { errorMessageOf } from '../../../../core/errorText.ts';
 import * as React from 'react';
 import type { ReactElement } from 'react';
@@ -454,7 +455,7 @@ function LaneDetail(props: LaneDetailProps): ReactElement {
             : []),
         ]}
       />
-      {node.status === 'running' && node.callId !== undefined ? (
+      {node.status === STATUS.running && node.callId !== undefined ? (
         <Flex align="center" wrap gap={12}>
           <Button
             danger

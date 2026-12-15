@@ -1,3 +1,5 @@
+import type { AuditStatus as ContractsAuditStatus } from '@attestkern/app-contracts';
+
 /**
  * 审计出证（audit attestation）的**数据契约**——只放类型，无运行时实现。
  *
@@ -21,8 +23,8 @@ type AuditRecordKind =
   | 'turn'
   | 'other';
 
-/** 工具调用的结局（缺省 = 源里没有给出明确结局，不臆测）。 */
-type AuditStatus = 'ok' | 'error' | 'pending';
+/** 工具调用的结局（缺省 = 源里没有给出明确结局，不臆测；值表在 contracts `Statuses.ts`）。 */
+type AuditStatus = ContractsAuditStatus;
 
 /** 时间线上的一条规范化记录。 */
 export interface AuditRecord {

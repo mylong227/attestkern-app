@@ -1,4 +1,5 @@
 import type { DeliveryAttempt } from './DeliveryAttempt.ts';
+import type { TaskStatus } from '../Statuses.ts';
 
 export interface DeliveryTask {
   readonly id: string;
@@ -8,7 +9,7 @@ export interface DeliveryTask {
   dependsOn: string[];
   checkNames: string[];
   outputs?: string[];
-  status: 'pending' | 'queued' | 'running' | 'blocked' | 'ready' | 'integrated' | 'failed' | 'canceled' | 'interrupted';
+  status: TaskStatus;
   reason?: string;
   workspace?: string;
   branch?: string;

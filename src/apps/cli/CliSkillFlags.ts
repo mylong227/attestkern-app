@@ -24,6 +24,7 @@ import { SkillMdCodec } from '../../host/kernel/platform.ts';
 import { SkillManifestSigner } from '../../host/kernel/adapters-misc.ts';
 import { ConfigError } from '../../host/kernel/config.ts';
 import type { CliArgs } from './ArgParser.ts';
+import { ENV } from '@attestkern/app-contracts';
 
 /** `--skills` 技能包解析器（纯静态工具类）。 */
 export class CliSkillFlags {
@@ -87,7 +88,7 @@ export class CliSkillFlags {
       );
     }
     if (SkillManifestSigner.isSigned(parsed)) {
-      const trustedPath = process.env['ATTESTKERN_SKILL_TRUSTED_KEY'];
+      const trustedPath = process.env[ENV.skillTrustedKey];
       if (trustedPath === undefined || trustedPath.trim() === '') {
         throw new ConfigError(
           `${source}: 签名技能包需要 ATTESTKERN_SKILL_TRUSTED_KEY 指向可信公钥（拒绝未配置信任锚）`,

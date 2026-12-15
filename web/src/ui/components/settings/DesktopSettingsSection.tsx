@@ -1,3 +1,4 @@
+import { UPDATE_STATE } from '@attestkern/app-contracts';
 /** 控制台 → 桌面：托盘 / 开机启动 / 更新 / 诊断（仅桌面桥可用；浏览器下说明边界）。 */
 import { errorMessageOf } from '../../../core/errorText.ts';
 import * as React from 'react';
@@ -127,7 +128,7 @@ function DesktopUpdateCard(props: {
           >
             {t('检查更新')}
           </Button>
-          {props.update?.state === 'available' ? (
+          {props.update?.state === UPDATE_STATE.available ? (
             <Button
               disabled={props.busy !== null}
               onClick={() => void props.run('download', () => props.bridge.downloadUpdate())}
@@ -135,7 +136,7 @@ function DesktopUpdateCard(props: {
               {t('下载更新')}
             </Button>
           ) : null}
-          {props.update?.state === 'downloaded' ? (
+          {props.update?.state === UPDATE_STATE.downloaded ? (
             <Button type="primary"
               disabled={props.busy !== null}
               onClick={() => void props.run('install', () => props.bridge.installUpdate())}

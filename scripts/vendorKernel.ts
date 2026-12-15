@@ -33,6 +33,7 @@ import {
 } from 'node:fs';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { ENV } from '@attestkern/app-contracts';
 
 /** 同卷 rename（原子；跨卷回退 copy+delete）。 */
 function cpSyncLocal(from: string, to: string): void {
@@ -45,7 +46,7 @@ function cpSyncLocal(from: string, to: string): void {
 }
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const kernelRoot = resolve(process.env.ATTESTKERN_KERNEL_ROOT ?? join(ROOT, '..', 'omniharness-kernel'));
+const kernelRoot = resolve(process.env[ENV.kernelRoot] ?? join(ROOT, '..', 'omniharness-kernel'));
 // 缺省 tag 从根 package.json 当前钉的 vendored tgz 文件名解析（self-consistent：
 // 「再 vendor 一次当前版本」永远可复现，不存在脚本缺省 tag 与实际钉版本漂移的缺陷类）。
 const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as {
@@ -59,7 +60,7 @@ const pinnedTag = (() => {
   if (m === null) throw new Error(`依赖不是 file:vendor/*.tgz 形态：${String(pkgDep)}`);
   return `v${m[1]!}`;
 })();
-const tag = (process.env.ATTESTKERN_KERNEL_TAG ?? pinnedTag).trim();
+const tag = (process.env[ENV.kernelTag] ?? pinnedTag).trim();
 const worktree = join(ROOT, '.tmp', 'kernel-vendor');
 const vendorDir = join(ROOT, 'vendor');
 
@@ -78,7 +79,7 @@ const run = (cmd: string, args: readonly string[], cwd: string): void => {
 
 // 已发布产物直取：tag 未推到源码远端时（alpha.62 起），用 `npm pack` 的结果替换
 // 「worktree → build → pack」三步，其余钉版/锁文件更新口径完全一致。
-const explicitTarball = process.env.ATTESTKERN_KERNEL_TARBALL?.trim();
+const explicitTarball = process.env[ENV.kernelTarball]?.trim();
 if (explicitTarball !== undefined && explicitTarball !== '') {
   const source = resolve(explicitTarball);
   if (!existsSync(source)) throw new Error(`ATTESTKERN_KERNEL_TARBALL 不存在：${source}`);

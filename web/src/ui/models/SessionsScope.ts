@@ -1,3 +1,4 @@
+import * as StorageKeys from './StorageKeys.ts';
 // 会话列表的**显示范围**（当前项目 / 全部项目）——零 DOM 依赖的单一事实源。
 //
 // 为什么需要它（2026-10-06 用户口径 + 真机实测）：会话存档是**全局**的
@@ -8,7 +9,7 @@
 // 选择落 localStorage（本机偏好，不随项目走）；解析失败一律回落"当前项目"（fail-safe 默认）。
 
 /** localStorage 键（唯一，避免各处手写字符串）。 */
-const STORAGE_KEY = 'attestkern-sessions-scope';
+const STORAGE_KEY = StorageKeys.SESSIONS_SCOPE;
 
 /** 显示范围：`current` = 只看当前项目；`all` = 全部项目。 */
 export type SessionsScopeMode = 'current' | 'all';

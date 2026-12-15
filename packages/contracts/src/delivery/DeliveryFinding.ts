@@ -1,3 +1,4 @@
+import type { FindingStatus } from '../Statuses.ts';
 export interface DeliveryFinding {
   readonly id: string;
   readonly revision: string;
@@ -6,6 +7,6 @@ export interface DeliveryFinding {
   readonly line: number;
   readonly message: string;
   readonly evidence: string;
-  status: 'open' | 'fixed' | 'dismissed' | 'accepted';
+  status: FindingStatus;
   resolution?: string;
 }

@@ -16,9 +16,10 @@ import { ALL_PERMISSIONS, DANGEROUS_PERMISSIONS, Permission } from '../../../hos
 import type { PluginPermission as AppPluginPermission } from '../../../host/kernel/plugin.ts';
 import { PermissionGate } from '../../../host/kernel/plugin.ts';
 import { log } from '../../../host/kernel/util.ts';
+import { ENV } from '@attestkern/app-contracts';
 
 /** 宿主权限白名单的环境变量名（逗号分隔的额外授权，或 `all`）。 */
-const PLUGIN_PERMISSIONS_ENV = 'ATTESTKERN_PLUGIN_PERMISSIONS';
+const PLUGIN_PERMISSIONS_ENV = ENV.pluginPermissions;
 
 /**
  * 插件宿主权限白名单解析器（构造 `PermissionGate` 的唯一入口）。

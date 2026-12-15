@@ -5,6 +5,8 @@
 // 2026-11-11（W4 收尾）：行控件自写 div+onClick → antd `Button type="text"`（真按钮语义：
 // Tab 可达、Enter/Space 触发），状态点 → antd `Badge`（语义色映射见 DOT_STATUS）。
 
+import { TOOL_STATUS } from '@attestkern/app-contracts';
+
 import Badge from 'antd/es/badge';
 import Button from 'antd/es/button';
 import type { BadgeProps } from 'antd/es/badge';
@@ -28,8 +30,8 @@ export interface ToolsTabProps {
  * @returns 中文状态文案
  */
 function statusText(status: string): string {
-  if (status === 'ok') return t('完成');
-  if (status === 'err') return t('失败');
+  if (status === TOOL_STATUS.ok) return t('完成');
+  if (status === TOOL_STATUS.err) return t('失败');
   return '…';
 }
 

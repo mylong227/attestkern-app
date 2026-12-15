@@ -1,3 +1,4 @@
+import { CHECK_ENV_STATUS } from '@attestkern/app-contracts';
 import { existsSync } from 'node:fs';
 import { basename, delimiter, dirname, extname, isAbsolute, join, resolve } from 'node:path';
 import type { DeliveryCheckEnvironment } from '../../../../types/delivery/DeliveryCheckEnvironment.ts';
@@ -23,13 +24,13 @@ export class DeliveryEnvironmentInspector {
     }
     const firstName = basename(first).replace(/\.(cmd|exe|bat|com)$/i, '').toLowerCase();
     const name = ['npm', 'pnpm', 'yarn'].includes(firstName) ? firstName : command.match(/(?:^|[\s;&|])(npm|pnpm|yarn)(?:\.(?:cmd|bat|exe|com))?(?=\s|$)/)?.[1];
-    if (name === undefined) return { runtime, packageManager: { name: 'not_used', status: 'not_used' } };
-    if (compound || firstName !== name) return { runtime, packageManager: { name, status: 'unresolved' } };
+    if (name === undefined) return { runtime, packageManager: { name: 'not_used', status: CHECK_ENV_STATUS.notUsed } };
+    if (compound || firstName !== name) return { runtime, packageManager: { name, status: CHECK_ENV_STATUS.unresolved } };
     const executable = this.resolve(firstName === name ? first : name, cwd);
-    if (executable === undefined) return { runtime, packageManager: { name, status: 'unresolved' } };
+    if (executable === undefined) return { runtime, packageManager: { name, status: CHECK_ENV_STATUS.unresolved } };
     const result = await this.runner.run(this.quote(executable) + ' --version', cwd, temp, 15000, signal, variables);
     const version = this.version(result.output, false);
-    return { runtime, packageManager: { name, executable, ...(result.exitCode === 0 && version !== undefined ? { version, status: 'resolved' as const } : { status: 'unresolved' as const }) } };
+    return { runtime, packageManager: { name, executable, ...(result.exitCode === 0 && version !== undefined ? { version, status: CHECK_ENV_STATUS.resolved } : { status: CHECK_ENV_STATUS.unresolved }) } };
   }
 
   private resolve(name: string, cwd: string): string | undefined {

@@ -36,6 +36,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { resolveDevAddress } from '../web/devConfig.ts';
+import { ENV } from '@attestkern/app-contracts';
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const isWin = process.platform === 'win32';
@@ -64,8 +65,8 @@ const dev = resolveDevAddress(
 );
 const finalServeArgs =
   userPort !== '' ? serveArgs : ['--port', String(dev.backendPort), ...serveArgs];
-process.env.ATTESTKERN_BACKEND_PORT = String(dev.backendPort);
-process.env.ATTESTKERN_UI_PORT = String(dev.uiPort);
+process.env[ENV.backendPort] = String(dev.backendPort);
+process.env[ENV.uiPort] = String(dev.uiPort);
 process.stdout.write(
   `\n▶ 后端 http://${dev.host}:${String(dev.backendPort)} · Vite http://${dev.host}:${String(dev.uiPort)}（地址来源 web/devConfig.ts）\n`,
 );

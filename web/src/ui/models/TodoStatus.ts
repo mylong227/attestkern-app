@@ -6,8 +6,19 @@
 // TodoDockModel 四处各写一份，且 **TodoDock 只认新词表**——历史 `doing` 项在坞里退化成
 // 「无进行项」（自动展开不触发、圆点降级）。现在四处共用这一组谓词，新增判定点一律走这里。
 
-/** todo 的渲染口径状态（归一后的新词表）。 */
-export type TodoRenderStatus = 'pending' | 'in_progress' | 'completed';
+import { TODO_STATUS } from '@attestkern/app-contracts';
+import type { TodoStatus } from '@attestkern/app-contracts';
+
+/**
+ * 历史词表（2026-09-26 审计 F8 之前的存档）：只在这里出现一次。
+ *
+ * 生产者早已只发新词表，但旧存档里的 `done` / `doing` 仍要正确渲染——把两个旧词收口到
+ * 本文件的常量，避免判定点各写一份字面量（新增判定点一旦漏掉旧词就退化成「无进行项」）。
+ */
+const LEGACY_TODO = { done: 'done', doing: 'doing' } as const;
+
+/** todo 的渲染口径状态（归一后的新词表；值表在 contracts `TODO_STATUS`）。 */
+export type TodoRenderStatus = TodoStatus;
 
 /**
  * 是否已完成（新词表 completed / 旧词表 done）。
@@ -15,7 +26,7 @@ export type TodoRenderStatus = 'pending' | 'in_progress' | 'completed';
  * @returns 已完成为 true
  */
 export function isTodoDone(status: string | undefined): boolean {
-  return status === 'completed' || status === 'done';
+  return status === TODO_STATUS.completed || status === LEGACY_TODO.done;
 }
 
 /**
@@ -24,7 +35,7 @@ export function isTodoDone(status: string | undefined): boolean {
  * @returns 进行中为 true
  */
 export function isTodoDoing(status: string | undefined): boolean {
-  return status === 'in_progress' || status === 'doing';
+  return status === TODO_STATUS.inProgress || status === LEGACY_TODO.doing;
 }
 
 /**
@@ -33,7 +44,7 @@ export function isTodoDoing(status: string | undefined): boolean {
  * @returns 归一后的状态
  */
 export function todoStatusOf(status: string | undefined): TodoRenderStatus {
-  if (isTodoDone(status)) return 'completed';
-  if (isTodoDoing(status)) return 'in_progress';
-  return 'pending';
+  if (isTodoDone(status)) return TODO_STATUS.completed;
+  if (isTodoDoing(status)) return TODO_STATUS.inProgress;
+  return TODO_STATUS.pending;
 }

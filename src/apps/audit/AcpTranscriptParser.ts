@@ -1,3 +1,4 @@
+import { AUDIT_STATUS, STATUS } from '@attestkern/app-contracts';
 import { AppText } from '../i18n/AppText.ts';
 import { AuditJsonl } from './AuditJsonl.ts';
 import { AcpToolWriter } from './AcpToolWriter.ts';
@@ -287,7 +288,7 @@ export class AcpTranscriptParser {
       kind: 'approval',
       title: AppText.t('审批请求'),
       text: AuditValues.truncate(AuditValues.describe(params)),
-      status: 'pending',
+      status: STATUS.pending,
       ...(id !== null ? { callId: id } : {}),
     });
   }
@@ -334,7 +335,7 @@ export class AcpTranscriptParser {
         title: AppText.t('审批结果'),
         text: option === null ? (cancelled ? AppText.t('已取消') : AppText.t('未作答')) : option,
         callId: id,
-        status: cancelled ? 'error' : 'ok',
+        status: cancelled ? AUDIT_STATUS.error : AUDIT_STATUS.ok,
       });
       return;
     }

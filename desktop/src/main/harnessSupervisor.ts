@@ -7,12 +7,14 @@ import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import type { DesktopLogger } from './logger.ts';
 import type { DesktopHarnessConfig } from './config.ts';
+import { HARNESS_STATE } from '@attestkern/app-contracts';
+import type { HarnessState as HarnessStateContract } from '@attestkern/app-contracts';
 import { HarnessStartFailure } from './app/HarnessStartFailure.ts';
 import type { ReadyInfo } from './lib/ready.ts';
 import { assertReadyz, waitForExit, waitForReadyFile } from './lib/ready.ts';
 
-/** 侧车状态。 */
-export type HarnessState = 'idle' | 'starting' | 'ready' | 'stopping' | 'crashed';
+/** 侧车状态（值表单一声明在 contracts `HARNESS_STATE`）。 */
+export type HarnessState = HarnessStateContract;
 
 /** 启动参数。 */
 export interface HarnessOptions {
@@ -125,13 +127,13 @@ export class HarnessSupervisor extends EventEmitter {
   }
 
   private async startOnce(): Promise<HarnessHandle> {
-    if (this.state === 'ready' && this.handle !== undefined) return this.handle;
+    if (this.state === HARNESS_STATE.ready && this.handle !== undefined) return this.handle;
     if (this.child !== undefined) await this.stop();
     if (!existsSync(this.options.entry)) {
       throw new Error(`Harness 入口不存在：${this.options.entry}（先运行 npm run build）`);
     }
 
-    this.state = 'starting';
+    this.state = HARNESS_STATE.starting;
     this.output.length = 0;
     const token = randomBytes(this.options.config.tokenBytes).toString('hex');
     mkdirSync(this.options.runDir, { recursive: true });
@@ -172,31 +174,31 @@ export class HarnessSupervisor extends EventEmitter {
     child.once('error', (error) => {
       if (this.child !== child) return;
       this.options.logger.write('main', `harness spawn error: ${error.message}`);
-      if (this.state === 'starting') {
-        this.state = 'crashed';
+      if (this.state === HARNESS_STATE.starting) {
+        this.state = HARNESS_STATE.crashed;
         this.emit('crashed', error);
       }
     });
     child.once('exit', (code, signal) => {
       if (this.child !== child) return;
       const phase = this.state;
-      const unexpected = phase === 'ready';
+      const unexpected = phase === HARNESS_STATE.ready;
       this.options.logger.write(
         'main',
         `harness exit code=${String(code)} signal=${String(signal)} phase=${phase}`,
       );
       this.child = undefined;
       this.handle = undefined;
-      if (phase === 'starting') {
+      if (phase === HARNESS_STATE.starting) {
         // 启动失败由 start() 的 waitForReadyFile 抛错统一处理，避免和 crash 面板重复弹窗。
-        this.state = 'crashed';
+        this.state = HARNESS_STATE.crashed;
         return;
       }
       if (unexpected) {
-        this.state = 'crashed';
+        this.state = HARNESS_STATE.crashed;
         this.emit('crashed', new Error(`Harness 意外退出（code=${String(code)}）`));
-      } else if (phase === 'stopping') {
-        this.state = 'idle';
+      } else if (phase === HARNESS_STATE.stopping) {
+        this.state = HARNESS_STATE.idle;
       }
     });
 
@@ -214,11 +216,11 @@ export class HarnessSupervisor extends EventEmitter {
         probeTimeoutMs: config.readyzProbeTimeoutMs,
         retryIntervalMs: config.readyzRetryIntervalMs,
       });
-      if (this.child !== child || child.exitCode !== null || this.state !== 'starting') {
+      if (this.child !== child || child.exitCode !== null || this.state !== HARNESS_STATE.starting) {
         throw new Error('Harness 启动已取消');
       }
       this.handle = { host: ready.host, port: ready.port, token, workspace: ready.workspace };
-      this.state = 'ready';
+      this.state = HARNESS_STATE.ready;
       this.options.logger.write(
         'main',
         `harness ready on ${ready.host}:${String(ready.port)} (${String(Date.now() - startedAt)}ms)`,
@@ -231,7 +233,7 @@ export class HarnessSupervisor extends EventEmitter {
         'main',
         `harness start failed after ${String(Date.now() - startedAt)}ms: ${reason}`,
       );
-      this.state = 'crashed';
+      this.state = HARNESS_STATE.crashed;
       await this.stop().catch(() => undefined);
       // 对话框只显示「超时/退出码」时用户无法自查；带上侧车最后几行输出（已脱敏的是日志，
       // 这里保留原文，仅供本机排障，不写回日志以免重复）。
@@ -257,11 +259,11 @@ export class HarnessSupervisor extends EventEmitter {
   private async stopOnce(): Promise<void> {
     const child = this.child;
     if (child === undefined) {
-      this.state = 'idle';
+      this.state = HARNESS_STATE.idle;
       this.cleanupReady();
       return;
     }
-    this.state = 'stopping';
+    this.state = HARNESS_STATE.stopping;
     this.options.logger.write('main', 'stopping harness (stdin shutdown)');
     try {
       child.stdin.write('{"type":"shutdown"}\n');
@@ -288,7 +290,7 @@ export class HarnessSupervisor extends EventEmitter {
     }
     this.child = undefined;
     this.handle = undefined;
-    this.state = 'idle';
+    this.state = HARNESS_STATE.idle;
     this.cleanupReady();
   }
 

@@ -14,12 +14,14 @@
  */
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import type { IncomingMessage } from 'node:http';
+import { AUTH, PUBLIC_ROUTES } from '@attestkern/app-contracts';
+import { ENV } from '@attestkern/app-contracts';
 
 /** 回环地址集合（含 IPv6 简写与 localhost）。 */
 const LOOPBACK_HOSTS: ReadonlySet<string> = new Set(['127.0.0.1', '::1', 'localhost', '[::1]']);
 
 /** 无需鉴权的路径（健康探针：只回状态与 uptime，不含任何会话/工作区数据）。 */
-const PUBLIC_PATHS: ReadonlySet<string> = new Set(['/healthz', '/readyz']);
+const PUBLIC_PATHS: ReadonlySet<string> = new Set(PUBLIC_ROUTES);
 
 /** 服务端暴露守卫。 */
 export class ServerAuthGuard {
@@ -27,16 +29,16 @@ export class ServerAuthGuard {
   public static readonly DEFAULT_HOST = '127.0.0.1';
 
   /** 令牌环境变量名。 */
-  public static readonly TOKEN_ENV = 'ATTESTKERN_SERVE_TOKEN';
+  public static readonly TOKEN_ENV = ENV.serveToken;
 
   /** 浏览器同源静态资源/下载使用的会话 cookie 名（HttpOnly，避免把令牌暴露给 JS）。 */
-  public static readonly COOKIE_NAME = 'attestkern_serve_token';
+  public static readonly COOKIE_NAME = AUTH.cookieName;
 
   /** 绑定地址环境变量名。 */
-  public static readonly HOST_ENV = 'ATTESTKERN_SERVE_HOST';
+  public static readonly HOST_ENV = ENV.serveHost;
 
   /** 显式声明「非回环绑定位于 TLS 反向代理之后」的环境变量名（值必须为 `1`）。 */
-  public static readonly TLS_PROXY_ENV = 'ATTESTKERN_BEHIND_TLS_PROXY';
+  public static readonly TLS_PROXY_ENV = ENV.behindTlsProxy;
 
   /** 期望的令牌（空串表示未启用鉴权）。 */
   private readonly token: string;

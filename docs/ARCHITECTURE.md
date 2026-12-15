@@ -38,6 +38,20 @@ apps/server（src/）               应用编排：交付、协作、插件、�
   `NOTIFY.<domain>.<event>`（`NotifyEvents.ts`）——服务端 `ctx.rpc(...)`/`ctx.notify(...)`
   与前端 `this.rpc(...)`/`case ...` 都引用常量，禁止再写裸字符串（`tests/notifyParity.test.ts` 机检）；
   配置文件之外的枚举（适配器/沙箱/推理/审批/语言/聊天模式）同理集中在 `ConfigEnums.ts`。
+- **状态词表单源**：`Statuses.ts` 里 21 组 `*_VALUES` 值表 + `typeof` 派生类型 + `*_STATUS` 常量；
+  交付/协作 DTO 的 `status`/`phase` 字段直接引用派生类型（不再手抄联合），比较点写
+  `STATUS.ready` / `KERNEL_HEALTH.absent`。覆盖交付/协作全状态机、证据、评审问题、用量、
+  PR 状态与 CI/评审态、决策复核三段（pass/warn/fail、disabled/empty/not_run、
+  not_applicable）、内核健康、桌面更新态、SSE 连接态、编队车道、侧车生命周期、审批轨迹、
+  todo 与源归档结局。`tests/statusParity.test.ts` 机检「值表 ↔ 常量 ↔ DTO ↔ 生产代码」四向一致，
+  并直接读内核 `.d.ts` 对照工作流步骤终态镜像。
+- **传输面与对外名字单源**：`Protocol.ts`（路由 `ROUTE`/`isFilesPath`、`MIME`/`EXT_MIME`、
+  `HEADER`、`CACHE_CONTROL`、`AUTH`、`JSONRPC_VERSION`）与 `EnvKeys.ts`（70 个
+  `ATTESTKERN_*` 变量名）——服务端分发、鉴权白名单、前端客户端、Vite 代理、CLI/env 旋钮全部引用同一份。
+- **前端与壳层私有名字留在各自包内**：`web/src/ui/models/StorageKeys.ts`（localStorage 键）、
+  `web/src/core/DomEvents.ts`（`attestkern:*` 自定义事件）、`desktop/src/shared/IpcChannels.ts`
+  （Electron IPC 通道）——它们是实现细节，不进共享包。
+- 上述四类由 `tests/hardcodedLiterals.test.ts` 机检（裸字面量只允许出现在各自的注册表里）。
 - 变更流程：改模块 → `npm run contracts:generate` → `tests/contractsParity.test.ts` → typecheck。
 - 参数 schema：`RpcParams.ts` 已覆盖 139/139 方法（270 个已推断字段、146 个必填）；schema 数据源
   是 `generateRpcParams.ts` 的 OVERRIDES 表——按**服务端 handler 消费点**声明（客户端没有字面量
@@ -84,3 +98,5 @@ apps/server（src/）               应用编排：交付、协作、插件、�
 | `npm run check:exports` | 未使用导出/依赖 |
 | `npm run web:test` | 前后端判据 |
 | `npm run arch:metrics` | 体量/契约覆盖/产物体积基线 |
+| `tests/statusParity.test.ts` | 状态值表单源（值表/常量/DTO/生产代码/内核镜像） |
+| `tests/hardcodedLiterals.test.ts` | 路由/env/存储键/事件通道名的裸字面量拦截 |

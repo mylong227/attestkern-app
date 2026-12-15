@@ -1,3 +1,4 @@
+import type { DesktopUpdateStatus as ContractsDesktopUpdateStatus } from '@attestkern/app-contracts';
 /**
  * 桌面宿主桥（浏览器下为 null）。
  *
@@ -31,15 +32,13 @@ export interface DesktopInfo {
   readonly openAtLogin: boolean;
 }
 
-/** 更新状态（与主进程 UpdateStatus 对齐）。 */
-export type DesktopUpdateStatus =
-  | { readonly state: 'idle' }
-  | { readonly state: 'checking' }
-  | { readonly state: 'available'; readonly version: string }
-  | { readonly state: 'downloading'; readonly percent: number }
-  | { readonly state: 'downloaded'; readonly version: string }
-  | { readonly state: 'error'; readonly message: string }
-  | { readonly state: 'disabled'; readonly reason: string };
+/**
+ * 更新状态（与主进程同源：contracts `DesktopUpdateStatus`）。
+ *
+ * 此前主进程 / preload / 渲染层各抄一份长联合，`state` 字面量重复 21 次；改一个态要改三处，
+ * 漏改渲染层就表现为「更新横幅永久停在旧态」。现在保留导出名只为历史 import 兼容。
+ */
+export type DesktopUpdateStatus = ContractsDesktopUpdateStatus;
 
 /** 桌面桥最小面（只声明 UI 用到的部分）。 */
 export interface DesktopBridge {

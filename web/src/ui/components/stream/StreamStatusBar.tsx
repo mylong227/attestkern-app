@@ -4,6 +4,8 @@
 // 编排续跑芯片也挂在这里：它属于「有东西没跑完」的状态提示，不该要求用户先学会
 // 「全部面板 → 编排」这套导航。
 
+import { CONNECTION_STATE } from '@attestkern/app-contracts';
+
 import * as React from 'react';
 import { t } from '../../i18n/i18n.ts';
 import { GraphResumeChip } from '../GraphResumeChip.tsx';
@@ -25,7 +27,7 @@ export function StreamStatusBar(props: StreamViewProps): React.ReactElement {
       <span className="cs-item">{t('{n} 条事件', { n: String(props.events.length) })}</span>
       {props.streamState === undefined ? null : (
         <span className={'cs-item cs-conn ' + props.streamState}>
-          {props.streamState === 'open' ? t('已连接') : props.streamState === 'connecting' ? t('重连中') : t('断开')}
+          {props.streamState === CONNECTION_STATE.open ? t('已连接') : props.streamState === CONNECTION_STATE.connecting ? t('重连中') : t('断开')}
         </span>
       )}
     </div>

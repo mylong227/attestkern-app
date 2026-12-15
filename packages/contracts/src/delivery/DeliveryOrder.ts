@@ -3,6 +3,7 @@ import type { DeliveryTask } from './DeliveryTask.ts';
 import type { DeliveryCandidate } from './DeliveryCandidate.ts';
 import type { DeliveryPlanDraft } from './DeliveryPlanDraft.ts';
 import type { TaskContract } from '../task.ts';
+import type { OrderStatus } from '../Statuses.ts';
 
 export interface DeliveryOrder {
   readonly id: string;
@@ -21,7 +22,7 @@ export interface DeliveryOrder {
   planVersion: number;
   version: number;
   updatedAt: string;
-  status: 'draft' | 'running' | 'paused' | 'needs_attention' | 'awaiting_acceptance' | 'accepted' | 'archived';
+  status: OrderStatus;
   tasks: DeliveryTask[];
   plans: { version: number; tasks: DeliveryTask[]; base?: string; acceptance?: string[] }[];
   error?: string;

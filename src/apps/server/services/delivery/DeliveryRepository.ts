@@ -1,3 +1,4 @@
+import { STATUS } from '@attestkern/app-contracts';
 import { AppText } from '../../../i18n/AppText.ts';
 import {
   closeSync,
@@ -72,16 +73,16 @@ export class DeliveryRepository {
   public recover(): void {
     this.acquire();
     for (const order of this.list()) {
-      if (order.status !== 'running' && order.status !== 'paused') continue;
+      if (order.status !== STATUS.running && order.status !== STATUS.paused) continue;
       this.change(order.id, (record) => {
-        record.status = 'needs_attention';
-        if (record.candidate !== undefined && (record.candidate.status === 'running' || (record.candidate.status === undefined && record.candidate.commit === ''))) { record.candidate.status = 'interrupted'; delete record.candidate.observedHead; record.candidate.endedAt = new Date().toISOString(); record.candidate.error = AppText.t('集成执行已中断，请核对候选工作区后重新集成'); }
+        record.status = STATUS.needsAttention;
+        if (record.candidate !== undefined && (record.candidate.status === STATUS.running || (record.candidate.status === undefined && record.candidate.commit === ''))) { record.candidate.status = STATUS.interrupted; delete record.candidate.observedHead; record.candidate.endedAt = new Date().toISOString(); record.candidate.error = AppText.t('集成执行已中断，请核对候选工作区后重新集成'); }
         for (const task of record.tasks) {
-          if (!['running', 'queued'].includes(task.status)) continue;
-          task.status = 'interrupted';
+          if (!([STATUS.running, STATUS.queued] as readonly string[]).includes(task.status)) continue;
+          task.status = STATUS.interrupted;
           task.reason = AppText.t('执行进程已结束，继续将创建新的执行记录');
           const attempt = task.attempts.at(-1);
-          if (attempt?.status === 'running') { attempt.status = 'interrupted'; attempt.endedAt = new Date().toISOString(); }
+          if (attempt?.status === STATUS.running) { attempt.status = STATUS.interrupted; attempt.endedAt = new Date().toISOString(); }
         }
       });
     }

@@ -47,6 +47,7 @@ import {
   type ReadyKind,
 } from './lib/launchReadiness.ts';
 import { resolveDevAddress } from '../web/devConfig.ts';
+import { ENV } from '@attestkern/app-contracts';
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const SERVE_ENTRY = join(REPO, 'dist', 'src', 'apps', 'cli', 'exec.js');
@@ -130,7 +131,7 @@ async function openWhenReady(port: number, uiUrlRef: { value: string | undefined
   }
   // `ATTESTKERN_NO_OPEN=1` 只压住**弹窗**这一步，不压住"等待 + 如实报告就绪"：
   // 无人值守里真正想要的是"起来了没"这个事实，而不是窗口。
-  if (process.env.ATTESTKERN_NO_OPEN === '1') {
+  if (process.env[ENV.noOpen] === '1') {
     process.stdout.write(`[attestkern] ATTESTKERN_NO_OPEN=1 ⇒ 已就绪但未打开浏览器：${page}\n`);
     return;
   }

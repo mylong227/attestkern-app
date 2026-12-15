@@ -6,6 +6,7 @@
 // 环境变量：HAMMER_CONCURRENCY（缺省 32）/ HAMMER_ROUNDS（缺省 20，每轮每 worker 一次调用）。
 // 只读方法（config.get / kernel.health / sessions.list / rpc.list），不改任何状态。
 import process from 'node:process';
+import { ROUTE } from '@attestkern/app-contracts';
 
 const CONCURRENCY = Number(process.env.HAMMER_CONCURRENCY ?? 32);
 const ROUNDS = Number(process.env.HAMMER_ROUNDS ?? 20);
@@ -28,7 +29,7 @@ const { createAttestKernel } = (await import(
 /** 单次 JSON-RPC 调用，返回耗时（ms）；失败抛错。 */
 async function rpcOnce(origin: string, method: string): Promise<number> {
   const started = performance.now();
-  const res = await fetch(origin + '/rpc', {
+  const res = await fetch(origin + ROUTE.rpc, {
     method: 'POST',
     headers: { 'content-type': 'application/json', authorization: 'Bearer ' + TOKEN },
     body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params: {} }),

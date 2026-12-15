@@ -1,3 +1,4 @@
+import { STATUS } from '@attestkern/app-contracts';
 import { randomUUID } from 'node:crypto';
 import type { CollaborationOrder } from '../../../../types/delivery/CollaborationOrder.ts';
 import type { CollaborationTask } from '../../../../types/delivery/CollaborationTask.ts';
@@ -27,7 +28,7 @@ export class CollaborationPlans {
       readRepositoryIds: reads, references, repositories: [], baseCandidates: [], diagnoses: [], tasks, taskHistory: [],
       jointChecks: input['jointChecks'] === undefined ? [] : DeliveryInput.checks(input['jointChecks']), jointEvidence: [],
       concurrency: CollaborationInput.integer(input['concurrency'] ?? 2, 'concurrency', 1, 3), dependencyPolicy: input['dependencyPolicy'] === 'lockfile' ? 'lockfile' : 'manual',
-      status: 'draft', candidates: [], candidateHistory: [], approvals: [],
+      status: STATUS.draft, candidates: [], candidateHistory: [], approvals: [],
       repair: { enabled: input['repairEnabled'] === true, maxRounds: CollaborationInput.integer(input['repairRounds'] ?? 2, 'repair rounds', 1, 5), rounds: 0, budgetMicros: CollaborationInput.integer(input['repairBudgetMicros'] ?? 0, 'repair budget'), spentMicros: 0, lastFailure: '', repeated: 0, sources: [...(input['repairWebhookChecks'] === true ? ['webhook-checks'] as const : []), ...(input['repairWebhookReview'] === true ? ['webhook-review'] as const : [])] },
     };
     if (!order.acceptance.length || order.tasks.some((item) => !item.acceptance.length)) throw new Error('Acceptance criteria are required');
@@ -52,7 +53,7 @@ export class CollaborationPlans {
       const order = state.orders.find((item) => item.id === id && item.projectId === this.projectId); if (!order) throw new Error('Delivery not found');
       this.access.assert(actor, 'run', [...order.tasks.map((item) => item.repositoryId), ...order.readRepositoryIds]);
       CollaborationInput.mutable(order.status);
-      if (order.version !== orderVersion || ['running', 'paused'].includes(order.status)) throw new Error('Plan conflict or execution is active');
+      if (order.version !== orderVersion || ([STATUS.running, STATUS.paused] as readonly string[]).includes(order.status)) throw new Error('Plan conflict or execution is active');
       if (tasks.some((task) => !task.acceptance.length || !state.repositories.some((repo) => repo.id === task.repositoryId && repo.projectId === this.projectId && repo.active))) throw new Error('Repository missing, inactive or acceptance missing');
       const previous = new Map(order.tasks.map((item) => [item.id, item]));
       for (const old of order.tasks) if (old.childId && !tasks.some((task) => task.id === old.id && CollaborationInput.hash([task.repositoryId, task.title, task.prompt, task.acceptance, task.dependencies, task.contract]) === CollaborationInput.hash([old.repositoryId, old.title, old.prompt, old.acceptance, old.dependencies, old.contract]))) order.taskHistory.push(structuredClone(old));
@@ -62,7 +63,7 @@ export class CollaborationPlans {
         if (old && CollaborationInput.hash([old.repositoryId, old.title, old.prompt, old.acceptance, old.dependencies, old.contract]) === CollaborationInput.hash([task.repositoryId, task.title, task.prompt, task.acceptance, task.dependencies, task.contract])) Object.assign(task, old);
       }
       if (order.candidates.length) order.candidateHistory.push({ snapshot: CollaborationInput.snapshot(order), commits: order.candidates.map((item) => ({ repositoryId: item.repositoryId, commit: item.commit })), artifacts: structuredClone(order.candidates), jointEvidence: structuredClone(order.jointEvidence), time: new Date().toISOString() });
-      order.tasks = tasks; order.candidates = []; order.jointEvidence = []; delete order.jointSnapshot; order.approvals = []; order.status = 'draft'; order.version++; order.updatedAt = new Date().toISOString();
+      order.tasks = tasks; order.candidates = []; order.jointEvidence = []; delete order.jointSnapshot; order.approvals = []; order.status = STATUS.draft; order.version++; order.updatedAt = new Date().toISOString();
       this.access.audit(state, actor, 'delivery.plan', id, 'version ' + order.version); return order;
     });
   }
@@ -74,7 +75,7 @@ export class CollaborationPlans {
       if (!/^[A-Za-z][A-Za-z0-9_-]*$/.test(id) || id === 'candidate') throw new Error('Invalid task id');
       const dependencies = row['dependencies'] ?? [];
       if (!Array.isArray(dependencies) || dependencies.length > 5) throw new Error('Invalid dependencies');
-      return { id, repositoryId: CollaborationInput.text(row['repositoryId'], 'repository id', 100), title: CollaborationInput.text(row['title'], 'task title', 120), prompt: CollaborationInput.text(row['prompt'], 'task prompt'), acceptance: CollaborationInput.strings(row['acceptance'], 'task acceptance'), contract: typeof row['contract'] === 'string' ? row['contract'].slice(0, 16000) : '', dependencies: dependencies.map((item) => { const edge = CollaborationInput.record(item); if (!['commit', 'contract', 'order'].includes(String(edge['kind']))) throw new Error('Invalid dependency kind'); return { taskId: CollaborationInput.text(edge['taskId'], 'dependency id', 48), kind: edge['kind'] as 'commit' | 'contract' | 'order' }; }), status: 'pending', consumed: {} };
+      return { id, repositoryId: CollaborationInput.text(row['repositoryId'], 'repository id', 100), title: CollaborationInput.text(row['title'], 'task title', 120), prompt: CollaborationInput.text(row['prompt'], 'task prompt'), acceptance: CollaborationInput.strings(row['acceptance'], 'task acceptance'), contract: typeof row['contract'] === 'string' ? row['contract'].slice(0, 16000) : '', dependencies: dependencies.map((item) => { const edge = CollaborationInput.record(item); if (!['commit', 'contract', 'order'].includes(String(edge['kind']))) throw new Error('Invalid dependency kind'); return { taskId: CollaborationInput.text(edge['taskId'], 'dependency id', 48), kind: edge['kind'] as 'commit' | 'contract' | 'order' }; }), status: STATUS.pending, consumed: {} };
     });
     for (let index = 0; index < tasks.length; index++) {
       const amount = CollaborationInput.record(value[index])['budgetMicros'];

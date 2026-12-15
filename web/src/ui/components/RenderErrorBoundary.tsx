@@ -13,6 +13,7 @@
 //   ③ 点「重试」可原地恢复渲染（清掉边界态重挂子树），不必丢掉当前会话。
 import * as React from 'react';
 import { t } from '../i18n/i18n.ts';
+import * as StorageKeys from '../models/StorageKeys.ts';
 
 /** 边界状态。 */
 interface RenderErrorBoundaryState {
@@ -25,7 +26,7 @@ interface RenderErrorBoundaryState {
 }
 
 /** 现场留存键（sessionStorage：不跨标签页，避免旧错误干扰新会话）。 */
-const STORE_KEY = 'attestkern-last-render-error';
+const STORE_KEY = StorageKeys.LAST_RENDER_ERROR;
 
 /** 把现场写进 sessionStorage（隐私模式等失败一律忽略：诊断信息不该反过来弄崩页面）。 */
 function remember(error: Error, componentStack: string): void {

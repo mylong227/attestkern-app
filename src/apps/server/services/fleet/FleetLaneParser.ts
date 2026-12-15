@@ -1,3 +1,4 @@
+import { STATUS } from '@attestkern/app-contracts';
 import { AppText } from '../../../i18n/AppText.ts';
 import type { SessionEvent } from '../../../../host/kernel/contracts.ts';
 import type { FleetNode, FleetStatus } from './fleetSnapshot.ts';
@@ -100,7 +101,7 @@ export class FleetLaneParser {
         parentSessionId,
         callId: payload.callId,
         task,
-        status: 'running',
+        status: STATUS.running,
         startedAt: event.timestamp,
         isolation: 'worktree',
       },

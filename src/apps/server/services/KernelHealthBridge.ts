@@ -1,3 +1,4 @@
+import { KERNEL_HEALTH } from '@attestkern/app-contracts';
 import { AppText } from '../../i18n/AppText.ts';
 /**
  * 内核健康桥（2026-11-15）：把「本进程实际可观测的运行态」聚合成一份机读健康报告，
@@ -25,7 +26,7 @@ import type { ResolvedConfig } from '../../../host/kernel/contracts.ts';
 import { semanticRecallRequested } from './context/KernelContextViewBuilder.ts';
 
 /** 单分区健康状态（与内核哨兵同词表）。 */
-type KernelHealthStatus = 'ok' | 'degraded' | 'absent';
+type KernelHealthStatus = import('@attestkern/app-contracts').KernelHealthStatus;
 
 /** 单条问题（机读码 + 已脱敏细节）。 */
 interface KernelHealthProblem {
@@ -156,7 +157,7 @@ export class KernelHealthBridge {
     } catch (error) {
       return {
         name,
-        status: 'degraded',
+        status: KERNEL_HEALTH.degraded,
         problems: [
           {
             code: 'HEALTH_SECTION_FAILED',
@@ -170,7 +171,7 @@ export class KernelHealthBridge {
   /** 回执链分区：本应用按回合签名回执（proof.*），没有内核全局链 ⇒ absent。 */
   private receiptsSection(): SectionResult {
     return {
-      status: 'absent',
+      status: KERNEL_HEALTH.absent,
       problems: [],
       detail: { reason: AppText.t('按回合签名回执由 proof.* 提供，本进程无内核全局回执链') },
     };
@@ -179,7 +180,7 @@ export class KernelHealthBridge {
   /** 遥测链分区：serve 未装配内核 RuntimeTelemetry ⇒ absent。 */
   private telemetrySection(): SectionResult {
     return {
-      status: 'absent',
+      status: KERNEL_HEALTH.absent,
       problems: [],
       detail: { reason: AppText.t('未装配内核遥测链（RuntimeTelemetry）') },
     };
@@ -194,7 +195,7 @@ export class KernelHealthBridge {
     const limitUsd = this.deps.probe()?.limitUsd ?? this.deps.config().costBudgetUsd;
     const spentUsd = this.deps.probe()?.spentUsd;
     if (limitUsd === undefined && spentUsd === undefined) {
-      return { status: 'absent', problems: [] };
+      return { status: KERNEL_HEALTH.absent, problems: [] };
     }
     const exceeded =
       limitUsd !== undefined && spentUsd !== undefined ? spentUsd >= limitUsd : undefined;
@@ -207,24 +208,24 @@ export class KernelHealthBridge {
     };
     if (exceeded === true) {
       return {
-        status: 'degraded',
+        status: KERNEL_HEALTH.degraded,
         problems: [{ code: 'BUDGET_EXCEEDED', detail: `limit=${String(limitUsd)}` }],
         detail,
       };
     }
-    return { status: 'ok', problems: [], detail };
+    return { status: KERNEL_HEALTH.ok, problems: [], detail };
   }
 
   /** 会话分区：在跑会话清单（只读观测，不取消）。 */
   private sessionsSection(): SectionResult {
     const running = [...this.deps.runningSessions()];
-    return { status: 'ok', problems: [], detail: { running } };
+    return { status: KERNEL_HEALTH.ok, problems: [], detail: { running } };
   }
 
   /** 插件分区：插件栈恒装配（可空）⇒ 计数即事实。 */
   private pluginsSection(): SectionResult {
     const count = this.deps.pluginNames().length;
-    return { status: 'ok', problems: [], detail: { count } };
+    return { status: KERNEL_HEALTH.ok, problems: [], detail: { count } };
   }
 
   /** 沙箱分区：只报运行时实值；运行时未装配 ⇒ absent（不拿配置值冒充）。 */
@@ -232,12 +233,12 @@ export class KernelHealthBridge {
     const probe = this.deps.probe();
     if (probe === undefined) {
       return {
-        status: 'absent',
+        status: KERNEL_HEALTH.absent,
         problems: [],
         detail: { reason: AppText.t('运行时尚未装配（首个回合后可见）') },
       };
     }
-    return { status: 'ok', problems: [], detail: { name: probe.sandboxName } };
+    return { status: KERNEL_HEALTH.ok, problems: [], detail: { name: probe.sandboxName } };
   }
 
   /**
@@ -250,7 +251,7 @@ export class KernelHealthBridge {
     const detail = { semanticRecall: { requested, active } };
     if (requested && !active) {
       return {
-        status: 'degraded',
+        status: KERNEL_HEALTH.degraded,
         problems: [
           {
             code: 'SEMANTIC_RECALL_DEGRADED',
@@ -261,9 +262,9 @@ export class KernelHealthBridge {
       };
     }
     if (!requested && !active) {
-      return { status: 'absent', problems: [], detail };
+      return { status: KERNEL_HEALTH.absent, problems: [], detail };
     }
-    return { status: 'ok', problems: [], detail };
+    return { status: KERNEL_HEALTH.ok, problems: [], detail };
   }
 
   /**

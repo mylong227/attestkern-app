@@ -6,6 +6,7 @@
 // 单测 / 非浏览器宿主可注入桩（connect/close/readyState 最小面）。
 
 import type { SseEnvelope } from '../types/models.ts';
+import { AUTH, ROUTE } from '@attestkern/app-contracts';
 import { authToken } from './authToken.ts';
 
 /** EventSource 最小结构面（注入用；与 DOM EventSource 的 connect 路径同形）。 */
@@ -52,10 +53,10 @@ export class EventStream {
     // （服务端 ServerAuthGuard 对该路径额外接受查询参数令牌，#A10 修复）。
     const token = authToken.resolve();
     const params = new URLSearchParams();
-    if (token !== '') params.set('token', token);
-    if (this.lastEventId !== '') params.set('lastEventId', this.lastEventId);
+    if (token !== '') params.set(AUTH.sseTokenParam, token);
+    if (this.lastEventId !== '') params.set(AUTH.sseLastEventIdParam, this.lastEventId);
     const query = params.toString();
-    const es = this.sourceFactory(query === '' ? '/events' : `/events?${query}`);
+    const es = this.sourceFactory(query === '' ? ROUTE.events : `${ROUTE.events}?${query}`);
     es.onopen = () => this.onOpen?.();
     es.onerror = () => this.onClose?.();
     es.onmessage = (e: { lastEventId: string; data: string }) => {

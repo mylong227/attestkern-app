@@ -3,6 +3,7 @@
 // 结构：统计条 → 交付单表。表行只负责选择交付单；真正的修改动作留在交付详情页，
 // 避免在总览里误触状态迁移。
 
+import { STATUS } from '@attestkern/app-contracts';
 import * as React from 'react';
 import Button from 'antd/es/button';
 import type { CollaborationAccount } from '@attestkern/app-contracts/delivery/CollaborationAccount.ts';
@@ -27,16 +28,16 @@ export interface CollabOverviewProps {
 
 /** 交付单里「已完成任务」的计数。 */
 function readyCount(order: CollaborationOrder): number {
-  return order.tasks.filter((task) => task.status === 'ready').length;
+  return order.tasks.filter((task) => task.status === STATUS.ready).length;
 }
 
 /** 每单的下一步提示：只描述界面该往哪走，不承诺后端结果。 */
 function nextStep(order: CollaborationOrder): string {
   if (order.error !== undefined) return order.error;
-  if (order.status === 'awaiting_acceptance') return t('核对候选并验收');
-  if (order.status === 'draft') return t('确认计划再执行');
-  if (order.status === 'needs_attention') return t('查看失败证据，核对是否返修。');
-  if (order.status === 'running') return t('按计划执行，保留实际证据。');
+  if (order.status === STATUS.awaitingAcceptance) return t('核对候选并验收');
+  if (order.status === STATUS.draft) return t('确认计划再执行');
+  if (order.status === STATUS.needsAttention) return t('查看失败证据，核对是否返修。');
+  if (order.status === STATUS.running) return t('按计划执行，保留实际证据。');
   return t('打开交付详情');
 }
 
@@ -56,9 +57,9 @@ export function CollabOverview({
   onOpen,
   onNewDelivery,
 }: CollabOverviewProps): React.ReactElement {
-  const activeDeliveries = orders.filter((order) => order.status === 'running').length;
+  const activeDeliveries = orders.filter((order) => order.status === STATUS.running).length;
   const awaiting = orders.filter(
-    (order) => order.status === 'awaiting_acceptance' || order.status === 'needs_attention',
+    (order) => order.status === STATUS.awaitingAcceptance || order.status === STATUS.needsAttention,
   ).length;
   const activeRepos = repositories.filter((repository) => repository.active).length;
   const spend = accounts

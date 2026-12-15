@@ -1,3 +1,4 @@
+import { STATUS } from '@attestkern/app-contracts';
 import { AppText } from '../../../i18n/AppText.ts';
 import { DeliveryTargetGuard } from './DeliveryTargetGuard.ts';
 import { DeliveryPlanService } from './DeliveryPlanService.ts';
@@ -61,7 +62,7 @@ export class DeliveryProject {
 
   public list(): DeliverySnapshot {
     const orders = this.repository.list();
-    return { repo: this.repo, sequence: this.repository.sequence(), orders: orders.map((order) => ({ id: order.id, title: order.title, status: order.status, version: order.version, planVersion: order.planVersion, taskCount: order.tasks.length, readyCount: order.tasks.filter((task) => task.status === 'ready' || task.status === 'integrated').length, updatedAt: order.updatedAt })), active: orders.filter((order) => this.busy(order.id)).length, ...DeliveryAttentionBuilder.from(orders), resources: { executions: this.capacity.snapshot(), checks: this.validationCapacity.snapshot() } };
+    return { repo: this.repo, sequence: this.repository.sequence(), orders: orders.map((order) => ({ id: order.id, title: order.title, status: order.status, version: order.version, planVersion: order.planVersion, taskCount: order.tasks.length, readyCount: order.tasks.filter((task) => task.status === STATUS.ready || task.status === STATUS.integrated).length, updatedAt: order.updatedAt })), active: orders.filter((order) => this.busy(order.id)).length, ...DeliveryAttentionBuilder.from(orders), resources: { executions: this.capacity.snapshot(), checks: this.validationCapacity.snapshot() } };
   }
 
   public async get(id: string): Promise<DeliveryOrder> {
@@ -70,15 +71,15 @@ export class DeliveryProject {
 
   private async refresh(id: string): Promise<DeliveryOrder> {
     let order = this.repository.get(id);
-    if (!this.busy(id) && order.status !== 'accepted' && order.status !== 'archived' && order.candidate?.status === 'interrupted' && order.candidate.observedHead === undefined) {
+    if (!this.busy(id) && order.status !== STATUS.accepted && order.status !== STATUS.archived && order.candidate?.status === STATUS.interrupted && order.candidate.observedHead === undefined) {
       await this.workspaces.validate(order, 'candidate', order.candidate.workspace, order.candidate.branch);
       const observedHead = await this.git.run(order.candidate.workspace, ['rev-parse', 'HEAD']);
       if (this.repository.get(id).version !== order.version || this.busy(id)) return this.repository.get(id);
       order = this.repository.change(id, (record) => { if (record.candidate !== undefined) record.candidate.observedHead = observedHead; });
     }
-    if (!this.busy(id) && order.status !== 'accepted' && order.status !== 'archived') {
+    if (!this.busy(id) && order.status !== STATUS.accepted && order.status !== STATUS.archived) {
       for (const task of order.tasks) {
-        if (!['ready', 'integrated'].includes(task.status) || task.workspace === undefined) continue;
+        if (!([STATUS.ready, STATUS.integrated] as readonly string[]).includes(task.status) || task.workspace === undefined) continue;
         await this.workspaces.validate(order, task.id, task.workspace, task.branch ?? '');
         const last = task.attempts.at(-1);
         if (last?.revision !== undefined && await this.git.revision(task.workspace) !== last.revision) {
@@ -118,7 +119,7 @@ export class DeliveryProject {
       title: DeliveryInput.text(params['title'] ?? goal.slice(0, 80), AppText.t('标题'), 120),
       goal, acceptance, contract, checks,
       concurrency: DeliveryInput.concurrency(params['concurrency'] ?? 2),
-      planVersion: 1, version: 1, status: 'draft', tasks: [], plans: [],
+      planVersion: 1, version: 1, status: STATUS.draft, tasks: [], plans: [],
     });
   }
 
@@ -190,7 +191,7 @@ export class DeliveryProject {
       finding.status = resolution; finding.resolution = DeliveryInput.text(reason, AppText.t('处理依据'), 4000);
     });
     if (taskId === 'candidate') await this.integration.finalizeReviewed(id);
-    else if (DeliveryOrderState.task(this.repository.get(id), taskId).attempts.at(-1)?.findings.every((finding) => finding.status !== 'open')) await this.execution.finalize(id, taskId);
+    else if (DeliveryOrderState.task(this.repository.get(id), taskId).attempts.at(-1)?.findings.every((finding) => finding.status !== STATUS.open)) await this.execution.finalize(id, taskId);
     return this.repository.get(id);
     });
   }
@@ -208,7 +209,7 @@ export class DeliveryProject {
     return this.operation(id, async () => {
     const order = this.repository.get(id);
     if (discard) await this.workspaces.discard(order);
-    return this.repository.change(id, (record) => { record.status = 'archived'; record.workspacesDiscarded = discard || record.workspacesDiscarded === true; });
+    return this.repository.change(id, (record) => { record.status = STATUS.archived; record.workspacesDiscarded = discard || record.workspacesDiscarded === true; });
     });
   }
 

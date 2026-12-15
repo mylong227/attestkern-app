@@ -1,3 +1,4 @@
+import { STATUS } from '@attestkern/app-contracts';
 import { AppText } from '../../../i18n/AppText.ts';
 import type { DeliveryCheck } from '../../../../types/delivery/DeliveryCheck.ts';
 import type { DeliveryTask } from '../../../../types/delivery/DeliveryTask.ts';
@@ -42,7 +43,7 @@ export class DeliveryInput {
       const row = this.record(item);
       const id = this.text(row['id'], AppText.t('任务 id'), 48);
       if (id === 'candidate' || !/^[A-Za-z][A-Za-z0-9_-]*$/.test(id)) throw new Error(AppText.t('任务 id 只能包含字母、数字、横线和下划线'));
-      return { id, title: this.text(row['title'], AppText.t('任务标题'), 120), prompt: this.text(row['prompt'], AppText.t('任务要求')), acceptance: this.strings(row['acceptance'], AppText.t('验收项')), outputs: this.strings(row['outputs'] ?? [], AppText.t('预期产出')), dependsOn: this.strings(row['dependsOn'] ?? [], AppText.t('依赖'), 5), checkNames: this.strings(row['checkNames'] ?? [], AppText.t('验证项'), 10), status: 'pending', attempts: [] };
+      return { id, title: this.text(row['title'], AppText.t('任务标题'), 120), prompt: this.text(row['prompt'], AppText.t('任务要求')), acceptance: this.strings(row['acceptance'], AppText.t('验收项')), outputs: this.strings(row['outputs'] ?? [], AppText.t('预期产出')), dependsOn: this.strings(row['dependsOn'] ?? [], AppText.t('依赖'), 5), checkNames: this.strings(row['checkNames'] ?? [], AppText.t('验证项'), 10), status: STATUS.pending, attempts: [] };
     });
     if (tasks.some((task) => task.acceptance.length === 0)) throw new Error(AppText.t('每项任务至少需要一项验收要求'));
     const byId = new Map(tasks.map((task) => [task.id, task]));

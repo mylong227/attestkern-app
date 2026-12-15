@@ -6,7 +6,7 @@
 
 import * as React from 'react';
 import { FileTree } from './FileTree.tsx';
-import { PINNED_KEY, SessionGrouper } from '../models/SessionGrouper.ts';
+import { EARLY_KEY, PINNED_KEY, SessionGrouper } from '../models/SessionGrouper.ts';
 import { PathJoiner } from '../models/PathJoiner.ts';
 import { WorkspacePath } from '../models/WorkspacePath.ts';
 import type { FsNode } from '../../types/models.ts';
@@ -436,7 +436,7 @@ export function renderGroupsView(ctx: ListCtx, now: number = Date.now()): ReactE
         const isCollapsed =
           ctx.collapsed[g.key] ??
           (g.key !== WorkspacePath.normalize(ctx.wsPath) &&
-            g.key !== '__early__' &&
+            g.key !== EARLY_KEY &&
             g.key !== PINNED_KEY);
         const limit = ctx.limits[g.key] ?? PAGE;
         const shown = isCollapsed ? [] : g.items.slice(0, limit);
@@ -446,7 +446,7 @@ export function renderGroupsView(ctx: ListCtx, now: number = Date.now()): ReactE
             <button
               type="button"
               className="ws-head"
-              title={g.key === '__early__' ? t('升级前的历史会话未记录所属项目') : g.key}
+              title={g.key === EARLY_KEY ? t('升级前的历史会话未记录所属项目') : g.key}
               aria-expanded={!isCollapsed}
               onClick={() => ctx.onToggleGroup(g.key, isCollapsed)}
             >

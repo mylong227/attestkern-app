@@ -25,12 +25,13 @@ import { AppText } from '../i18n/AppText.ts';
  */
 import { join } from 'node:path';
 import { AttestHome } from '../../host/kernel/util.ts';
+import { ENV } from '@attestkern/app-contracts';
 
 /** 默认主密钥文件（用户级归属根下；归属根由 `AttestHome` 裁决，`ATTESTKERN_HOME` 可整体搬盘）。 */
 const DEFAULT_VAULT_KEY_FILE: string = join(AttestHome.dir(), 'vault.key');
 
 /** 关闭保险库的环境变量（置 `0`/`off`/`false` 生效）。 */
-const VAULT_ENABLED_ENV = 'ATTESTKERN_VAULT';
+const VAULT_ENABLED_ENV = ENV.vault;
 
 /** 主密钥来源解析。 */
 export class VaultKeyDefaults {

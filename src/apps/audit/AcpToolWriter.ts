@@ -1,3 +1,4 @@
+import { AUDIT_STATUS, SOURCE_TOOL_STATUS, STATUS } from '@attestkern/app-contracts';
 import { AppText } from '../i18n/AppText.ts';
 import { AuditToolPaths } from './AuditToolPaths.ts';
 import { AuditValues } from './AuditValues.ts';
@@ -34,7 +35,7 @@ export class AcpToolWriter {
       text: AuditValues.truncate(AuditValues.describe(update)),
       ...(kind !== null ? { tool: kind } : {}),
       ...(callId !== null ? { callId } : {}),
-      status: 'pending',
+      status: STATUS.pending,
       ...(files.length > 0 ? { files } : {}),
     });
   }
@@ -52,7 +53,7 @@ export class AcpToolWriter {
     ts: string | null,
   ): void {
     const statusRaw = AuditValues.stringField(update, 'status');
-    const status = statusRaw === 'completed' ? 'ok' : statusRaw === 'failed' ? 'error' : 'pending';
+    const status = statusRaw === 'completed' ? AUDIT_STATUS.ok : statusRaw === SOURCE_TOOL_STATUS.failed ? AUDIT_STATUS.error : AUDIT_STATUS.pending;
     const callId = AuditValues.stringField(update, 'toolCallId');
     const text =
       AuditValues.text(update['content']) ??
@@ -61,7 +62,7 @@ export class AcpToolWriter {
     records.push({
       ts,
       kind: 'tool_result',
-      title: status === 'error' ? AppText.t('工具失败') : AppText.t('工具结果'),
+      title: status === AUDIT_STATUS.error ? AppText.t('工具失败') : AppText.t('工具结果'),
       text: AuditValues.truncate(text),
       ...(callId !== null ? { callId } : {}),
       status,

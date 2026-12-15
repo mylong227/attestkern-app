@@ -4,6 +4,7 @@
 // 工作台升级成全屏浮层（portal 到 body），并保留「返回工作台」。表单弹窗统一用
 // CollabModal（z-index 1200），确保永远盖在聚焦浮层（1050）之上。
 
+import { STATUS } from '@attestkern/app-contracts';
 import * as React from 'react';
 import { createPortal } from 'react-dom';
 import Button from 'antd/es/button';
@@ -116,11 +117,11 @@ export function CollaborationWorkspace({
     (item) => item.id === selectedRepositoryId,
   );
   const tasksFailed =
-    order !== undefined && order.tasks.some((task) => task.status === 'failed');
+    order !== undefined && order.tasks.some((task) => task.status === STATUS.failed);
   const tasksReady =
     order !== undefined &&
     order.tasks.length > 0 &&
-    order.tasks.every((task) => task.status === 'ready');
+    order.tasks.every((task) => task.status === STATUS.ready);
   const pageOf = (tab: TabDef): boolean =>
     s.page === tab.id || (tab.id === 'overview' && s.page === 'delivery');
 
@@ -292,8 +293,8 @@ export function CollaborationWorkspace({
                       <div className="collab-summary-item">
                         <span>{t('人工验收')}</span>
                         <StatusPill
-                          value={order.status === 'accepted' ? 'accepted' : 'pending'}
-                          label={order.status === 'accepted' ? t('已验收') : t('尚未通过')}
+                          value={order.status === STATUS.accepted ? 'accepted' : 'pending'}
+                          label={order.status === STATUS.accepted ? t('已验收') : t('尚未通过')}
                         />
                       </div>
                       <div className="collab-summary-item">
@@ -301,14 +302,14 @@ export function CollaborationWorkspace({
                         <StatusPill
                           value={
                             data!.pullRequests.some(
-                              (pull) => pull.orderId === order.id && pull.status === 'merged',
+                              (pull) => pull.orderId === order.id && pull.status === STATUS.merged,
                             )
                               ? 'merged'
                               : 'open'
                           }
                           label={
                             data!.pullRequests.some(
-                              (pull) => pull.orderId === order.id && pull.status === 'merged',
+                              (pull) => pull.orderId === order.id && pull.status === STATUS.merged,
                             )
                               ? t('查看逐仓库合并状态')
                               : t('单独跟踪')
@@ -330,7 +331,7 @@ export function CollaborationWorkspace({
                           <Button
                             disabled={
                               s.busy ||
-                              ['running', 'accepted', 'archived'].includes(order.status)
+                              ([STATUS.running, STATUS.accepted, STATUS.archived] as readonly string[]).includes(order.status)
                             }
                             onClick={() => c.open('plan')}
                           >
@@ -378,7 +379,7 @@ export function CollaborationWorkspace({
                   <div className="collab-actionbar">
                     <div className="collab-actionbar-secondary">
                       <Button
-                        disabled={s.busy || !can('run') || order.status !== 'running'}
+                        disabled={s.busy || !can('run') || order.status !== STATUS.running}
                         onClick={() => void c.action('delivery.pause')}
                       >
                         {t('暂停调度')}
@@ -387,7 +388,7 @@ export function CollaborationWorkspace({
                         disabled={
                           s.busy ||
                           !can('run') ||
-                          ['accepted', 'archived'].includes(order.status)
+                          ([STATUS.accepted, STATUS.archived] as readonly string[]).includes(order.status)
                         }
                         onClick={() => c.open('archive')}
                       >
@@ -403,18 +404,18 @@ export function CollaborationWorkspace({
                         disabled={
                           s.busy ||
                           !can('run') ||
-                          ['accepted', 'archived'].includes(order.status)
+                          ([STATUS.accepted, STATUS.archived] as readonly string[]).includes(order.status)
                         }
                         onClick={() => void c.action('delivery.start')}
                       >
-                        {order.status === 'paused' ? t('继续调度') : t('确认计划并开始')}
+                        {order.status === STATUS.paused ? t('继续调度') : t('确认计划并开始')}
                       </Button>
                       <Button
                         disabled={
                           s.busy ||
                           !can('run') ||
-                          ['running', 'accepted', 'archived'].includes(order.status) ||
-                          !order.tasks.every((task) => task.status === 'ready')
+                          ([STATUS.running, STATUS.accepted, STATUS.archived] as readonly string[]).includes(order.status) ||
+                          !order.tasks.every((task) => task.status === STATUS.ready)
                         }
                         onClick={() => void c.action('delivery.integrate')}
                       >
@@ -425,7 +426,7 @@ export function CollaborationWorkspace({
                         disabled={
                           s.busy ||
                           !can('approve') ||
-                          order.status !== 'awaiting_acceptance'
+                          order.status !== STATUS.awaitingAcceptance
                         }
                         onClick={() => void c.action('delivery.accept')}
                       >
@@ -540,7 +541,7 @@ export function CollaborationWorkspace({
                               disabled={
                                 s.busy ||
                                 !can('merge') ||
-                                pull.status !== 'open' ||
+                                pull.status !== STATUS.open ||
                                 pull.checks !== 'passed' ||
                                 pull.review !== 'approved'
                               }
@@ -560,14 +561,14 @@ export function CollaborationWorkspace({
                 <section className="collab-card">
                   <CardHead title={t('本地任务与工作区')} />
                   <div className="collab-card-body">
-                    {data!.orders.filter((item) => item.status !== 'archived').length === 0 ? (
+                    {data!.orders.filter((item) => item.status !== STATUS.archived).length === 0 ? (
                       <EmptyState
                         title={t('尚无本地任务')}
                         body={t('任务开始执行后，工作树与进程会显示在这里。')}
                       />
                     ) : (
                       data!.orders
-                        .filter((item) => item.status !== 'archived')
+                        .filter((item) => item.status !== STATUS.archived)
                         .map((item) => (
                           <article key={item.id} className="collab-execution">
                             <header className="collab-execution-head">
@@ -583,7 +584,7 @@ export function CollaborationWorkspace({
                                 disabled={
                                   s.busy ||
                                   !can('run') ||
-                                  !['running', 'paused'].includes(item.status)
+                                  !([STATUS.running, STATUS.paused] as readonly string[]).includes(item.status)
                                 }
                                 onClick={() =>
                                   void c.action('delivery.stop', { id: item.id })
@@ -655,7 +656,7 @@ export function CollaborationWorkspace({
                                   s.busy ||
                                   !can('run') ||
                                   item.repair.rounds >= item.repair.maxRounds ||
-                                  item.status === 'running'
+                                  item.status === STATUS.running
                                 }
                                 onClick={() => {
                                   c.select(item.id);

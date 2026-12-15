@@ -4,6 +4,7 @@ import type { CollaborationRepository } from './CollaborationRepository.ts';
 import type { CollaborationDiagnosis } from './CollaborationDiagnosis.ts';
 import type { DeliveryCheck } from './DeliveryCheck.ts';
 import type { DeliveryEvidence } from './DeliveryEvidence.ts';
+import type { OrderStatus } from '../Statuses.ts';
 
 export interface CollaborationOrder {
   id: string;
@@ -28,7 +29,7 @@ export interface CollaborationOrder {
   taskHistory: CollaborationTask[];
   concurrency: number;
   dependencyPolicy: 'manual' | 'lockfile';
-  status: 'draft' | 'running' | 'paused' | 'needs_attention' | 'awaiting_acceptance' | 'accepted' | 'archived';
+  status: OrderStatus;
   candidates: { repositoryId: string; childId: string; scope: string; commit: string; workspace: string; branch: string }[];
   candidateHistory: { snapshot: string; commits: { repositoryId: string; commit: string }[]; artifacts: CollaborationOrder['candidates']; jointEvidence: DeliveryEvidence[]; time: string }[];
   approvals: { actorId: string; snapshot: string; time: string }[];

@@ -2,6 +2,9 @@
 // 纯静态逻辑、零 React 依赖，便于在 node 环境直接单测。
 
 /** 编辑器中的一步草稿。 */
+
+import { GRAPH_NODE_STATUS } from '@attestkern/app-contracts';
+
 export interface StepDraft {
   id: string;
   dep: string;
@@ -50,10 +53,10 @@ export class GraphDefBuilder {
 
   /** 节点状态 → CSS 类名；未知状态一律 pending（fail-closed 到最保守展示）。 */
   public static statusClass(status: string): string {
-    if (status === 'running') return 'running';
-    if (status === 'done') return 'done';
-    if (status === 'failed') return 'failed';
-    if (status === 'skipped') return 'skipped';
-    return 'pending';
+    if (status === GRAPH_NODE_STATUS.running) return GRAPH_NODE_STATUS.running;
+    if (status === GRAPH_NODE_STATUS.done) return GRAPH_NODE_STATUS.done;
+    if (status === GRAPH_NODE_STATUS.failed) return GRAPH_NODE_STATUS.failed;
+    if (status === GRAPH_NODE_STATUS.skipped) return GRAPH_NODE_STATUS.skipped;
+    return GRAPH_NODE_STATUS.pending;
   }
 }

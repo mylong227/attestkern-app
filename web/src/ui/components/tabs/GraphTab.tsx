@@ -5,6 +5,8 @@
 // 保持不可变更新；图定义构建与状态类名继续复用 GraphDefBuilder（零 React，可单测）；
 // 运行卡片与已存图卡片下沉为模块级渲染函数。
 
+import { GRAPH_NODE_STATUS } from '@attestkern/app-contracts';
+
 import * as React from 'react';
 import { useApp } from '../../context.ts';
 import { useSessionResource } from '../../hooks/useSessionResource.ts';
@@ -93,7 +95,7 @@ function renderRun(r: GraphRunState, actions: RunActions): ReactElement {
   );
   // 按钮文案自己说清「会发生什么」（2026-10-08 交互改进）：只写「续跑」的话，用户不知道
   // 它会不会把整张图重跑一遍（那正是最贵的担心）；给出「跳过已完成 N 步」就直接回答了这个问题。
-  const doneCount = nodes.filter((n) => n.status === 'done').length;
+  const doneCount = nodes.filter((n) => n.status === GRAPH_NODE_STATUS.done).length;
   const restCount = Math.max(0, nodes.length - doneCount);
   const resume = r.done && !r.ok ? (
     <Button
