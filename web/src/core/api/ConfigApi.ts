@@ -3,6 +3,7 @@
 import type {
   Config,
 } from '../../types/models.ts';
+import type { RpcParamsOf } from '@attestkern/app-contracts';
 import type { ApiTransport } from './rpcTransport.ts';
 
 /** config 域的 RPC 面。 */
@@ -18,7 +19,15 @@ export class ConfigApi {
   public getConfig(): Promise<Config> {
     return this.rpc('config.get', {});
   }
-  public updateConfig(patch: Record<string, unknown>): Promise<unknown> {
+  /**
+   * 写配置补丁：键级类型受 contracts 的 `config.update` schema 约束（标量/枚举/对象段；
+   * `null` = 显式清除该键）。返回 `{ ok, saved, autoApprove }`。
+   * @param patch 配置补丁
+   * @returns 落盘结果
+   */
+  public updateConfig(
+    patch: RpcParamsOf['config.update'],
+  ): Promise<{ ok: boolean; saved?: string; autoApprove: boolean }> {
     return this.rpc('config.update', patch);
   }
   /** 厂商目录（#模型接入页）：服务端单一下发，含当前厂商与其可用模型 + 该厂商合法 reasoning_effort 档位。 */

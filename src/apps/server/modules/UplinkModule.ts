@@ -13,13 +13,13 @@ export class UplinkModule implements ServerModule {
 
   public register(ctx: ServerModuleContext): void {
     const s = ctx.services;
-      // 响应审批上行（approval.respond）：委托事件桥把决定送达等待中的审批方。
-      ctx.rpc('approval.respond', (params) => Promise.resolve(s.events.respondApproval(params)));
-      // 提问上行（2026-10-08）：提问卡作答经此送达等待中的 ask_user / plan_present（此前只读卡无法提交）。
-      ctx.rpc('question.respond', (params) => Promise.resolve(s.events.respondQuestion(params)));
-      ctx.rpc('approval.pending', () => Promise.resolve(s.events.pendingApprovalRequests()));
-      ctx.rpc('question.pending', () => Promise.resolve(s.events.pendingQuestionsSnapshot()));
-    }
+    // 响应审批上行（approval.respond）：委托事件桥把决定送达等待中的审批方。
+    ctx.rpc('approval.respond', (params) => Promise.resolve(s.events.respondApproval(params)));
+    // 提问上行（2026-10-08）：提问卡作答经此送达等待中的 ask_user / plan_present（此前只读卡无法提交）。
+    ctx.rpc('question.respond', (params) => Promise.resolve(s.events.respondQuestion(params)));
+    ctx.rpc('approval.pending', () => Promise.resolve(s.events.pendingApprovalRequests()));
+    ctx.rpc('question.pending', () => Promise.resolve(s.events.pendingQuestionsSnapshot()));
+  }
 }
 
 /** 便捷注册入口（与 `new UplinkModule()` 等价）。 */

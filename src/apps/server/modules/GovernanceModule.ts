@@ -29,8 +29,8 @@ export class GovernanceModule implements ServerModule {
 
   public register(ctx: ServerModuleContext): void {
     const s = ctx.services;
-      ctx.rpc('governance.history', async () => governanceView(s));
-    }
+    ctx.rpc('governance.history', async () => governanceView(s));
+  }
 }
 
 /** 便捷注册入口（与 `new GovernanceModule()` 等价）。 */

@@ -14,14 +14,14 @@ export class SurfaceModule implements ServerModule {
 
   public register(ctx: ServerModuleContext): void {
     const s = ctx.services;
-      ctx.rpc('approval.tiers', async () => ({ tiers: s.approvalTiers.all() }));
-      ctx.rpc('agents.list', async () => s.agents.list());
-      ctx.rpc('search.all', async (params) => {
-        const query = stringOf(params['query']);
-        const limit = typeof params['limit'] === 'number' ? (params['limit'] as number) : undefined;
-        return s.search.search(query, limit);
-      });
-    }
+    ctx.rpc('approval.tiers', async () => ({ tiers: s.approvalTiers.all() }));
+    ctx.rpc('agents.list', async () => s.agents.list());
+    ctx.rpc('search.all', async (params) => {
+      const query = stringOf(params['query']);
+      const limit = typeof params['limit'] === 'number' ? (params['limit'] as number) : undefined;
+      return s.search.search(query, limit);
+    });
+  }
 }
 
 /** 便捷注册入口（与 `new SurfaceModule()` 等价）。 */

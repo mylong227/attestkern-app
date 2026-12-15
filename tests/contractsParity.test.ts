@@ -9,7 +9,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { coreModules } from '../src/apps/server/modules/index.ts';
 import type { ServerModuleContext } from '../src/apps/server/core/serverModule.ts';
 import { RPC_METHODS, RPC_OWNERS } from '@attestkern/app-contracts/RpcMethods';
@@ -123,4 +124,96 @@ test('delivery.create 嵌套结构收紧：checks 数组元素与 budget 对象�
     validateRpcParams('delivery.create', { requestId: 'r', goal: 'g', checks: ['not-an-object'] }),
     { path: 'params.checks[0]', message: '必须是 object' },
   );
+});
+
+/**
+ * config.update 真实补丁回归（2026-12-15 CR P0）。
+ *
+ * 此前整表按 `{ type: 'object' }` 声明，把 maxSteps / baseUrl / approval 等**标量键**
+ * 全部误判为对象 ⇒ AppServer 边界以 -32602 拒绝设置页的任何保存（模型/预算/语言全挂）。
+ * 本判据用**前端真实会发的补丁**逐个过 `validateRpcParams`：
+ *  - 正向：标量类型、枚举、null 清除、对象段都放行；
+ *  - 负向：错误枚举/类型仍然拦住（校验没有退化成「一律放行」）。
+ */
+test('config.update 接受前端真实补丁（标量/枚举/null 清除/对象段），且错误值仍被拒', () => {
+  const accepted: readonly Record<string, unknown>[] = [
+    // SettingsModel.saveField 的 number 分支
+    { maxSteps: 50 },
+    { maxSteps: null },
+    { costBudgetUsd: 5 },
+    { costBudgetSoftRatio: 0.5 },
+    { modelCircuitBreakerThreshold: 3 },
+    { modelCircuitBreakerOpenMs: 60000 },
+    // switch 分支
+    { modelCircuitBreaker: true },
+    { longTermMemoryEncryption: true },
+    { autoApprove: true, approval: 'auto' },
+    // 文本/清除分支
+    { baseUrl: 'https://api.example.com' },
+    { baseUrl: null },
+    { storageDir: 'D:/data' },
+    { apiKey: 'sk-test' },
+    { model: 'gpt-4o' },
+    { reasoning: 'high' },
+    // 枚举（内核 ENUM_VALUES）
+    { modelAdapter: 'gemini' },
+    { storageAdapter: 'sqlite' },
+    { sandbox: 'windows-native' },
+    { escalation: 'ask' },
+    { elevatedSandbox: 'restricted' },
+    { costBudgetOnExceed: 'fail' },
+    { locale: 'en' },
+    { chatMode: 'steer' },
+    // 对象段（SECTION_REPLACE_KEYS）与特殊动作
+    { permission: { rules: [] } },
+    { retrievalContext: { enabled: true } },
+    { skills: null },
+    { setProviderKey: { vendor: 'openai', key: 'sk-1' } },
+    { setProviderKey: { vendor: 'openai', key: '' } },
+    { enableProvider: 'openai', model: 'gpt-4o' },
+    { providerKeys: { openai: 'sk' } },
+  ];
+  for (const patch of accepted) {
+    assert.equal(
+      validateRpcParams('config.update', patch),
+      null,
+      `真实的 config.update 补丁被误判：${JSON.stringify(patch)}`,
+    );
+  }
+  // 负向：枚举外/类型不符仍然拦住（不因 nullable 放宽而失去约束）
+  assert.notEqual(validateRpcParams('config.update', { costBudgetOnExceed: 'explode' }), null);
+  assert.notEqual(validateRpcParams('config.update', { reasoning: 'ultra' }), null);
+  assert.notEqual(validateRpcParams('config.update', { maxSteps: 'many' }), null);
+  assert.notEqual(validateRpcParams('config.update', { approval: 'sometimes' }), null);
+  // null 不是「万能放行」：非 nullable 字段（delivery.create.goal）收到 null 仍拒绝
+  assert.notEqual(validateRpcParams('delivery.create', { requestId: 'r', goal: null, checks: [] }), null);
+});
+
+/**
+ * 内核枚举镜像一致性（2026-12-15）：`scripts/generateRpcParams.ts` 的 KERNEL_ENUMS 必须
+ * 与 `@attestkern/kernel` 的 `configFieldSpecs.ENUM_VALUES` 逐项相同。
+ *
+ * 为什么不在 contracts 里直接 import 内核值：contracts 只依赖自身（架构门禁）。镜像靠本
+ * 判据钉住——内核新增一个枚举值而应用侧没跟，这里红。
+ *
+ * 实现说明：内核 `exports` 未开放 `configFieldSpecs` 子路径，故按**文件路径**加载 dist 产物
+ * （`@vite-ignore` 绕过打包期解析）。加载失败必须显式失败，不允许静默跳过。
+ */
+test('config.update 枚举镜像与内核 ENUM_VALUES 一致', async () => {
+  const specUrl = pathToFileURL(
+    resolve('node_modules', '@attestkern', 'kernel', 'dist', 'kernel', 'config', 'configFieldSpecs.js'),
+  ).href;
+  const spec = (await import(/* @vite-ignore */ specUrl)) as {
+    ENUM_VALUES: Record<string, readonly string[]>;
+  };
+  assert.ok(spec.ENUM_VALUES !== undefined, '未能加载内核 ENUM_VALUES：镜像判据必须能对照，不允许静默跳过');
+  for (const key of ['modelAdapter', 'storageAdapter', 'approval', 'reasoning', 'sandbox', 'escalation', 'elevatedSandbox', 'locale', 'chatMode', 'costBudgetOnExceed'] as const) {
+    const field = RPC_PARAM_SCHEMAS['config.update']?.[key];
+    assert.ok(field?.enum !== undefined, `config.update.${key} 必须声明枚举`);
+    assert.deepEqual(
+      [...field.enum].sort(),
+      [...spec.ENUM_VALUES[key]!].sort(),
+      `config.update.${key} 的枚举与内核 ENUM_VALUES 漂移`,
+    );
+  }
 });

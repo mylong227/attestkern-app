@@ -24,8 +24,11 @@ function loadOverrides(): Record<string, Record<string, unknown>> {
   const endMarker = src.indexOf("'workspace.list': {}", objStart);
   const entryEnd = src.indexOf('},', endMarker) + 2;
   const body = src.slice(objStart, entryEnd) + '\n}';
+  // OVERRIDES 字面量里用到 generateRpcParams 的字段构造助手（clearable* / KERNEL_ENUMS）——
+  // 求值时连同这些助手一起注入，避免第二份实现漂移。
+  const kernelEnums = evalKernelEnums(src);
   const fn = new Function(
-    'id', 'text', 'bool', 'number', 'strings',
+    'id', 'text', 'bool', 'number', 'strings', 'clearable', 'clearableEnum', 'clearableSection', 'KERNEL_ENUMS',
     `return (${body});`,
   );
   return fn(
@@ -34,7 +37,20 @@ function loadOverrides(): Record<string, Record<string, unknown>> {
     (r = true) => ({ type: 'boolean', required: r }),
     (r = true) => ({ type: 'number', required: r }),
     (r = true) => ({ type: 'array', required: r, items: { type: 'string', required: r } }),
+    (field: Record<string, unknown>) => ({ ...field, required: false, nullable: true }),
+    (values: readonly string[]) => ({ type: 'string', enum: values, required: false, nullable: true }),
+    () => ({ type: 'object', required: false, nullable: true }),
+    kernelEnums,
   ) as Record<string, Record<string, unknown>>;
+}
+
+/** 取 `generateRpcParams.ts` 里 KERNEL_ENUMS 的求值结果（同一单一来源）。 */
+function evalKernelEnums(src: string): Record<string, readonly string[]> {
+  const start = src.indexOf('const KERNEL_ENUMS');
+  const objStart = src.indexOf('{', start);
+  const objEnd = src.indexOf('\n} as const;', objStart);
+  const body = src.slice(objStart, objEnd + 2);
+  return new Function(`return (${body});`)() as Record<string, readonly string[]>;
 }
 
 /** 把 OVERRIDES 字段表渲染成 TS 类型行。 */
@@ -45,7 +61,7 @@ function renderMethod(method: string, fields: Record<string, unknown>): string {
     const field = fields[name] as {
       type: string; required?: boolean; enum?: (string | number | boolean)[];
       items?: { type: string; format?: string };
-      format?: string;
+      format?: string; nullable?: boolean;
     };
     const optional = field.required === true ? '' : '?';
     let ts: string;
@@ -62,6 +78,8 @@ function renderMethod(method: string, fields: Record<string, unknown>): string {
     } else {
       ts = field.type;
     }
+    // nullable：null 是「显式清除该键」的合法值（config.update），调用方必须能表达。
+    if (field.nullable === true) ts += ' | null';
     return `    ${name}${optional}: ${ts};`;
   });
   return `  '${method}': {\n${rows.join('\n')}\n  };`;

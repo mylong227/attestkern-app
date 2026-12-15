@@ -13,24 +13,24 @@ export class FleetModule implements ServerModule {
 
   public register(ctx: ServerModuleContext): void {
     const s = ctx.services;
-      ctx.rpc('fleet.list', async (params) => {
-        const threadId = stringOf(params['threadId']);
-        const traceExists = async (sessionId: string): Promise<boolean> =>
-          s.sessionTraceExists(sessionId);
-        return s.fleet.snapshotOf(threadId, traceExists);
-      });
-      ctx.rpc('fleet.patch', async (params) => {
-        const path = stringOf(params['path']);
-        return s.fleetPatch.read(path);
-      });
-      ctx.rpc('fleet.applyPatch', async (params) => {
-        const path = stringOf(params['path']);
-        return s.fleetPatchApplier.apply(path, params['confirm'] === true);
-      });
-      ctx.rpc('fleet.cancel', async (params) => {
-        return s.fleetControl.cancel(stringOf(params['callId']));
-      });
-    }
+    ctx.rpc('fleet.list', async (params) => {
+      const threadId = stringOf(params['threadId']);
+      const traceExists = async (sessionId: string): Promise<boolean> =>
+        s.sessionTraceExists(sessionId);
+      return s.fleet.snapshotOf(threadId, traceExists);
+    });
+    ctx.rpc('fleet.patch', async (params) => {
+      const path = stringOf(params['path']);
+      return s.fleetPatch.read(path);
+    });
+    ctx.rpc('fleet.applyPatch', async (params) => {
+      const path = stringOf(params['path']);
+      return s.fleetPatchApplier.apply(path, params['confirm'] === true);
+    });
+    ctx.rpc('fleet.cancel', async (params) => {
+      return s.fleetControl.cancel(stringOf(params['callId']));
+    });
+  }
 }
 
 /** 便捷注册入口（与 `new FleetModule()` 等价）。 */

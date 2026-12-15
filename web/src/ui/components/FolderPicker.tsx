@@ -22,7 +22,7 @@ import { FS_ROOT, fsKeyOf, fsPathOf, isFsKey } from '../models/FsPickerLazy.ts';
 import { attachLazy, lazyChildrenOf, useFsLazyTree } from '../models/FsLazyTree.tsx';
 import type { LazyLoadResult, LazyNodeState } from '../models/FsLazyTree.tsx';
 import { PickerModal } from './PickerModal.tsx';
-import type { ApiClient } from '../../core/RpcError.ts';
+import type { ApiClient } from '../../core/ApiClient.ts';
 import { useWorkspaceTree } from '../hooks/useWorkspaceTree.ts';
 import type { FsNode } from '../../types/models.ts';
 import { t } from '../i18n/i18n.ts';

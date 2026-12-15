@@ -46,7 +46,7 @@ import {
   waitForReady,
   type ReadyKind,
 } from './lib/launchReadiness.ts';
-import { resolveDevAddress } from './devConfig.ts';
+import { resolveDevAddress } from '../web/devConfig.ts';
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const SERVE_ENTRY = join(REPO, 'dist', 'src', 'apps', 'cli', 'exec.js');

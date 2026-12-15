@@ -29,7 +29,7 @@ import { icon } from '../kit/Icon.tsx';
 import { SpeechRecognitionFactory } from '../models/SpeechTranscript.ts';
 import type { FileAttachment } from '../../types/models.ts';
 import type { ComposerSeed } from '../shared.ts';
-import type { ApiClient } from '../../core/RpcError.ts';
+import type { ApiClient } from '../../core/ApiClient.ts';
 import { t } from '../i18n/i18n.ts';
 import { ComposerDraftStore } from '../models/ComposerDraftStore.ts';
 import { composerHistory } from '../models/ComposerHistory.ts';

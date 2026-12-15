@@ -22,65 +22,65 @@ export class GraphsModule implements ServerModule {
 
   public register(ctx: ServerModuleContext): void {
     const s = ctx.services;
-      const deps: GraphDeps = {
-        runtime: s.runtime,
-        graphRuns: s.graphRuns,
-        notify: ctx.notify,
-        messageOf: ctx.messageOf,
-      };
-      ctx.rpc('graph.list', async () => s.runtime.graphStore().list());
-      ctx.rpc('graph.get', async (params) => {
-        const idParam = params['id'];
-        if (typeof idParam !== 'string' || idParam.length === 0) {
-          throw new Error(AppText.t('graph.get 需要 id'));
-        }
-        const def = s.runtime.graphStore().get(idParam);
-        if (def === undefined) {
-          throw new Error(AppText.t('未找到图: ') + idParam);
-        }
-        return def;
-      });
-      ctx.rpc('graph.save', async (params) => {
-        const def = params['def'];
-        if (!isWorkflowDefLike(def)) {
-          throw new Error(AppText.t('graph.save 需要 def（含 name 与 steps）'));
-        }
-        const savedId = s.runtime.graphStore().save(def as WorkflowDef);
-        return { ok: true, id: savedId };
-      });
-      ctx.rpc('graph.delete', async (params) => {
-        const idParam = params['id'];
-        if (typeof idParam !== 'string' || idParam.length === 0) {
-          throw new Error(AppText.t('graph.delete 需要 id'));
-        }
-        return { ok: s.runtime.graphStore().delete(idParam) };
-      });
-      ctx.rpc('graph.run', async (params) => runGraph(deps, params));
-      // 续跑入口（2026-10-08）：自 `graph.run` 的运行存档读回规格与已完成步骤，交给同一条落地管道。
-      // 规格来自**存档首行**（不取调用方传入的定义）——这样「续跑哪一份定义」没有歧义；
-      // 存档缺失 / 损坏 / 自校验失败一律作为 RPC 错误上抛（fail-closed，绝不新建一次「看着像续跑」的运行）。
-      ctx.rpc('graph.resume', async (params) => {
-        const runId = params['runId'];
-        if (typeof runId !== 'string' || runId.length === 0) {
-          throw new Error(AppText.t('graph.resume 需要 runId（来自上次 graph.run 的返回值）'));
-        }
-        const threadId = params['threadId'];
-        const owner = typeof threadId === 'string' && threadId.length > 0 ? threadId : undefined;
-        // 存档根必须与**图运行落盘时用的那一个**同源：`WorkflowRunner` 写的是
-        // `graphPorts().workspaceRoot`（配置根），而 `effectiveWorkspace()` 是「UI 当前工作区」
-        // （可随会话切换）。实测两套根会分叉：用后者读会报「找不到运行日志」，而文件其实就在前者下面。
-        const replay = new WorkflowRunLog((await s.runtime.graphPorts()).workspaceRoot).read(runId);
-        return startGraphRun(deps, replay.header.spec, undefined, owner, runId);
-      });
-      ctx.rpc('graph.status', async (params) => {
-        const runId = params['runId'];
-        if (typeof runId !== 'string') {
-          throw new Error(AppText.t('graph.status 需要 runId'));
-        }
-        // 视图塑形下沉到台账（`GraphRunRegistry.describe`）：「运行态 → UI 视图」本就是台账职责。
-        return s.graphRuns.describe(runId);
-      });
-    }
+    const deps: GraphDeps = {
+      runtime: s.runtime,
+      graphRuns: s.graphRuns,
+      notify: ctx.notify,
+      messageOf: ctx.messageOf,
+    };
+    ctx.rpc('graph.list', async () => s.runtime.graphStore().list());
+    ctx.rpc('graph.get', async (params) => {
+      const idParam = params['id'];
+      if (typeof idParam !== 'string' || idParam.length === 0) {
+        throw new Error(AppText.t('graph.get 需要 id'));
+      }
+      const def = s.runtime.graphStore().get(idParam);
+      if (def === undefined) {
+        throw new Error(AppText.t('未找到图: ') + idParam);
+      }
+      return def;
+    });
+    ctx.rpc('graph.save', async (params) => {
+      const def = params['def'];
+      if (!isWorkflowDefLike(def)) {
+        throw new Error(AppText.t('graph.save 需要 def（含 name 与 steps）'));
+      }
+      const savedId = s.runtime.graphStore().save(def as WorkflowDef);
+      return { ok: true, id: savedId };
+    });
+    ctx.rpc('graph.delete', async (params) => {
+      const idParam = params['id'];
+      if (typeof idParam !== 'string' || idParam.length === 0) {
+        throw new Error(AppText.t('graph.delete 需要 id'));
+      }
+      return { ok: s.runtime.graphStore().delete(idParam) };
+    });
+    ctx.rpc('graph.run', async (params) => runGraph(deps, params));
+    // 续跑入口（2026-10-08）：自 `graph.run` 的运行存档读回规格与已完成步骤，交给同一条落地管道。
+    // 规格来自**存档首行**（不取调用方传入的定义）——这样「续跑哪一份定义」没有歧义；
+    // 存档缺失 / 损坏 / 自校验失败一律作为 RPC 错误上抛（fail-closed，绝不新建一次「看着像续跑」的运行）。
+    ctx.rpc('graph.resume', async (params) => {
+      const runId = params['runId'];
+      if (typeof runId !== 'string' || runId.length === 0) {
+        throw new Error(AppText.t('graph.resume 需要 runId（来自上次 graph.run 的返回值）'));
+      }
+      const threadId = params['threadId'];
+      const owner = typeof threadId === 'string' && threadId.length > 0 ? threadId : undefined;
+      // 存档根必须与**图运行落盘时用的那一个**同源：`WorkflowRunner` 写的是
+      // `graphPorts().workspaceRoot`（配置根），而 `effectiveWorkspace()` 是「UI 当前工作区」
+      // （可随会话切换）。实测两套根会分叉：用后者读会报「找不到运行日志」，而文件其实就在前者下面。
+      const replay = new WorkflowRunLog((await s.runtime.graphPorts()).workspaceRoot).read(runId);
+      return startGraphRun(deps, replay.header.spec, undefined, owner, runId);
+    });
+    ctx.rpc('graph.status', async (params) => {
+      const runId = params['runId'];
+      if (typeof runId !== 'string') {
+        throw new Error(AppText.t('graph.status 需要 runId'));
+      }
+      // 视图塑形下沉到台账（`GraphRunRegistry.describe`）：「运行态 → UI 视图」本就是台账职责。
+      return s.graphRuns.describe(runId);
+    });
+  }
 }
 
 /** 便捷注册入口（与 `new GraphsModule()` 等价）。 */

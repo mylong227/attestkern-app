@@ -41,7 +41,7 @@ function stripComments(source: string): string {
 function clientSources(): string[] {
   const dir = resolve('web/src/core/api');
   return [
-    readFileSync(resolve('web/src/core/RpcError.ts'), 'utf8'),
+    readFileSync(resolve('web/src/core/ApiClient.ts'), 'utf8'),
     ...readdirSync(dir)
       .filter((name) => name.endsWith('.ts'))
       .sort()

@@ -19,7 +19,7 @@ import {
   type DiffComment,
 } from './ChangesPatchView.tsx';
 import { t } from '../../i18n/i18n.ts';
-import type { ApiClient } from '../../../core/RpcError.ts';
+import type { ApiClient } from '../../../core/ApiClient.ts';
 import type { DialogService } from '../../../core/DialogService.ts';
 
 /** 变更清单响应。 */

@@ -55,6 +55,11 @@ function validateObject(
 }
 
 function validateField(field: RpcParamField, value: unknown, path: string): RpcParamIssue | null {
+  // null 的语义是**显式清除覆盖**（config.update 的 persistable 键），只对声明 nullable 的字段放行；
+  // 其余字段收到 null 仍按类型校验失败——这样「清空」是可表达的，而误传 null 不会被静默吞掉。
+  if (value === null) {
+    return field.nullable === true ? null : { path, message: `必须是 ${field.type}（不接受 null）` };
+  }
   if (field.enum !== undefined && !field.enum.includes(value as string | number | boolean)) {
     return { path, message: `必须是枚举值之一：${field.enum.map(String).join(', ')}` };
   }

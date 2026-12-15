@@ -18,7 +18,8 @@ import { test } from 'vitest';
 import { t } from '../src/ui/i18n/i18n.ts';
 import { setLocalizer } from '../src/core/localize.ts';
 
-const { ApiClient, RpcError, SERVER_WAIT_TIMEOUT_CODE, INVALID_PARAMS_CODE } = await import(
+const { ApiClient } = await import('../src/core/ApiClient.ts');
+const { RpcError, SERVER_WAIT_TIMEOUT_CODE, INVALID_PARAMS_CODE } = await import(
   '../src/core/RpcError.ts'
 );
 const { ComposerController } = await import('../src/ui/controllers/ComposerController.ts');

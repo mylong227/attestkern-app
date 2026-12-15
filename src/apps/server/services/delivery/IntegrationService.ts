@@ -67,11 +67,23 @@ export class IntegrationService {
         await new DeliveryTargetGuard(this.git).assertCurrent(order, controller.signal);
         const conflicts = await this.git.run(candidate.workspace, ['diff', '--name-only', '--diff-filter=U'], controller.signal);
         if (conflicts !== '') throw new Error(AppText.t('候选工作区仍有冲突，请解决并提交后重新集成：') + candidate.workspace);
+        // TaskContract 集成期裁决（P0-1a）：**逐个产物合并前**先裁决该产物自身的改动路径——
+        // 越界产物不落进候选分支，避免「先污染再报错」；合并后再整体复核一次（跨任务组合兜底）。
         for (const task of order.tasks) {
-          await this.git.run(candidate.workspace, ['-c', 'user.name=AttestKernel', '-c', 'user.email=attestkern@localhost', 'merge', '--no-edit', task.attempts.at(-1)!.artifact!], controller.signal);
+          const artifact = task.attempts.at(-1)!.artifact!;
+          await this.contractEnforcer.assertPathsAllowed(
+            order.contract,
+            await this.contractEnforcer.changedPaths(
+              (cwd, args, signal) => this.git.run(cwd, args, signal),
+              candidate.workspace,
+              order.base,
+              controller.signal,
+              artifact,
+            ),
+          );
+          await this.git.run(candidate.workspace, ['-c', 'user.name=AttestKernel', '-c', 'user.email=attestkern@localhost', 'merge', '--no-edit', artifact], controller.signal);
         }
-        // TaskContract 集成期兜底（P0-1a）：合并后的候选快照整体再裁决一次路径约束——
-        // 任务期约束在各自工作区生效，跨任务合并可能引入新的越界组合。
+        // 合并后整体复核：单产物各自合规不代表组合合规（后并的产物可改写先并的路径）。
         await this.contractEnforcer.assertPathsAllowed(
           order.contract,
           await this.contractEnforcer.changedPaths(

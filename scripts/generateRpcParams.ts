@@ -31,6 +31,8 @@ interface FieldOverride {
   readonly items?: FieldOverride;
   readonly properties?: Readonly<Record<string, FieldOverride>>;
   readonly additionalProperties?: boolean;
+  /** 允许显式 null（清除语义：config.update 的「留空 = 删键」）。 */
+  readonly nullable?: boolean;
 }
 
 const id = (required = true): FieldOverride => ({ type: 'string', format: 'id', required });
@@ -38,6 +40,39 @@ const text = (required = true): FieldOverride => ({ type: 'string', required });
 const bool = (required = true): FieldOverride => ({ type: 'boolean', required });
 const number = (required = true): FieldOverride => ({ type: 'number', required });
 const strings = (required = true): FieldOverride => ({ type: 'array', required, items: text() });
+
+/**
+ * 可清除字段（config.update 语义：`null` = 显式删除该键、回落内核/厂商缺省）。
+ * 见 `ServerConfigStore.update` 的 cleared 分支——`null` 不是「空值」，是「删键」。
+ */
+const clearable = (field: FieldOverride): FieldOverride => ({ ...field, required: false, nullable: true });
+/** 可清除的枚举字段。 */
+const clearableEnum = (values: readonly string[]): FieldOverride => clearable({ type: 'string', enum: values });
+/** 可清除的对象/段字段（SECTION_REPLACE_KEYS 整段替换语义）。 */
+const clearableSection = (): FieldOverride => clearable({ type: 'object' });
+
+/**
+ * 内核配置键的合法值集合（镜像 `@attestkern/kernel` 的 `configFieldSpecs.ENUM_VALUES`）。
+ *
+ * 为什么在应用侧重复：contracts 不能依赖内核运行时（`packages/contracts` 只依赖自身），
+ * 而 RPC 边界校验必须在内核之前 fail-closed。镜像一致性由 `tests/contractsParity.test.ts`
+ * 对照内核导出值机检——单改一边会红。
+ */
+const KERNEL_ENUMS = {
+  modelAdapter: ['mock', 'openai', 'anthropic', 'responses', 'llamacpp', 'gemini'],
+  storageAdapter: ['memory', 'jsonl', 'sqlite'],
+  approval: ['auto', 'deny', 'rules', 'guardian', 'ask', 'plan'],
+  reasoning: ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'],
+  sandbox: [
+    'passthrough', 'policy', 'restricted', 'windows-native', 'landlock', 'seatbelt',
+    'bwrap', 'unshare', 'wsl-bwrap', 'container',
+  ],
+  escalation: ['deny', 'ask', 'auto'],
+  elevatedSandbox: ['passthrough', 'policy', 'restricted'],
+  locale: ['zh', 'en'],
+  chatMode: ['queue', 'steer'],
+  costBudgetOnExceed: ['fail', 'warn'],
+} as const;
 
 /**
  * 服务端派生的高价值收紧域。与字面量推断的关系：本表只声明**服务端 handler 实际消费**的
@@ -231,31 +266,60 @@ const OVERRIDES: Readonly<Record<string, Readonly<Record<string, FieldOverride>>
   'changes.comments.list': {},
   'config.get': {},
   'config.update': {
-    // PERSISTABLE_KEYS 白名单（serverConfigStore）：值类型由内核 normalizeConfig 落盘校验，
-    // 这里只约束「是已知键名 + 对象段是对象」，与 handler 的宽容语义一致。
-    ...Object.fromEntries(
-      [
-        'modelAdapter', 'model', 'baseUrl', 'apiKey', 'providerKeys', 'storageAdapter', 'storageDir',
-        'approval', 'reasoning', 'sandbox', 'escalation', 'elevatedSandbox', 'maxSteps',
-        'permission',
-        'costBudgetUsd', 'costBudgetSoftRatio', 'costBudgetOnExceed',
-        'modelCircuitBreaker', 'modelCircuitBreakerThreshold', 'modelCircuitBreakerOpenMs',
-        'longTermMemoryEncryption', 'longTermMemoryGovernance', 'longTermMemoryKeyFile',
-        'retrievalContext', 'semanticRecall', 'contextPolicy', 'toolCache', 'capflow',
-        'modelRouter', 'skills', 'evolutionRlvr', 'decisionEngine', 'calibratedAutonomy', 'rbac',
-      ].map((key) => [key, { type: 'object', required: false }]),
-    ),
-    locale: { type: 'string', required: false, enum: ['zh', 'en'] },
-    chatMode: { type: 'string', required: false, enum: ['queue', 'steer'] },
+    // 逐键按**服务端真实消费类型**声明（`ServerConfigStore.update` → 内核 `configFieldSpecs`）：
+    //  · 枚举：ENUM_VALUES（镜像见 KERNEL_ENUMS，判据对照内核机检）；
+    //  · 数字 / 布尔：NUMBER_FIELDS / BOOLEAN_FIELDS；
+    //  · 字符串：STRING_FIELDS；
+    //  · 对象段：SECTION_REPLACE_KEYS + permission / providerKeys（整段替换语义）。
+    // 全部 nullable：`null` = 显式删除该键（`ServerConfigStore` 的 cleared 分支），设置页「清空」依赖它。
+    // 此前整表一律按 object 声明，把 maxSteps/baseUrl/approval 等标量键全部误判 ⇒ AppServer 边界 -32602。
+    modelAdapter: clearableEnum(KERNEL_ENUMS.modelAdapter),
+    model: clearable(text(false)),
+    baseUrl: clearable(text(false)),
+    apiKey: clearable(text(false)),
+    providerKeys: clearableSection(),
+    storageAdapter: clearableEnum(KERNEL_ENUMS.storageAdapter),
+    storageDir: clearable(text(false)),
+    approval: clearableEnum(KERNEL_ENUMS.approval),
+    reasoning: clearableEnum(KERNEL_ENUMS.reasoning),
+    sandbox: clearableEnum(KERNEL_ENUMS.sandbox),
+    escalation: clearableEnum(KERNEL_ENUMS.escalation),
+    elevatedSandbox: clearableEnum(KERNEL_ENUMS.elevatedSandbox),
+    maxSteps: clearable(number(false)),
+    permission: clearableSection(),
+    costBudgetUsd: clearable(number(false)),
+    costBudgetSoftRatio: clearable(number(false)),
+    costBudgetOnExceed: clearableEnum(KERNEL_ENUMS.costBudgetOnExceed),
+    modelCircuitBreaker: clearable(bool(false)),
+    modelCircuitBreakerThreshold: clearable(number(false)),
+    modelCircuitBreakerOpenMs: clearable(number(false)),
+    longTermMemoryEncryption: clearable(bool(false)),
+    longTermMemoryGovernance: clearable(bool(false)),
+    longTermMemoryKeyFile: clearable(text(false)),
+    // SECTION_REPLACE_KEYS：检索供给 / 语义召回 / 上下文策略 / 读缓存 / 能力防火墙 /
+    // 模型路由 / 技能段 / 进化闭环 / 决策引擎 / 校准自主性 / 角色门禁。
+    retrievalContext: clearableSection(),
+    semanticRecall: clearableSection(),
+    contextPolicy: clearableSection(),
+    toolCache: clearableSection(),
+    capflow: clearableSection(),
+    modelRouter: clearableSection(),
+    skills: clearableSection(),
+    evolutionRlvr: clearableSection(),
+    decisionEngine: clearableSection(),
+    calibratedAutonomy: clearableSection(),
+    rbac: clearableSection(),
+    locale: clearableEnum(KERNEL_ENUMS.locale),
+    chatMode: clearableEnum(KERNEL_ENUMS.chatMode),
     autoApprove: bool(false),
+    // 特殊动作（不落盘，消费后即弃）：单厂商 Key 原子合并/清除 + 一键启用厂商。
     setProviderKey: {
       type: 'object',
       required: false,
       additionalProperties: false,
-      properties: { vendor: text(), key: text() },
+      properties: { vendor: text(), key: text(false) },
     },
     enableProvider: text(false),
-    model: text(false),
   },
   'context.handoff.clear': {},
   'daemon.status': {},
@@ -497,6 +561,8 @@ export interface RpcParamField {
   readonly items?: RpcParamField;
   readonly properties?: Readonly<Record<string, RpcParamField>>;
   readonly additionalProperties?: boolean;
+  /** 允许显式 null（清除语义：config.update 的「留空 = 删键」）。 */
+  readonly nullable?: boolean;
 }
 
 /** 方法 → 参数字段表；空对象表示该方法的入参尚未声明（只校验 params 是对象）。 */

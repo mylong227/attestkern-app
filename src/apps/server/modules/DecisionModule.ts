@@ -14,45 +14,45 @@ export class DecisionModule implements ServerModule {
 
   public register(ctx: ServerModuleContext): void {
     const s = ctx.services;
-      ctx.rpc('decision.session', async (params) => {
-        return s.decision.sessionOf(stringOf(params['threadId']));
-      });
-      ctx.rpc('decision.detail', async (params) => {
-        return s.decision.detailOf(stringOf(params['threadId']), stringOf(params['recordId']));
-      });
-      ctx.rpc('decision.export', async (params) => {
-        if (params['confirm'] !== true) {
-          return {
-            ok: false,
-            code: 'confirm_required',
-            message: AppText.t('导出 AAT 会生成本地证据文件；必须显式确认。'),
-          };
-        }
-        return s.decision.exportOf(stringOf(params['threadId']));
-      });
-      ctx.rpc('decision.configure', async (params) => {
-        if (params['confirm'] !== true) {
-          return {
-            ok: false,
-            code: 'confirm_required',
-            message: AppText.t('变更决策审计设置需要显式确认。'),
-          };
-        }
-        try {
-          const settings = s.decisionSettings.configure(
-            params['enabled'] === true,
-            stringOrUndefined(params['principal']),
-          );
-          return { ok: true, settings };
-        } catch (error) {
-          return {
-            ok: false,
-            code: 'config_write_failed',
-            message: `保存失败：${error instanceof Error ? error.message : String(error)}`,
-          };
-        }
-      });
-    }
+    ctx.rpc('decision.session', async (params) => {
+      return s.decision.sessionOf(stringOf(params['threadId']));
+    });
+    ctx.rpc('decision.detail', async (params) => {
+      return s.decision.detailOf(stringOf(params['threadId']), stringOf(params['recordId']));
+    });
+    ctx.rpc('decision.export', async (params) => {
+      if (params['confirm'] !== true) {
+        return {
+          ok: false,
+          code: 'confirm_required',
+          message: AppText.t('导出 AAT 会生成本地证据文件；必须显式确认。'),
+        };
+      }
+      return s.decision.exportOf(stringOf(params['threadId']));
+    });
+    ctx.rpc('decision.configure', async (params) => {
+      if (params['confirm'] !== true) {
+        return {
+          ok: false,
+          code: 'confirm_required',
+          message: AppText.t('变更决策审计设置需要显式确认。'),
+        };
+      }
+      try {
+        const settings = s.decisionSettings.configure(
+          params['enabled'] === true,
+          stringOrUndefined(params['principal']),
+        );
+        return { ok: true, settings };
+      } catch (error) {
+        return {
+          ok: false,
+          code: 'config_write_failed',
+          message: `保存失败：${error instanceof Error ? error.message : String(error)}`,
+        };
+      }
+    });
+  }
 }
 
 /** 便捷注册入口（与 `new DecisionModule()` 等价）。 */

@@ -44,7 +44,7 @@ import { SessionOrder } from '../models/SessionOrder.ts';
 import { SessionProjectMenu } from './SessionProjectMenu.tsx';
 import { PROJECT_PATH_ATTRIBUTE } from './session/projectPath.ts';
 import { useContextMenu } from './session/useContextMenu.ts';
-import type { ApiClient } from '../../core/RpcError.ts';
+import type { ApiClient } from '../../core/ApiClient.ts';
 import type { SessionEntry } from '../shared.ts';
 import { t } from '../i18n/i18n.ts';
 

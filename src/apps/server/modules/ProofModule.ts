@@ -10,22 +10,22 @@ export class ProofModule implements ServerModule {
 
   public register(ctx: ServerModuleContext): void {
     const s = ctx.services;
-      ctx.rpc('proof.turns', async (params) => {
-        const threadId = stringOf(params['threadId']);
-        return s.proof.turnsOf(threadId);
-      });
-      ctx.rpc('proof.build', async (params) => {
-        const threadId = stringOf(params['threadId']);
-        return s.proof.buildOf(threadId, numberOf(params['turnIndex']));
-      });
-      ctx.rpc('proof.export', async (params) => {
-        const threadId = stringOf(params['threadId']);
-        return s.proof.exportOf(threadId, numberOf(params['turnIndex']));
-      });
-      ctx.rpc('proof.verify', async (params) => {
-        return s.proofVerifier.verifyOf(params['bundle']);
-      });
-    }
+    ctx.rpc('proof.turns', async (params) => {
+      const threadId = stringOf(params['threadId']);
+      return s.proof.turnsOf(threadId);
+    });
+    ctx.rpc('proof.build', async (params) => {
+      const threadId = stringOf(params['threadId']);
+      return s.proof.buildOf(threadId, numberOf(params['turnIndex']));
+    });
+    ctx.rpc('proof.export', async (params) => {
+      const threadId = stringOf(params['threadId']);
+      return s.proof.exportOf(threadId, numberOf(params['turnIndex']));
+    });
+    ctx.rpc('proof.verify', async (params) => {
+      return s.proofVerifier.verifyOf(params['bundle']);
+    });
+  }
 }
 
 /** 便捷注册入口（与 `new ProofModule()` 等价）。 */

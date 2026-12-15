@@ -17,6 +17,8 @@ import { EventFields } from '../models/EventFields.ts';
 import { MessageQuote } from '../models/MessageQuote.ts';
 import { ComposerOptions } from '../models/ComposerOptions.ts';
 import { RpcError, INVALID_PARAMS_CODE, SERVER_WAIT_TIMEOUT_CODE } from '../../core/RpcError.ts';
+import { ConfigEnums } from '../../core/ConfigEnums.ts';
+import type { RpcParamsOf } from '@attestkern/app-contracts';
 import { t } from '../i18n/i18n.ts';
 import { desktopBridge, notifyDesktop } from '../../core/desktop/DesktopBridge.ts';
 import { ChatQueueController } from './ChatQueueController.ts';
@@ -688,9 +690,10 @@ export class ComposerController {
       unsupported || efforts === undefined
         ? state.reasoning // 确证不支持 / 档位源未知（旧服务端）：保留原值不钳制
         : ComposerOptions.closestLevel(efforts, state.reasoning);
-    const patch: { model: string; reasoning?: string } = { model: v };
-    if (clamped !== state.reasoning) patch.reasoning = clamped;
-    this.host.patch(patch);
+    // 界面补丁与落盘补丁分开：AppState.reasoning 是 string，config 补丁里是枚举联合（含 null）。
+    const level = clamped !== state.reasoning ? ConfigEnums.reasoning(clamped) : undefined;
+    this.host.patch({ model: v, ...(level === undefined ? {} : { reasoning: level }) });
+    const patch: RpcParamsOf['config.update'] = { model: v, ...(level === undefined ? {} : { reasoning: level }) };
     try {
       await this.services.api.config.updateConfig(patch);
     } catch (e) {
@@ -700,13 +703,18 @@ export class ComposerController {
 
   /**
    * 切换推理强度档位并写回配置。
+   *
+   * 档位字符串来自服务端目录（DTO 上是 `string`），落盘前经 {@link ConfigEnums.reasoning}
+   * 收窄到 contracts 枚举：不在七档内的值只更新界面、不写配置（避免把未知档位落盘成坏配置）。
    * @param v 档位
    * @returns 无
    */
   public async changeReasoning(v: string): Promise<void> {
     this.host.patch({ reasoning: v });
+    const level = ConfigEnums.reasoning(v);
+    if (level === undefined) return;
     try {
-      await this.services.api.config.updateConfig({ reasoning: v });
+      await this.services.api.config.updateConfig({ reasoning: level });
     } catch (e) {
       this.services.toast(t('切换推理强度失败：{msg}', { msg: (e as Error).message }), 'err');
     }
@@ -714,13 +722,17 @@ export class ComposerController {
 
   /**
    * 切换权限等级并写回配置。
+   *
+   * 同理收窄到 contracts 的审批枚举（未知档位只更新界面、不落盘）。
    * @param v 等级
    * @returns 无
    */
   public async changePermission(v: string): Promise<void> {
     this.host.patch({ permission: v });
+    const tier = ConfigEnums.approval(v);
+    if (tier === undefined) return;
     try {
-      await this.services.api.config.updateConfig({ approval: v });
+      await this.services.api.config.updateConfig({ approval: tier });
     } catch (e) {
       this.services.toast(t('切换权限等级失败：{msg}', { msg: (e as Error).message }), 'err');
     }

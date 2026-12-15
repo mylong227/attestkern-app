@@ -77,6 +77,7 @@ export class TaskContractEnforcer {
    * @param workspace 任务工作区
    * @param base 交付单基线提交
    * @param signal 取消信号
+   * @param to 终点提交（缺省 HEAD；集成期传待合并产物的提交，用于**合并前**预检）
    * @returns 工作区相对路径列表（posix 风格）
    */
   public async changedPaths(
@@ -84,9 +85,11 @@ export class TaskContractEnforcer {
     workspace: string,
     base: string,
     signal?: AbortSignal,
+    to = 'HEAD',
   ): Promise<string[]> {
     if (!existsSync(workspace) || !statSync(workspace).isDirectory() || !/^[a-f0-9]{40,64}$/u.test(base)) return [];
-    const output = await gitRun(workspace, ['diff', '--name-only', base + '..HEAD'], signal).catch(() => '');
+    if (!/^(?:HEAD|[a-f0-9]{40,64})$/u.test(to)) return [];
+    const output = await gitRun(workspace, ['diff', '--name-only', base + '..' + to], signal).catch(() => '');
     if (output === '') return [];
     return output.split('\n').map((line) => line.trim()).filter((line) => line !== '');
   }

@@ -11,32 +11,32 @@ export class ThreadsModule implements ServerModule {
 
   public register(ctx: ServerModuleContext): void {
     const s = ctx.services;
-      ctx.rpc('threads.create', (params) => s.turns.createThread(params));
-      ctx.rpc('threads.continue', (params) => s.turns.continueThread(params));
-      ctx.rpc('threads.fork', (params) => s.turns.forkThread(params));
-      ctx.rpc('threads.get', (params) => s.turns.getThread(params));
-      ctx.rpc('threads.rewind', (params) => s.turns.rewindThread(params));
-      ctx.rpc('turns.run', (params) => s.turns.runTurn(params));
-      // A8 steering；2026-10-31 插话分流：相关并入当前回合，无关则取消当前回合、客户端转新任务。
-      ctx.rpc('turns.steer', (params) => s.turns.steerTurn(params));
-      ctx.rpc('turns.interject', (params) => s.turns.interjectTurn(params));
-      ctx.rpc('turns.abort', async (params) => s.turns.abortTurns(params));
-      // 每线程界面模式（2026-11-20 批次三从 surface.ts 按域归位）：goal/planMode/sketchMode
-      // 都挂在 threadId 上，与线程域同源。
-      ctx.rpc('modes.get', async (params) => s.modes.get(stringOf(params['threadId'])));
-      ctx.rpc('modes.set', async (params) => {
-        const threadId = stringOf(params['threadId']);
-        if (threadId === '') throw new Error(AppText.t('modes.set 需要 threadId'));
-        const patch: { goal?: string; planMode?: boolean; sketchMode?: boolean } = {};
-        const goal = params['goal'];
-        if (typeof goal === 'string') patch.goal = goal;
-        const planMode = params['planMode'];
-        if (typeof planMode === 'boolean') patch.planMode = planMode;
-        const sketchMode = params['sketchMode'];
-        if (typeof sketchMode === 'boolean') patch.sketchMode = sketchMode;
-        return s.modes.set(threadId, patch);
-      });
-    }
+    ctx.rpc('threads.create', (params) => s.turns.createThread(params));
+    ctx.rpc('threads.continue', (params) => s.turns.continueThread(params));
+    ctx.rpc('threads.fork', (params) => s.turns.forkThread(params));
+    ctx.rpc('threads.get', (params) => s.turns.getThread(params));
+    ctx.rpc('threads.rewind', (params) => s.turns.rewindThread(params));
+    ctx.rpc('turns.run', (params) => s.turns.runTurn(params));
+    // A8 steering；2026-10-31 插话分流：相关并入当前回合，无关则取消当前回合、客户端转新任务。
+    ctx.rpc('turns.steer', (params) => s.turns.steerTurn(params));
+    ctx.rpc('turns.interject', (params) => s.turns.interjectTurn(params));
+    ctx.rpc('turns.abort', async (params) => s.turns.abortTurns(params));
+    // 每线程界面模式（2026-11-20 批次三从 surface.ts 按域归位）：goal/planMode/sketchMode
+    // 都挂在 threadId 上，与线程域同源。
+    ctx.rpc('modes.get', async (params) => s.modes.get(stringOf(params['threadId'])));
+    ctx.rpc('modes.set', async (params) => {
+      const threadId = stringOf(params['threadId']);
+      if (threadId === '') throw new Error(AppText.t('modes.set 需要 threadId'));
+      const patch: { goal?: string; planMode?: boolean; sketchMode?: boolean } = {};
+      const goal = params['goal'];
+      if (typeof goal === 'string') patch.goal = goal;
+      const planMode = params['planMode'];
+      if (typeof planMode === 'boolean') patch.planMode = planMode;
+      const sketchMode = params['sketchMode'];
+      if (typeof sketchMode === 'boolean') patch.sketchMode = sketchMode;
+      return s.modes.set(threadId, patch);
+    });
+  }
 }
 
 /** 便捷注册入口（与 `new ThreadsModule()` 等价）。 */

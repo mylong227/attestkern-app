@@ -26,42 +26,42 @@ export class VaultModule implements ServerModule {
 
   public register(ctx: ServerModuleContext): void {
     ctx.rpc('vault.list', async (): Promise<VaultListResponse> => {
-        const vault = ctx.services.options.vault;
-        if (vault === undefined) {
-          return { ok: false, reason: AppText.t('vault 未接线（serve 组合根未注入 vault）') };
-        }
-        return { ok: true, names: await vault.listSecrets() };
-      });
-      ctx.rpc('vault.set', async (params): Promise<VaultWriteResponse> => {
-        const vault = ctx.services.options.vault;
-        if (vault === undefined) {
-          return { ok: false, reason: AppText.t('vault 未接线（serve 组合根未注入 vault）') };
-        }
-        const name = typeof params['name'] === 'string' ? params['name'].trim() : '';
-        const secret = typeof params['secret'] === 'string' ? params['secret'] : '';
-        // fail-closed：名字或值缺失一律拒绝（空名字会写出一个无法按名取用的孤儿条目）。
-        if (name === '') {
-          return { ok: false, reason: AppText.t('vault.set 需要非空 name') };
-        }
-        if (secret === '') {
-          return { ok: false, reason: AppText.t('vault.set 需要非空 secret（要删除请用 vault.delete）') };
-        }
-        await vault.setSecret(name, secret);
-        return { ok: true, name };
-      });
-      ctx.rpc('vault.delete', async (params): Promise<VaultWriteResponse> => {
-        const vault = ctx.services.options.vault;
-        if (vault === undefined) {
-          return { ok: false, reason: AppText.t('vault 未接线（serve 组合根未注入 vault）') };
-        }
-        const name = typeof params['name'] === 'string' ? params['name'].trim() : '';
-        if (name === '') {
-          return { ok: false, reason: AppText.t('vault.delete 需要非空 name') };
-        }
-        const removed = await vault.deleteSecret(name);
-        return { ok: true, name, removed };
-      });
-    }
+      const vault = ctx.services.options.vault;
+      if (vault === undefined) {
+        return { ok: false, reason: AppText.t('vault 未接线（serve 组合根未注入 vault）') };
+      }
+      return { ok: true, names: await vault.listSecrets() };
+    });
+    ctx.rpc('vault.set', async (params): Promise<VaultWriteResponse> => {
+      const vault = ctx.services.options.vault;
+      if (vault === undefined) {
+        return { ok: false, reason: AppText.t('vault 未接线（serve 组合根未注入 vault）') };
+      }
+      const name = typeof params['name'] === 'string' ? params['name'].trim() : '';
+      const secret = typeof params['secret'] === 'string' ? params['secret'] : '';
+      // fail-closed：名字或值缺失一律拒绝（空名字会写出一个无法按名取用的孤儿条目）。
+      if (name === '') {
+        return { ok: false, reason: AppText.t('vault.set 需要非空 name') };
+      }
+      if (secret === '') {
+        return { ok: false, reason: AppText.t('vault.set 需要非空 secret（要删除请用 vault.delete）') };
+      }
+      await vault.setSecret(name, secret);
+      return { ok: true, name };
+    });
+    ctx.rpc('vault.delete', async (params): Promise<VaultWriteResponse> => {
+      const vault = ctx.services.options.vault;
+      if (vault === undefined) {
+        return { ok: false, reason: AppText.t('vault 未接线（serve 组合根未注入 vault）') };
+      }
+      const name = typeof params['name'] === 'string' ? params['name'].trim() : '';
+      if (name === '') {
+        return { ok: false, reason: AppText.t('vault.delete 需要非空 name') };
+      }
+      const removed = await vault.deleteSecret(name);
+      return { ok: true, name, removed };
+    });
+  }
 }
 
 /** 便捷注册入口（与 `new VaultModule()` 等价）。 */

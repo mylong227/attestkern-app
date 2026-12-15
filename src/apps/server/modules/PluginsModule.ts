@@ -17,10 +17,10 @@ export class PluginsModule implements ServerModule {
 
   public register(ctx: ServerModuleContext): void {
     const s = ctx.services;
-      registerProfileHandlers(s, ctx);
-      registerBundleHandlers(s, ctx);
-      registerMarketHandlers(s, ctx);
-    }
+    registerProfileHandlers(s, ctx);
+    registerBundleHandlers(s, ctx);
+    registerMarketHandlers(s, ctx);
+  }
 }
 
 /** 便捷注册入口（与 `new PluginsModule()` 等价）。 */

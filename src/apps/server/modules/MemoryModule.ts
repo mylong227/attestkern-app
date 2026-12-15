@@ -59,61 +59,61 @@ export class MemoryModule implements ServerModule {
 
   public register(ctx: ServerModuleContext): void {
     const s = ctx.services;
-      const store = (): LongTermMemoryPort => s.options.config.longTermMemory;
-      ctx.rpc('memory.facts', async () => factsSnapshot(store(), Date.now()));
-      ctx.rpc('memory.list', async () => {
-        const facts = store().all();
-        return { count: facts.length, facts: facts.map((f) => ({ ...f })) };
-      });
-      ctx.rpc('memory.add', async (params) => {
-        const fact = newFactFrom(params);
-        store().remember(fact);
-        ctx.notify('memory.changed', {});
-        return { ok: true, id: fact.id };
-      });
-      ctx.rpc('memory.update', async (params) => {
-        const id = memoryId(params, 'memory.update');
-        const patch: MemoryFactPatch = {};
-        if (typeof params['text'] === 'string') patch.text = params['text'];
-        if (typeof params['topic'] === 'string') patch.topic = params['topic'];
-        if (typeof params['importance'] === 'number') patch.importance = params['importance'];
-        const ok = store().update(id, patch);
-        if (!ok) {
-          throw new Error(AppText.t('未找到记忆: ') + id);
-        }
-        ctx.notify('memory.changed', {});
-        return { ok: true };
-      });
-      ctx.rpc('memory.delete', async (params) => {
-        const id = memoryId(params, 'memory.delete');
-        const ok = store().delete(id);
-        if (!ok) {
-          throw new Error(AppText.t('未找到记忆: ') + id);
-        }
-        ctx.notify('memory.changed', {});
-        return { ok: true };
-      });
-      ctx.rpc('memory.search', async (params) => {
-        const query = params['query'];
-        if (typeof query !== 'string' || query.trim() === '') {
-          throw new Error(AppText.t('memory.search 需要非空 query'));
-        }
-        const limit =
-          typeof params['limit'] === 'number'
-            ? Math.max(1, Math.floor(params['limit'] as number))
-            : 5;
-        const hits = store().recall(query, limit);
-        return {
-          count: hits.length,
-          results: hits.map((fact) => ({
-            id: fact.id,
-            topic: fact.topic,
-            text: fact.text,
-            importance: fact.importance,
-          })),
-        };
-      });
-    }
+    const store = (): LongTermMemoryPort => s.options.config.longTermMemory;
+    ctx.rpc('memory.facts', async () => factsSnapshot(store(), Date.now()));
+    ctx.rpc('memory.list', async () => {
+      const facts = store().all();
+      return { count: facts.length, facts: facts.map((f) => ({ ...f })) };
+    });
+    ctx.rpc('memory.add', async (params) => {
+      const fact = newFactFrom(params);
+      store().remember(fact);
+      ctx.notify('memory.changed', {});
+      return { ok: true, id: fact.id };
+    });
+    ctx.rpc('memory.update', async (params) => {
+      const id = memoryId(params, 'memory.update');
+      const patch: MemoryFactPatch = {};
+      if (typeof params['text'] === 'string') patch.text = params['text'];
+      if (typeof params['topic'] === 'string') patch.topic = params['topic'];
+      if (typeof params['importance'] === 'number') patch.importance = params['importance'];
+      const ok = store().update(id, patch);
+      if (!ok) {
+        throw new Error(AppText.t('未找到记忆: ') + id);
+      }
+      ctx.notify('memory.changed', {});
+      return { ok: true };
+    });
+    ctx.rpc('memory.delete', async (params) => {
+      const id = memoryId(params, 'memory.delete');
+      const ok = store().delete(id);
+      if (!ok) {
+        throw new Error(AppText.t('未找到记忆: ') + id);
+      }
+      ctx.notify('memory.changed', {});
+      return { ok: true };
+    });
+    ctx.rpc('memory.search', async (params) => {
+      const query = params['query'];
+      if (typeof query !== 'string' || query.trim() === '') {
+        throw new Error(AppText.t('memory.search 需要非空 query'));
+      }
+      const limit =
+        typeof params['limit'] === 'number'
+          ? Math.max(1, Math.floor(params['limit'] as number))
+          : 5;
+      const hits = store().recall(query, limit);
+      return {
+        count: hits.length,
+        results: hits.map((fact) => ({
+          id: fact.id,
+          topic: fact.topic,
+          text: fact.text,
+          importance: fact.importance,
+        })),
+      };
+    });
+  }
 }
 
 /** 便捷注册入口（与 `new MemoryModule()` 等价）。 */

@@ -39,9 +39,13 @@ apps/server（src/）               应用编排：交付、协作、插件、�
   是 `generateRpcParams.ts` 的 OVERRIDES 表——按**服务端 handler 消费点**声明（客户端没有字面量
   调用的方法也由此获得约束）；26 个无入参方法登记白名单机检。`validateRpcParams` 在 `AppServer`
   边界递归校验必填/枚举/数组/对象/格式（旧 `protocolSchema` 仍保留 8 条强 schema 用于 SDK 生成）。
+  **标量键必须按服务端消费类型声明**（`config.update` 的 number/boolean/string/枚举，不能一律
+  `object`）；`nullable: true` 表示该字段接受 `null`（清除语义）。枚举值镜像内核
+  `configFieldSpecs.ENUM_VALUES`，由 `contractsParity` 对照内核机检。
 - 类型化客户端：`RpcParamsOf.ts`（`RpcParamsOf` 按方法入参映射，`generateRpcClient.ts` 从同一
   OVERRIDES 表生成）；`ApiTransport` 与 `ApiClient.rpc` 的参数受其约束，域 API 返回形状按服务端
-  handler 标注（`Promise<unknown>` 已清零）。
+  handler 标注（`Promise<unknown>` 已清零）。UI 侧来自服务端目录的字符串枚举（推理档位、审批档位）
+  经 `core/ConfigEnums` 收窄后才落盘，未知值只更新界面。
 
 ## 内核下沉
 

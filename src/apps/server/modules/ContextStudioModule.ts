@@ -15,32 +15,32 @@ export class ContextStudioModule implements ServerModule {
 
   public register(ctx: ServerModuleContext): void {
     const s = ctx.services;
-      ctx.rpc('context.usage', async (params) =>
-        s.contextUsage.usage(s.usageThreadId(stringOf(params['threadId']))),
-      );
-      ctx.rpc('context.studio', async (params) => {
-        const threadId = stringOf(params['threadId']);
-        return s.contextStudio.snapshotOf(threadId);
-      });
-      ctx.rpc('context.handoff.add', async (params) => {
-        const text = stringOf(params['text']);
-        const tags = tagsOf(params['tags']);
-        return s.contextStudio.appendHandoff(text, tags) ?? null;
-      });
-      ctx.rpc('context.handoff.clear', async () => {
-        return { ok: s.contextStudio.clearHandoff() };
-      });
-      ctx.rpc('context.compact', async (params) => {
-        if (params['confirm'] !== true) {
-          return {
-            ok: false,
-            code: 'confirm_required',
-            message: AppText.t('手动压缩会改写历史游标；必须显式确认。'),
-          };
-        }
-        return s.contextCompaction.compactOf(stringOf(params['threadId']));
-      });
-    }
+    ctx.rpc('context.usage', async (params) =>
+      s.contextUsage.usage(s.usageThreadId(stringOf(params['threadId']))),
+    );
+    ctx.rpc('context.studio', async (params) => {
+      const threadId = stringOf(params['threadId']);
+      return s.contextStudio.snapshotOf(threadId);
+    });
+    ctx.rpc('context.handoff.add', async (params) => {
+      const text = stringOf(params['text']);
+      const tags = tagsOf(params['tags']);
+      return s.contextStudio.appendHandoff(text, tags) ?? null;
+    });
+    ctx.rpc('context.handoff.clear', async () => {
+      return { ok: s.contextStudio.clearHandoff() };
+    });
+    ctx.rpc('context.compact', async (params) => {
+      if (params['confirm'] !== true) {
+        return {
+          ok: false,
+          code: 'confirm_required',
+          message: AppText.t('手动压缩会改写历史游标；必须显式确认。'),
+        };
+      }
+      return s.contextCompaction.compactOf(stringOf(params['threadId']));
+    });
+  }
 }
 
 /** 便捷注册入口（与 `new ContextStudioModule()` 等价）。 */

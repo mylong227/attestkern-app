@@ -45,6 +45,18 @@
 | core 解耦浏览器全局（P2） | `EventStream` 经 `EventStreamSourceFactory` 注入 EventSource；`ApiClient` 401 通知经 `setAuthNotifier` 注入 |
 | 命名统一（P3） | 导出 class 的文件名与类名一致（396 个文件批量改名 + import 修正，含 contracts 生成面 `RpcMethods`/`RpcParams`/`RpcParamsOf`/`RpcValidation`）；新增 `tests/namingConvention.test.ts` 门禁（含 contracts 禁止 kebab-case 多段命名） |
 
+### 2026-12-15 CR 复审修复批次
+
+| 项 | 结果 |
+| --- | --- |
+| **config.update schema 类型错标（P0 回归）** | 上一批次把 `PERSISTABLE_KEYS` 整表按 `{type:'object'}` 声明，导致 `maxSteps`/`budget*`/`熔断*`（number/boolean）、`baseUrl`/`storageDir`/`apiKey`/`reasoning`（string）、`approval`（枚举）等 14 个标量键在 `AppServer` 边界被 `-32602` 拒绝——设置页保存全量失效。现逐键按服务端消费类型声明（枚举镜像内核 `configFieldSpecs.ENUM_VALUES`），并新增 `nullable` 支持 `null` = 显式清除键。判据：`contractsParity` 真实补丁 30 条正向 + 4 条负向、内核枚举镜像对照 |
+| 集成期路径裁决时机（P2） | `IntegrationService` 改为**逐个产物合并前**用 `changedPaths(..., artifact)` 预检，越界产物不落进候选分支；合并后仍整体复核一次（跨任务组合兜底）；`TaskContractEnforcer.changedPaths` 增加终点提交参数（仅接受 `HEAD` 或 40–64 位哈希） |
+| `RpcError.ts` 名实不符（P2） | `ApiClient` 拆回 `web/src/core/ApiClient.ts`（传输本体 + 域组合根，25 处 import 同步）；`RpcError.ts` 只保留错误分类与错误码转发 |
+| web 独立构建残留（P2） | `devConfig.ts` 迁入 `web/`（唯一实现），`scripts/*`、根 `vite.config.ts`、`web/vite.config.ts`、web 测试均指向同一份；`web/tsconfig.json` 纳入 `devConfig.ts`/`vite.config.ts` 类型检查；`devAddressContract` 增加 web 配置同源判据 |
+| 配置枚举运行期收窄（P2） | 新增 `core/ConfigEnums`：下拉档位（DTO 上是 `string`）落盘前收窄到 contracts 枚举，未知值只更新界面不写配置；`ConfigApi.updateConfig` 参数/返回类型改为 `RpcParamsOf['config.update']` + 真实返回形状 |
+| 模块缩进（P3） | 19 个 `XxxModule.register` 的工厂迁移残留缩进与错位闭合括号统一为 4/2 空格 |
+| 交付测试环境依赖（P2） | 复核确认 `TaskWorkspaceManager`/`DeliveryGit`/`CollaborationRepositories` 的 `realpathSync.native` 修复是本机 8.3 短路径（`TEMP=D:\CODEXD~1`）下 delivery 套件全绿的必要条件 |
+
 ### P4/P3 已完成
 
 - CJK 排版：`text-wrap: pretty/balance`、表格/代码等宽数字。
@@ -85,7 +97,7 @@
 | `npm run kernel:check` | ✅ 362 源文件 / 52 包导入 / alpha.65 integrity / native ping |
 | `npm run docs:check` | ✅ 33 个 Markdown 链接与计数一致 |
 | `npm run check:exports` | ✅ exit 0 |
-| `npx vitest run --project fast` | ✅ 227 文件 / 1113 用例 |
+| `npx vitest run --project fast` | ✅ 227 文件 / 1116 用例（含 config.update 真实补丁与内核枚举镜像判据） |
 | `npx vitest run --project delivery` | ✅ 3 文件 / 42 用例（含 TEMP 8.3 短路径修复后的 worktree 归属裁决） |
 | 内核 `npm run coverage` | ✅ 1029 文件 / 7254 用例通过；statements 99.29%、branches 98.00% |
 | 内核 `npm run stress` | ✅ 9 文件 / 24 用例 |
@@ -95,7 +107,7 @@
 | `npm run smoke` | ✅ 8/8 + 原生 ping |
 | `npm run desktop:build` / `desktop:test` | ✅ 57/57 |
 | 真 Chrome 全量套件 | ✅ 36 文件 / 84 用例；`themeSchemes` 注入前等待新文档 `head` 就绪 |
-| `npm run web:test`（全量） | ✅ 264 文件 / 1239 用例（fast 227/1113 + delivery 3/42 + Chrome 36/84） |
+| `npm run web:test`（全量） | ✅ 266 文件 / 1242 用例（fast 227/1116 + delivery 3/42 + Chrome 36/84） |
 
 > 旧的 `startAll` 开发进程已停止；默认 `dist` 构建与冒烟均通过。
 >

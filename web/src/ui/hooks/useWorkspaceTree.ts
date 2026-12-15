@@ -6,7 +6,7 @@
 
 import { errorMessageOf } from '../../core/errorText.ts';
 import * as React from 'react';
-import type { ApiClient } from '../../core/RpcError.ts';
+import type { ApiClient } from '../../core/ApiClient.ts';
 import type { FsNode } from '../../types/models.ts';
 import { t } from '../i18n/i18n.ts';
 

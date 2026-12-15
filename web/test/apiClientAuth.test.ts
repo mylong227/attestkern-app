@@ -1,6 +1,6 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { ApiClient } from '../src/core/RpcError.ts';
+import { ApiClient } from '../src/core/ApiClient.ts';
 import { authToken } from '../src/core/authToken.ts';
 
 /**

@@ -9,11 +9,11 @@
  *  2. 端口上其实是**别的进程**（两天前还在跑的旧 serve / 别人的 HTTP 服务）⇒ 打开的是**别人的页面**；
  *  3. 超时后静默不打开 ⇒ 双击了却"什么都没发生"，比不提供这个功能更糟。
  *
- * 故把纯逻辑抽到这里：**无网络 I/O、无副作用**（唯一的外部输入是 `scripts/devConfig.ts`
+ * 故把纯逻辑抽到这里：**无网络 I/O、无副作用**（唯一的外部输入是 `web/devConfig.ts`
  * ——地址唯一事实源），由 `tests/launchReadiness.test.ts` 逐条钉住；
  * 入口脚本只留 I/O（真实 `fetch`、真实 `spawn`）与打印。
  */
-import { DEV_DEFAULTS, resolveDevAddress } from '../devConfig.ts';
+import { DEV_DEFAULTS, resolveDevAddress } from '../../web/devConfig.ts';
 
 /** 一次就绪探针的分类标签（见 {@link classifyReadyProbe}）。 */
 export type ReadyKind = 'down' | 'degraded' | 'ready' | 'guarded' | 'foreign';
@@ -64,9 +64,9 @@ export interface BrowserOpenCommand {
 }
 
 /**
- * `serve` 的缺省端口（**镜像** `scripts/devConfig.ts` 的 `DEV_DEFAULTS.backendPort`）。
+ * `serve` 的缺省端口（**镜像** `web/devConfig.ts` 的 `DEV_DEFAULTS.backendPort`）。
  *
- * **不得自成一源**：devConfig 那一侧又镜像 `src/apps/cli/serveDefaults.ts` 的
+ * **不得自成一源**：devConfig 那一侧又镜像 `src/apps/cli/ServeDefaults.ts` 的
  * `ServeDefaults.DEFAULT_SERVE_PORT`，一致性由 `tests/devAddressContract.test.ts` 钉死。
  *
  * 这里导出的是**默认值**（与 `ATTESTKERN_BACKEND_PORT` 无关，供判据核对"启动器与 serve 的缺省是否漂移"）；

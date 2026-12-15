@@ -11,7 +11,7 @@ import {
   type RemoteFile,
 } from '../../models/AttachmentIcon.ts';
 import type { FileAttachment } from '../../../types/models.ts';
-import type { ApiClient } from '../../../core/RpcError.ts';
+import type { ApiClient } from '../../../core/ApiClient.ts';
 import { t } from '../../i18n/i18n.ts';
 import { growComposerTextarea } from './composerCompletions.ts';
 import { filesFromClipboard, filesFromDrop, splitComposerAttachments } from './composerFiles.ts';

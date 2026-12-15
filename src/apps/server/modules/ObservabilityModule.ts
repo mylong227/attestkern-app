@@ -23,33 +23,33 @@ export class ObservabilityModule implements ServerModule {
 
   public register(ctx: ServerModuleContext): void {
     const s = ctx.services;
-      ctx.rpc('daemon.status', () => Promise.resolve(new DaemonController().status()));
-      // 日预算读写（2026-11-20 批次三从 surface.ts 按域归位）：与 usage/metrics 同属可观测面。
-      ctx.rpc('quota.get', async () => s.quota.status());
-      ctx.rpc('quota.set', async (params) => {
-        const patch: { dailyTokens?: number } = {};
-        // `plan` 不再受理（2026-10-17）：档位由当前模型自动识别（QuotaPlans.forModel）。
-        // 旧客户端若仍传 plan，这里**忽略并照常返回状态**——而不是报错打断它。
-        const daily = params['dailyTokens'];
-        if (typeof daily === 'number') patch.dailyTokens = daily;
-        return s.quota.update(patch);
-      });
-      ctx.rpc('doctor.report', async (params) => {
-        const provided = s.options.doctorReport;
-        if (provided === undefined) {
-          return { ok: false, reason: AppText.t('doctor 未接线（serve 组合根未注入 doctorReport）') };
-        }
-        const workspaceRoot =
-          typeof params['workspaceRoot'] === 'string' ? params['workspaceRoot'] : undefined;
-        const report = await provided(workspaceRoot === undefined ? undefined : { workspaceRoot });
-        return { ok: true, report };
-      });
-      // T4.5：只读 trace 自省 RPC（agent 自查「我刚做了什么」，无写方法，不可借道改历史）。
-      ctx.rpc('trace.read', async (params) => readTraceRpc(s, params));
-      ctx.rpc('audit.query', (params) => Promise.resolve(queryAuditRpc(s, params)));
-      // 内核健康桥（2026-11-15，alpha.19 哨兵对接）：只读聚合，absent ≠ degraded。
-      ctx.rpc('kernel.health', () => Promise.resolve(s.kernelHealth.report()));
-    }
+    ctx.rpc('daemon.status', () => Promise.resolve(new DaemonController().status()));
+    // 日预算读写（2026-11-20 批次三从 surface.ts 按域归位）：与 usage/metrics 同属可观测面。
+    ctx.rpc('quota.get', async () => s.quota.status());
+    ctx.rpc('quota.set', async (params) => {
+      const patch: { dailyTokens?: number } = {};
+      // `plan` 不再受理（2026-10-17）：档位由当前模型自动识别（QuotaPlans.forModel）。
+      // 旧客户端若仍传 plan，这里**忽略并照常返回状态**——而不是报错打断它。
+      const daily = params['dailyTokens'];
+      if (typeof daily === 'number') patch.dailyTokens = daily;
+      return s.quota.update(patch);
+    });
+    ctx.rpc('doctor.report', async (params) => {
+      const provided = s.options.doctorReport;
+      if (provided === undefined) {
+        return { ok: false, reason: AppText.t('doctor 未接线（serve 组合根未注入 doctorReport）') };
+      }
+      const workspaceRoot =
+        typeof params['workspaceRoot'] === 'string' ? params['workspaceRoot'] : undefined;
+      const report = await provided(workspaceRoot === undefined ? undefined : { workspaceRoot });
+      return { ok: true, report };
+    });
+    // T4.5：只读 trace 自省 RPC（agent 自查「我刚做了什么」，无写方法，不可借道改历史）。
+    ctx.rpc('trace.read', async (params) => readTraceRpc(s, params));
+    ctx.rpc('audit.query', (params) => Promise.resolve(queryAuditRpc(s, params)));
+    // 内核健康桥（2026-11-15，alpha.19 哨兵对接）：只读聚合，absent ≠ degraded。
+    ctx.rpc('kernel.health', () => Promise.resolve(s.kernelHealth.report()));
+  }
 }
 
 /** 便捷注册入口（与 `new ObservabilityModule()` 等价）。 */

@@ -15,20 +15,20 @@ export class IntrospectModule implements ServerModule {
 
   public register(ctx: ServerModuleContext): void {
     const s = ctx.services;
-      ctx.rpc('rpc.list', async () => {
-        const builtin = [...s.rpcOwners.entries()].map(([method, owner]) => ({
-          method,
-          owner,
-          source: 'builtin' as const,
-        }));
-        const plugin = s.plugins.pluginRpcMethods().map(({ method, plugin }) => ({
-          method,
-          owner: plugin,
-          source: 'plugin' as const,
-        }));
-        return { count: builtin.length + plugin.length, methods: [...builtin, ...plugin] };
-      });
-    }
+    ctx.rpc('rpc.list', async () => {
+      const builtin = [...s.rpcOwners.entries()].map(([method, owner]) => ({
+        method,
+        owner,
+        source: 'builtin' as const,
+      }));
+      const plugin = s.plugins.pluginRpcMethods().map(({ method, plugin }) => ({
+        method,
+        owner: plugin,
+        source: 'plugin' as const,
+      }));
+      return { count: builtin.length + plugin.length, methods: [...builtin, ...plugin] };
+    });
+  }
 }
 
 /** 便捷注册入口（与 `new IntrospectModule()` 等价）。 */

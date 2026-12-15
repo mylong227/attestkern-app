@@ -50,5 +50,5 @@
   },
   // 2026-10-17 测试栈统一：判据从 .mjs 转 .ts 后纳入同一份 strict 类型检查
   // （web/test 93 个文件与 src 同栈，`import '../src/x.ts'` 直跑源码）。
-  "include": ["src/**/*.ts", "src/**/*.tsx", "test/**/*.ts", "test/**/*.tsx"]
+  "include": ["src/**/*.ts", "src/**/*.tsx", "test/**/*.ts", "test/**/*.tsx", "devConfig.ts", "vite.config.ts"]
 }
