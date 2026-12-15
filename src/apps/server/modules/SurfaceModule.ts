@@ -1,6 +1,6 @@
 import { RPC } from '@attestkern/app-contracts';
-import type { ServerModule, ServerModuleContext } from '../core/serverModule.ts';
-import { stringOf } from './rpcParams.ts';
+import type { ServerModule, ServerModuleContext } from '../core/ServerModule.ts';
+import { stringOf } from './RpcParams.ts';
 
 /**
  * 工作台界面模块（2026-11-20 批次三清仓后）：只剩**跨切查询**三件——权限档位表

@@ -22,7 +22,7 @@ import {
 } from './CompactionNote.ts';
 import { WorkflowMemoryNote, type WorkflowMemoryParts } from './WorkflowMemoryNote.ts';
 import { NumberFormatter } from './NumberFormatter.ts';
-import { t } from '../i18n/i18n.ts';
+import { t } from '../i18n/I18n.ts';
 
 /** 注记种类（决定图标、标题与展开后的正文形态）。 */
 type SystemNoteKind = 'compaction' | 'memory' | 'plain';

@@ -7,11 +7,11 @@
 // 块级键盘评审（j/k/a/r）的可见锚点：被选中的 `@@` 头挂 `.hunk-head.selected` 与 aria-current，
 // 与鼠标点击共用同一条选中通道（点块头即选中，键盘移动即高亮）。
 
-import { parseDiffRows, type DiffRow } from '../../textUtils.ts';
+import { parseDiffRows, type DiffRow } from '../../TextUtils.ts';
 import { DiffHunkSplitter } from '../../models/DiffHunkSplitter.ts';
 import { icon } from '../../kit/Icon.tsx';
-import { emptyNote } from '../../format.ts';
-import { t } from '../../i18n/i18n.ts';
+import { emptyNote } from '../../Format.ts';
+import { t } from '../../i18n/I18n.ts';
 import Input from 'antd/es/input';
 import Button from 'antd/es/button';
 import { DIFF_LINE_KIND, DIFF_SIDE } from '@attestkern/app-contracts';

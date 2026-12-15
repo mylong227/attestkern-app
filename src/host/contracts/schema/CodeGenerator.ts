@@ -1,5 +1,5 @@
 import { NOTIFY } from '@attestkern/app-contracts';
-import type { FieldSchema, MethodSchema, ProtocolSchema } from '../../extensions/contracts/schema/protocolSchema.ts';
+import type { FieldSchema, MethodSchema, ProtocolSchema } from '../../extensions/contracts/schema/ProtocolSchema.ts';
 
 /**
  * @beta

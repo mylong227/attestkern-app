@@ -38,8 +38,8 @@ export type {
   EscalationRequest,
 } from '../../../kernel/contracts.ts';
 export type { SpillHandle, SpillPort } from '../../../kernel/contracts.ts';
-export type { VortexRing, VortexRingPort } from './intelligence/vortexRing.ts';
-export type { ResonantHit, ResonantMemoryPort } from './memory/resonantMemory.ts';
+export type { VortexRing, VortexRingPort } from './intelligence/VortexRing.ts';
+export type { ResonantHit, ResonantMemoryPort } from './memory/ResonantMemory.ts';
 export type { LongTermMemoryPort, MemoryFact } from '../../../kernel/contracts.ts';
 export type { SkillPort, MoireOptions } from '../../../kernel/contracts.ts';
 export type {

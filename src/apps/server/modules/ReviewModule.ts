@@ -1,5 +1,5 @@
 import { RPC } from '@attestkern/app-contracts';
-import type { ServerModule, ServerModuleContext } from '../core/serverModule.ts';
+import type { ServerModule, ServerModuleContext } from '../core/ServerModule.ts';
 
 /**
  * 内联 diff 审查模块：hunk/file 级 stage 与 revert（`changes.stageFile` / `changes.revertFile` /

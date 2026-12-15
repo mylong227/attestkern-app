@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import type { AuditChainReport, AuditEvent } from './AuditSink.ts';
-import type { AuditQuery } from './../../../host/contracts/ports/server/auditQuery.ts';
-import type { AuditFormat } from './../../../host/contracts/ports/server/auditFormat.ts';
+import type { AuditQuery } from './../../../host/contracts/ports/server/AuditQuery.ts';
+import type { AuditFormat } from './../../../host/contracts/ports/server/AuditFormat.ts';
 import { ArrayAt } from '../../../host/kernel/util.ts';
 import { DIGEST_ALGORITHM, DIGEST_ENCODING } from './DigestAlgorithm.ts';
 
@@ -9,13 +9,13 @@ import { DIGEST_ALGORITHM, DIGEST_ENCODING } from './DigestAlgorithm.ts';
  * @beta
  * 审计导出查询条件（全字段可选；未给则不过滤）。
  */
-export type { AuditQuery } from './../../../host/contracts/ports/server/auditQuery.ts';
+export type { AuditQuery } from './../../../host/contracts/ports/server/AuditQuery.ts';
 
 /**
  * @beta
  * 导出格式。
  */
-export type { AuditFormat } from './../../../host/contracts/ports/server/auditFormat.ts';
+export type { AuditFormat } from './../../../host/contracts/ports/server/AuditFormat.ts';
 
 /**
  * 审计导出器。

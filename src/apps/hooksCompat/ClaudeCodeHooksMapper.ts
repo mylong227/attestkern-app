@@ -1,5 +1,5 @@
 import type { SessionEvent } from '../../host/kernel/contracts.ts';
-import type { HookEventEnvelope } from './formats.ts';
+import type { HookEventEnvelope } from './Formats.ts';
 
 /**
  * claude-code hooks 事件格式映射。

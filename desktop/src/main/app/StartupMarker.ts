@@ -4,7 +4,7 @@
  * 固定格式 `startup.phase phase=<name> elapsedMs=<n>` 让 `scripts/startupReport.mts`
  * 无需启动 Electron 就能读日志、算阶段差。
  */
-import type { DesktopLogger } from '../logger.ts';
+import type { DesktopLogger } from '../Logger.ts';
 
 /** 启动阶段标记器。 */
 export class StartupMarker {

@@ -11,9 +11,9 @@
 // 缺凭据不会再阻塞启动（占位模型只在真正生成时报错），但这里仍提前告知，避免用户白跑一轮。
 
 import * as React from 'react';
-import { useApp } from '../../context.ts';
-import { t } from '../../i18n/i18n.ts';
-import type { AdapterCredentialInfo, Config, ProviderPreset } from '../../../types/models.ts';
+import { useApp } from '../../Context.ts';
+import { t } from '../../i18n/I18n.ts';
+import type { AdapterCredentialInfo, Config, ProviderPreset } from '../../../types/Models.ts';
 import type { SettingsModel } from '../../models/SettingsModel.ts';
 import {
   MODEL_ROLES,

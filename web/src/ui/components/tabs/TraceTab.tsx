@@ -18,12 +18,12 @@
  */
 // 标准 React 项目写法：`import * as React from 'react'`（Vite 解析裸标识符）。
 import * as React from 'react';
-import { useApp } from '../../context.ts';
-import { useSessionResource } from '../../hooks/useSessionResource.ts';
-import { timeOf } from '../../format.ts';
+import { useApp } from '../../Context.ts';
+import { useSessionResource } from '../../hooks/UseSessionResource.ts';
+import { timeOf } from '../../Format.ts';
 import type { ReactElement } from 'react';
-import type { TraceReadResultLike } from '../../../types/models.ts';
-import { t } from '../../i18n/i18n.ts';
+import type { TraceReadResultLike } from '../../../types/Models.ts';
+import { t } from '../../i18n/I18n.ts';
 // 面板级 antd 一律子路径导入（不走 'antd' 桶文件，理由见 vite.config.ts「分块改造」注释）。
 import Input from 'antd/es/input';
 import Button from 'antd/es/button';

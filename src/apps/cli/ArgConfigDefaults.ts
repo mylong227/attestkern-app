@@ -1,5 +1,5 @@
 import type { FileConfig } from '../../host/kernel/contracts.ts';
-import type { CliArgs } from './cliArgs.ts';
+import type { CliArgs } from './CliArgs.ts';
 import { ModelRouterCredentials } from './ModelRouterCredentials.ts';
 
 /**

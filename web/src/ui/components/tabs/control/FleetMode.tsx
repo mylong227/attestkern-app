@@ -7,7 +7,7 @@
 // 状态用 `StatusTag`，事实表用 `Descriptions`，动作与补丁预览用 `Button` / `Alert` / `Skeleton`。
 
 import { FLEET_ISOLATION, FLEET_VERIFICATION, STATUS } from '@attestkern/app-contracts';
-import { errorMessageOf } from '../../../../core/errorText.ts';
+import { errorMessageOf } from '../../../../core/ErrorText.ts';
 import * as React from 'react';
 import type { ReactElement } from 'react';
 // 子路径导入（不走 barrel，理由见 vite.config.ts「分块改造」注释）。
@@ -20,16 +20,16 @@ import Flex from 'antd/es/flex';
 import Skeleton from 'antd/es/skeleton';
 import Space from 'antd/es/space';
 import Typography from 'antd/es/typography';
-import { t } from '../../../i18n/i18n.ts';
-import { useApp } from '../../../context.ts';
+import { t } from '../../../i18n/I18n.ts';
+import { useApp } from '../../../Context.ts';
 import { icon } from '../../../kit/Icon.tsx';
-import { timeOf } from '../../../format.ts';
-import type { FleetNodeLike, FleetPatchResultLike, FleetStatus } from '../../../../types/models.ts';
+import { timeOf } from '../../../Format.ts';
+import type { FleetNodeLike, FleetPatchResultLike, FleetStatus } from '../../../../types/Models.ts';
 import { EmptyState } from '../../../kit/EmptyState.tsx';
 import { PanelSection } from '../../../kit/PanelSection.tsx';
 import { StatusTag } from '../../../kit/StatusTag.tsx';
 import type { StatusKind } from '../../../kit/StatusTag.tsx';
-import { useFleet } from './useFleet.ts';
+import { useFleet } from './UseFleet.ts';
 
 /** 车道状态 → 徽标语义（圆点改由 antd Tag 承担，文字仍在，不只靠颜色——设计 §2.5）。 */
 const STATUS_KIND: Readonly<Record<FleetStatus, StatusKind>> = {

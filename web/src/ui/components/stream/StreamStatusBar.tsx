@@ -7,7 +7,7 @@
 import { CONNECTION_STATE } from '@attestkern/app-contracts';
 
 import * as React from 'react';
-import { t } from '../../i18n/i18n.ts';
+import { t } from '../../i18n/I18n.ts';
 import { GraphResumeChip } from '../GraphResumeChip.tsx';
 import type { StreamViewProps } from '../StreamView.tsx';
 

@@ -29,11 +29,11 @@
 import type { ApplyOutcome, ConnectionState, ToastKind } from '@attestkern/app-contracts';
 import * as React from 'react';
 import { icon } from '../kit/Icon.tsx';
-import { t } from '../i18n/i18n.ts';
+import { t } from '../i18n/I18n.ts';
 import { ChatHeader } from './ChatHeader.tsx';
 import type { ChatViewKind } from './ChatHeader.tsx';
 import { TraceView } from './TraceView.tsx';
-import type { DisplayBlock } from '../textUtils.ts';
+import type { DisplayBlock } from '../TextUtils.ts';
 import { DEFAULT_ITEM_HEIGHT, StreamWindow } from '../models/StreamWindow.ts';
 import type { StreamWindowMetrics } from '../models/StreamWindow.ts';
 import { BlockHeightIndex } from '../models/BlockHeightIndex.ts';
@@ -48,13 +48,13 @@ import { TurnSummaryCard } from './stream/TurnSummaryCard.tsx';
 import { StreamFeed } from './stream/StreamFeed.tsx';
 import { StreamBottom } from './stream/StreamBottom.tsx';
 import { StreamStatusBar } from './stream/StreamStatusBar.tsx';
-import { useSessionClock } from './stream/useSessionClock.ts';
-import { useStreamModel } from './stream/useStreamModel.ts';
-import type { ThreadEvent, FileAttachment, QuestionRequest, QuestionAnswerSubmission, GraphRunState } from '../../types/models.ts';
-import type { ComposerSeed, LiveInput } from '../shared.ts';
+import { useSessionClock } from './stream/UseSessionClock.ts';
+import { useStreamModel } from './stream/UseStreamModel.ts';
+import type { ThreadEvent, FileAttachment, QuestionRequest, QuestionAnswerSubmission, GraphRunState } from '../../types/Models.ts';
+import type { ComposerSeed, LiveInput } from '../Shared.ts';
 import type { ChatQueueView } from '../models/ChatMessageQueue.ts';
 import type { ApiClient } from '../../core/ApiClient.ts';
-import type { ToolResultView } from '../shared.ts';
+import type { ToolResultView } from '../Shared.ts';
 import {
   renderAuditGroup,
   renderPlanNode,

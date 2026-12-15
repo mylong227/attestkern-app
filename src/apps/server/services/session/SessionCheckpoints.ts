@@ -1,6 +1,6 @@
 import { AppText } from '../../../i18n/AppText.ts';
 import type { StoragePort } from '../../../../host/kernel/contracts.ts';
-import { invalidateEventsCache } from './sessionEventsCache.ts';
+import { invalidateEventsCache } from './SessionEventsCache.ts';
 import { CheckpointManager } from '../../../../host/kernel/core.ts';
 import { GitWorkspaceSnapshot } from '../../../../host/kernel/adapters-misc.ts';
 

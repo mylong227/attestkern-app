@@ -6,7 +6,7 @@
  * - 文案集中在本目录 `messages.ts`；业务代码只用键，不再散落中文字面量。
  * - 纯逻辑、不 import electron，可在 `node --test` 里直接跑。
  */
-import { DESKTOP_MESSAGES, type DesktopMessageKey } from './messages.ts';
+import { DESKTOP_MESSAGES, type DesktopMessageKey } from './Messages.ts';
 import { DESKTOP_LOCALE } from '@attestkern/app-contracts';
 import type { DesktopLocale } from '@attestkern/app-contracts';
 

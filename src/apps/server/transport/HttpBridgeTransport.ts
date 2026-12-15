@@ -6,7 +6,7 @@ import { type WsConnection } from '../../../host/kernel/runtime.ts';
 import { SseFanout } from './SseFanout.ts';
 import { EnterpriseAuth } from '../../enterprise/index.ts';
 import { PendingRequests } from '../../../host/kernel/util.ts';
-import { rpcErrorCodeFor } from '../core/rpcErrorCodes.ts';
+import { rpcErrorCodeFor } from '../core/RpcErrorCodes.ts';
 import { ENV, RPC } from '@attestkern/app-contracts';
 
 /**

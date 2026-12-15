@@ -6,7 +6,7 @@
 import { FileSizeFormatter } from '../../models/FileSizeFormatter.ts';
 import { icon } from '../../kit/Icon.tsx';
 import { AttachmentIcon, type AttachmentDraft } from '../../models/AttachmentIcon.ts';
-import { t } from '../../i18n/i18n.ts';
+import { t } from '../../i18n/I18n.ts';
 
 /** 附件条的入参。 */
 export interface ComposerAttachmentsProps {

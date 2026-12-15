@@ -1,8 +1,8 @@
 import * as React from 'react';
-import { timeOf, todoBrief } from '../format.ts';
+import { timeOf, todoBrief } from '../Format.ts';
 import { type TodoDockItem } from '../models/TodoDockModel.ts';
 import { isTodoDone, isTodoDoing } from '../models/TodoStatus.ts';
-import { t } from '../i18n/i18n.ts';
+import { t } from '../i18n/I18n.ts';
 
 /** 面板属性。 */
 export interface TodoDockProps {

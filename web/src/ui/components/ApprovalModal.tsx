@@ -17,11 +17,11 @@ import * as React from 'react';
 // 子路径导入（不走 barrel，理由见 vite.config.ts「分块改造」注释）。
 import Button from 'antd/es/button';
 import Modal from 'antd/es/modal';
-import { jsonView } from '../format.ts';
+import { jsonView } from '../Format.ts';
 import { icon } from '../kit/Icon.tsx';
-import { toolVerb } from '../textUtils.ts';
-import type { ApprovalRequest } from '../../types/models.ts';
-import { t } from '../i18n/i18n.ts';
+import { toolVerb } from '../TextUtils.ts';
+import type { ApprovalRequest } from '../../types/Models.ts';
+import { t } from '../i18n/I18n.ts';
 import type { ApprovalDecision } from '@attestkern/app-contracts';
 
 /** ApprovalModal 组件的入参。 */

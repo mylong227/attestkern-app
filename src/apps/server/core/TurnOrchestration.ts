@@ -7,7 +7,7 @@ import { log } from '../../../host/kernel/util.ts';
 import { InterjectionClassifier } from '../../../host/kernel/core.ts';
 import type { SessionRewindOutcome } from '../services/session/SessionRewindService.ts';
 import { ThreadPage } from '../services/session/ThreadPage.ts';
-import { cachedEventsOf, invalidateEventsCache } from '../services/session/sessionEventsCache.ts';
+import { cachedEventsOf, invalidateEventsCache } from '../services/session/SessionEventsCache.ts';
 import type { ServerServices } from './ServerServices.ts';
 
 /**

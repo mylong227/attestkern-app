@@ -9,9 +9,9 @@
 //
 // 导出是**当前视图已加载的事件**，不是服务端全量：更早历史未加载时文稿开头会如实标注。
 
-import type { ThreadEvent } from '../../types/models.ts';
+import type { ThreadEvent } from '../../types/Models.ts';
 import { EventFields } from './EventFields.ts';
-import { t } from '../i18n/i18n.ts';
+import { t } from '../i18n/I18n.ts';
 
 /** 导出选项。 */
 export interface TranscriptOptions {

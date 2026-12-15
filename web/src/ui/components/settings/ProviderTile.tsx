@@ -7,10 +7,10 @@
 // 单色口径不变：状态用字形 + 明度表达，不引品牌色相（DESIGN_SYSTEM §2.4）。
 
 import type { ReactElement } from 'react';
-import type { ProviderPreset, ProviderProbeResult } from '../../../types/models.ts';
-import { isActiveProvider } from '../console/useProviderCatalog.ts';
+import type { ProviderPreset, ProviderProbeResult } from '../../../types/Models.ts';
+import { isActiveProvider } from '../console/UseProviderCatalog.ts';
 import { PreviewUrl } from '../../models/PreviewUrl.ts';
-import { t } from '../../i18n/i18n.ts';
+import { t } from '../../i18n/I18n.ts';
 
 /** ProviderTile 的入参。 */
 export interface ProviderTileProps {

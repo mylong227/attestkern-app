@@ -9,10 +9,10 @@
  * 各不相同，不进本序列。
  */
 import type { BrowserWindow, Session } from 'electron';
-import type { HarnessHandle } from '../harnessSupervisor.ts';
-import { installSessionSecurity, setHarnessOrigin } from '../security.ts';
-import { loadHarness } from '../window.ts';
-import type { DesktopSecurityConfig } from '../config/types.ts';
+import type { HarnessHandle } from '../HarnessSupervisor.ts';
+import { installSessionSecurity, setHarnessOrigin } from '../Security.ts';
+import { loadHarness } from '../Window.ts';
+import type { DesktopSecurityConfig } from '../config/Types.ts';
 import type { SecondaryWindows } from './SecondaryWindows.ts';
 
 /** 附着入参（主窗口可为 null：切换/重启时窗口可能尚未就绪）。 */

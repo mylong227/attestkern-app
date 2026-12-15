@@ -5,8 +5,8 @@ import type {
   PluginManifest,
   PluginSearchEntry,
   PluginReloadResult,
-} from '../../types/models.ts';
-import type { ApiTransport } from './rpcTransport.ts';
+} from '../../types/Models.ts';
+import type { ApiTransport } from './RpcTransport.ts';
 
 /** plugins 域的 RPC 面。 */
 export class PluginsApi {

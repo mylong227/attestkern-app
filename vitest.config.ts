@@ -56,7 +56,7 @@ function collectChromeTests(): string[] {
 
 const CHROME_TESTS = collectChromeTests();
 // Real Git/worktree cases own subprocesses and ports. Keep them separate from DOM workers.
-const DELIVERY_TESTS = ['tests/deliveryCenter.test.ts', 'tests/deliveryRequirements.test.ts', 'tests/collaborativeDelivery.test.ts'];
+const DELIVERY_TESTS = ['tests/DeliveryCenter.test.ts', 'tests/DeliveryRequirements.test.ts', 'tests/CollaborativeDelivery.test.ts'];
 
 export default defineConfig({
   test: {
@@ -106,7 +106,7 @@ export default defineConfig({
     exclude: ['**/node_modules/**', '**/dist/**', '**/.{idea,git,cache,output,temp}/**'],
     environment: 'node',
     // jsdom 缺的布局全局（matchMedia / ResizeObserver / requestIdleCallback）在 setup 里「缺失才补」。
-    setupFiles: [resolve(ROOT, 'web/test/setupWeb.ts')],
+    setupFiles: [resolve(ROOT, 'web/test/SetupWeb.ts')],
     // 真 Chrome 判据耗时长，给足超时；钩子预算独立声明。
     testTimeout: 120000,
     hookTimeout: 60000,

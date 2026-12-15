@@ -85,7 +85,7 @@ export class ModelPricing {
    * @param table `model.pricing` 响应
    * @returns 无
    */
-  public static setServerTable(table: import('../../types/models.ts').ModelPricingTable): void {
+  public static setServerTable(table: import('../../types/Models.ts').ModelPricingTable): void {
     const entries = Object.entries(table.pricing ?? {});
     if (entries.length === 0) return;
     ModelPricing.serverTable = entries.map(([prefix, price]) => ({

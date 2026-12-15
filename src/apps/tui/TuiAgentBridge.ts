@@ -21,8 +21,8 @@ import { AppText } from '../i18n/AppText.ts';
  */
 import type { EventPort } from '../../host/kernel/contracts.ts';
 import type { SessionEvent } from '../../host/kernel/contracts.ts';
-import type { TuiEvent } from './../../host/contracts/ports/tui/tuiEvent.ts';
-import type { TuiTaskRunner } from './../../host/contracts/ports/tui/tuiTaskRunner.ts';
+import type { TuiEvent } from './../../host/contracts/ports/tui/TuiEvent.ts';
+import type { TuiTaskRunner } from './../../host/contracts/ports/tui/TuiTaskRunner.ts';
 
 /** 单条文本载荷的展示截断上限（字符）：TUI 行不是日志文件，超长正文以省略号收尾（C 类：纯展示，不随部署调节）。 */
 const TEXT_LIMIT = 400;

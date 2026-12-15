@@ -7,8 +7,8 @@ import type {
   GraphDef,
   GraphRunResult,
   GraphStatusResult,
-} from '../../types/models.ts';
-import type { ApiTransport } from './rpcTransport.ts';
+} from '../../types/Models.ts';
+import type { ApiTransport } from './RpcTransport.ts';
 
 /** graph 域的 RPC 面。 */
 export class GraphApi {

@@ -7,7 +7,7 @@ import type {
   TraceReadRequest,
   TraceReadResult,
 } from '../../../host/kernel/contracts.ts';
-import type { ServerModule, ServerModuleContext } from '../core/serverModule.ts';
+import type { ServerModule, ServerModuleContext } from '../core/ServerModule.ts';
 
 /**
  * 只读可观测模块（Web 交付项，2026-10-11；2026-11-20 批次三并入 quota.* 日预算读写）：`daemon.status`、`doctor.report`、`audit.query`

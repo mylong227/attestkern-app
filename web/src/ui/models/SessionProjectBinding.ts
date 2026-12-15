@@ -11,7 +11,7 @@
 import type { ApiClient } from '../../core/ApiClient.ts';
 import type { AppHost } from '../controllers/AppController.ts';
 import { WorkspacePath } from './WorkspacePath.ts';
-import { t } from '../i18n/i18n.ts';
+import { t } from '../i18n/I18n.ts';
 
 /** 对齐所需的最小依赖（全部为取值器/回调，便于测试注入）。 */
 export interface SessionProjectBindingDeps {

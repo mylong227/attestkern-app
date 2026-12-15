@@ -7,11 +7,11 @@
 // 生效 = 下一会话（registry 为 boot 装配，与设置页其余段同语义）。
 // 新建 = config 追加（撞 bundled/workspace 名 = 覆盖编辑语义，撞 config 名被服务端拒绝）。
 
-import { errorMessageOf } from '../../../core/errorText.ts';
+import { errorMessageOf } from '../../../core/ErrorText.ts';
 import * as React from 'react';
-import { useApp } from '../../context.ts';
-import { useSessionResource } from '../../hooks/useSessionResource.ts';
-import { t } from '../../i18n/i18n.ts';
+import { useApp } from '../../Context.ts';
+import { useSessionResource } from '../../hooks/UseSessionResource.ts';
+import { t } from '../../i18n/I18n.ts';
 import { diffLines, diffStats } from '../../models/SkillDiff.ts';
 // 面板级 antd 一律子路径导入（不走 'antd' 桶文件，理由见 vite.config.ts「分块改造」注释）。
 import Input from 'antd/es/input';
@@ -21,7 +21,7 @@ import Tag from 'antd/es/tag';
 import Button from 'antd/es/button';
 import Alert from 'antd/es/alert';
 import Flex from 'antd/es/flex';
-import type { SkillDiffLine, SkillListRow } from '../../../types/models.ts';
+import type { SkillDiffLine, SkillListRow } from '../../../types/Models.ts';
 import type { SkillEditMode } from '@attestkern/app-contracts';
 
 /** 技能目录列定义（2026-10-30 W4：act-list → antd Table；2026-11-20 增来源与编辑/删除列）。 */

@@ -1,4 +1,4 @@
-import type { DecisionSettings } from './decisionTypes.ts';
+import type { DecisionSettings } from './DecisionTypes.ts';
 import type { DecisionSettingsStore } from './DecisionSettingsStore.ts';
 
 /** 主体长度上限（防止设置文件被塞入超长文本）。 */

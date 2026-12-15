@@ -9,17 +9,17 @@ import Modal from 'antd/es/modal';
 import Switch from 'antd/es/switch';
 import Tag from 'antd/es/tag';
 import Typography from 'antd/es/typography';
-import { useApp } from '../../../context.ts';
-import { t } from '../../../i18n/i18n.ts';
+import { useApp } from '../../../Context.ts';
+import { t } from '../../../i18n/I18n.ts';
 import type {
   DecisionCheckLike,
   DecisionExportResultLike,
   DecisionSessionViewLike,
   DecisionSettingsLike,
-} from '../../../../types/models.ts';
+} from '../../../../types/Models.ts';
 import {
   downloadText,
-} from './decisionModel.ts';
+} from './DecisionModel.ts';
 
 /** 复核抽屉入参。 */
 export interface VerificationDrawerProps {

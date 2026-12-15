@@ -11,15 +11,15 @@ import { CONNECTION_STATE } from '@attestkern/app-contracts';
 
 import * as React from 'react';
 import { createRoot } from 'react-dom/client';
-import { AppContext } from './context.ts';
+import { AppContext } from './Context.ts';
 import { AppController } from './controllers/AppController.ts';
 import type { AppHost, AppState } from './controllers/AppController.ts';
-import { getLocale, initLocale, t, type Locale } from './i18n/i18n.ts';
+import { getLocale, initLocale, t, type Locale } from './i18n/I18n.ts';
 import { ChatModePreference, type ChatMode } from './models/ChatModePreference.ts';
 import type { ChatQueueView } from './models/ChatMessageQueue.ts';
 import type { CommandItem } from './models/CommandPaletteModel.ts';
 import type { ThemePreference } from './models/ThemePreference.ts';
-import type { ThemeScheme } from './theme/palette.ts';
+import type { ThemeScheme } from './theme/Palette.ts';
 
 import { RenderErrorBoundary } from './components/RenderErrorBoundary.tsx';
 import { SessionPanel } from './components/SessionPanel.tsx';
@@ -40,14 +40,14 @@ import { Resizer } from './components/Resizer.tsx';
 // antd 运行时装配（W1 起）：全站唯一 ConfigProvider/AntApp 收口在 ThemeProvider。
 // theme 直接取根状态 state.theme（LayoutController 已按 themePref 解析成 dark/light）。
 import { ThemeProvider } from './theme/ThemeProvider.tsx';
-import { usePanelParts, type PanelHandlers } from './components/usePanelParts.ts';
-import { useRecentLocalUrls } from './components/useRecentLocalUrls.ts';
+import { usePanelParts, type PanelHandlers } from './components/UsePanelParts.ts';
+import { useRecentLocalUrls } from './components/UseRecentLocalUrls.ts';
 
 // 右栏文件视保持静态：FileTab 永远挂载为 RightPanel 的 children（不属于面板渲染器表）。
 // 其余功能面板的 lazy 声明、渲染器表（`Record<PaneKey, …>` 编译期完整）与空闲预取
 // 收口在 `./components/paneRenderers.ts`（W3 单源化，2026-11-21）。
 import { FileTab } from './components/tabs/FileTab.tsx';
-import { ConsoleView, paneOf, prefetchLazyPanes } from './components/paneRenderers.ts';
+import { ConsoleView, paneOf, prefetchLazyPanes } from './components/PaneRenderers.ts';
 import { SessionsScope } from './models/SessionsScope.ts';
 import { desktopBridge } from '../core/desktop/DesktopBridge.ts';
 

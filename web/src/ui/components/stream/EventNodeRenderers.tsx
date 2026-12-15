@@ -6,7 +6,7 @@
 // S2 长函数清偿批次：renderEventNode 体 135 → <80。
 
 import * as React from 'react';
-import { badge, jsonView, questionView, timeOf, todoBrief, todoView } from '../../format.ts';
+import { badge, jsonView, questionView, timeOf, todoBrief, todoView } from '../../Format.ts';
 import { EventFields } from '../../models/EventFields.ts';
 
 /**
@@ -32,9 +32,9 @@ function payloadJsonOf(ev: ThreadEvent): string {
 }
 import { icon } from '../../kit/Icon.tsx';
 import { SystemNoteNode } from './ContextBriefingCard.tsx';
-import { t } from '../../i18n/i18n.ts';
-import type { ThreadEvent } from '../../../types/models.ts';
-import type { ToolResultView } from '../../shared.ts';
+import { t } from '../../i18n/I18n.ts';
+import type { ThreadEvent } from '../../../types/Models.ts';
+import type { ToolResultView } from '../../Shared.ts';
 
 /** 事件渲染上下文（StreamView 组装，渲染函数只读）。 */
 export interface EventCtx {

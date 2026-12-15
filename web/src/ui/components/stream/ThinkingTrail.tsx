@@ -17,13 +17,13 @@ import * as React from 'react';
 import { BrandMark } from '../BrandMark.tsx';
 import { icon } from '../../kit/Icon.tsx';
 import { formatDuration } from '../../models/DurationFormat.ts';
-import { describeToolCall, processSummary } from '../../textUtils.ts';
-import { t } from '../../i18n/i18n.ts';
-import { useNow } from '../../hooks/useNow.ts';
+import { describeToolCall, processSummary } from '../../TextUtils.ts';
+import { t } from '../../i18n/I18n.ts';
+import { useNow } from '../../hooks/UseNow.ts';
 import { EventFields } from '../../models/EventFields.ts';
 import { TrailFilter } from '../../models/TrailFilter.ts';
 import type { TrailCounts, TrailFilterMode, TrailRow } from '../../models/TrailFilter.ts';
-import type { ThreadEvent } from '../../../types/models.ts';
+import type { ThreadEvent } from '../../../types/Models.ts';
 
 /** 思考轨迹组件的入参。 */
 export interface ThinkingTrailProps {

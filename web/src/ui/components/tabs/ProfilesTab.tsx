@@ -4,18 +4,18 @@
 // 「挂载装载 + reloadKey 变化重载」合为一个依赖 reloadKey 的 effect；行渲染下沉为模块级函数。
 
 import * as React from 'react';
-import { useApp } from '../../context.ts';
-import { useSessionResource } from '../../hooks/useSessionResource.ts';
-import { emptyState } from '../../format.ts';
+import { useApp } from '../../Context.ts';
+import { useSessionResource } from '../../hooks/UseSessionResource.ts';
+import { emptyState } from '../../Format.ts';
 import { icon } from '../../kit/Icon.tsx';
-import type { Profile, ActivePlugins } from '../../../types/models.ts';
+import type { Profile, ActivePlugins } from '../../../types/Models.ts';
 // 面板级 antd 一律子路径导入（不走 'antd' 桶文件，理由见 vite.config.ts「分块改造」注释）。
 import Input from 'antd/es/input';
 import Table from 'antd/es/table';
 import type { ColumnsType } from 'antd/es/table';
 import Button from 'antd/es/button';
 import { FilePicker } from '../FilePicker.tsx';
-import { t } from '../../i18n/i18n.ts';
+import { t } from '../../i18n/I18n.ts';
 
 /**
  * 「选择…」按钮（解包 zip 路径用）：弹起统一资源选择面板（FilePicker），选中后

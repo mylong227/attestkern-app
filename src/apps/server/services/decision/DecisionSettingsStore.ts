@@ -1,7 +1,7 @@
 import { chmodSync, mkdirSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { JsonObjectFile, AttestHome } from '../../../../host/kernel/util.ts';
-import type { DecisionSettings } from './decisionTypes.ts';
+import type { DecisionSettings } from './DecisionTypes.ts';
 
 /**
  * 决策审计设置的用户级存储（app 自有，不进内核 `attestkern.json`）。

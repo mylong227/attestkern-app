@@ -41,7 +41,7 @@ import { RegistryToolPort } from '../../host/kernel/adapters-tool.ts';
 import { McpGateway } from '../../host/kernel/protocols.ts';
 import { McpServerCommand } from '../../host/extensions/protocols/mcp/McpServerCommand.ts';
 import { modelAdapterRegistry, MOCK_ADAPTER_ID } from '../../host/kernel/adapters-model.ts';
-import { storageFactory, type StorageHandle } from './storageFactory.ts';
+import { storageFactory, type StorageHandle } from './StorageFactory.ts';
 import { AutoApproval } from '../../host/kernel/adapters-approval.ts';
 import { DenyApproval } from '../../host/kernel/adapters-approval.ts';
 import { RuleApproval } from '../../host/kernel/adapters-approval.ts';

@@ -2,8 +2,8 @@ import { DeliveryApi } from './api/DeliveryApi.ts';
 // 面向对象的服务层：封装与后端的所有 JSON-RPC 2.0 通信与 /metrics 拉取。
 // 组件层只依赖本类，不直接 fetch，便于替换与单测。
 
-import { errorMessageOf } from './errorText.ts';
-import { authToken } from './authToken.ts';
+import { errorMessageOf } from './ErrorText.ts';
+import { authToken } from './AuthToken.ts';
 import { AUTH, HEADER, JSONRPC_VERSION, MIME, ROUTE } from '@attestkern/app-contracts';
 import type { RpcMethod, RpcParamsOf } from '@attestkern/app-contracts';
 // 错误分类与错误码在 `RpcError.ts`（变化原因不同：那是被渲染层消费的稳定契约）；
@@ -35,8 +35,8 @@ import {
   VaultApi,
   WorkspaceApi,
 } from './api/index.ts';
-import type { Metrics } from '../types/models.ts';
-import { L } from './localize.ts';
+import type { Metrics } from '../types/Models.ts';
+import { L } from './Localize.ts';
 import { DOM_EVENT } from './DomEvents.ts';
 
 interface JsonRpcError {

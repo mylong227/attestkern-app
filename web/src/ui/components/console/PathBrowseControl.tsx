@@ -10,10 +10,10 @@
 import * as React from 'react';
 import Input from 'antd/es/input';
 import Button from 'antd/es/button';
-import { useApp } from '../../context.ts';
+import { useApp } from '../../Context.ts';
 import { FolderPicker } from '../FolderPicker.tsx';
 import { FilePicker } from '../FilePicker.tsx';
-import { t } from '../../i18n/i18n.ts';
+import { t } from '../../i18n/I18n.ts';
 import type { FsNodeKind } from '@attestkern/app-contracts';
 
 /** PathBrowseControl 的入参。 */

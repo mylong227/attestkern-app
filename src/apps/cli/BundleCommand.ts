@@ -14,7 +14,7 @@ import { join } from 'node:path';
 import { AttestHome } from '../../host/kernel/util.ts';
 import { PluginProfileStore } from '../../host/kernel/plugin.ts';
 import { FeatureEntitlements } from '../license/FeatureEntitlements.ts';
-import type { EntitlementPort } from './../../host/contracts/ports/license/entitlement.ts';
+import type { EntitlementPort } from './../../host/contracts/ports/license/Entitlement.ts';
 import { PluginBundler } from '../../host/kernel/plugin.ts';
 import { PrivateSkillSource } from '../../host/kernel/plugin.ts';
 import { BundleCodec } from '../../host/kernel/plugin.ts';

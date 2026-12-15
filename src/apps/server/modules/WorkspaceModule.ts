@@ -1,5 +1,5 @@
 import { RPC } from '@attestkern/app-contracts';
-import type { ServerModule, ServerModuleContext } from '../core/serverModule.ts';
+import type { ServerModule, ServerModuleContext } from '../core/ServerModule.ts';
 
 /**
  * 工作区与文件模块：`workspace.*`（列表/添加/切换/移除）、`fs.*`（树/读/浏览/建目录）、

@@ -14,11 +14,11 @@ import * as React from 'react';
 import { PermissionTierModel } from '../models/PermissionTierModel.ts';
 import { MenuFocusModel } from '../models/MenuFocusModel.ts';
 import { ActivationKeys } from '../models/ActivationKeys.ts';
-import { usePopoverMenu } from './usePopoverMenu.ts';
-import { useApprovalTiers } from './useApprovalTiers.ts';
+import { usePopoverMenu } from './UsePopoverMenu.ts';
+import { useApprovalTiers } from './UseApprovalTiers.ts';
 import { icon } from '../kit/Icon.tsx';
-import { t } from '../i18n/i18n.ts';
-import type { ApprovalTier } from '../../types/models.ts';
+import { t } from '../i18n/I18n.ts';
+import type { ApprovalTier } from '../../types/Models.ts';
 import type { ApiClient } from '../../core/ApiClient.ts';
 
 /** 本弹层在互斥控制器里的身份。 */

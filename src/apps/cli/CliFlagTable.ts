@@ -2,8 +2,8 @@ import type { CliArgs } from './ArgParser.ts';
 import { McpServerCommand } from '../../host/extensions/protocols/mcp/McpServerCommand.ts';
 import { ExternalCliWorker } from '../../host/kernel/worker.ts';
 import type { ModelRouterConfig } from '../../host/kernel/config.ts';
-import { KNOWN_EXTRA_FLAGS } from './knownFlags.ts';
-import { VALUE_FLAGS } from './cliValueFlags.ts';
+import { KNOWN_EXTRA_FLAGS } from './KnownFlags.ts';
+import { VALUE_FLAGS } from './CliValueFlags.ts';
 import {
   MODEL_ADAPTERS,
   REASONINGS,
@@ -20,7 +20,7 @@ import {
   BUDGET_ON_EXCEED,
   ENFORCEMENT_MODES,
   DECISION_ENGINE_MODES,
-} from './cliEnums.ts';
+} from './CliEnums.ts';
 
 /**
  * CliFlagTable 相关纯函数工具（C7 收口：原顶层内部函数迁入）。

@@ -1,6 +1,6 @@
 import { RPC } from '@attestkern/app-contracts';
 import type { FindingResolution, RpcParamsOf } from '@attestkern/app-contracts';
-import type { ApiTransport } from './rpcTransport.ts';
+import type { ApiTransport } from './RpcTransport.ts';
 import type { DeliveryOrder } from '@attestkern/app-contracts/delivery/DeliveryOrder.ts';
 import type { DeliverySnapshot } from '@attestkern/app-contracts/delivery/DeliverySnapshot.ts';
 import type { CollaborationReply } from '@attestkern/app-contracts/delivery/CollaborationReply.ts';
@@ -29,7 +29,7 @@ export class DeliveryApi {
   public resolveFinding(repo: string, id: string, taskId: string, findingId: string, resolution: FindingResolution, reason: string): Promise<DeliveryOrder> { return this.rpc(RPC.delivery.resolveFinding, { repo, id, taskId, findingId, resolution, reason }) as Promise<DeliveryOrder>; }
   public inspect(repo: string, id: string, taskId: string): Promise<{ workspace: string; patch: string; revision: string }> { return this.rpc(RPC.delivery.inspect, { repo, id, taskId }) as Promise<{ workspace: string; patch: string; revision: string }>; }
   public archive(repo: string, id: string, discard: boolean): Promise<DeliveryOrder> { return this.rpc(RPC.delivery.archive, { repo, id, discard }) as Promise<DeliveryOrder>; }
-  public conversation(repo: string, id: string, taskId: string, attemptId: string): Promise<{ sessionId: string; events: import('../../types/models.ts').ThreadEvent[] }> { return this.rpc(RPC.delivery.conversation, { repo, id, taskId, attemptId }) as Promise<{ sessionId: string; events: import('../../types/models.ts').ThreadEvent[] }>; }
+  public conversation(repo: string, id: string, taskId: string, attemptId: string): Promise<{ sessionId: string; events: import('../../types/Models.ts').ThreadEvent[] }> { return this.rpc(RPC.delivery.conversation, { repo, id, taskId, attemptId }) as Promise<{ sessionId: string; events: import('../../types/Models.ts').ThreadEvent[] }>; }
   public log(repo: string, id: string, evidenceId: string): Promise<string> { return this.rpc(RPC.delivery.log, { repo, id, evidenceId }) as Promise<string>; }
   public report(repo: string, id: string): Promise<string> { return this.rpc(RPC.delivery.report, { repo, id }) as Promise<string>; }
 }

@@ -11,9 +11,9 @@
 //
 // 纯展示组件（函数组件范式）：无内部状态、无副作用。
 
-import { badge, renderMarkdown } from '../../format.ts';
+import { badge, renderMarkdown } from '../../Format.ts';
 import { StreamStableSplit } from '../../models/StreamStableSplit.ts';
-import { t } from '../../i18n/i18n.ts';
+import { t } from '../../i18n/I18n.ts';
 
 /** StreamingAssistantCard 组件的入参。 */
 export interface StreamingAssistantCardProps {

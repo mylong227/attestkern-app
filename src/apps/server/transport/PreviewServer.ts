@@ -42,7 +42,7 @@ import { ServerAuthGuard } from './ServerAuthGuard.ts';
 import { SafeFs } from '../services/SafeFs.ts';
 import { runtimeLimits } from '../../../host/kernel/util.ts';
 import type { PreviewLimits } from '../../../host/kernel/contracts.ts';
-import { PREVIEW_SOURCE_MAX_BYTES } from '../services/appLimits.ts';
+import { PREVIEW_SOURCE_MAX_BYTES } from '../services/AppLimits.ts';
 
 /** 预览源选项。 */
 export interface PreviewServerOptions {

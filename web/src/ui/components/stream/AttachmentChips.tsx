@@ -3,7 +3,7 @@
 
 import { FileIconResolver } from '../../models/FileIconResolver.ts';
 import { icon } from '../../kit/Icon.tsx';
-import type { FileAttachment } from '../../../types/models.ts';
+import type { FileAttachment } from '../../../types/Models.ts';
 
 /** AttachmentChips 组件的入参。 */
 export interface AttachmentChipsProps {

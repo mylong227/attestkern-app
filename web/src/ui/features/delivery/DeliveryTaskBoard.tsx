@@ -8,7 +8,7 @@ import Tag from 'antd/es/tag';
 import Typography from 'antd/es/typography';
 import Alert from 'antd/es/alert';
 import type { DeliveryOrder } from '@attestkern/app-contracts/delivery/DeliveryOrder.ts';
-import { t } from '../../i18n/i18n.ts';
+import { t } from '../../i18n/I18n.ts';
 import { DeliveryLabels } from './DeliveryLabels.ts';
 import { DeliveryAttemptDetails } from './DeliveryAttemptDetails.tsx';
 import type { TaskCenterController } from './TaskCenterController.ts';

@@ -7,8 +7,8 @@
 
 import { GRAPH_NODE_STATUS } from '@attestkern/app-contracts';
 
-import { t } from '../i18n/i18n.ts';
-import type { GraphRunState } from '../../types/models.ts';
+import { t } from '../i18n/I18n.ts';
+import type { GraphRunState } from '../../types/Models.ts';
 
 /** 状态栏续跑入口的入参。 */
 export interface GraphResumeChipProps {

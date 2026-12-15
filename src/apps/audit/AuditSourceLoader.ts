@@ -8,7 +8,7 @@ import { ClaudeCodeParser } from './ClaudeCodeParser.ts';
 import { CodexSessionParser } from './CodexSessionParser.ts';
 import { AttestSessionParser } from './AttestSessionParser.ts';
 import type { AuditLoadedSource, AuditParseResult, AuditSourceFormat } from './AuditTypes.ts';
-import { AUDIT_SOURCE_MAX_BYTES, AUDIT_SOURCE_MAX_FILES } from '../../apps/server/services/appLimits.ts';
+import { AUDIT_SOURCE_MAX_BYTES, AUDIT_SOURCE_MAX_FILES } from '../../apps/server/services/AppLimits.ts';
 import { DIGEST_ALGORITHM, DIGEST_ENCODING } from '../server/services/DigestAlgorithm.ts';
 
 /**

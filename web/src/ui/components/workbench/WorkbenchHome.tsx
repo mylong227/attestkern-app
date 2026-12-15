@@ -12,18 +12,18 @@
 
 import * as React from 'react';
 import type { ApiClient } from '../../../core/ApiClient.ts';
-import type { SessionEntry } from '../../shared.ts';
-import type { ThreadEvent } from '../../../types/models.ts';
+import type { SessionEntry } from '../../Shared.ts';
+import type { ThreadEvent } from '../../../types/Models.ts';
 import { icon } from '../../kit/Icon.tsx';
-import { t } from '../../i18n/i18n.ts';
+import { t } from '../../i18n/I18n.ts';
 import { PathJoiner } from '../../models/PathJoiner.ts';
 import { SessionBrief, type SessionBriefStats, type SessionContextStat } from '../../models/SessionBrief.ts';
 import { ContextForecast } from '../../models/ContextForecast.ts';
 import { formatDurationMs } from '../../models/DurationFormat.ts';
 import { PRICES_AS_OF, ModelPricing } from '../../models/ModelPricing.ts';
 import { TokenScaleFormatter } from '../../models/TokenScaleFormatter.ts';
-import { useWorkspaceChangeBrief } from './useWorkspaceChangeBrief.ts';
-import type { WorkspaceChangeBrief, WorkspaceChangeState } from './useWorkspaceChangeBrief.ts';
+import { useWorkspaceChangeBrief } from './UseWorkspaceChangeBrief.ts';
+import type { WorkspaceChangeBrief, WorkspaceChangeState } from './UseWorkspaceChangeBrief.ts';
 
 /** WorkbenchHome 的入参。 */
 export interface WorkbenchHomeProps {

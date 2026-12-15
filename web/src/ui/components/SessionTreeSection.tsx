@@ -3,9 +3,9 @@
 // 区块头是折叠开关：图标条态点它的语义是「展开侧栏并进入该区块」（而不是单纯翻转——图标条下
 // 文件区本来就不可见），该判定留在宿主的 toggleTree 里，这里只画按钮。
 
-import type { FsNode } from '../../types/models.ts';
+import type { FsNode } from '../../types/Models.ts';
 import { renderTreeView } from './SessionViews.tsx';
-import { t } from '../i18n/i18n.ts';
+import { t } from '../i18n/I18n.ts';
 
 /** SessionTreeSection 组件的入参。 */
 export interface SessionTreeSectionProps {

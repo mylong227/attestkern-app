@@ -28,8 +28,8 @@ import { existsSync, readFileSync, renameSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { MODEL_ADAPTER_IDS } from '../../../host/kernel/contracts.ts';
 import type { ModelAdapterId } from '../../../host/kernel/contracts.ts';
-import { RoutineScheduler } from '../../daemon/routineScheduler.ts';
-import type { Routine } from '../../daemon/routineScheduler.ts';
+import { RoutineScheduler } from '../../daemon/RoutineScheduler.ts';
+import type { Routine } from '../../daemon/RoutineScheduler.ts';
 import { log } from '../../../host/kernel/util.ts';
 
 /** web RPC 面的自动化 DTO（与退役前 AutomationStore 的形状逐字一致）。 */

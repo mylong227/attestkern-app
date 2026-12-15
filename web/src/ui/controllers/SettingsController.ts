@@ -15,7 +15,7 @@
 //
 // 与既有子控制器（sessions / composer / graph / files / layout）同级，由 AppController 组合根装配。
 
-import type { Locale } from '../i18n/i18n.ts';
+import type { Locale } from '../i18n/I18n.ts';
 import type { SettingsTabKey } from '../models/SettingsModel.ts';
 import type { ApiClient } from '../../core/ApiClient.ts';
 import { MethodBinder } from './MethodBinder.ts';

@@ -3,8 +3,8 @@
 // 与会话行菜单共用 `useContextMenu`（定位、点空白关闭、键盘漫游），差异只在菜单项与动作。
 
 import { PathJoiner } from '../models/PathJoiner.ts';
-import { t } from '../i18n/i18n.ts';
-import type { ContextMenuState } from './session/useContextMenu.ts';
+import { t } from '../i18n/I18n.ts';
+import type { ContextMenuState } from './session/UseContextMenu.ts';
 
 /** 项目卡菜单可执行的动作。 */
 interface SessionProjectMenuActions {

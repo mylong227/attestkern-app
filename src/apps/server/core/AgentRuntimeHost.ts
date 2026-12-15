@@ -9,7 +9,7 @@ import { Agent } from '../../../host/kernel/core.ts';
 import { GraphStore } from '../../../host/kernel/autonomy.ts';
 import { SubagentPorts } from '../../../host/extensions/kernel/subagent/SubagentPorts.ts';
 
-import { AUTO_ALLOW, DENY_ALL, RULES_DEFAULT } from './appServerState.ts';
+import { AUTO_ALLOW, DENY_ALL, RULES_DEFAULT } from './AppServerState.ts';
 import { PlanApproval } from '../../../host/kernel/adapters-approval.ts';
 import { AskApproval } from '../../../host/kernel/adapters-approval.ts';
 import { ServerNoopSupervisor } from './ServerNoopSupervisor.ts';
@@ -17,7 +17,7 @@ import type { AttestRuntime, ResolvedConfig } from '../../../host/kernel/contrac
 import type { SubagentPortsShape, SubagentTreePort } from '../../../host/kernel/contracts.ts';
 import type { FleetControlRegistry } from '../services/fleet/FleetControlRegistry.ts';
 import { FleetToolPort } from '../services/fleet/FleetControlRegistry.ts';
-import type { DecisionSettings } from '../services/decision/decisionTypes.ts';
+import type { DecisionSettings } from '../services/decision/DecisionTypes.ts';
 import type { RuntimeHealthProbe } from '../services/KernelHealthBridge.ts';
 
 /** Agent/图运行时宿主依赖。 */

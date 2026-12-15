@@ -14,8 +14,8 @@ import type {
   AskQuestionItem,
   QuestionAnswerSubmission,
   QuestionRequest,
-} from '../../types/models.ts';
-import { t } from '../i18n/i18n.ts';
+} from '../../types/Models.ts';
+import { t } from '../i18n/I18n.ts';
 
 /** 倒计时步长（毫秒）。 */
 const TICK_MS = UI_TUNABLES.tickMs;

@@ -2,7 +2,7 @@ import { NOTIFY, RPC } from '@attestkern/app-contracts';
 import { AppText } from '../../i18n/AppText.ts';
 import type { LongTermMemoryPort, MemoryFact, MemoryFactPatch } from '../../../host/kernel/contracts.ts';
 import { Id } from '../../../host/kernel/util.ts';
-import type { ServerModule, ServerModuleContext } from '../core/serverModule.ts';
+import type { ServerModule, ServerModuleContext } from '../core/ServerModule.ts';
 
 /**
  * 事实卡视图（内核 TemporalFactCard 的只读子集；text/trust/expiresAt 内核侧可缺省）。

@@ -10,7 +10,7 @@
 //   · token = `model` 事件 payload.usage 的 prompt + completion 之和（端点未上报时贡献 0）；
 //   · 时长 = 首末事件时间戳之差（不剔除挂机；列表里的 activeMs 才剔除）。
 
-import type { ThreadEvent } from '../../types/models.ts';
+import type { ThreadEvent } from '../../types/Models.ts';
 import { ArtifactResolver } from './ArtifactResolver.ts';
 import { EventFields } from './EventFields.ts';
 import { ModelPricing } from './ModelPricing.ts';

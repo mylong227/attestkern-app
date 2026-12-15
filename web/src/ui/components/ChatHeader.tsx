@@ -6,7 +6,7 @@
 import * as React from 'react';
 import { icon } from '../kit/Icon.tsx';
 import { PathJoiner } from '../models/PathJoiner.ts';
-import { t } from '../i18n/i18n.ts';
+import { t } from '../i18n/I18n.ts';
 
 /** 中栏视图（对话流 / 工具轨迹）。 */
 export type ChatViewKind = 'chat' | 'trace';

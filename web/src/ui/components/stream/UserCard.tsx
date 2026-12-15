@@ -4,12 +4,12 @@
 // 函数组件范式：无内部 state，纯展示 + 一个回调。
 
 import * as React from 'react';
-import { badge, timeOf } from '../../format.ts';
+import { badge, timeOf } from '../../Format.ts';
 import { icon } from '../../kit/Icon.tsx';
 import { formatDurationMs } from '../../models/DurationFormat.ts';
-import { useCopyFeedback } from '../../hooks/useCopyFeedback.ts';
-import type { ThreadEvent } from '../../../types/models.ts';
-import { t } from '../../i18n/i18n.ts';
+import { useCopyFeedback } from '../../hooks/UseCopyFeedback.ts';
+import type { ThreadEvent } from '../../../types/Models.ts';
+import { t } from '../../i18n/I18n.ts';
 
 /** UserCard 组件的入参。 */
 export interface UserCardProps {

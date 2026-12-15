@@ -1,7 +1,7 @@
 import { RuntimeConfig } from '../../config/RuntimeConfig.ts';
 import { readdirSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
-import { SEARCH_MAX_VISITED } from './appLimits.ts';
+import { SEARCH_MAX_VISITED } from './AppLimits.ts';
 import type { NativeResearchFs } from './NativeResearchFs.ts';
 import { SEARCH_HIT_KIND } from '@attestkern/app-contracts';
 import type { SearchHitKind } from '@attestkern/app-contracts';

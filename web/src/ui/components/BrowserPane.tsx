@@ -13,9 +13,9 @@
 
 import * as React from 'react';
 import { icon } from '../kit/Icon.tsx';
-import { hostOf } from '../textUtils.ts';
-import type { BrowserView } from '../shared.ts';
-import { t } from '../i18n/i18n.ts';
+import { hostOf } from '../TextUtils.ts';
+import type { BrowserView } from '../Shared.ts';
+import { t } from '../i18n/I18n.ts';
 
 /** BrowserPane 组件的入参。 */
 export interface BrowserPaneProps {

@@ -6,7 +6,7 @@ import { AppText } from '../i18n/AppText.ts';
  * 触发编码标准增量门禁；外移后 `runHttpServe` 保持可读，也让“桌面就绪契约”有单点实现。
  */
 import type { AppServer } from '../server/core/AppServer.ts';
-import { API_VERSION } from '../../version.ts';
+import { API_VERSION } from '../../Version.ts';
 import { ServeInstance } from '../../host/kernel/maintenance.ts';
 import { ServeReadyFile } from './ServeReadyFile.ts';
 import { ServerAuthGuard } from '../server/transport/ServerAuthGuard.ts';

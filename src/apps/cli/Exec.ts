@@ -18,7 +18,7 @@ import { AppText } from '../i18n/AppText.ts';
 
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { API_VERSION } from '../../version.ts';
+import { API_VERSION } from '../../Version.ts';
 import { ArgParser } from './ArgParser.ts';
 import { WindowsPowerShellModulePath } from './WindowsPowerShellModulePath.ts';
 

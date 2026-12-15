@@ -11,7 +11,7 @@
 //   · 数据不足（<2 个可比对轮）或 source 非实测（estimated/empty）返回 null——
 //     估算的估算没有意义，展示层据此不渲染，绝不编一个数出来。
 
-import type { ThreadEvent } from '../../types/models.ts';
+import type { ThreadEvent } from '../../types/Models.ts';
 
 /** 参与估算的最近轮数。 */
 const RECENT_TURNS = 4;

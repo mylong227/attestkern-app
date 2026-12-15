@@ -7,8 +7,8 @@
 // 同一面板两个 `+` 只会让用户猜哪个才是"新建会话"。
 
 import { icon } from '../kit/Icon.tsx';
-import type { PanelView } from './session/viewCycle.ts';
-import { t } from '../i18n/i18n.ts';
+import type { PanelView } from './session/ViewCycle.ts';
+import { t } from '../i18n/I18n.ts';
 
 /**
  * 下一个视图的提示文案（同时作为 aria-label）。

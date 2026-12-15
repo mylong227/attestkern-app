@@ -10,11 +10,11 @@ import { TOOL_STATUS } from '@attestkern/app-contracts';
 import Badge from 'antd/es/badge';
 import Button from 'antd/es/button';
 import type { BadgeProps } from 'antd/es/badge';
-import { emptyState } from '../../format.ts';
+import { emptyState } from '../../Format.ts';
 import { icon } from '../../kit/Icon.tsx';
-import { toolVerb } from '../../textUtils.ts';
-import type { ToolItem } from '../../shared.ts';
-import { t } from '../../i18n/i18n.ts';
+import { toolVerb } from '../../TextUtils.ts';
+import type { ToolItem } from '../../Shared.ts';
+import { t } from '../../i18n/I18n.ts';
 
 /** ToolsTab 组件的入参。 */
 export interface ToolsTabProps {

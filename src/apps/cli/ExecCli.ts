@@ -86,7 +86,7 @@ export class ExecCli extends CliAgentCmds {
    */
   public async run(argv: readonly string[]): Promise<number> {
     if (argv.includes('--version') || argv.includes('-V')) {
-      process.stdout.write(`attestkern ${(await import('../../version.ts')).API_VERSION}\n`);
+      process.stdout.write(`attestkern ${(await import('../../Version.ts')).API_VERSION}\n`);
       return 0;
     }
     // 链基半段：不碰 Agent/Runtime（`exec.ts` 若已直接走过这一层，这里会立刻返回同一个结论）。

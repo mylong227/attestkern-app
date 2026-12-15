@@ -15,7 +15,7 @@
 import { ArtifactResolver, type ArtifactKind } from './ArtifactResolver.ts';
 import { EventFields } from './EventFields.ts';
 import { parseTurnDiffFiles } from './TurnDiffFiles.ts';
-import type { ThreadEvent } from '../../types/models.ts';
+import type { ThreadEvent } from '../../types/Models.ts';
 
 /** 结果行分组：本回合生成的新文件 / 本回合修改的已有文件。 */
 type TurnSummaryGroup = 'created' | 'modified';

@@ -28,7 +28,7 @@ import type {
   CronNextRun,
   CronSchedulePort,
   CronValidation,
-} from '../../../contracts/ports/daemon/cronSchedule.ts';
+} from '../../../contracts/ports/daemon/CronSchedule.ts';
 
 /** 编译缓存硬上限（超出按插入序淘汰）。 */
 const MAX_CACHE_ENTRIES = 128;

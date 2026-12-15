@@ -16,13 +16,13 @@
  * @returns 保险库面板节点
  */
 // 标准 React 项目写法：`import * as React from 'react'`（Vite 解析裸标识符）。
-import { errorMessageOf } from '../../../core/errorText.ts';
+import { errorMessageOf } from '../../../core/ErrorText.ts';
 import * as React from 'react';
-import { useApp } from '../../context.ts';
-import { useSessionResource } from '../../hooks/useSessionResource.ts';
+import { useApp } from '../../Context.ts';
+import { useSessionResource } from '../../hooks/UseSessionResource.ts';
 import type { ReactElement } from 'react';
-import type { VaultListResult } from '../../../types/models.ts';
-import { t } from '../../i18n/i18n.ts';
+import type { VaultListResult } from '../../../types/Models.ts';
+import { t } from '../../i18n/I18n.ts';
 // 面板级 antd 一律子路径导入（不走 'antd' 桶文件，理由见 vite.config.ts「分块改造」注释）。
 import Table from 'antd/es/table';
 import type { ColumnsType } from 'antd/es/table';

@@ -11,7 +11,7 @@ import * as React from 'react';
 // 子路径导入（不走 barrel，理由见 vite.config.ts「分块改造」注释）。
 import Tree from 'antd/es/tree';
 import type { TreeDataNode } from 'antd';
-import type { FsNode } from '../../types/models.ts';
+import type { FsNode } from '../../types/Models.ts';
 
 /** FileTree 组件的入参。 */
 export interface FileTreeProps {

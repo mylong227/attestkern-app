@@ -6,7 +6,7 @@
  */
 import { dialog, type BrowserWindow } from 'electron';
 import type { DesktopI18n } from '../i18n/DesktopI18n.ts';
-import { openLogDirectory } from '../ipc.ts';
+import { openLogDirectory } from '../Ipc.ts';
 
 /** 对话框服务。 */
 export class DesktopDialogs {

@@ -1,6 +1,6 @@
 import type { SessionEvent } from '../../host/kernel/contracts.ts';
 import type { EventPort } from '../../host/kernel/contracts.ts';
-import type { HookConsumer } from './formats.ts';
+import type { HookConsumer } from './Formats.ts';
 import { GenericHooksMapper } from './GenericHooksMapper.ts';
 import { ClaudeCodeHooksMapper } from './ClaudeCodeHooksMapper.ts';
 

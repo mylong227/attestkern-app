@@ -17,7 +17,7 @@
 
 import * as React from 'react';
 import { icon } from '../kit/Icon.tsx';
-import { t } from '../i18n/i18n.ts';
+import { t } from '../i18n/I18n.ts';
 import { ChatModePreference } from '../models/ChatModePreference.ts';
 import {
   ChatQueuePreview,

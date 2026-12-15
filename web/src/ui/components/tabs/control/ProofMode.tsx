@@ -11,7 +11,7 @@
 // 两栏布局用 `Row/Col`。
 
 import { PROOF_STATE, VERDICT_STATUS } from '@attestkern/app-contracts';
-import { errorMessageOf } from '../../../../core/errorText.ts';
+import { errorMessageOf } from '../../../../core/ErrorText.ts';
 import * as React from 'react';
 import type { ReactElement } from 'react';
 // 子路径导入（不走 barrel，理由见 vite.config.ts「分块改造」注释）。
@@ -23,9 +23,9 @@ import Row from 'antd/es/row';
 import Segmented from 'antd/es/segmented';
 import Skeleton from 'antd/es/skeleton';
 import Typography from 'antd/es/typography';
-import { useApp } from '../../../context.ts';
-import { t } from '../../../i18n/i18n.ts';
-import { timeOf } from '../../../format.ts';
+import { useApp } from '../../../Context.ts';
+import { t } from '../../../i18n/I18n.ts';
+import { timeOf } from '../../../Format.ts';
 import { icon } from '../../../kit/Icon.tsx';
 import { FilePicker } from '../../FilePicker.tsx';
 import type {
@@ -34,12 +34,12 @@ import type {
   ProofExportResultLike,
   ProofTurnSummaryLike,
   ProofVerifyResultLike,
-} from '../../../../types/models.ts';
+} from '../../../../types/Models.ts';
 import { EmptyState } from '../../../kit/EmptyState.tsx';
 import { PanelSection } from '../../../kit/PanelSection.tsx';
 import { StatusTag } from '../../../kit/StatusTag.tsx';
 import type { StatusKind } from '../../../kit/StatusTag.tsx';
-import { useProof } from './useProof.ts';
+import { useProof } from './UseProof.ts';
 
 /** 复核状态的语义档。 */
 const CHECK_KIND: Readonly<Record<ProofCheckLike['status'], StatusKind>> = {

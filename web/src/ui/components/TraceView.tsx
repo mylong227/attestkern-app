@@ -11,10 +11,10 @@ import { UI_TUNABLES } from '../../config/RuntimeConfig.ts';
 import * as React from 'react';
 import { icon } from '../kit/Icon.tsx';
 import type { IconName } from '../kit/Icon.tsx';
-import { describeToolCall, parsePartialJson } from '../textUtils.ts';
-import { timeOf } from '../format.ts';
+import { describeToolCall, parsePartialJson } from '../TextUtils.ts';
+import { timeOf } from '../Format.ts';
 import { EventFields } from '../models/EventFields.ts';
-import { t } from '../i18n/i18n.ts';
+import { t } from '../i18n/I18n.ts';
 import {
   TRACE_FILTERS,
   categoryOfTool,
@@ -23,8 +23,8 @@ import {
   type TraceFilterKind,
   type TraceRow,
 } from '../models/TraceFilter.ts';
-import type { ThreadEvent } from '../../types/models.ts';
-import type { LiveInput, ToolResultView } from '../shared.ts';
+import type { ThreadEvent } from '../../types/Models.ts';
+import type { LiveInput, ToolResultView } from '../Shared.ts';
 
 /** 轨迹一次最多渲染的行数（长会话防千行 DOM；筛选条件变化时复位）。 */
 const TRACE_RENDER_LIMIT = UI_TUNABLES.traceRenderLimit;

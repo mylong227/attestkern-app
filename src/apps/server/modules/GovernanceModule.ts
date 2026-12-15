@@ -4,7 +4,7 @@ import { HashChainPromotionLedger } from '../../../host/kernel/evolution.ts';
 import { FeatureEntitlements } from '../../license/FeatureEntitlements.ts';
 import { PromotionHistoryService } from '../../../host/kernel/platform.ts';
 import type { PromotionHistoryView } from '../../../host/kernel/platform.ts';
-import type { ServerModule, ServerModuleContext } from '../core/serverModule.ts';
+import type { ServerModule, ServerModuleContext } from '../core/ServerModule.ts';
 
 /** 默认台账目录（与 CLI / 组合根同一口径：`<workspace>/.attestkern/evolution`）。 */
 const LEDGER_DIR = join('.attestkern', 'evolution');

@@ -3,13 +3,13 @@
 // 对齐「详情以文件的形式排版布局」的结果展示口径（2026-10-13 用户反馈）。
 // 纯展示组件（函数组件范式）：选中事件由 props 注入，无内部状态、无副作用。
 
-import { badge, jsonView, detailSummary, timeOf, emptyState, renderMarkdown } from '../../format.ts';
+import { badge, jsonView, detailSummary, timeOf, emptyState, renderMarkdown } from '../../Format.ts';
 // 面板级 antd 一律子路径导入（不走 'antd' 桶文件，理由见 vite.config.ts「分块改造」注释）。
 import Descriptions from 'antd/es/descriptions';
 import Collapse from 'antd/es/collapse';
 import { icon } from '../../kit/Icon.tsx';
-import type { ThreadEvent } from '../../../types/models.ts';
-import { t } from '../../i18n/i18n.ts';
+import type { ThreadEvent } from '../../../types/Models.ts';
+import { t } from '../../i18n/I18n.ts';
 
 /** DetailTab 组件的入参。 */
 export interface DetailTabProps {

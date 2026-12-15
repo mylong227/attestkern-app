@@ -20,11 +20,11 @@ import type { HttpServer } from '../server/transport/HttpServer.ts';
 import { ServerAuthGuard } from '../server/transport/ServerAuthGuard.ts';
 import { Metrics } from '../server/services/Metrics.ts';
 import { ServerAutomations } from '../server/services/ServerAutomations.ts';
-import { RoutineScheduler } from '../daemon/routineScheduler.ts';
+import { RoutineScheduler } from '../daemon/RoutineScheduler.ts';
 import type { AuditSink } from '../server/services/AuditSink.ts';
 import type { AppServer } from '../server/core/AppServer.ts';
 import type { ServerEventBridge } from '../server/core/ServerEventBridge.ts';
-import type { AppServerOptions } from '../server/core/appServerState.ts';
+import type { AppServerOptions } from '../server/core/AppServerState.ts';
 import { DoctorRunner } from './DoctorRunner.ts';
 import { ServeInstance } from '../../host/kernel/maintenance.ts';
 import { ServeShutdown } from './ServeShutdown.ts';
@@ -33,7 +33,7 @@ import { ServeReadyFile } from './ServeReadyFile.ts';
 import { EnterpriseAuth, type OidcDiscovery } from '../enterprise/index.ts';
 import { CliAuthCmds } from './CliAuthCmds.ts';
 import { CodeGenerator } from './../../host/contracts/schema/CodeGenerator.ts';
-import { protocolSchema } from '../../host/extensions/contracts/schema/protocolSchema.ts';
+import { protocolSchema } from '../../host/extensions/contracts/schema/ProtocolSchema.ts';
 import { configFile } from '../../host/kernel/config.ts';
 import type { FileConfig } from '../../host/kernel/config.ts';
 import { ServeTrust } from './ServeTrust.ts';
@@ -111,7 +111,7 @@ export class CliServerCmds extends CliIdentityDaemonCmds {
     readonly pluginsDir: string;
     readonly startupApproval: string | undefined;
   }): Pick<
-    import('../server/core/appServerState.ts').AppServerOptions,
+    import('../server/core/AppServerState.ts').AppServerOptions,
     'registry' | 'audit' | 'entitlements' | 'doctorReport' | 'startupApproval'
   > {
     return {

@@ -5,7 +5,7 @@ import { PluginLoader } from '../../../host/kernel/plugin.ts';
 import { PluginProfileStore, type PluginProfile } from '../../../host/kernel/plugin.ts';
 import { PluginBundler } from '../../../host/kernel/plugin.ts';
 import type { PluginRegistry } from '../../../host/kernel/plugin.ts';
-import type { ServerModule, ServerModuleContext } from '../core/serverModule.ts';
+import type { ServerModule, ServerModuleContext } from '../core/ServerModule.ts';
 import type { ServerServices } from '../core/ServerServices.ts';
 
 /**
@@ -36,7 +36,7 @@ export function pluginsModule(): ServerModule {
  */
 function registerProfileHandlers(
   s: ServerServices,
-  ctx: import('../core/serverModule.ts').ServerModuleContext,
+  ctx: import('../core/ServerModule.ts').ServerModuleContext,
 ): void {
   const workspaceRoot = () => s.displayConfig['workspace'] ?? process.cwd();
   const storeOf = () => new PluginProfileStore(workspaceRoot());
@@ -100,7 +100,7 @@ function registerProfileHandlers(
  */
 function registerBundleHandlers(
   s: ServerServices,
-  ctx: import('../core/serverModule.ts').ServerModuleContext,
+  ctx: import('../core/ServerModule.ts').ServerModuleContext,
 ): void {
   const workspaceRoot = () => s.displayConfig['workspace'] ?? process.cwd();
   const storeOf = () => new PluginProfileStore(workspaceRoot());
@@ -165,7 +165,7 @@ function registerBundleHandlers(
  */
 function registerMarketHandlers(
   s: ServerServices,
-  ctx: import('../core/serverModule.ts').ServerModuleContext,
+  ctx: import('../core/ServerModule.ts').ServerModuleContext,
 ): void {
   const registry: PluginRegistry | undefined = s.options.registry;
   if (registry === undefined) {

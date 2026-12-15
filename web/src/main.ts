@@ -32,8 +32,8 @@ import '../styles/decision.css'; // 决策账本：执行前决策列表 + 详�
 import '../styles/highlight.css'; // **必须最后**：语法色要盖住前面的基线
 
 import { mountApp } from './ui/App.ts';
-import { authToken } from './core/authToken.ts';
-import { installAuthRequiredBanner } from './ui/authRequiredBanner.ts';
+import { authToken } from './core/AuthToken.ts';
+import { installAuthRequiredBanner } from './ui/AuthRequiredBanner.ts';
 import { DOM_EVENT } from './core/DomEvents.ts';
 
 // 令牌安置（2026-11-06 审计 P2）：URL ?token= 存在时先收进覆盖层 + sessionStorage 并把

@@ -21,34 +21,34 @@
 import type { ConnectionState } from '@attestkern/app-contracts';
 
 import * as React from 'react';
-import { useApp } from '../context.ts';
+import { useApp } from '../Context.ts';
 import { FolderPicker } from './FolderPicker.tsx';
 import { SidebarFooter } from './SidebarFooter.tsx';
 import { SessionPanelHead } from './SessionPanelHead.tsx';
 import { SessionTreeSection } from './SessionTreeSection.tsx';
 import { renderCardsView, renderGroupsView, renderTimeGroupsView } from './SessionViews.tsx';
 import type { ListCtx, RowCtx } from './SessionViews.tsx';
-import type { SidebarChrome } from './session/sidebarChrome.ts';
-import { useSessionDelete } from './session/useSessionDelete.ts';
-import { useSessionGrouping } from './session/useSessionGrouping.ts';
-import { useSessionRename } from './session/useSessionRename.ts';
-import { useSessionSearch } from './session/useSessionSearch.ts';
-import { useSessionWorkspace } from './session/useSessionWorkspace.ts';
-import type { SessionDeleteApi } from './session/useSessionDelete.ts';
-import type { SessionGrouping } from './session/useSessionGrouping.ts';
-import type { SessionRenameApi } from './session/useSessionRename.ts';
-import type { SessionSearchApi } from './session/useSessionSearch.ts';
-import type { SessionWorkspaceApi } from './session/useSessionWorkspace.ts';
-import { nextPanelView } from './session/viewCycle.ts';
-import type { PanelView } from './session/viewCycle.ts';
+import type { SidebarChrome } from './session/SidebarChrome.ts';
+import { useSessionDelete } from './session/UseSessionDelete.ts';
+import { useSessionGrouping } from './session/UseSessionGrouping.ts';
+import { useSessionRename } from './session/UseSessionRename.ts';
+import { useSessionSearch } from './session/UseSessionSearch.ts';
+import { useSessionWorkspace } from './session/UseSessionWorkspace.ts';
+import type { SessionDeleteApi } from './session/UseSessionDelete.ts';
+import type { SessionGrouping } from './session/UseSessionGrouping.ts';
+import type { SessionRenameApi } from './session/UseSessionRename.ts';
+import type { SessionSearchApi } from './session/UseSessionSearch.ts';
+import type { SessionWorkspaceApi } from './session/UseSessionWorkspace.ts';
+import { nextPanelView } from './session/ViewCycle.ts';
+import type { PanelView } from './session/ViewCycle.ts';
 import { PathJoiner } from '../models/PathJoiner.ts';
 import { SessionOrder } from '../models/SessionOrder.ts';
 import { SessionProjectMenu } from './SessionProjectMenu.tsx';
-import { PROJECT_PATH_ATTRIBUTE } from './session/projectPath.ts';
-import { useContextMenu } from './session/useContextMenu.ts';
+import { PROJECT_PATH_ATTRIBUTE } from './session/ProjectPath.ts';
+import { useContextMenu } from './session/UseContextMenu.ts';
 import type { ApiClient } from '../../core/ApiClient.ts';
-import type { SessionEntry } from '../shared.ts';
-import { t } from '../i18n/i18n.ts';
+import type { SessionEntry } from '../Shared.ts';
+import { t } from '../i18n/I18n.ts';
 
 /** SessionPanel 组件的入参。 */
 export interface SessionPanelProps {

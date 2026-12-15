@@ -11,10 +11,10 @@ import Flex from 'antd/es/flex';
 import Input from 'antd/es/input';
 import Select from 'antd/es/select';
 import Typography from 'antd/es/typography';
-import { isActiveProvider } from '../console/useProviderCatalog.ts';
+import { isActiveProvider } from '../console/UseProviderCatalog.ts';
 import { providerBadgeOf } from './ProviderTile.tsx';
-import type { ProviderPreset } from '../../../types/models.ts';
-import { t } from '../../i18n/i18n.ts';
+import type { ProviderPreset } from '../../../types/Models.ts';
+import { t } from '../../i18n/I18n.ts';
 
 /** ProviderEditor 的入参。 */
 export interface ProviderEditorProps {

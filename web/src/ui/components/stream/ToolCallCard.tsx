@@ -11,14 +11,14 @@
 import { TOOL_STATUS } from '@attestkern/app-contracts';
 
 import * as React from 'react';
-import { jsonView } from '../../format.ts';
+import { jsonView } from '../../Format.ts';
 import { EventFields } from '../../models/EventFields.ts';
-import { truncate, toolMeta, toolSubject, toolVerb } from '../../textUtils.ts';
+import { truncate, toolMeta, toolSubject, toolVerb } from '../../TextUtils.ts';
 import { icon } from '../../kit/Icon.tsx';
 import type { IconName } from '../../kit/Icon.tsx';
-import type { ThreadEvent } from '../../../types/models.ts';
+import type { ThreadEvent } from '../../../types/Models.ts';
 import type { ToolResultView } from '../StreamView.tsx';
-import { t } from '../../i18n/i18n.ts';
+import { t } from '../../i18n/I18n.ts';
 
 /** ToolCallCard 组件的入参。 */
 export interface ToolCallCardProps {

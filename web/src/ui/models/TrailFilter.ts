@@ -10,7 +10,7 @@
 //   · 其余事件（system / turn_diff / 压缩提示…）保留为「其它」行，筛选「全部」时不能丢；
 //   · 失败 = 工具调用对应的结果 ok!==true，或孤儿结果 ok!==true（pending 不算失败）。
 
-import type { ThreadEvent } from '../../types/models.ts';
+import type { ThreadEvent } from '../../types/Models.ts';
 import { EventFields } from './EventFields.ts';
 
 /** 轨迹筛选模式。 */

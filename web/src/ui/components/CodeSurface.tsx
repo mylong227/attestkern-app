@@ -8,8 +8,8 @@
 // 函数组件范式：无内部状态；行号序列为模块级纯函数。
 
 import { memo } from 'react';
-import { highlightCode } from '../highlight.ts';
-import { t } from '../i18n/i18n.ts';
+import { highlightCode } from '../Highlight.ts';
+import { t } from '../i18n/I18n.ts';
 
 /** CodeSurface 组件的入参。 */
 export interface CodeSurfaceProps {

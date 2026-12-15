@@ -5,8 +5,8 @@
  * 不拦截为托盘；Harness 重启时由调用方统一 reload。
  */
 import type { BrowserWindow, WebContents } from 'electron';
-import type { HarnessHandle } from '../harnessSupervisor.ts';
-import type { DesktopLogger } from '../logger.ts';
+import type { HarnessHandle } from '../HarnessSupervisor.ts';
+import type { DesktopLogger } from '../Logger.ts';
 
 /** 多窗口依赖。 */
 export interface SecondaryWindowsDeps {

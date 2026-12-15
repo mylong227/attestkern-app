@@ -8,16 +8,16 @@
 // 行 / 评论 / 草稿 / patch 视图继续复用 ChangesPatchView 的模块级渲染函数。
 
 import type { ReactElement } from 'react';
-import { statusBadge } from '../../textUtils.ts';
+import { statusBadge } from '../../TextUtils.ts';
 import { icon } from '../../kit/Icon.tsx';
-import { emptyNote, emptyState } from '../../format.ts';
+import { emptyNote, emptyState } from '../../Format.ts';
 import {
   renderChangesPatch,
   type ChangeFile,
 } from './ChangesPatchView.tsx';
-import { useChangesReview } from './useChangesReview.ts';
-import type { ChangesReview } from './useChangesReview.ts';
-import { t } from '../../i18n/i18n.ts';
+import { useChangesReview } from './UseChangesReview.ts';
+import type { ChangesReview } from './UseChangesReview.ts';
+import { t } from '../../i18n/I18n.ts';
 // 面板级 antd 一律子路径导入（不走 'antd' 桶文件，理由见 vite.config.ts「分块改造」注释）。
 import Button from 'antd/es/button';
 import Table from 'antd/es/table';

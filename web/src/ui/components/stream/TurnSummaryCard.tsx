@@ -14,11 +14,11 @@ import { UI_TUNABLES } from '../../../config/RuntimeConfig.ts';
 import * as React from 'react';
 import { icon } from '../../kit/Icon.tsx';
 import type { IconName } from '../../kit/Icon.tsx';
-import { diffView } from '../../format.ts';
+import { diffView } from '../../Format.ts';
 import { buildTurnSummary, type TurnSummaryFile } from '../../models/TurnSummary.ts';
 import { formatDurationMs } from '../../models/DurationFormat.ts';
-import type { ThreadEvent } from '../../../types/models.ts';
-import { t } from '../../i18n/i18n.ts';
+import type { ThreadEvent } from '../../../types/Models.ts';
+import { t } from '../../i18n/I18n.ts';
 
 /** TurnSummaryCard 组件的入参。 */
 export interface TurnSummaryCardProps {

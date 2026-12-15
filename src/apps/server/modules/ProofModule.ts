@@ -1,6 +1,6 @@
 import { RPC } from '@attestkern/app-contracts';
-import type { ServerModule, ServerModuleContext } from '../core/serverModule.ts';
-import { numberOf, stringOf } from './rpcParams.ts';
+import type { ServerModule, ServerModuleContext } from '../core/ServerModule.ts';
+import { numberOf, stringOf } from './RpcParams.ts';
 
 /**
  * 凭证模块（2026-11-20 批次三从 control.ts 按域拆出）：回合凭证的读 / 构建 / 导出 / 验证。

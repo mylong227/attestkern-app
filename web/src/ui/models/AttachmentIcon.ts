@@ -1,6 +1,6 @@
 // 附件图标与草稿构建：Composer 附件区用（与文件浏览器的图标语义略有差异，故独立成类）。
 
-import type { FileAttachment } from '../../types/models.ts';
+import type { FileAttachment } from '../../types/Models.ts';
 import type { IconName } from '../kit/Icon.tsx';
 import type { ChatAttachmentKind } from '@attestkern/app-contracts';
 

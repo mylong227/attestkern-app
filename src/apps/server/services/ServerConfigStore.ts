@@ -4,7 +4,7 @@ import { join, resolve } from 'node:path';
 import { configFile, type FileConfig } from '../../../host/kernel/config.ts';
 import { ConfigError } from '../../../host/kernel/config.ts';
 import { PortablePath } from '../../../host/kernel/util.ts';
-import { PERSISTABLE_KEYS, SECTION_REPLACE_KEYS, MODEL_IDENTITY_KEYS } from './configPersistKeys.ts';
+import { PERSISTABLE_KEYS, SECTION_REPLACE_KEYS, MODEL_IDENTITY_KEYS } from './ConfigPersistKeys.ts';
 import { ProviderPresets, type ProviderPreset } from './ProviderPresets.ts';
 import { UserLevelConfigStore } from './UserLevelConfigStore.ts';
 

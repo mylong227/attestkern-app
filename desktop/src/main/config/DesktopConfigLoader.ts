@@ -6,15 +6,15 @@
  */
 
 import { existsSync, readFileSync } from 'node:fs';
-import { DEFAULT_DESKTOP_CONFIG } from './defaults.ts';
+import { DEFAULT_DESKTOP_CONFIG } from './Defaults.ts';
 import type {
   ConfigIssue,
   ConfigWarningCode,
   DesktopConfig,
   LoadDesktopConfigOptions,
   LoadedDesktopConfig,
-} from './types.ts';
-import { isRecord, type Validator } from './fieldHelpers.ts';
+} from './Types.ts';
+import { isRecord, type Validator } from './FieldHelpers.ts';
 import {
   mergeApp,
   mergeDeepLink,
@@ -28,7 +28,7 @@ import {
   mergeTray,
   mergeUpdate,
   mergeWindow,
-} from './mergeDomains.ts';
+} from './MergeDomains.ts';
 
 export const CONFIG_WARNING_CODES: readonly ConfigWarningCode[] = [
   'fileMissing',

@@ -14,7 +14,7 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { ROUTE } from '@attestkern/app-contracts';
-import { resolveDevAddress } from './devConfig.ts';
+import { resolveDevAddress } from './DevConfig.ts';
 
 const dev = resolveDevAddress();
 

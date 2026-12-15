@@ -3,7 +3,7 @@
 
 import type { AppHost } from './AppController.ts';
 import { MethodBinder } from './MethodBinder.ts';
-import { setLocale as applyLocale, t, type Locale } from '../i18n/i18n.ts';
+import { setLocale as applyLocale, t, type Locale } from '../i18n/I18n.ts';
 import {
   applyScheme,
   applyTheme,
@@ -14,7 +14,7 @@ import {
   type ThemePreference,
 } from '../models/ThemePreference.ts';
 import { RightPanePreference, RIGHT_COLLAPSED_STORAGE_KEY } from '../models/RightPanePreference.ts';
-import type { ThemeScheme } from '../theme/palette.ts';
+import type { ThemeScheme } from '../theme/Palette.ts';
 import { EFFORTS_BY_MODEL, MODEL_OPTIONS, PROVIDER_LABEL } from '../models/StorageKeys.ts';
 import * as StorageKeys from '../models/StorageKeys.ts';
 

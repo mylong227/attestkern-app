@@ -4,12 +4,12 @@
 // models/FileTabs.ts）、标签切换与关闭的激活回落。全部经 AppHost.patch 驱动状态。
 
 import type { AppHost, AppServices } from './AppController.ts';
-import { langOf } from '../highlight.ts';
+import { langOf } from '../Highlight.ts';
 import { FileKindClassifier } from '../models/FileKindClassifier.ts';
 import { FileTabs } from '../models/FileTabs.ts';
-import type { FileView } from '../shared.ts';
+import type { FileView } from '../Shared.ts';
 import { MethodBinder } from './MethodBinder.ts';
-import { t } from '../i18n/i18n.ts';
+import { t } from '../i18n/I18n.ts';
 
 /** 文件预览 / 代码查看器控制器：单一职责，仅供 App 组合使用。 */
 export class FileController {

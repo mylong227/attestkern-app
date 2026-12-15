@@ -8,7 +8,7 @@ import { COLLAB_OP, STATUS } from '@attestkern/app-contracts';
 import * as React from 'react';
 import { createPortal } from 'react-dom';
 import Button from 'antd/es/button';
-import { t } from '../../i18n/i18n.ts';
+import { t } from '../../i18n/I18n.ts';
 import type { CollaborationController } from './CollaborationController.ts';
 import { CollaborationForms } from './CollaborationForms.tsx';
 import { CollaborationSettings } from './CollaborationSettings.tsx';

@@ -1,6 +1,6 @@
 import { RPC } from '@attestkern/app-contracts';
 import { AppText } from '../../i18n/AppText.ts';
-import type { ServerModule, ServerModuleContext } from '../core/serverModule.ts';
+import type { ServerModule, ServerModuleContext } from '../core/ServerModule.ts';
 
 /**
  * 自动化任务模块：`automations.*`（列表/创建/删除/启停/立即运行）。

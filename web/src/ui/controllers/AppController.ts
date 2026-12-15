@@ -7,11 +7,11 @@
 
 import { CONNECTION_STATE, NOTIFY } from '@attestkern/app-contracts';
 import type { ApprovalDecision, ConnectionState, ThemeMode } from '@attestkern/app-contracts';
-import { errorMessageOf } from '../../core/errorText.ts';
+import { errorMessageOf } from '../../core/ErrorText.ts';
 import { ApiClient } from '../../core/ApiClient.ts';
 import type { AppRoute } from '../models/Router.ts';
 import { EventStream } from '../../core/EventStream.ts';
-import { dismissAuthBanner } from '../authRequiredBanner.ts';
+import { dismissAuthBanner } from '../AuthRequiredBanner.ts';
 import { RouteBinding } from './RouteBinding.ts';
 import { LayoutController } from './LayoutController.ts';
 import { MethodBinder } from './MethodBinder.ts';
@@ -19,7 +19,7 @@ import { ToastService } from '../../core/ToastService.ts';
 import type { ToastKind } from '../../core/ToastService.ts';
 import { DialogService } from '../../core/DialogService.ts';
 import type { DialogState } from '../../core/DialogService.ts';
-import type { AppContextValue } from '../context.ts';
+import type { AppContextValue } from '../Context.ts';
 import type {
   ApprovalRequest,
   GraphDone,
@@ -29,18 +29,18 @@ import type {
   QuestionRequest,
   SseEnvelope,
   ThreadEvent,
-} from '../../types/models.ts';
+} from '../../types/Models.ts';
 import type { CommandItem } from '../components/CommandPalette.tsx';
 import type { SettingsTabKey } from '../models/SettingsModel.ts';
 import type { ThemePreference } from '../models/ThemePreference.ts';
-import type { ThemeScheme } from '../theme/palette.ts';
-import type { Locale } from '../i18n/i18n.ts';
+import type { ThemeScheme } from '../theme/Palette.ts';
+import type { Locale } from '../i18n/I18n.ts';
 import { KeyboardShortcuts } from '../models/KeyboardShortcuts.ts';
-import type { BrowserView, FileView, LiveInput, SessionEntry, ToolResultView, ToastState } from '../shared.ts';
-import type { ComposerSeed } from '../shared.ts';
+import type { BrowserView, FileView, LiveInput, SessionEntry, ToolResultView, ToastState } from '../Shared.ts';
+import type { ComposerSeed } from '../Shared.ts';
 import { AppReducers } from './AppReducers.ts';
 import { routeStreamMessage } from './StreamEventRouter.ts';
-import { formatProfilePluginToast } from '../notify.ts';
+import { formatProfilePluginToast } from '../Notify.ts';
 import { desktopBridge, notifyDesktop } from '../../core/desktop/DesktopBridge.ts';
 import { SessionController } from './SessionController.ts';
 import { SessionExportController } from './SessionExportController.ts';
@@ -53,11 +53,11 @@ import { ShortcutActions } from './ShortcutActions.ts';
 import type { ChatMode } from '../models/ChatModePreference.ts';
 import type { QueuedMessage } from '../models/ChatMessageQueue.ts';
 import { ModelPricing } from '../models/ModelPricing.ts';
-import { setLocalizer } from '../../core/localize.ts';
-import { ensureMarkdownLibs } from '../markdown.ts';
+import { setLocalizer } from '../../core/Localize.ts';
+import { ensureMarkdownLibs } from '../Markdown.ts';
 import { EFFORTS_BY_MODEL, MODEL_OPTIONS, PROVIDER_LABEL } from '../models/StorageKeys.ts';
 import type { TraceRow } from '../models/TraceFilter.ts';
-import { t } from '../i18n/i18n.ts';
+import { t } from '../i18n/I18n.ts';
 import { DOM_EVENT } from '../../core/DomEvents.ts';
 
 /** 应用根组件的全部 UI 状态（原 useAppController 的各 useState 合集）。 */

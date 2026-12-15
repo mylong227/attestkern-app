@@ -7,7 +7,7 @@
 import * as React from 'react';
 import Button from 'antd/es/button';
 import Modal from 'antd/es/modal';
-import { t } from '../../i18n/i18n.ts';
+import { t } from '../../i18n/I18n.ts';
 
 /** 弹窗层级：必须高于聚焦工作台（1050），否则从工作台打开的弹窗会被工作区整块盖住。 */
 const COLLAB_MODAL_Z_INDEX = 1200;

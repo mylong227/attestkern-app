@@ -1,4 +1,4 @@
-import { t } from '../../i18n/i18n.ts';
+import { t } from '../../i18n/I18n.ts';
 import { DeliveryId } from './DeliveryId.ts';
 import type { DeliveryTaskDraft } from './DeliveryTaskDraft.ts';
 import type { DeliveryApi } from '../../../core/api/DeliveryApi.ts';

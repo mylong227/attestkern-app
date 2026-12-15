@@ -3,7 +3,7 @@ import { COMPACTION_MARKER } from '../../../../host/kernel/context.ts';
 import { CompactionStateCodec } from '../../../../host/kernel/context.ts';
 import type { ContextUsageService, ContextUsageReport } from '../ContextUsageService.ts';
 import { kernelContextOff, type KernelContextView } from './KernelContextViewBuilder.ts';
-import type { CompactionMark, ContextStudioSnapshot, HandoffNote } from './contextStudioSnapshot.ts';
+import type { CompactionMark, ContextStudioSnapshot, HandoffNote } from './ContextStudioSnapshot.ts';
 
 /** 便签端口的最小结构（避免把内核端口类型扩散到应用层）。 */
 interface ScratchpadLike {

@@ -5,8 +5,8 @@ import type {
   QuestionAnswerSubmission,
   ApprovalRequest,
   QuestionRequest,
-} from '../../types/models.ts';
-import type { ApiTransport } from './rpcTransport.ts';
+} from '../../types/Models.ts';
+import type { ApiTransport } from './RpcTransport.ts';
 
 /** control 域的 RPC 面。 */
 export class ControlApi {
@@ -60,11 +60,11 @@ export class ControlApi {
   }
 
   /** 列出某会话的全部检查点（label/时间/事件数/是否含文件快照）。 */
-  public approvalTiers(): Promise<{ tiers: import('../../types/models.ts').ApprovalTier[] }> {
+  public approvalTiers(): Promise<{ tiers: import('../../types/Models.ts').ApprovalTier[] }> {
     return this.rpc(RPC.approval.tiers, {});
   }
   /** 可选智能体清单（内置角色 + 编排图 + 插件）。 */
-  public agentsList(): Promise<{ agents: import('../../types/models.ts').AgentCatalogEntry[] }> {
+  public agentsList(): Promise<{ agents: import('../../types/Models.ts').AgentCatalogEntry[] }> {
     return this.rpc(RPC.agents.list, {});
   }
   /** 一条查询同时搜工作区文件与历史会话。 */

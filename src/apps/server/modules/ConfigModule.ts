@@ -1,5 +1,5 @@
 import { RPC } from '@attestkern/app-contracts';
-import type { ServerModule, ServerModuleContext } from '../core/serverModule.ts';
+import type { ServerModule, ServerModuleContext } from '../core/ServerModule.ts';
 // 内核价表单一真源（routePricing.js）：出货默认族在表内或有明确「故意不定价」登记
 // （UNPRICED_DEFAULT_FAMILIES，兜底价方向性问题的诚实面）——下发即服务端事实，前端
 // 内置表只做拉取失败时的兜底（2026-11-20 遗留 #9 收口）。

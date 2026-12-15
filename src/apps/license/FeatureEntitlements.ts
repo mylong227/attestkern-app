@@ -27,8 +27,8 @@ import type {
   EntitlementDecision,
   EntitlementDenialCode,
   EntitlementPort,
-} from './../../host/contracts/ports/license/entitlement.ts';
-import type { LicenseTier } from './../../host/contracts/ports/license/licenseTier.ts';
+} from './../../host/contracts/ports/license/Entitlement.ts';
+import type { LicenseTier } from './../../host/contracts/ports/license/LicenseTier.ts';
 
 /** 观测回调（缺省写共享 logger；判据注入采集器以钉死事件口径）。 */
 export type EntitlementObserver = (event: string, fields: Record<string, unknown>) => void;

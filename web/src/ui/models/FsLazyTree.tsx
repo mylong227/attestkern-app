@@ -17,7 +17,7 @@
 import * as React from 'react';
 import type { TreeDataNode } from 'antd';
 import { isFsKey } from './FsPickerLazy.ts';
-import { t } from '../i18n/i18n.ts';
+import { t } from '../i18n/I18n.ts';
 
 /** 单个懒加载节点的状态（键 = 树 key）。 */
 export interface LazyNodeState {

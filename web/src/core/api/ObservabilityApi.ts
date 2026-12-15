@@ -1,7 +1,7 @@
 // observability 域 API（W4 域拆分，2026-11-21）：方法自 ApiClient 原样迁移，宿主从 ApiClient 换成 transport 注入。
 // this.rpc 字面量形态保留（apiClientParity 判据按字面量提取，提取源已同步改为 core/api/ 目录）。
 import { RPC } from '@attestkern/app-contracts';
-import type { ApiTransport } from './rpcTransport.ts';
+import type { ApiTransport } from './RpcTransport.ts';
 
 /** observability 域的 RPC 面。 */
 export class ObservabilityApi {
@@ -35,7 +35,7 @@ export class ObservabilityApi {
    * @returns `{ok:true, report}` 或 `{ok:false, reason}`。
    */
   public doctorReport(workspaceRoot?: string): Promise<
-    | { ok: true; report: import('../../types/models.ts').DoctorReportLike }
+    | { ok: true; report: import('../../types/Models.ts').DoctorReportLike }
     | { ok: false; reason: string }
   > {
     return this.rpc(RPC.doctor.report, workspaceRoot === undefined ? undefined : { workspaceRoot });
@@ -47,7 +47,7 @@ export class ObservabilityApi {
    * 服务端聚合**本进程实际可观测**的分区；未装配的分区如实报 `absent`（不是故障）。
    * @returns 七分区健康报告（含人读 summary）
    */
-  public kernelHealth(): Promise<import('../../types/models.ts').KernelHealthSnapshotLike> {
+  public kernelHealth(): Promise<import('../../types/Models.ts').KernelHealthSnapshotLike> {
     return this.rpc(RPC.kernel.health, {});
   }
 
@@ -66,7 +66,7 @@ export class ObservabilityApi {
     session?: string;
     actor?: string;
     limit?: number;
-  }): Promise<import('../../types/models.ts').AuditQueryResult> {
+  }): Promise<import('../../types/Models.ts').AuditQueryResult> {
     return this.rpc(RPC.audit.query, params);
   }
 
@@ -78,7 +78,7 @@ export class ObservabilityApi {
     session: string;
     limit?: number;
     kind?: string;
-  }): Promise<import('../../types/models.ts').TraceReadResultLike> {
+  }): Promise<import('../../types/Models.ts').TraceReadResultLike> {
     return this.rpc(RPC.trace.read, { sessionId: params.session, ...(params.kind === undefined ? {} : { kind: params.kind }), ...(params.limit === undefined ? {} : { limit: params.limit }) });
   }
   /**
@@ -86,14 +86,14 @@ export class ObservabilityApi {
    * @param opts `includeArchived=false` 时服务端**跳过归档文件的逐个扫描**（快速路径）
    * @returns 存档目录与有序会话列表
    */
-  public quotaGet(): Promise<import('../../types/models.ts').QuotaStatus> {
+  public quotaGet(): Promise<import('../../types/Models.ts').QuotaStatus> {
     return this.rpc(RPC.quota.get, {});
   }
   /** 调整配额档位与基础日预算。 */
   public quotaSet(patch: {
     plan?: string;
     dailyTokens?: number;
-  }): Promise<import('../../types/models.ts').QuotaStatus> {
+  }): Promise<import('../../types/Models.ts').QuotaStatus> {
     return this.rpc(RPC.quota.set, patch);
   }
   /** 读当前会话的模式（目标 / 计划 / 绘图）。 */

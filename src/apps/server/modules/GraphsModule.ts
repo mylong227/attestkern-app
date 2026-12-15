@@ -4,7 +4,7 @@ import { AppText } from '../../i18n/AppText.ts';
 import { WorkflowRunner, WorkflowRunLog } from '../../../host/kernel/autonomy.ts';
 import type { WorkflowDef } from '../../../host/kernel/autonomy.ts';
 import type { GraphRunRegistry } from '../core/GraphRunRegistry.ts';
-import type { ServerModule, ServerModuleContext } from '../core/serverModule.ts';
+import type { ServerModule, ServerModuleContext } from '../core/ServerModule.ts';
 import type { AgentRuntimeHost } from '../core/AgentRuntimeHost.ts';
 
 /** 图运行落地管道的最小依赖面（从 ctx 提取，便于函数签名收窄）。 */

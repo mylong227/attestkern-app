@@ -1,6 +1,6 @@
 import { RPC } from '@attestkern/app-contracts';
-import type { ServerModule, ServerModuleContext } from '../core/serverModule.ts';
-import { stringOf } from './rpcParams.ts';
+import type { ServerModule, ServerModuleContext } from '../core/ServerModule.ts';
+import { stringOf } from './RpcParams.ts';
 
 /**
  * 编队模块（2026-11-20 批次三从 control.ts 按域拆出）：编队快照读 + 补丁读写 + 取消。

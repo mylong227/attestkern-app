@@ -1,6 +1,6 @@
 import { RPC } from '@attestkern/app-contracts';
 import { AppText } from '../../i18n/AppText.ts';
-import type { ServerModule, ServerModuleContext } from '../core/serverModule.ts';
+import type { ServerModule, ServerModuleContext } from '../core/ServerModule.ts';
 
 /** `vault.list` 的返回体（只含名字，绝不含值）。 */
 export type VaultListResponse =

@@ -5,11 +5,11 @@
  * 本类不 import `app`，所有副作用经依赖回调注入。
  */
 import type { BrowserWindow } from 'electron';
-import type { DesktopStateStore } from '../desktopState.ts';
-import type { DesktopRecoveryConfig } from '../config/types.ts';
-import type { HarnessHandle } from '../harnessSupervisor.ts';
-import type { DesktopLogger } from '../logger.ts';
-import type { TrayService } from '../tray.ts';
+import type { DesktopStateStore } from '../DesktopState.ts';
+import type { DesktopRecoveryConfig } from '../config/Types.ts';
+import type { HarnessHandle } from '../HarnessSupervisor.ts';
+import type { DesktopLogger } from '../Logger.ts';
+import type { TrayService } from '../Tray.ts';
 import { HarnessRestartPolicy } from './HarnessRestartPolicy.ts';
 
 /** 渲染层故障种类（进日志与人机出口）。 */

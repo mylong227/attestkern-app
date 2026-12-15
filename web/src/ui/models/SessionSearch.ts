@@ -10,7 +10,7 @@
 
 import { SearchHitGrouper } from './SearchHitGrouper.ts';
 import type { SearchGroup } from './SearchHitGrouper.ts';
-import type { SearchHit } from '../../types/models.ts';
+import type { SearchHit } from '../../types/Models.ts';
 
 /** 远端搜索返回结构（与 ApiClient.searchAll 对齐）。 */
 export interface SearchAllResult {

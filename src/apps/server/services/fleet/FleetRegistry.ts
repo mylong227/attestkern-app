@@ -3,7 +3,7 @@ import { statSync } from 'node:fs';
 import { join } from 'node:path';
 import type { SessionEvent } from '../../../../host/kernel/contracts.ts';
 import { FleetLaneParser } from './FleetLaneParser.ts';
-import type { FleetNode, FleetSnapshot } from './fleetSnapshot.ts';
+import type { FleetNode, FleetSnapshot } from './FleetSnapshot.ts';
 
 /** 编队台账依赖（全部实时取值器：工作区可切换、事件流随会话增长）。 */
 export interface FleetRegistryDeps {

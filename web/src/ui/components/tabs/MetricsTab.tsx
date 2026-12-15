@@ -10,11 +10,11 @@ import { UI_TUNABLES } from '../../../config/RuntimeConfig.ts';
 // `Descriptions`（子路径导入，见 vite.config.ts 分块纪律）。数字与口径不变。
 
 import * as React from 'react';
-import { emptyNote } from '../../format.ts';
-import { useApp } from '../../context.ts';
+import { emptyNote } from '../../Format.ts';
+import { useApp } from '../../Context.ts';
 import { NumberFormatter } from '../../models/NumberFormatter.ts';
-import type { Metrics } from '../../../types/models.ts';
-import { t } from '../../i18n/i18n.ts';
+import type { Metrics } from '../../../types/Models.ts';
+import { t } from '../../i18n/I18n.ts';
 // 面板级 antd 一律子路径导入（不走 'antd' 桶文件，理由见 vite.config.ts「分块改造」注释）。
 import Statistic from 'antd/es/statistic';
 import Table from 'antd/es/table';

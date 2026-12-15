@@ -2,7 +2,7 @@ import { FLEET_ISOLATION, FLEET_VERIFICATION, STATUS } from '@attestkern/app-con
 import type { FleetIsolation } from '@attestkern/app-contracts';
 import { AppText } from '../../../i18n/AppText.ts';
 import type { SessionEvent } from '../../../../host/kernel/contracts.ts';
-import type { FleetNode, FleetStatus } from './fleetSnapshot.ts';
+import type { FleetNode, FleetStatus } from './FleetSnapshot.ts';
 
 /**
  * 编队车道解析器（纯静态）：从**父会话事件流**解析 subagent 派生事实。

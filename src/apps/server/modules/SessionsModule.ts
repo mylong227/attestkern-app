@@ -1,6 +1,6 @@
 import { RPC, SESSION_FAILURE } from '@attestkern/app-contracts';
 import { AppText } from '../../i18n/AppText.ts';
-import type { ServerModule, ServerModuleContext } from '../core/serverModule.ts';
+import type { ServerModule, ServerModuleContext } from '../core/ServerModule.ts';
 
 /**
  * 会话存档模块：`sessions.*`（列表/改名/删除/分叉/归档/排序）。

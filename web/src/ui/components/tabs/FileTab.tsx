@@ -9,13 +9,13 @@
 // 「语言分类」判据复用 FileKindClassifier（零 React，可单测）。
 
 import { memo } from 'react';
-import { langOf } from '../../highlight.ts';
-import { renderMarkdown, emptyState } from '../../format.ts';
-import type { FileView } from '../../shared.ts';
+import { langOf } from '../../Highlight.ts';
+import { renderMarkdown, emptyState } from '../../Format.ts';
+import type { FileView } from '../../Shared.ts';
 import { FileKindClassifier } from '../../models/FileKindClassifier.ts';
 import { CodeSurface } from '../CodeSurface.tsx';
 import { icon } from '../../kit/Icon.tsx';
-import { t } from '../../i18n/i18n.ts';
+import { t } from '../../i18n/I18n.ts';
 
 /** FileTab 组件的入参。 */
 export interface FileTabProps {

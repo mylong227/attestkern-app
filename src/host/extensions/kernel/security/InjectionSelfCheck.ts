@@ -37,9 +37,9 @@ const TRUST_TIERS = ['external', 'file', 'local', 'memory', 'unknown'] as const;
  * 2026-10-11：类型已外迁 `ports/observability/injectionSelfCheckSummary.ts`（`doctor.report` 的
  * 契约要进端口层），此处导入供本文件使用、并再导出以维持公共 API 面零改动。
  */
-import type { InjectionSelfCheckSummary } from '../../contracts/ports/observability/injectionSelfCheckSummary.ts';
+import type { InjectionSelfCheckSummary } from '../../contracts/ports/observability/InjectionSelfCheckSummary.ts';
 
-export type { InjectionSelfCheckSummary } from '../../contracts/ports/observability/injectionSelfCheckSummary.ts';
+export type { InjectionSelfCheckSummary } from '../../contracts/ports/observability/InjectionSelfCheckSummary.ts';
 
 /**
  * 注入护栏离线自检：从内建 curated 快照构造，对生产护栏逐例扫描并产出摘要。

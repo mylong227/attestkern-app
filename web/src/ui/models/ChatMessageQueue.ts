@@ -14,9 +14,9 @@
 // 匹配的项才会被发送：否则在 A 会话排队的消息会在用户切到 B 后被发进 B——那是数据串台。
 // 未取得 id 的消息按发起视图代数隔离；拿到 id 后显式绑定，不作为任意会话的通用消息。
 
-import type { FileAttachment } from '../../types/models.ts';
-import { extractUrls } from '../textUtils.ts';
-import { t } from '../i18n/i18n.ts';
+import type { FileAttachment } from '../../types/Models.ts';
+import { extractUrls } from '../TextUtils.ts';
+import { t } from '../i18n/I18n.ts';
 import type { ChatMode } from './ChatModePreference.ts';
 import type { ChatAttachmentKind } from '@attestkern/app-contracts';
 

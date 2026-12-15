@@ -13,10 +13,10 @@
 
 import type { AppHost } from './AppController.ts';
 import type { ConfigApi } from '../../core/api/ConfigApi.ts';
-import { t } from '../i18n/i18n.ts';
+import { t } from '../i18n/I18n.ts';
 import { ChatMessageQueue, type ImageAttachment, type QueuedMessage } from '../models/ChatMessageQueue.ts';
 import { ChatModePreference, type ChatMode } from '../models/ChatModePreference.ts';
-import type { FileAttachment } from '../../types/models.ts';
+import type { FileAttachment } from '../../types/Models.ts';
 import type { ToastKind } from '@attestkern/app-contracts';
 
 /** ChatQueueController 的依赖（构造注入，测试可全桩）。 */

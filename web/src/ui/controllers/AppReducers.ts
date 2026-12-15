@@ -10,13 +10,13 @@ import type {
   GraphRunState,
   GraphStatusResult,
   ThreadEvent,
-} from '../../types/models.ts';
+} from '../../types/Models.ts';
 import type { CommandItem } from '../components/CommandPalette.tsx';
 import { PANELS } from '../models/PanelRegistry.ts';
 import { KeyboardShortcuts } from '../models/KeyboardShortcuts.ts';
 import { EventFields } from '../models/EventFields.ts';
-import type { LiveInput, SessionEntry, ToolItem, ToolResultView } from '../shared.ts';
-import { t } from '../i18n/i18n.ts';
+import type { LiveInput, SessionEntry, ToolItem, ToolResultView } from '../Shared.ts';
+import { t } from '../i18n/I18n.ts';
 
 /** 命令面板回调依赖（buildCommands 所需）。 */
 export interface CommandDeps {

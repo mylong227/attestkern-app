@@ -1,5 +1,5 @@
-import type { ThreadEvent } from '../../types/models.ts';
-import { buildDisplayBlocks, collectToolCallIds, type DisplayBlock } from '../textUtils.ts';
+import type { ThreadEvent } from '../../types/Models.ts';
+import { buildDisplayBlocks, collectToolCallIds, type DisplayBlock } from '../TextUtils.ts';
 import { TurnTiming } from './TurnTiming.ts';
 
 /**

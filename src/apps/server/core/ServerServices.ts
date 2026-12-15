@@ -16,7 +16,7 @@ import { BUILTIN_APPROVAL_RULES, RuleApproval } from '../../../host/kernel/adapt
 import { ConfigRebase } from '../../../host/kernel/config.ts';
 import type { PluginManager } from '../../../host/kernel/plugin.ts';
 import type { PluginProfile, ApplyProfileResult } from '../../../host/kernel/plugin.ts';
-import type { AppServerOptions } from './appServerState.ts';
+import type { AppServerOptions } from './AppServerState.ts';
 import { GraphRunRegistry } from './GraphRunRegistry.ts';
 import { ServerConfigStore } from '../services/ServerConfigStore.ts';
 import { FsExplorer } from '../services/FsExplorer.ts';

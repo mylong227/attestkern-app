@@ -6,7 +6,7 @@
 
 import { TimestampFormatter } from './CheckpointNamer.ts';
 import type { CheckpointMeta } from './CheckpointNamer.ts';
-import { t } from '../i18n/i18n.ts';
+import { t } from '../i18n/I18n.ts';
 import { DESKTOP_LOCALE } from '@attestkern/app-contracts';
 
 /** 天毫秒数（分组与「N 天前」共用同一常量，避免两处各写一遍）。 */

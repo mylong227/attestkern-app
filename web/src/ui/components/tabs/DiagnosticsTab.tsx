@@ -24,16 +24,16 @@
 
 import { KERNEL_HEALTH } from '@attestkern/app-contracts';
 import * as React from 'react';
-import { useApp } from '../../context.ts';
-import { useSessionResource } from '../../hooks/useSessionResource.ts';
+import { useApp } from '../../Context.ts';
+import { useSessionResource } from '../../hooks/UseSessionResource.ts';
 import { icon } from '../../kit/Icon.tsx';
 import type { ReactElement } from 'react';
 import type {
   DoctorReportLike,
   KernelHealthSectionLike,
   KernelHealthSnapshotLike,
-} from '../../../types/models.ts';
-import { t } from '../../i18n/i18n.ts';
+} from '../../../types/Models.ts';
+import { t } from '../../i18n/I18n.ts';
 // 面板级 antd 一律子路径导入（不走 'antd' 桶文件，理由见 vite.config.ts「分块改造」注释）。
 import Button from 'antd/es/button';
 import Descriptions from 'antd/es/descriptions';

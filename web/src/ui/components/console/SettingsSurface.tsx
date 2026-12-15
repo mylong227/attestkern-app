@@ -17,10 +17,10 @@
 //     `SettingsPermissionPane` / `SettingsShortcutsPane`（各栏展示）
 // 本文件退化为薄组合；行为、DOM 结构、class 名、aria 与 i18n 文案均未改动。
 
-import { useApp } from '../../context.ts';
-import { t, type Locale } from '../../i18n/i18n.ts';
+import { useApp } from '../../Context.ts';
+import { t, type Locale } from '../../i18n/I18n.ts';
 import type { ThemePreference } from '../../models/ThemePreference.ts';
-import type { ThemeScheme } from '../../theme/palette.ts';
+import type { ThemeScheme } from '../../theme/Palette.ts';
 import type { SettingsTabKey } from '../../models/SettingsModel.ts';
 import type { ChatMode } from '../../models/ChatModePreference.ts';
 import { DesktopSettingsSection } from '../settings/DesktopSettingsSection.tsx';
@@ -29,9 +29,9 @@ import { SettingsModelPane } from './SettingsModelPane.tsx';
 import { SettingsRuntimePane } from './SettingsRuntimePane.tsx';
 import { SettingsPermissionPane } from './SettingsPermissionPane.tsx';
 import { SettingsShortcutsPane } from './SettingsShortcutsPane.tsx';
-import { useSettingsSurfaceModel } from './useSettingsSurfaceModel.ts';
-import { useProviderCatalog, type ProviderCatalogState } from './useProviderCatalog.ts';
-import type { Config } from '../../../types/models.ts';
+import { useSettingsSurfaceModel } from './UseSettingsSurfaceModel.ts';
+import { useProviderCatalog, type ProviderCatalogState } from './UseProviderCatalog.ts';
+import type { Config } from '../../../types/Models.ts';
 import type { SettingsModel } from '../../models/SettingsModel.ts';
 import Button from 'antd/es/button';
 import type { ThemeMode } from '@attestkern/app-contracts';

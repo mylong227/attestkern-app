@@ -18,9 +18,9 @@ import { FS_ROOT, fsKeyOf, fsPathOf, isFsKey } from '../models/FsPickerLazy.ts';
 import { attachLazy, lazyChildrenOf, useFsLazyTree } from '../models/FsLazyTree.tsx';
 import type { LazyLoadResult } from '../models/FsLazyTree.tsx';
 import type { ApiClient } from '../../core/ApiClient.ts';
-import { useWorkspaceTree } from '../hooks/useWorkspaceTree.ts';
-import type { FsNode } from '../../types/models.ts';
-import { t } from '../i18n/i18n.ts';
+import { useWorkspaceTree } from '../hooks/UseWorkspaceTree.ts';
+import type { FsNode } from '../../types/Models.ts';
+import { t } from '../i18n/I18n.ts';
 import type { FsNodeKind } from '@attestkern/app-contracts';
 
 /** FilePicker 组件的入参。 */

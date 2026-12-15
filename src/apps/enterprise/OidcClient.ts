@@ -2,11 +2,11 @@ import { AppText } from '../i18n/AppText.ts';
 import crypto from 'node:crypto';
 import { chmodSync, readFileSync, writeFileSync } from 'node:fs';
 import { ArrayAt } from '../../host/kernel/util.ts';
-import type { OidcProviderConfig } from './../../host/contracts/ports/enterprise/oidcProviderConfig.ts';
-import type { OidcDiscovery } from './../../host/contracts/ports/enterprise/oidcDiscovery.ts';
-import type { AuthState } from './../../host/contracts/ports/enterprise/authState.ts';
-import type { IdTokenVerifierPort } from './../../host/contracts/ports/enterprise/idTokenVerifier.ts';
-import type { PkcePair, TokenSet } from './../../host/contracts/ports/enterprise/oidcFlow.ts';
+import type { OidcProviderConfig } from './../../host/contracts/ports/enterprise/OidcProviderConfig.ts';
+import type { OidcDiscovery } from './../../host/contracts/ports/enterprise/OidcDiscovery.ts';
+import type { AuthState } from './../../host/contracts/ports/enterprise/AuthState.ts';
+import type { IdTokenVerifierPort } from './../../host/contracts/ports/enterprise/IdTokenVerifier.ts';
+import type { PkcePair, TokenSet } from './../../host/contracts/ports/enterprise/OidcFlow.ts';
 import { ENV } from '@attestkern/app-contracts';
 import { DIGEST_ALGORITHM } from '../server/services/DigestAlgorithm.ts';
 
@@ -26,9 +26,9 @@ import { DIGEST_ALGORITHM } from '../server/services/DigestAlgorithm.ts';
  * 原模块级导出名以门面函数保留（签名不变，调用点零改动）；`EnterpriseAuth` 门禁委托门面。
  */
 
-export type { OidcProviderConfig } from './../../host/contracts/ports/enterprise/oidcProviderConfig.ts';
+export type { OidcProviderConfig } from './../../host/contracts/ports/enterprise/OidcProviderConfig.ts';
 
-export type { OidcDiscovery } from './../../host/contracts/ports/enterprise/oidcDiscovery.ts';
+export type { OidcDiscovery } from './../../host/contracts/ports/enterprise/OidcDiscovery.ts';
 
 /**
  * @beta
@@ -36,7 +36,7 @@ export type { OidcDiscovery } from './../../host/contracts/ports/enterprise/oidc
  *
  * 已外迁到 ports/enterprise/oidcFlow.ts（A.5 第四项准入引入双实现端口）：原文件退化为纯再导出，调用点零改动。
  */
-export type { PkcePair } from './../../host/contracts/ports/enterprise/oidcFlow.ts';
+export type { PkcePair } from './../../host/contracts/ports/enterprise/OidcFlow.ts';
 
 /**
  * @beta
@@ -44,7 +44,7 @@ export type { PkcePair } from './../../host/contracts/ports/enterprise/oidcFlow.
  *
  * 已外迁到 ports/enterprise/oidcFlow.ts（A.5 第四项准入引入双实现端口）：原文件退化为纯再导出，调用点零改动。
  */
-export type { TokenSet } from './../../host/contracts/ports/enterprise/oidcFlow.ts';
+export type { TokenSet } from './../../host/contracts/ports/enterprise/OidcFlow.ts';
 
 /**
  * @beta
@@ -70,7 +70,7 @@ export interface JwtParts {
   readonly signingInput: string;
 }
 
-export type { AuthState } from './../../host/contracts/ports/enterprise/authState.ts';
+export type { AuthState } from './../../host/contracts/ports/enterprise/AuthState.ts';
 
 // ---------------------------------------------------------------------------
 // OIDC 客户端：OAuth/OIDC 流程族（纯函数 + 内聚操作）

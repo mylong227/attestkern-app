@@ -17,7 +17,7 @@
 
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { API_VERSION } from '../../version.ts';
+import { API_VERSION } from '../../Version.ts';
 import { AuditCommand } from './AuditCommand.ts';
 
 /**

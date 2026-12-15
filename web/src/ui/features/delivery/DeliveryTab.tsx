@@ -1,7 +1,7 @@
 import * as React from 'react';
 import Button from 'antd/es/button';
-import { useApp } from '../../context.ts';
-import { t } from '../../i18n/i18n.ts';
+import { useApp } from '../../Context.ts';
+import { t } from '../../i18n/I18n.ts';
 import { CollaborationController } from '../collaboration/CollaborationController.ts';
 import { CollaborationWorkspace } from '../collaboration/CollaborationWorkspace.tsx';
 import { LegacyDeliveryTab } from './LegacyDeliveryTab.tsx';

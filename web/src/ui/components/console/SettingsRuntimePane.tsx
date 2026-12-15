@@ -6,12 +6,12 @@
 // 拆卡——一张卡装下二十余行会失去扫读结构。
 // 2026-11-15 alpha.19 上下文三段（检索供给/语义召回/降档阶梯）按 `context` 组独立成卡。
 
-import { t } from '../../i18n/i18n.ts';
+import { t } from '../../i18n/I18n.ts';
 import type { SettingsModel } from '../../models/SettingsModel.ts';
 import { ConsoleCard, ConsoleInfoRow, ConsoleSettingRow } from './ConsoleUI.tsx';
-import { fieldsOfGroup } from './settingsFields.ts';
+import { fieldsOfGroup } from './SettingsFields.ts';
 import { fieldId } from '../../models/SettingsModel.ts';
-import type { Config } from '../../../types/models.ts';
+import type { Config } from '../../../types/Models.ts';
 
 /** 「运行时」栏的入参。 */
 export interface SettingsRuntimePaneProps {

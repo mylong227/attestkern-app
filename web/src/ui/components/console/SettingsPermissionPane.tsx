@@ -5,10 +5,10 @@
 // 2026-11-14 枚举补全（settings-completion）：审批模式从 3 档补齐为内核 6 档
 // （deny/guardian/plan 此前漏了），描述不再写死「三档」。
 
-import { t } from '../../i18n/i18n.ts';
+import { t } from '../../i18n/I18n.ts';
 import type { SettingsModel } from '../../models/SettingsModel.ts';
 import { ConsoleCard, ConsoleSettingRow } from './ConsoleUI.tsx';
-import { fieldsOf } from './settingsFields.ts';
+import { fieldsOf } from './SettingsFields.ts';
 import { PermissionTab } from '../tabs/PermissionTab.tsx';
 
 /** 「权限」栏的入参。 */

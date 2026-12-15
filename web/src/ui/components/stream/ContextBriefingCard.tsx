@@ -15,12 +15,12 @@
 // 纯展示组件（函数组件范式）：唯一内部状态是展开态；判定与文案全部来自 models/SystemNote。
 
 import * as React from 'react';
-import { renderMarkdown } from '../../format.ts';
+import { renderMarkdown } from '../../Format.ts';
 import { icon } from '../../kit/Icon.tsx';
 import type { IconName } from '../../kit/Icon.tsx';
 import { SystemNote, type SystemNoteBody, type SystemNoteView } from '../../models/SystemNote.ts';
 import { navigate } from '../../models/Router.ts';
-import { t } from '../../i18n/i18n.ts';
+import { t } from '../../i18n/I18n.ts';
 
 /** SystemNoteNode 组件的入参。 */
 export interface SystemNoteNodeProps {

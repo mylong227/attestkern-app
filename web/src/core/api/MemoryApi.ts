@@ -4,8 +4,8 @@ import { RPC } from '@attestkern/app-contracts';
 import type {
   MemoryListResult,
   MemorySearchResult,
-} from '../../types/models.ts';
-import type { ApiTransport } from './rpcTransport.ts';
+} from '../../types/Models.ts';
+import type { ApiTransport } from './RpcTransport.ts';
 
 /** memory 域的 RPC 面。 */
 export class MemoryApi {
@@ -21,7 +21,7 @@ export class MemoryApi {
     return this.rpc(RPC.memory.list, {});
   }
   /** 事实时间图快照（Memory Atlas，只读）：supported=false = 运行时无图，UI 如实隐藏。 */
-  public memoryFacts(): Promise<import('../../types/models.ts').MemoryFactsResult> {
+  public memoryFacts(): Promise<import('../../types/Models.ts').MemoryFactsResult> {
     return this.rpc(RPC.memory.facts, {});
   }
   public searchMemory(query: string, limit = 20): Promise<MemorySearchResult> {

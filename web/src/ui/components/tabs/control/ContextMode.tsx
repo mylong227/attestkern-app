@@ -11,7 +11,7 @@
 // 内容指纹稳定化（内容没变 ⇒ 复用旧引用）；②四个分区抽成 memo 组件，props 引用稳定即
 // 跳过重渲染；③构成条 flex-grow 加过渡（S-3，消「跳宽」闪动感）。
 
-import { errorMessageOf } from '../../../../core/errorText.ts';
+import { errorMessageOf } from '../../../../core/ErrorText.ts';
 import * as React from 'react';
 import type { ReactElement } from 'react';
 // 子路径导入（不走 barrel，理由见 vite.config.ts「分块改造」注释）。
@@ -26,23 +26,23 @@ import List from 'antd/es/list';
 import Skeleton from 'antd/es/skeleton';
 import Space from 'antd/es/space';
 import Typography from 'antd/es/typography';
-import { t } from '../../../i18n/i18n.ts';
+import { t } from '../../../i18n/I18n.ts';
 import { contextRowLabelOf } from '../../../models/KernelTextOverrides.ts';
 import { contextFingerprintOf } from '../../../models/ContextFingerprint.ts';
-import { useApp } from '../../../context.ts';
+import { useApp } from '../../../Context.ts';
 import { icon } from '../../../kit/Icon.tsx';
-import { timeOf } from '../../../format.ts';
+import { timeOf } from '../../../Format.ts';
 import type {
   CompactionMarkLike,
   ContextCacheStat,
   ContextStudioSnapshotLike,
   KernelContextViewLike,
-} from '../../../../types/models.ts';
+} from '../../../../types/Models.ts';
 import { EmptyState } from '../../../kit/EmptyState.tsx';
 import { PanelSection } from '../../../kit/PanelSection.tsx';
 import { StatusTag } from '../../../kit/StatusTag.tsx';
 import type { StatusKind } from '../../../kit/StatusTag.tsx';
-import { useContextStudio } from './useContextStudio.ts';
+import { useContextStudio } from './UseContextStudio.ts';
 import { CONTEXT_SOURCE } from '@attestkern/app-contracts';
 
 /** 上下文模式入参。 */

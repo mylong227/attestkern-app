@@ -1,7 +1,7 @@
 import type { GraphSummary } from '../../../host/kernel/autonomy.ts';
 import type { PluginManifest } from '../../../host/kernel/plugin.ts';
 import type { AgentKind as ContractsAgentKind } from '@attestkern/app-contracts';
-import { BUILTIN_AGENT_PERSONAS } from '../../../host/extensions/kernel/subagent/agentPersonas.ts';
+import { BUILTIN_AGENT_PERSONAS } from '../../../host/extensions/kernel/subagent/AgentPersonas.ts';
 
 /** 智能体目录条目的来源类型。 */
 type AgentKind = ContractsAgentKind;

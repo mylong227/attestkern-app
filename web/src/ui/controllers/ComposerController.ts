@@ -2,15 +2,15 @@
 // 承接原 useAppController 中 send / changeModel / changeReasoning / changePermission 回调，
 // 经 AppHost.patch 驱动 App 状态，行为逐字节等价。
 
-import { errorMessageOf } from '../../core/errorText.ts';
+import { errorMessageOf } from '../../core/ErrorText.ts';
 import type { AppHost, AppServices } from './AppController.ts';
 import type {
   FileAttachment,
   InterjectResult,
   ThreadEvent,
   TurnRunResult,
-} from '../../types/models.ts';
-import type { ToolResultView } from '../shared.ts';
+} from '../../types/Models.ts';
+import type { ToolResultView } from '../Shared.ts';
 import type { SessionController } from './SessionController.ts';
 import { MethodBinder } from './MethodBinder.ts';
 import { EventFields } from '../models/EventFields.ts';
@@ -20,7 +20,7 @@ import { RpcError, INVALID_PARAMS_CODE, SERVER_WAIT_TIMEOUT_CODE } from '../../c
 import { ConfigEnums } from '../../core/ConfigEnums.ts';
 import { INTERJECT_ACTION, RPC } from '@attestkern/app-contracts';
 import type { RpcParamsOf } from '@attestkern/app-contracts';
-import { t } from '../i18n/i18n.ts';
+import { t } from '../i18n/I18n.ts';
 import { desktopBridge, notifyDesktop } from '../../core/desktop/DesktopBridge.ts';
 import { ChatQueueController } from './ChatQueueController.ts';
 import type { ImageAttachment } from '../models/ChatMessageQueue.ts';

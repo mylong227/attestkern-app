@@ -8,7 +8,7 @@
 // Esc 由全局 keydown 与本层 onKeyDown 双通道关闭（遮罩态下全局键仍可达）。
 
 import * as React from 'react';
-import { t } from '../i18n/i18n.ts';
+import { t } from '../i18n/I18n.ts';
 import { icon } from '../kit/Icon.tsx';
 import { KeyboardShortcuts } from '../models/KeyboardShortcuts.ts';
 import { GLOBAL_SHORTCUTS, INPUT_KEYS } from './console/SettingsShortcutsPane.tsx';

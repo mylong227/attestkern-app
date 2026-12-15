@@ -17,7 +17,7 @@ import { AppText } from '../../i18n/AppText.ts';
 
 import { Id } from '../../../host/kernel/util.ts';
 import type { WorkflowDef } from '../../../host/kernel/autonomy.ts';
-import type { GraphRunState } from './appServerState.ts';
+import type { GraphRunState } from './AppServerState.ts';
 
 /** 一次图运行的登记结果。 */
 export interface GraphRunHandle {

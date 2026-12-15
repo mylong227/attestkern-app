@@ -3,7 +3,7 @@
 // 为什么需要它：确认框只说「N 条事件」时，用户不知道被丢的是几次工具调用、几条回复；
 // 内核事件流是结构化事件，应该把影响面如实拆给用户看，确认才是有依据的决定。
 
-import type { ThreadEvent } from '../../types/models.ts';
+import type { ThreadEvent } from '../../types/Models.ts';
 
 /** 一次回退会丢弃的事件构成。 */
 export interface RewindImpact {

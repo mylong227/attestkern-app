@@ -1,5 +1,5 @@
 import { deliveryModule } from './DeliveryModule.ts';
-import type { ServerModule } from '../core/serverModule.ts';
+import type { ServerModule } from '../core/ServerModule.ts';
 import { automationsModule } from './AutomationsModule.ts';
 import { checkpointsModule } from './CheckpointsModule.ts';
 import { configModule } from './ConfigModule.ts';

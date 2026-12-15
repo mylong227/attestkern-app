@@ -1,16 +1,16 @@
 import { AppText } from '../../i18n/AppText.ts';
 import { jsonRpc, type RpcMessage } from '../../../host/kernel/runtime.ts';
 import { validateRpcParams } from '@attestkern/app-contracts';
-import type { AppServerOptions } from './appServerState.ts';
-import { rpcErrorCodeFor } from './rpcErrorCodes.ts';
-import { registerModules, type RpcHandler } from './serverModule.ts';
+import type { AppServerOptions } from './AppServerState.ts';
+import { rpcErrorCodeFor } from './RpcErrorCodes.ts';
+import { registerModules, type RpcHandler } from './ServerModule.ts';
 import { ServerServices } from './ServerServices.ts';
 import { coreModules } from '../modules/index.ts';
 import type { ServerAutomations } from '../services/ServerAutomations.ts';
 import { providerPresets } from '../services/ProviderPresets.ts';
 import type { PluginProfile, ApplyProfileResult } from '../../../host/kernel/plugin.ts';
 
-export type { AppServerOptions } from './appServerState.ts';
+export type { AppServerOptions } from './AppServerState.ts';
 
 /**
  * app-server：JSON-RPC 原语（threads/turns/items）+ 事件推送 + 审批上行。

@@ -10,7 +10,7 @@ import Dropdown from 'antd/es/dropdown';
 import type { MenuProps } from 'antd';
 import type { CollaborationRepository } from '@attestkern/app-contracts/delivery/CollaborationRepository.ts';
 import type { CollaborationWebhook } from '@attestkern/app-contracts/delivery/CollaborationWebhook.ts';
-import { t } from '../../i18n/i18n.ts';
+import { t } from '../../i18n/I18n.ts';
 import { icon } from '../../kit/Icon.tsx';
 import { CardHead, CommandList, EmptyState, StatusPill } from './CollabPrimitives.tsx';
 

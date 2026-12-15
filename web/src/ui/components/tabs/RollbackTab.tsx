@@ -9,16 +9,16 @@
 // 命名与时间戳格式化继续复用 models/Checkpoint 的零 React 类；分组/相对时间见 models/CheckpointTimeline。
 
 import * as React from 'react';
-import { useApp } from '../../context.ts';
-import { useSessionResource } from '../../hooks/useSessionResource.ts';
+import { useApp } from '../../Context.ts';
+import { useSessionResource } from '../../hooks/UseSessionResource.ts';
 // 领域模型下沉到 models/（零 React 依赖，可单测）；此处 re-export 保持调用方 import 路径不变。
 import { CheckpointNamer } from '../../models/CheckpointNamer.ts';
 import { CheckpointTimeline } from '../../models/CheckpointTimeline.ts';
 import { icon } from '../../kit/Icon.tsx';
-import { emptyNote, emptyState } from '../../format.ts';
+import { emptyNote, emptyState } from '../../Format.ts';
 import type { CheckpointMeta } from '../../models/CheckpointNamer.ts';
 import type { TimelineDay, TimelineEntry } from '../../models/CheckpointTimeline.ts';
-import { t } from '../../i18n/i18n.ts';
+import { t } from '../../i18n/I18n.ts';
 import Input from 'antd/es/input';
 import Button from 'antd/es/button';
 

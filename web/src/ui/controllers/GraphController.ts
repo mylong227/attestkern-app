@@ -3,9 +3,9 @@
 // 经 AppHost.patch 驱动 App 状态，行为逐字节等价。
 
 import type { AppHost, AppServices } from './AppController.ts';
-import type { GraphDone, GraphProgress } from '../../types/models.ts';
+import type { GraphDone, GraphProgress } from '../../types/Models.ts';
 import { MethodBinder } from './MethodBinder.ts';
-import { t } from '../i18n/i18n.ts';
+import { t } from '../i18n/I18n.ts';
 
 /** graph 运行态控制器：单一职责，仅供 App 组合使用。 */
 export class GraphController {

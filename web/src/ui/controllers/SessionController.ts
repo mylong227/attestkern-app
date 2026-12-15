@@ -6,8 +6,8 @@ import { UI_TUNABLES } from '../../config/RuntimeConfig.ts';
 import type { AppHost, AppServices } from './AppController.ts';
 import { SESSION_FAILURE, STREAM_PHASE } from '@attestkern/app-contracts';
 import type { ApplyOutcome, StreamPhase } from '@attestkern/app-contracts';
-import type { ThreadEvent } from '../../types/models.ts';
-import type { SessionEntry, ToolItem } from '../shared.ts';
+import type { ThreadEvent } from '../../types/Models.ts';
+import type { SessionEntry, ToolItem } from '../Shared.ts';
 import { TurnStreamBuffer } from '../models/TurnStreamBuffer.ts';
 import { SessionsScope } from '../models/SessionsScope.ts';
 import { DeferredModes } from '../models/DeferredModes.ts';
@@ -19,7 +19,7 @@ import { SessionTicker } from './SessionTicker.ts';
 import { EventFields } from '../models/EventFields.ts';
 import { RewindImpact } from '../models/RewindImpact.ts';
 import { CheckpointNamer } from '../models/CheckpointNamer.ts';
-import { t } from '../i18n/i18n.ts';
+import { t } from '../i18n/I18n.ts';
 
 /** 历史分页页大小（首屏只取尾部；更早内容按需补拉）。 */
 const HISTORY_PAGE_SIZE = UI_TUNABLES.historyPageSize;

@@ -84,87 +84,87 @@
       "line": 3
     },
     {
-      "path": "tests/deliveryCenter.test.ts",
+      "path": "tests/DeliveryCenter.test.ts",
       "line": 51
     },
     {
-      "path": "tests/deliveryCenter.test.ts",
+      "path": "tests/DeliveryCenter.test.ts",
       "line": 73
     },
     {
-      "path": "tests/deliveryCenter.test.ts",
+      "path": "tests/DeliveryCenter.test.ts",
       "line": 90
     },
     {
-      "path": "tests/deliveryCenter.test.ts",
+      "path": "tests/DeliveryCenter.test.ts",
       "line": 104
     },
     {
-      "path": "tests/deliveryCenter.test.ts",
+      "path": "tests/DeliveryCenter.test.ts",
       "line": 113
     },
     {
-      "path": "tests/deliveryCenter.test.ts",
+      "path": "tests/DeliveryCenter.test.ts",
       "line": 123
     },
     {
-      "path": "tests/deliveryCenter.test.ts",
+      "path": "tests/DeliveryCenter.test.ts",
       "line": 149
     },
     {
-      "path": "tests/deliveryCenter.test.ts",
+      "path": "tests/DeliveryCenter.test.ts",
       "line": 172
     },
     {
-      "path": "tests/deliveryCenter.test.ts",
+      "path": "tests/DeliveryCenter.test.ts",
       "line": 187
     },
     {
-      "path": "tests/deliveryCenter.test.ts",
+      "path": "tests/DeliveryCenter.test.ts",
       "line": 197
     },
     {
-      "path": "tests/deliveryRequirements.test.ts",
+      "path": "tests/DeliveryRequirements.test.ts",
       "line": 34
     },
     {
-      "path": "tests/deliveryRequirements.test.ts",
+      "path": "tests/DeliveryRequirements.test.ts",
       "line": 69
     },
     {
-      "path": "tests/deliveryRequirements.test.ts",
+      "path": "tests/DeliveryRequirements.test.ts",
       "line": 84
     },
     {
-      "path": "tests/deliveryRequirements.test.ts",
+      "path": "tests/DeliveryRequirements.test.ts",
       "line": 91
     },
     {
-      "path": "tests/deliveryRequirements.test.ts",
+      "path": "tests/DeliveryRequirements.test.ts",
       "line": 124
     },
     {
-      "path": "tests/deliveryRequirements.test.ts",
+      "path": "tests/DeliveryRequirements.test.ts",
       "line": 133
     },
     {
-      "path": "tests/deliveryRequirements.test.ts",
+      "path": "tests/DeliveryRequirements.test.ts",
       "line": 140
     },
     {
-      "path": "tests/deliveryRequirements.test.ts",
+      "path": "tests/DeliveryRequirements.test.ts",
       "line": 156
     },
     {
-      "path": "tests/deliveryRequirements.test.ts",
+      "path": "tests/DeliveryRequirements.test.ts",
       "line": 188
     },
     {
-      "path": "tests/deliveryRequirements.test.ts",
+      "path": "tests/DeliveryRequirements.test.ts",
       "line": 206
     },
     {
-      "path": "tests/httpRequestIsolation.test.ts",
+      "path": "tests/HttpRequestIsolation.test.ts",
       "line": 34
     },
     {
@@ -172,25 +172,25 @@
       "line": 24
     },
     {
-      "path": "web/test/apiClientAuth.test.ts",
+      "path": "web/test/ApiClientAuth.test.ts",
       "line": 22
     },
     {
-      "path": "web/test/capacityDock.test.ts",
+      "path": "web/test/CapacityDock.test.ts",
       "line": 99
     },
     {
-      "path": "web/test/deliveryAttention.test.ts",
+      "path": "web/test/DeliveryAttention.test.ts",
       "line": 7
     },
     {
-      "path": "web/test/deliveryController.test.ts",
+      "path": "web/test/DeliveryController.test.ts",
       "line": 13
     }
   ],
   "existing_test_definitions": [
     {
-      "path": "tests/deliveryCenter.test.ts",
+      "path": "tests/DeliveryCenter.test.ts",
       "sha256": "34cbc14ebb800ed3e2393d1c91414ca44e8d1c38f6c6434d27cdc04f221702b3",
       "definitions": [
         {
@@ -248,7 +248,7 @@
       ]
     },
     {
-      "path": "tests/deliveryRequirements.test.ts",
+      "path": "tests/DeliveryRequirements.test.ts",
       "sha256": "b3d6063795b8bec2a9474dffc6d27ac8dabe786dfd69c587368ff465ee9dbc61",
       "definitions": [
         {
@@ -314,7 +314,7 @@
       ]
     },
     {
-      "path": "tests/httpRequestIsolation.test.ts",
+      "path": "tests/HttpRequestIsolation.test.ts",
       "sha256": "89a8db8c12d0bbe36e287b7d4c14c7543e2b5b1b606b853f24a59a946d71fb1d",
       "definitions": [
         {
@@ -336,7 +336,7 @@
       ]
     },
     {
-      "path": "web/test/deliveryController.test.ts",
+      "path": "web/test/DeliveryController.test.ts",
       "sha256": "005adb9664ea10b89b9cd25a6ea17b79c46be672521e33cc0007f16dcca2e808",
       "definitions": [
         {
@@ -366,7 +366,7 @@
       ]
     },
     {
-      "path": "web/test/deliveryAttention.test.ts",
+      "path": "web/test/DeliveryAttention.test.ts",
       "sha256": "b0146552da7f9fde0a141bcadd349ad5999cab97cc42f5ab043035afa3ce42d3",
       "definitions": [
         {
@@ -380,7 +380,7 @@
       ]
     },
     {
-      "path": "web/test/apiClientAuth.test.ts",
+      "path": "web/test/ApiClientAuth.test.ts",
       "sha256": "7481545fa553044529c48a00cc0f8b79c068a22cae5e9bef5b9d299f07e90522",
       "definitions": [
         {
@@ -398,7 +398,7 @@
       ]
     },
     {
-      "path": "web/test/capacityDock.test.ts",
+      "path": "web/test/CapacityDock.test.ts",
       "sha256": "18431cc53d6d1094bd65a1588b642ba2944c45589d9897f4aa7022f4a87a3cd4",
       "definitions": [
         {

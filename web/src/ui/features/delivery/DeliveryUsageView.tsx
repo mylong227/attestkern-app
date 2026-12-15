@@ -2,7 +2,7 @@ import { STATUS } from '@attestkern/app-contracts';
 import * as React from 'react';
 import Typography from 'antd/es/typography';
 import type { DeliveryUsage } from '@attestkern/app-contracts/delivery/DeliveryUsage.ts';
-import { t } from '../../i18n/i18n.ts';
+import { t } from '../../i18n/I18n.ts';
 
 interface Props { readonly label: string; readonly usage?: DeliveryUsage | undefined; readonly model?: string | undefined; }
 

@@ -9,7 +9,7 @@ import Button from 'antd/es/button';
 import type { CollaborationAccount } from '@attestkern/app-contracts/delivery/CollaborationAccount.ts';
 import type { CollaborationOrder } from '@attestkern/app-contracts/delivery/CollaborationOrder.ts';
 import type { CollaborationRepository } from '@attestkern/app-contracts/delivery/CollaborationRepository.ts';
-import { t } from '../../i18n/i18n.ts';
+import { t } from '../../i18n/I18n.ts';
 import { icon } from '../../kit/Icon.tsx';
 import { CardHead, EmptyState, StatTile, StatusPill } from './CollabPrimitives.tsx';
 

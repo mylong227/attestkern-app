@@ -27,22 +27,22 @@ import { PermissionPicker } from './PermissionPicker.tsx';
 import type { ChatQueueView } from '../models/ChatMessageQueue.ts';
 import { icon } from '../kit/Icon.tsx';
 import { SpeechRecognitionFactory } from '../models/SpeechTranscript.ts';
-import type { FileAttachment } from '../../types/models.ts';
-import type { ComposerSeed } from '../shared.ts';
+import type { FileAttachment } from '../../types/Models.ts';
+import type { ComposerSeed } from '../Shared.ts';
 import type { ApiClient } from '../../core/ApiClient.ts';
-import { t } from '../i18n/i18n.ts';
+import { t } from '../i18n/I18n.ts';
 import { ComposerDraftStore } from '../models/ComposerDraftStore.ts';
 import { composerHistory } from '../models/ComposerHistory.ts';
-import { PICKER_ERR_BOX, placeholderOf } from './composer/composerLabels.ts';
+import { PICKER_ERR_BOX, placeholderOf } from './composer/ComposerLabels.ts';
 import { ComposerAttachments } from './composer/ComposerAttachments.tsx';
 import { ComposerInput } from './composer/ComposerInput.tsx';
 import { ComposerSendControls } from './composer/ComposerSendControls.tsx';
-import { useComposerCompletions, useComposerSeed } from './composer/useComposerCompletions.ts';
+import { useComposerCompletions, useComposerSeed } from './composer/UseComposerCompletions.ts';
 import {
   useComposerAttachments,
   type ComposerAttachmentsApi,
-} from './composer/useComposerAttachments.ts';
-import { useComposerVoice, type ComposerVoiceApi } from './composer/useComposerVoice.ts';
+} from './composer/UseComposerAttachments.ts';
+import { useComposerVoice, type ComposerVoiceApi } from './composer/UseComposerVoice.ts';
 import type { ApplyOutcome, ToastKind } from '@attestkern/app-contracts';
 
 /** Composer 组件的入参。 */

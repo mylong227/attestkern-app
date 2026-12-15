@@ -5,10 +5,10 @@
 // （class / role / aria-label / 防失焦的 mousedown 全部照搬）。
 
 import * as React from 'react';
-import { t } from '../../i18n/i18n.ts';
-import { handleComposerKeyDown, type ComposerHistoryKeys } from './composerKeyboard.ts';
-import type { ComposerCompletions } from './useComposerCompletions.ts';
-import type { MentionState, SkillOption, SlashState } from './composerCompletions.ts';
+import { t } from '../../i18n/I18n.ts';
+import { handleComposerKeyDown, type ComposerHistoryKeys } from './ComposerKeyboard.ts';
+import type { ComposerCompletions } from './UseComposerCompletions.ts';
+import type { MentionState, SkillOption, SlashState } from './ComposerCompletions.ts';
 
 /** `/` 技能补全弹层的入参。 */
 interface SlashSuggestionPopProps {

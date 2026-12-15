@@ -18,17 +18,17 @@
 // 目录（类型/分栏/字段/标签表）已拆到 ./settings/ 域模块（2026-11-20 目录化，2026-11-21 W2 按栏拆分）——
 // 本文件只保留**读写通道**（SettingsModel 类）。全部目录符号经下方重导出保持既有导入面。
 
-import { errorMessageOf } from '../../core/errorText.ts';
-import type { Config } from '../../types/models.ts';
+import { errorMessageOf } from '../../core/ErrorText.ts';
+import type { Config } from '../../types/Models.ts';
 import { desktopBridge } from '../../core/desktop/DesktopBridge.ts';
-import { t } from '../i18n/i18n.ts';
+import { t } from '../i18n/I18n.ts';
 import {
   CATALOG_KEYS,
   NUMBER_RANGES,
   SAVED_HINT_MS,
   fieldId,
   type SettingsField,
-} from './settings/settingsTypes.ts';
+} from './settings/SettingsTypes.ts';
 import { DESKTOP_LOCALE } from '@attestkern/app-contracts';
 import type { ToastKind } from '@attestkern/app-contracts';
 
@@ -40,15 +40,15 @@ export {
   fieldId,
   type SettingsField,
   type SettingsTabKey,
-} from './settings/settingsTypes.ts';
-export { SETTINGS_TABS } from './settings/settingsTabs.ts';
+} from './settings/SettingsTypes.ts';
+export { SETTINGS_TABS } from './settings/SettingsTabs.ts';
 export {
   DEFAULT_LABELS,
   OPTION_LABELS,
   defaultLabelOf,
   optionLabelOf,
-} from './settings/settingsLabels.ts';
-export { SETTINGS_FIELDS } from './settings/settingsFields.ts';
+} from './settings/SettingsLabels.ts';
+export { SETTINGS_FIELDS } from './settings/SettingsFields.ts';
 
 /** 普通对象判定（结构化段取值/合并用；数组与 null 不算）。 */
 function isPlainObject(value: unknown): value is Record<string, unknown> {

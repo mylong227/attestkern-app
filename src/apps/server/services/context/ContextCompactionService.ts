@@ -1,5 +1,5 @@
 import { AppText } from '../../../i18n/AppText.ts';
-import { invalidateEventsCache } from '../session/sessionEventsCache.ts';
+import { invalidateEventsCache } from '../session/SessionEventsCache.ts';
 import { ContextAssembler, ContextCompactor } from '../../../../host/kernel/context.ts';
 import type { SessionEvent, ToolDefinition } from '../../../../host/kernel/contracts.ts';
 import { Id } from '../../../../host/kernel/util.ts';

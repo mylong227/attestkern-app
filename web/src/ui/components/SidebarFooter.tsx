@@ -14,7 +14,7 @@ import { CONNECTION_STATE } from '@attestkern/app-contracts';
 import type { ConnectionState } from '@attestkern/app-contracts';
 
 import { icon } from '../kit/Icon.tsx';
-import { t } from '../i18n/i18n.ts';
+import { t } from '../i18n/I18n.ts';
 import { CapacityDock } from './CapacityDock.tsx';
 
 /** SidebarFooter 组件的入参。 */

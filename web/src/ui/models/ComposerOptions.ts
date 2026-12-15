@@ -6,7 +6,7 @@
 // 直接读档位表的 `description`（见 `PermissionPicker`）。
 
 import { REASONING_VALUES } from '@attestkern/app-contracts';
-import { t } from '../i18n/i18n.ts';
+import { t } from '../i18n/I18n.ts';
 
 /** 下拉项。 */
 export interface OptionItem {

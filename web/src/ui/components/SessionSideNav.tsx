@@ -4,7 +4,7 @@
 // 注释里的口径保持原样——它们是「为什么长这样」的唯一记录，不要删。
 
 import { icon } from '../kit/Icon.tsx';
-import { t } from '../i18n/i18n.ts';
+import { t } from '../i18n/I18n.ts';
 
 /**
  * 新建会话的平台快捷键文案（与 KeyboardShortcuts 的 Ctrl/Cmd+N 同一口径）。

@@ -21,8 +21,8 @@ import * as React from 'react';
 import AntApp from 'antd/es/app';
 import ConfigProvider from 'antd/es/config-provider';
 import zhCN from 'antd/locale/zh_CN';
-import { antdThemeOf } from './antdTheme.ts';
-import type { ThemeName, ThemeScheme } from './palette.ts';
+import { antdThemeOf } from './AntdTheme.ts';
+import type { ThemeName, ThemeScheme } from './Palette.ts';
 
 /** ThemeProvider 的入参。 */
 export interface ThemeProviderProps {

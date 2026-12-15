@@ -21,8 +21,8 @@ import Tabs from 'antd/es/tabs';
 import type { TabsProps } from 'antd';
 import { FileKindClassifier } from '../models/FileKindClassifier.ts';
 import { icon } from '../kit/Icon.tsx';
-import type { BrowserView, FileView } from '../shared.ts';
-import { t } from '../i18n/i18n.ts';
+import type { BrowserView, FileView } from '../Shared.ts';
+import { t } from '../i18n/I18n.ts';
 
 /** 网页标签在 antd Tabs 里的 key（文件标签用文件标题，不会撞）。 */
 const WEB_KEY = 'web';

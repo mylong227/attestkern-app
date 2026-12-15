@@ -3,12 +3,12 @@
 // 之前这些信息分散在中栏状态、工具面板、变更面板与审批弹窗里；Codex 式桌面工作台需要一个
 // 一眼能回答「现在卡在哪、下一步点哪」的入口。本面板只做**聚合视图**，不复制业务逻辑：
 // 审批/提问仍由 ApprovalModal / QuestionCard 处理，变更仍由 ChangesTab 负责写操作。
-import { errorMessageOf } from '../../../core/errorText.ts';
+import { errorMessageOf } from '../../../core/ErrorText.ts';
 import * as React from 'react';
-import { useApp } from '../../context.ts';
-import type { ApprovalRequest, QuestionRequest, ThreadEvent } from '../../../types/models.ts';
-import type { ToolResultView } from '../../shared.ts';
-import { t } from '../../i18n/i18n.ts';
+import { useApp } from '../../Context.ts';
+import type { ApprovalRequest, QuestionRequest, ThreadEvent } from '../../../types/Models.ts';
+import type { ToolResultView } from '../../Shared.ts';
+import { t } from '../../i18n/I18n.ts';
 // 面板级 antd 一律子路径导入（不走 'antd' 桶文件，理由见 vite.config.ts「分块改造」注释）。
 import Button from 'antd/es/button';
 import Table from 'antd/es/table';

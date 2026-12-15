@@ -5,9 +5,9 @@
 // 渲染，与其它入口共用同一套行卡片。
 
 import { icon } from '../kit/Icon.tsx';
-import type { SessionEntry } from '../shared.ts';
+import type { SessionEntry } from '../Shared.ts';
 import { renderProjectsView } from './SessionViews.tsx';
-import { t } from '../i18n/i18n.ts';
+import { t } from '../i18n/I18n.ts';
 
 /** SessionProjectSwitcher 组件的入参。 */
 export interface SessionProjectSwitcherProps {

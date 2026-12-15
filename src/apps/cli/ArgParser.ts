@@ -5,14 +5,14 @@ import { ArgConfigDefaults } from './ArgConfigDefaults.ts';
 import { SessionStorageLocation } from '../../host/kernel/maintenance.ts';
 import { ArrayAt } from '../../host/kernel/util.ts';
 import { providerPresets, type ProviderPreset } from '../server/services/ProviderPresets.ts';
-import { cliHelp } from './cliHelp.ts';
+import { cliHelp } from './CliHelp.ts';
 import { FlagSuggestion } from './FlagSuggestion.ts';
 
-export * from './cliEnums.ts';
+export * from './CliEnums.ts';
 export { CliFlagTable } from './CliFlagTable.ts';
 
-export type { CliArgs } from './cliArgs.ts';
-import type { CliArgs } from './cliArgs.ts';
+export type { CliArgs } from './CliArgs.ts';
+import type { CliArgs } from './CliArgs.ts';
 
 /** CLI 默认值。 */
 export const CliDefaults: CliArgs = {

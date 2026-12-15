@@ -5,8 +5,8 @@ import type { AttachmentKind } from '@attestkern/app-contracts';
 import type {
   FsNode,
   FsReadResult,
-} from '../../types/models.ts';
-import type { ApiTransport } from './rpcTransport.ts';
+} from '../../types/Models.ts';
+import type { ApiTransport } from './RpcTransport.ts';
 
 /** workspace 域的 RPC 面。 */
 export class WorkspaceApi {

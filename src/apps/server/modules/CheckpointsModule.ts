@@ -1,5 +1,5 @@
 import { RPC } from '@attestkern/app-contracts';
-import type { ServerModule, ServerModuleContext } from '../core/serverModule.ts';
+import type { ServerModule, ServerModuleContext } from '../core/ServerModule.ts';
 
 /**
  * 会话检查点 / 回滚模块：`checkpoint.list` / `checkpoint.create` / `checkpoint.rollback`

@@ -4,7 +4,7 @@ import {
   SEARCH_CONTENT_MAX_FILE_BYTES,
   SEARCH_CONTENT_MAX_HITS,
   SEARCH_CONTENT_MAX_MATCHES_PER_FILE,
-} from './appLimits.ts';
+} from './AppLimits.ts';
 import type { SearchHit } from './WorkspaceSearchService.ts';
 import { NativeResearchFs, WorkspaceFileLister } from './NativeResearchFs.ts';
 

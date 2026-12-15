@@ -66,8 +66,8 @@ export { LlamaCppModel } from './host/kernel/adapters-model.ts';
 export type { LlamaCppConfig } from './host/kernel/adapters-model.ts';
 export { NetworkEgressGuard, EgressBlockedError } from './host/kernel/adapters-sandbox.ts';
 export { DaemonController } from './apps/daemon/DaemonController.ts';
-export { RoutineScheduler } from './apps/daemon/routineScheduler.ts';
-export type { Routine, RoutineSchedule, RoutineModelAdapter } from './apps/daemon/routineScheduler.ts';
+export { RoutineScheduler } from './apps/daemon/RoutineScheduler.ts';
+export type { Routine, RoutineSchedule, RoutineModelAdapter } from './apps/daemon/RoutineScheduler.ts';
 export { ResponsesModel } from './host/kernel/adapters-model.ts';
 export type { ResponsesConfig } from './host/kernel/adapters-model.ts';
 export { RetryingModel, DEFAULT_RETRY_POLICY } from './host/kernel/adapters-model.ts';
@@ -86,7 +86,7 @@ export type { ToolHandler } from './host/kernel/contracts.ts';
 export { GenericHooksMapper } from './apps/hooksCompat/GenericHooksMapper.ts';
 export { ClaudeCodeHooksMapper } from './apps/hooksCompat/ClaudeCodeHooksMapper.ts';
 export { HooksCompatAdapter } from './apps/hooksCompat/HooksCompatAdapter.ts';
-export type { HookEventEnvelope, HookConsumer } from './apps/hooksCompat/formats.ts';
+export type { HookEventEnvelope, HookConsumer } from './apps/hooksCompat/Formats.ts';
 
 // @public 上下文 / 工具
 export { ContextAssembler } from './host/kernel/context.ts';
@@ -225,8 +225,8 @@ export { AuditExporter } from './apps/server/services/AuditExporter.ts';
 export type { ComplianceReport, ComplianceReportMeta } from './apps/server/services/AuditExporter.ts';
 
 // @public 版本契约（API 版本锚点，见 docs/API_STABILITY.md）
-export { API_VERSION } from './version.ts';
-export type { ApiVersion } from './version.ts';
+export { API_VERSION } from './Version.ts';
+export type { ApiVersion } from './Version.ts';
 
 // @public 长期运行遥测（P4, I-P4-3：回填基座 + 闭环参数收紧）
 export { JsonlRuntimeTelemetry } from './host/kernel/adapters-misc.ts';
@@ -242,10 +242,10 @@ export type {
 
 
 // @public 嵌入入口（2026-11 模块化重构）：3 行起一个完整 AttestKernel 服务端
-export { createAttestKernel } from './apps/embed/createAttestKernel.ts';
+export { createAttestKernel } from './apps/embed/CreateAttestKernel.ts';
 export type {
   AttestKernelHandle,
   AttestKernelInput,
-} from './apps/embed/createAttestKernel.ts';
-export { defineModule } from './apps/embed/createAttestKernel.ts';
-export type { ServerModule } from './apps/embed/createAttestKernel.ts';
+} from './apps/embed/CreateAttestKernel.ts';
+export { defineModule } from './apps/embed/CreateAttestKernel.ts';
+export type { ServerModule } from './apps/embed/CreateAttestKernel.ts';

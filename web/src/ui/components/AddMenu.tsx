@@ -11,16 +11,16 @@ import { UI_TUNABLES } from '../../config/RuntimeConfig.ts';
 
 import * as React from 'react';
 import { icon } from '../kit/Icon.tsx';
-import { useApp } from '../context.ts';
+import { useApp } from '../Context.ts';
 import { AddMenuModel, type AddMenuSection } from '../models/AddMenuModel.ts';
 import { PendingModes } from '../models/PendingModes.ts';
 import { ActivationKeys } from '../models/ActivationKeys.ts';
-import { usePopoverMenu } from './usePopoverMenu.ts';
+import { usePopoverMenu } from './UsePopoverMenu.ts';
 import { MenuFocusModel } from '../models/MenuFocusModel.ts';
-import { useAddMenuData } from './useAddMenuData.ts';
-import type { SearchHit } from '../../types/models.ts';
+import { useAddMenuData } from './UseAddMenuData.ts';
+import type { SearchHit } from '../../types/Models.ts';
 import type { ApiClient } from '../../core/ApiClient.ts';
-import { t } from '../i18n/i18n.ts';
+import { t } from '../i18n/I18n.ts';
 import type { ApplyOutcome, ToastKind } from '@attestkern/app-contracts';
 
 /** 搜索防抖时长（ms）。 */

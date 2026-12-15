@@ -1,13 +1,13 @@
 import { UPDATE_STATE } from '@attestkern/app-contracts';
 /** 控制台 → 桌面：托盘 / 开机启动 / 更新 / 诊断（仅桌面桥可用；浏览器下说明边界）。 */
-import { errorMessageOf } from '../../../core/errorText.ts';
+import { errorMessageOf } from '../../../core/ErrorText.ts';
 import * as React from 'react';
 import {
   desktopBridge,
   type DesktopInfo,
   type DesktopUpdateStatus,
 } from '../../../core/desktop/DesktopBridge.ts';
-import { t } from '../../i18n/i18n.ts';
+import { t } from '../../i18n/I18n.ts';
 import { ConsoleCard, ConsoleInfoRow, ConsoleRow, ConsoleSwitch } from '../console/ConsoleUI.tsx';
 import Button from 'antd/es/button';
 

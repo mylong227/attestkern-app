@@ -23,9 +23,9 @@ import { attachLazy, lazyChildrenOf, useFsLazyTree } from '../models/FsLazyTree.
 import type { LazyLoadResult, LazyNodeState } from '../models/FsLazyTree.tsx';
 import { PickerModal } from './PickerModal.tsx';
 import type { ApiClient } from '../../core/ApiClient.ts';
-import { useWorkspaceTree } from '../hooks/useWorkspaceTree.ts';
-import type { FsNode } from '../../types/models.ts';
-import { t } from '../i18n/i18n.ts';
+import { useWorkspaceTree } from '../hooks/UseWorkspaceTree.ts';
+import type { FsNode } from '../../types/Models.ts';
+import { t } from '../i18n/I18n.ts';
 
 /** `fs.browse` 的回包（目录层只关心 dirs）。 */
 type BrowseResult =

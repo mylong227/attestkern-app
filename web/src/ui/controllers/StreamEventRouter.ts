@@ -7,7 +7,7 @@
 // 归属注记：`memory.changed` 的 300ms 去抖在 handler 内实现（AppController.memoryChanged）。
 
 import { NOTIFY } from '@attestkern/app-contracts';
-import type { SseEnvelope, ThreadEvent } from '../../types/models.ts';
+import type { SseEnvelope, ThreadEvent } from '../../types/Models.ts';
 
 /** SSE 事件路由的处理器集合（AppController 提供实现）。 */
 export interface StreamEventHandlers {

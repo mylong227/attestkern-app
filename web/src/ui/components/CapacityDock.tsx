@@ -12,13 +12,13 @@
 import * as React from 'react';
 import { ContextUsageView } from '../models/ContextUsageView.ts';
 import { QuotaView } from '../models/QuotaView.ts';
-import { emptyNote } from '../format.ts';
-import { t } from '../i18n/i18n.ts';
+import { emptyNote } from '../Format.ts';
+import { t } from '../i18n/I18n.ts';
 import { contextRowLabelOf, quotaPlanLabelOf } from '../models/KernelTextOverrides.ts';
-import { useCapacityReport } from './useCapacityReport.ts';
-import { useApp } from '../context.ts';
-import { usePopoverEffect } from './usePopoverEffect.ts';
-import type { QuotaStatus } from '../../types/models.ts';
+import { useCapacityReport } from './UseCapacityReport.ts';
+import { useApp } from '../Context.ts';
+import { usePopoverEffect } from './UsePopoverEffect.ts';
+import type { QuotaStatus } from '../../types/Models.ts';
 
 /** 弹层在互斥控制器里的身份。 */
 const POPOVER_ID = 'capacity';

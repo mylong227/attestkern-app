@@ -4,8 +4,8 @@ import { RPC } from '@attestkern/app-contracts';
 import type { RpcParamsOf } from '@attestkern/app-contracts';
 import type {
   Config,
-} from '../../types/models.ts';
-import type { ApiTransport } from './rpcTransport.ts';
+} from '../../types/Models.ts';
+import type { ApiTransport } from './RpcTransport.ts';
 
 /** config 域的 RPC 面。 */
 export class ConfigApi {
@@ -33,7 +33,7 @@ export class ConfigApi {
   }
   /** 厂商目录（#模型接入页）：服务端单一下发，含当前厂商与其可用模型 + 该厂商合法 reasoning_effort 档位。 */
   public modelCatalog(): Promise<{
-    providers: import('../../types/models.ts').ProviderPreset[];
+    providers: import('../../types/Models.ts').ProviderPreset[];
     active?: {
       id: string;
       label: string;
@@ -49,15 +49,15 @@ export class ConfigApi {
     return this.rpc(RPC.model.catalog, {});
   }
   /** 单价表下发（#9）：服务端参考价单一真源；ModelPricing 服务端表优先、内置表兜底。 */
-  public modelPricing(): Promise<import('../../types/models.ts').ModelPricingTable> {
+  public modelPricing(): Promise<import('../../types/Models.ts').ModelPricingTable> {
     return this.rpc(RPC.model.pricing, {});
   }
   /** 适配器凭据面（P2 预检）：服务端 env 实测的 credentialReady；只回布尔与 env 名，不回凭据值。 */
-  public modelAdapters(): Promise<{ adapters: import('../../types/models.ts').AdapterCredentialInfo[] }> {
+  public modelAdapters(): Promise<{ adapters: import('../../types/Models.ts').AdapterCredentialInfo[] }> {
     return this.rpc(RPC.model.adapters, {});
   }
   /** Token 消耗统计：按模型 / 按会话聚合调用次数与 token 用量。 */
-  public probeModels(provider?: string): Promise<{ providers: import('../../types/models.ts').ProviderProbeResult[] }> {
+  public probeModels(provider?: string): Promise<{ providers: import('../../types/Models.ts').ProviderProbeResult[] }> {
     return this.rpc(RPC.model.probe, provider === undefined ? undefined : { provider });
   }
   /** 工作区列表（当前 + 已添加项目）。 */
@@ -65,10 +65,10 @@ export class ConfigApi {
     query: string,
     limit?: number,
   ): Promise<{
-    files: import('../../types/models.ts').SearchHit[];
-    chats: import('../../types/models.ts').SearchHit[];
-    messages?: import('../../types/models.ts').SearchHit[];
-    contents?: import('../../types/models.ts').SearchHit[];
+    files: import('../../types/Models.ts').SearchHit[];
+    chats: import('../../types/Models.ts').SearchHit[];
+    messages?: import('../../types/Models.ts').SearchHit[];
+    contents?: import('../../types/Models.ts').SearchHit[];
     contentsTruncated?: boolean;
   }> {
     return this.rpc(RPC.search.all, limit === undefined ? { query } : { query, limit });

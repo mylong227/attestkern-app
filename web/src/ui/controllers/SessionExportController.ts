@@ -2,14 +2,14 @@
 // 职责单一：把当前会话 / 轨迹整理为 Markdown 并触发浏览器下载、复制会话深链。
 // AppController 保留薄转发（行为与旧版逐字节等价），宿主注入状态读取与 toast 出口。
 
-import { errorMessageOf } from '../../core/errorText.ts';
+import { errorMessageOf } from '../../core/ErrorText.ts';
 import { ClipboardCopier } from '../models/ClipboardCopier.ts';
 import { SessionTranscript } from '../models/SessionTranscript.ts';
 import { TraceTranscript } from '../models/TraceTranscript.ts';
 import type { TraceRow } from '../models/TraceFilter.ts';
-import type { ThreadEvent } from '../../types/models.ts';
-import type { SessionEntry } from '../shared.ts';
-import { t } from '../i18n/i18n.ts';
+import type { ThreadEvent } from '../../types/Models.ts';
+import type { SessionEntry } from '../Shared.ts';
+import { t } from '../i18n/I18n.ts';
 import type { ToastKind } from '@attestkern/app-contracts';
 
 /** 导出宿主：AppController 注入的最小依赖面。 */

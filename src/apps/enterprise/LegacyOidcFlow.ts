@@ -19,8 +19,8 @@ import type {
   OidcFlowPort,
   PkcePair,
   TokenSet,
-} from './../../host/contracts/ports/enterprise/oidcFlow.ts';
-import type { OidcProviderConfig } from './../../host/contracts/ports/enterprise/oidcProviderConfig.ts';
+} from './../../host/contracts/ports/enterprise/OidcFlow.ts';
+import type { OidcProviderConfig } from './../../host/contracts/ports/enterprise/OidcProviderConfig.ts';
 import { OidcClient } from './OidcClient.ts';
 
 /**

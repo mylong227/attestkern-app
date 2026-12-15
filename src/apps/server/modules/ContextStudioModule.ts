@@ -1,7 +1,7 @@
 import { COMPACTION_FAILURE, RPC } from '@attestkern/app-contracts';
 import { AppText } from '../../i18n/AppText.ts';
-import type { ServerModule, ServerModuleContext } from '../core/serverModule.ts';
-import { stringOf, tagsOf } from './rpcParams.ts';
+import type { ServerModule, ServerModuleContext } from '../core/ServerModule.ts';
+import { stringOf, tagsOf } from './RpcParams.ts';
 
 /**
  * 上下文工作室模块（2026-11-20 批次三从 control.ts/surface.ts 按域归位）：

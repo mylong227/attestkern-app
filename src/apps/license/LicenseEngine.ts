@@ -27,14 +27,14 @@ import { AppText } from '../i18n/AppText.ts';
  * @maturityEvidence 上游判据 licenseEngine.test.ts（本仓未随迁）
  */
 import { createHash } from 'node:crypto';
-import type { LicenseTier } from './../../host/contracts/ports/license/licenseTier.ts';
+import type { LicenseTier } from './../../host/contracts/ports/license/LicenseTier.ts';
 import { log } from '../../host/kernel/util.ts';
 import { arch, cpus, hostname, platform } from 'node:os';
 import { Ed25519PublicKey } from '../../host/kernel/util.ts';
 import { DIGEST_ALGORITHM, DIGEST_ENCODING } from '../server/services/DigestAlgorithm.ts';
 
 /** 档位（由低到高；`core` 永远可用）。 */
-export type { LicenseTier } from './../../host/contracts/ports/license/licenseTier.ts';
+export type { LicenseTier } from './../../host/contracts/ports/license/LicenseTier.ts';
 
 /** License 正文（**被签名**的部分；键序在规范化时固定）。 */
 export interface LicensePayload {

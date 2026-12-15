@@ -22,8 +22,8 @@ import { icon } from '../kit/Icon.tsx';
 import { ComposerOptions } from '../models/ComposerOptions.ts';
 import { MenuFocusModel } from '../models/MenuFocusModel.ts';
 import { ActivationKeys } from '../models/ActivationKeys.ts';
-import { usePopoverMenu } from './usePopoverMenu.ts';
-import { t } from '../i18n/i18n.ts';
+import { usePopoverMenu } from './UsePopoverMenu.ts';
+import { t } from '../i18n/I18n.ts';
 
 /** 本弹层在互斥控制器里的身份。 */
 const POPOVER_ID = 'model';

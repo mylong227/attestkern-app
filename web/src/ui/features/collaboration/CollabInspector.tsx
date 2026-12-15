@@ -9,7 +9,7 @@ import type { CollaborationAccount } from '@attestkern/app-contracts/delivery/Co
 import type { CollaborationOrder } from '@attestkern/app-contracts/delivery/CollaborationOrder.ts';
 import type { CollaborationPullRequest } from '@attestkern/app-contracts/delivery/CollaborationPullRequest.ts';
 import type { CollaborationRepository } from '@attestkern/app-contracts/delivery/CollaborationRepository.ts';
-import { t } from '../../i18n/i18n.ts';
+import { t } from '../../i18n/I18n.ts';
 import { StatusPill } from './CollabPrimitives.tsx';
 
 /** 检查栏属性。 */

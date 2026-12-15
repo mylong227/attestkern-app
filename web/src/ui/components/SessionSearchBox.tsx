@@ -5,7 +5,7 @@
 
 import * as React from 'react';
 import { SEARCH_LIST_ID } from './SearchResults.tsx';
-import { t } from '../i18n/i18n.ts';
+import { t } from '../i18n/I18n.ts';
 
 /** SessionSearchBox 组件的入参。 */
 export interface SessionSearchBoxProps {

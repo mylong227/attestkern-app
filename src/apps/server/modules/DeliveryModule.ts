@@ -1,5 +1,5 @@
 import { RPC } from '@attestkern/app-contracts';
-import type { ServerModule, ServerModuleContext } from '../core/serverModule.ts';
+import type { ServerModule, ServerModuleContext } from '../core/ServerModule.ts';
 import { DeliveryInput } from '../services/delivery/DeliveryInput.ts';
 
 /** Framework registration only; all delivery behavior belongs to the facade. */

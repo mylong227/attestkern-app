@@ -1,6 +1,6 @@
 import { todoStatusOf } from './TodoStatus.ts';
 import { EventFields } from './EventFields.ts';
-import type { ThreadEvent } from '../../types/models.ts';
+import type { ThreadEvent } from '../../types/Models.ts';
 /** 一条待办（与 `todo` 事件载荷一致；status 已按 TodoStatus 归一成新词表）。 */
 export interface TodoDockItem {
   /** 任务文本。 */

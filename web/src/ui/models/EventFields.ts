@@ -7,7 +7,7 @@
 // 边界：`callId` 会回落事件 id（tool_call 的稳定键）；`rawCallId` 不回落（tool_result 匹配时
 // 缺 callId 不能误配成事件 id）；`timestamp` 兼容 number 与 ISO 串，非法/缺省为 0。
 
-import type { ThreadEvent } from '../../types/models.ts';
+import type { ThreadEvent } from '../../types/Models.ts';
 
 /** 会话事件的公共字段读取器。 */
 export class EventFields {

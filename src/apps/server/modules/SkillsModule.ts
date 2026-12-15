@@ -1,7 +1,7 @@
 import { NOTIFY } from '@attestkern/app-contracts';
 import { RPC } from '@attestkern/app-contracts';
 import { AppText } from '../../i18n/AppText.ts';
-import type { ServerModule, ServerModuleContext } from '../core/serverModule.ts';
+import type { ServerModule, ServerModuleContext } from '../core/ServerModule.ts';
 import {
   applyDraft,
   deleteSkill,
@@ -9,7 +9,7 @@ import {
   listSkillsView,
   validateDraft,
   type SkillDraft,
-} from '../services/skillEditor.ts';
+} from '../services/SkillEditor.ts';
 
 /**
  * 技能实验室模块（2026-11-20，docs/design/skill-lab v1）：`skills.list/get/diff/apply/delete`。

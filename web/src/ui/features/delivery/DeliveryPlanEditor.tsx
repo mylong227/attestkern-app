@@ -6,7 +6,7 @@ import Select from 'antd/es/select';
 import Space from 'antd/es/space';
 import Typography from 'antd/es/typography';
 import type { TaskCenterController } from './TaskCenterController.ts';
-import { t } from '../../i18n/i18n.ts';
+import { t } from '../../i18n/I18n.ts';
 
 interface Props {
   readonly controller: TaskCenterController;

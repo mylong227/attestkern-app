@@ -1,7 +1,7 @@
 import { RPC } from '@attestkern/app-contracts';
 import { AppText } from '../../i18n/AppText.ts';
-import type { ServerModule, ServerModuleContext } from '../core/serverModule.ts';
-import { stringOf } from './rpcParams.ts';
+import type { ServerModule, ServerModuleContext } from '../core/ServerModule.ts';
+import { stringOf } from './RpcParams.ts';
 
 /**
  * 线程与回合模块：`threads.*`（创建/续跑/分叉/读取/回退）与 `turns.*`（运行/steering/插话/中断）。

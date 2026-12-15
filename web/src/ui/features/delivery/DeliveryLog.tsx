@@ -1,7 +1,7 @@
 import * as React from 'react';
 import Alert from 'antd/es/alert';
-import { useApp } from '../../context.ts';
-import { useSessionResource } from '../../hooks/useSessionResource.ts';
+import { useApp } from '../../Context.ts';
+import { useSessionResource } from '../../hooks/UseSessionResource.ts';
 
 interface Props { readonly repo: string; readonly orderId: string; readonly evidenceId: string; }
 export function DeliveryLog(props: Props): React.ReactElement {

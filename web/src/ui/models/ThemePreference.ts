@@ -19,7 +19,7 @@
 // 由调用方同步进 React 状态（主题必须首帧前生效，React 状态晚一帧可以接受）。
 
 import type { ThemeMode, ThemePreference as ThemePreferenceValue } from '@attestkern/app-contracts';
-import type { ThemeScheme } from '../theme/palette.ts';
+import type { ThemeScheme } from '../theme/Palette.ts';
 import * as StorageKeys from './StorageKeys.ts';
 
 /** 解析后的主题（真正落在 `<html data-theme>` 上的值）。 */

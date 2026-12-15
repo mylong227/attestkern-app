@@ -3,8 +3,8 @@
 // 单独成组件是为了让 Composer 的工具条（Composer.tsx 内）与 Composer 本体都保持薄；
 // 文案（图标 / aria-label / title）全部来自 composerLabels.busySendOf，按聊天模式区分。
 
-import { t } from '../../i18n/i18n.ts';
-import { busySendOf } from './composerLabels.ts';
+import { t } from '../../i18n/I18n.ts';
+import { busySendOf } from './ComposerLabels.ts';
 import type { ChatMode } from '@attestkern/app-contracts';
 
 /** 发送区按钮的入参。 */

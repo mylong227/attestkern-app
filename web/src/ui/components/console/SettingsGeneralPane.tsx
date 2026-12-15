@@ -6,9 +6,9 @@
 // 上层控制台持有；DOM 结构、class 名、aria 文案与 i18n 调用与抽出前逐字一致。
 
 import * as React from 'react';
-import { t, type Locale } from '../../i18n/i18n.ts';
+import { t, type Locale } from '../../i18n/I18n.ts';
 import type { ThemePreference } from '../../models/ThemePreference.ts';
-import type { ThemeScheme } from '../../theme/palette.ts';
+import type { ThemeScheme } from '../../theme/Palette.ts';
 import type { ChatMode } from '../../models/ChatModePreference.ts';
 import { ConsoleCard, ConsoleInfoRow, ConsoleRow, ConsoleSegmented } from './ConsoleUI.tsx';
 import Slider from 'antd/es/slider';

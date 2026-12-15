@@ -5,9 +5,9 @@
 // core 层不再直接引用 DOM 全局；默认实现取 globalThis.EventSource（浏览器运行时），
 // 单测 / 非浏览器宿主可注入桩（connect/close/readyState 最小面）。
 
-import type { SseEnvelope } from '../types/models.ts';
+import type { SseEnvelope } from '../types/Models.ts';
 import { AUTH, ROUTE } from '@attestkern/app-contracts';
-import { authToken } from './authToken.ts';
+import { authToken } from './AuthToken.ts';
 
 /** EventSource 最小结构面（注入用；与 DOM EventSource 的 connect 路径同形）。 */
 export interface EventStreamSourceLike {

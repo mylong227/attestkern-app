@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import Button from 'antd/es/button';
 import Input from 'antd/es/input';
 import { ThemeProvider } from '../../theme/ThemeProvider.tsx';
-import { t } from '../../i18n/i18n.ts';
+import { t } from '../../i18n/I18n.ts';
 import { CollaborationController } from './CollaborationController.ts';
 import { CollaborationTransport } from './CollaborationTransport.ts';
 import { CollaborationWorkspace } from './CollaborationWorkspace.tsx';

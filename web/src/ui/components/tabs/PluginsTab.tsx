@@ -6,12 +6,12 @@ import { UI_TUNABLES } from '../../../config/RuntimeConfig.ts';
 // （load 显式接收 query 参数，不依赖渲染快照）；卡片渲染下沉为模块级函数。
 
 import * as React from 'react';
-import { useApp } from '../../context.ts';
-import { useSessionResource } from '../../hooks/useSessionResource.ts';
-import { permChip, emptyState } from '../../format.ts';
+import { useApp } from '../../Context.ts';
+import { useSessionResource } from '../../hooks/UseSessionResource.ts';
+import { permChip, emptyState } from '../../Format.ts';
 import { icon } from '../../kit/Icon.tsx';
-import type { PluginManifest, PluginSearchEntry } from '../../../types/models.ts';
-import { t } from '../../i18n/i18n.ts';
+import type { PluginManifest, PluginSearchEntry } from '../../../types/Models.ts';
+import { t } from '../../i18n/I18n.ts';
 // 面板级 antd 一律子路径导入（不走 'antd' 桶文件，理由见 vite.config.ts「分块改造」注释）。
 import Input from 'antd/es/input';
 import Button from 'antd/es/button';

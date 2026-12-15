@@ -2,11 +2,11 @@ import * as React from 'react';
 import Alert from 'antd/es/alert';
 import Button from 'antd/es/button';
 import Typography from 'antd/es/typography';
-import { useApp } from '../../context.ts';
-import { useSessionResource } from '../../hooks/useSessionResource.ts';
+import { useApp } from '../../Context.ts';
+import { useSessionResource } from '../../hooks/UseSessionResource.ts';
 import { TraceView } from '../../components/TraceView.tsx';
 import { EventFields } from '../../models/EventFields.ts';
-import { t } from '../../i18n/i18n.ts';
+import { t } from '../../i18n/I18n.ts';
 
 interface Props { readonly repo: string; readonly orderId: string; readonly taskId: string; readonly attemptId: string; readonly running: boolean; }
 

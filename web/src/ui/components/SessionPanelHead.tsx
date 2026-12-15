@@ -14,11 +14,11 @@ import { SessionProjectSwitcher } from './SessionProjectSwitcher.tsx';
 import { SessionSearchBox } from './SessionSearchBox.tsx';
 import { SessionSectionHead } from './SessionSectionHead.tsx';
 import { SessionSideNav } from './SessionSideNav.tsx';
-import type { SidebarChrome } from './session/sidebarChrome.ts';
-import type { SessionSearchApi } from './session/useSessionSearch.ts';
-import type { SessionWorkspaceApi } from './session/useSessionWorkspace.ts';
-import type { PanelView } from './session/viewCycle.ts';
-import type { SessionEntry } from '../shared.ts';
+import type { SidebarChrome } from './session/SidebarChrome.ts';
+import type { SessionSearchApi } from './session/UseSessionSearch.ts';
+import type { SessionWorkspaceApi } from './session/UseSessionWorkspace.ts';
+import type { PanelView } from './session/ViewCycle.ts';
+import type { SessionEntry } from '../Shared.ts';
 
 /** 本区块实际读到的面板 props 子集（结构化类型，不必引用完整 SessionPanelProps）。 */
 interface SessionPanelHeadPanel {

@@ -8,7 +8,7 @@
 // 这里一次算成 Map，组件只查表。也不把「进行中」段算成已完成——busy 时最后一段
 // 未完，直接不展示，避免出现一个不会跳动的假读数（当前会话总时长在 ChatHeader 里实时刷新）。
 
-import type { ThreadEvent } from '../../types/models.ts';
+import type { ThreadEvent } from '../../types/Models.ts';
 
 /** 一段对话的用时记录。 */
 export interface TurnTimingRecord {

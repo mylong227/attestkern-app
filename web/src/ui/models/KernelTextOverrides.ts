@@ -8,7 +8,7 @@
 // 统一走 t() 现场（切语言即生效），未知 key/id 回落服务端原文（fail-open，不因新增
 // 数据挡显示）。
 
-import { t } from '../i18n/i18n.ts';
+import { t } from '../i18n/I18n.ts';
 
 /** 上下文构成 row.key → 中文标签键（与内核 CONTEXT_CATEGORIES 六类一一对应）。 */
 const CONTEXT_ROW_KEYS: Readonly<Record<string, string>> = {

@@ -48,7 +48,7 @@ import type {
   SandboxStatus,
   SecurityBoundary,
   ServePortStatus,
-} from '../../host/extensions/contracts/ports/observability/doctorReport.ts';
+} from '../../host/extensions/contracts/ports/observability/DoctorReport.ts';
 import { SANDBOX } from '@attestkern/app-contracts';
 
 export type {
@@ -60,7 +60,7 @@ export type {
   SandboxStatus,
   SecurityBoundary,
   ServePortStatus,
-} from '../../host/extensions/contracts/ports/observability/doctorReport.ts';
+} from '../../host/extensions/contracts/ports/observability/DoctorReport.ts';
 
 /**
  * 运行环境诊断器：原是模块级纯函数，后归拢为 `DoctorRunner` 静态方法族，

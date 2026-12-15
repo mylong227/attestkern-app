@@ -13,7 +13,7 @@ import { SESSION_DURATION_STATE } from '@attestkern/app-contracts';
 import type { SessionDurationState as ContractsSessionDurationState } from '@attestkern/app-contracts';
 
 import { formatDurationMs } from './DurationFormat.ts';
-import { t } from '../i18n/i18n.ts';
+import { t } from '../i18n/I18n.ts';
 
 /** 时长展示态（值表见 contracts `SESSION_DURATION_STATE`）。 */
 type SessionDurationState = ContractsSessionDurationState;

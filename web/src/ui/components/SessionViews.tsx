@@ -9,14 +9,14 @@ import { FileTree } from './FileTree.tsx';
 import { EARLY_KEY, PINNED_KEY, SessionGrouper } from '../models/SessionGrouper.ts';
 import { PathJoiner } from '../models/PathJoiner.ts';
 import { WorkspacePath } from '../models/WorkspacePath.ts';
-import type { FsNode } from '../../types/models.ts';
-import type { SessionEntry } from '../shared.ts';
-import { emptyState } from '../format.ts';
+import type { FsNode } from '../../types/Models.ts';
+import type { SessionEntry } from '../Shared.ts';
+import { emptyState } from '../Format.ts';
 import { icon } from '../kit/Icon.tsx';
-import { timeAgo } from '../textUtils.ts';
+import { timeAgo } from '../TextUtils.ts';
 import { SessionRowMeta } from '../models/SessionRowMeta.ts';
-import { t } from '../i18n/i18n.ts';
-import { PROJECT_PATH_ATTRIBUTE } from './session/projectPath.ts';
+import { t } from '../i18n/I18n.ts';
+import { PROJECT_PATH_ATTRIBUTE } from './session/ProjectPath.ts';
 
 /** 每组默认展示条数。 */
 const PAGE = 10;

@@ -3,7 +3,7 @@
 // 与 CollabStatus.ts 分工：那边决定**语气**（颜色），这边决定**字**。两者都只依赖协议值，
 // 新增状态时两处各补一行即可；未登记的值原样透出，便于发现后端新增状态。
 
-import { t } from '../../i18n/i18n.ts';
+import { t } from '../../i18n/I18n.ts';
 
 /** 协议状态值 → 中文原文标签（渲染时再过 t()，保证切换语言即时生效）。 */
 const LABELS: Readonly<Record<string, string>> = {

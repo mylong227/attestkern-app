@@ -2,15 +2,15 @@ import * as React from 'react';
 import Empty from 'antd/es/empty';
 import Tag from 'antd/es/tag';
 import { icon } from '../../../kit/Icon.tsx';
-import { t } from '../../../i18n/i18n.ts';
-import type { DecisionRowLike, DecisionTurnSummaryLike } from '../../../../types/models.ts';
+import { t } from '../../../i18n/I18n.ts';
+import type { DecisionRowLike, DecisionTurnSummaryLike } from '../../../../types/Models.ts';
 import {
   basisLabel,
   decisionTime,
   dispositionLabels,
   effectClassLabel,
   rowTone,
-} from './decisionModel.ts';
+} from './DecisionModel.ts';
 import { DECISION_BASIS } from '@attestkern/app-contracts';
 
 /** 决策列表入参。 */

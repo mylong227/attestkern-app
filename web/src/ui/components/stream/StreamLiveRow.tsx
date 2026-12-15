@@ -8,9 +8,9 @@
 
 import * as React from 'react';
 import { icon } from '../../kit/Icon.tsx';
-import { parsePartialJson, toolSubject, toolVerb } from '../../textUtils.ts';
-import { t } from '../../i18n/i18n.ts';
-import type { LiveInput } from '../../shared.ts';
+import { parsePartialJson, toolSubject, toolVerb } from '../../TextUtils.ts';
+import { t } from '../../i18n/I18n.ts';
+import type { LiveInput } from '../../Shared.ts';
 
 /** 流式占位行入参。 */
 export interface StreamLiveRowProps {

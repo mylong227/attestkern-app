@@ -7,8 +7,8 @@ import type {
   ProfileApplyResult,
   BundlePackResult,
   BundleUnpackResult,
-} from '../../types/models.ts';
-import type { ApiTransport } from './rpcTransport.ts';
+} from '../../types/Models.ts';
+import type { ApiTransport } from './RpcTransport.ts';
 
 /** profile 域的 RPC 面。 */
 export class ProfileApi {

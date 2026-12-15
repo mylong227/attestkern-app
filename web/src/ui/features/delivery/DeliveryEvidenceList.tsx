@@ -1,5 +1,5 @@
 import { CHECK_ENV_STATUS, STATUS } from '@attestkern/app-contracts';
-import { t } from '../../i18n/i18n.ts';
+import { t } from '../../i18n/I18n.ts';
 import { DeliveryLog } from './DeliveryLog.tsx';
 import { DeliveryLabels } from './DeliveryLabels.ts';
 import * as React from 'react';

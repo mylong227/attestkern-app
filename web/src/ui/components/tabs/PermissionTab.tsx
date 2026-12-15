@@ -21,9 +21,9 @@
  */
 // 标准 React 项目写法：`import * as React from 'react'`（Vite 解析裸标识符）。
 import * as React from 'react';
-import { useApp } from '../../context.ts';
+import { useApp } from '../../Context.ts';
 import type { ReactElement } from 'react';
-import { t } from '../../i18n/i18n.ts';
+import { t } from '../../i18n/I18n.ts';
 // 面板级 antd 一律子路径导入（不走 'antd' 桶文件，理由见 vite.config.ts「分块改造」注释）。
 import Select from 'antd/es/select';
 import Input from 'antd/es/input';

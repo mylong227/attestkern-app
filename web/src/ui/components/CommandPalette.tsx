@@ -23,7 +23,7 @@ import { CommandPaletteModel } from '../models/CommandPaletteModel.ts';
 import type { CommandItem } from '../models/CommandPaletteModel.ts';
 import { icon } from '../kit/Icon.tsx';
 import type { IconName } from '../kit/Icon.tsx';
-import { t } from '../i18n/i18n.ts';
+import { t } from '../i18n/I18n.ts';
 
 export type { CommandItem };
 

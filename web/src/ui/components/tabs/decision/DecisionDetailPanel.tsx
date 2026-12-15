@@ -7,15 +7,15 @@ import Tag from 'antd/es/tag';
 import Tooltip from 'antd/es/tooltip';
 import Typography from 'antd/es/typography';
 import { icon } from '../../../kit/Icon.tsx';
-import { t } from '../../../i18n/i18n.ts';
-import type { DecisionDetailViewLike, DecisionDispositionLike } from '../../../../types/models.ts';
+import { t } from '../../../i18n/I18n.ts';
+import type { DecisionDetailViewLike, DecisionDispositionLike } from '../../../../types/Models.ts';
 import {
   basisLabel,
   decisionTime,
   dispositionLabels,
   effectClassLabel,
   shortHash,
-} from './decisionModel.ts';
+} from './DecisionModel.ts';
 import { DECISION_DISPOSITION } from '@attestkern/app-contracts';
 
 /** 详情面板入参。 */

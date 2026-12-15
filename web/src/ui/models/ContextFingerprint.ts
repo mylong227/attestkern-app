@@ -8,7 +8,7 @@
 //
 // 纯函数、零 React：node 直测（web/test/contextFingerprint.test.ts）。
 
-import type { ContextStudioSnapshotLike } from '../../types/models.ts';
+import type { ContextStudioSnapshotLike } from '../../types/Models.ts';
 
 /**
  * 计算上下文快照的内容指纹：覆盖面板渲染的全部字段（构成/缓存命中/内核策略/压缩切点/便签）。

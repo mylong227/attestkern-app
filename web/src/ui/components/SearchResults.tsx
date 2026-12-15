@@ -6,8 +6,8 @@
 import * as React from 'react';
 import { SearchHitGrouper } from '../models/SearchHitGrouper.ts';
 import type { SearchGroup } from '../models/SearchHitGrouper.ts';
-import type { SearchHit } from '../../types/models.ts';
-import { t } from '../i18n/i18n.ts';
+import type { SearchHit } from '../../types/Models.ts';
+import { t } from '../i18n/I18n.ts';
 import { SEARCH_HIT_KIND } from '@attestkern/app-contracts';
 
 /** SearchResults 组件的入参。 */

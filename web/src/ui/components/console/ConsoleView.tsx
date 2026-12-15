@@ -35,9 +35,9 @@ import Button from 'antd/es/button';
 import Menu from 'antd/es/menu';
 import type { MenuProps } from 'antd';
 import { icon } from '../../kit/Icon.tsx';
-import { useApp } from '../../context.ts';
-import { t } from '../../i18n/i18n.ts';
-import { currentLocale } from '../../i18n/i18n.ts';
+import { useApp } from '../../Context.ts';
+import { t } from '../../i18n/I18n.ts';
+import { currentLocale } from '../../i18n/I18n.ts';
 import {
   CONSOLE_ENTRIES,
   CONSOLE_GROUPS,

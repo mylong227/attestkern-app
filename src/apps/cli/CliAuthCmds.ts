@@ -17,7 +17,7 @@ import { AttestHome } from '../../host/kernel/util.ts';
 import crypto from 'node:crypto';
 import { OidcClient, type AuthState, type OidcProviderConfig } from '../enterprise/OidcClient.ts';
 import { OpenIdClientFlow } from '../enterprise/OpenIdClientFlow.ts';
-import type { OidcFlowPort } from './../../host/contracts/ports/enterprise/oidcFlow.ts';
+import type { OidcFlowPort } from './../../host/contracts/ports/enterprise/OidcFlow.ts';
 
 /** 旗标读取器签名（与 CLI 链基的 `flagValue` 一致）。 */
 export type FlagValueReader = (args: readonly string[], flag: string) => string | undefined;

@@ -7,7 +7,7 @@ import type { ProofSignerPort } from './ProofSignerService.ts';
 import type { AuditSink } from '../AuditSink.ts';
 import { ProofTurnSlicer } from './ProofTurnSlicer.ts';
 import type { TurnSlice } from './ProofTurnSlicer.ts';
-import type { ProofBundleView, ProofCheck, ProofExportResult, ProofFailure, ProofTurnSummary } from './proofTypes.ts';
+import type { ProofBundleView, ProofCheck, ProofExportResult, ProofFailure, ProofTurnSummary } from './ProofTypes.ts';
 
 /** 凭证服务依赖。 */
 export interface ProofServiceDeps {

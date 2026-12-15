@@ -10,19 +10,19 @@
 // 「默认模型与端点」卡不动。
 
 import { LOAD_STATE, STATUS } from '@attestkern/app-contracts';
-import { t } from '../../i18n/i18n.ts';
+import { t } from '../../i18n/I18n.ts';
 import type { SettingsModel } from '../../models/SettingsModel.ts';
 import { ConsoleCard, ConsoleSettingRow } from './ConsoleUI.tsx';
 import { ModelRouterCard } from './ModelRouterCard.tsx';
 import { ProviderTile } from '../settings/ProviderTile.tsx';
 import { ProviderEditor } from '../settings/ProviderEditor.tsx';
-import { fieldsOf } from './settingsFields.ts';
+import { fieldsOf } from './SettingsFields.ts';
 import {
   selectedModelFor,
   type CatalogStatus,
   type ProviderCatalogState,
-} from './useProviderCatalog.ts';
-import type { Config, ProviderPreset } from '../../../types/models.ts';
+} from './UseProviderCatalog.ts';
+import type { Config, ProviderPreset } from '../../../types/Models.ts';
 import Drawer from 'antd/es/drawer';
 import Button from 'antd/es/button';
 

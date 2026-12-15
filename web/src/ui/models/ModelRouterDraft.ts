@@ -13,7 +13,7 @@
 // SettingsModel.save（整段提交，服务端按段替换；内核 normalizeConfig 是最终裁决）。
 
 import { MODEL_ADAPTER_VALUES } from '@attestkern/app-contracts';
-import type { Config, ModelRouterConfig } from '../../types/models.ts';
+import type { Config, ModelRouterConfig } from '../../types/Models.ts';
 
 /** 路由策略清单（内核 RouterStrategy 全集，kernel #B4）。 */
 export interface RouterStrategyOption {

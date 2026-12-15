@@ -1,9 +1,9 @@
 // 自动化任务：定时把提示词交给 Agent（服务端 30s 调度；任务触发即新建会话）。
-import { errorMessageOf } from '../../../core/errorText.ts';
+import { errorMessageOf } from '../../../core/ErrorText.ts';
 import * as React from 'react';
-import { useApp } from '../../context.ts';
-import { useSessionResource } from '../../hooks/useSessionResource.ts';
-import { t } from '../../i18n/i18n.ts';
+import { useApp } from '../../Context.ts';
+import { useSessionResource } from '../../hooks/UseSessionResource.ts';
+import { t } from '../../i18n/I18n.ts';
 // 面板级 antd 一律子路径导入（不走 'antd' 桶文件，理由见 vite.config.ts「分块改造」注释）。
 import InputNumber from 'antd/es/input-number';
 import Input from 'antd/es/input';

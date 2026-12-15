@@ -2,7 +2,7 @@ import type { DeliveryCheck } from './DeliveryCheck.ts';
 import type { DeliveryTask } from './DeliveryTask.ts';
 import type { DeliveryCandidate } from './DeliveryCandidate.ts';
 import type { DeliveryPlanDraft } from './DeliveryPlanDraft.ts';
-import type { TaskContract } from '../task.ts';
+import type { TaskContract } from '../Task.ts';
 import type { OrderStatus } from '../Statuses.ts';
 import type { DependencyPolicy } from '../Vocabulary.ts';
 

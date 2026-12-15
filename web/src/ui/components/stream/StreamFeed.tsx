@@ -13,13 +13,13 @@
 // 虚拟化的单位是**可视块**（过程事件已合并成簇），末尾的流式行恒在窗口之外单独渲染。
 
 import * as React from 'react';
-import { t } from '../../i18n/i18n.ts';
+import { t } from '../../i18n/I18n.ts';
 import { icon } from '../../kit/Icon.tsx';
 import { StreamEmpty } from './StreamEmpty.tsx';
 import { StreamingAssistantCard } from './StreamingAssistantCard.tsx';
 import { StreamLiveRow } from './StreamLiveRow.tsx';
 import type { ChatViewKind } from '../ChatHeader.tsx';
-import type { DisplayBlock } from '../../textUtils.ts';
+import type { DisplayBlock } from '../../TextUtils.ts';
 import type { StreamWindowMetrics } from '../../models/StreamWindow.ts';
 import type { StreamViewProps } from '../StreamView.tsx';
 

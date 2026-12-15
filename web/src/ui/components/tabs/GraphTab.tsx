@@ -8,13 +8,13 @@
 import { GRAPH_NODE_STATUS } from '@attestkern/app-contracts';
 
 import * as React from 'react';
-import { useApp } from '../../context.ts';
-import { useSessionResource } from '../../hooks/useSessionResource.ts';
+import { useApp } from '../../Context.ts';
+import { useSessionResource } from '../../hooks/UseSessionResource.ts';
 import { GraphDefBuilder, type StepDraft } from '../../models/GraphDefBuilder.ts';
-import { emptyState } from '../../format.ts';
+import { emptyState } from '../../Format.ts';
 import { icon } from '../../kit/Icon.tsx';
-import type { GraphRunState, GraphSummary } from '../../../types/models.ts';
-import { t } from '../../i18n/i18n.ts';
+import type { GraphRunState, GraphSummary } from '../../../types/Models.ts';
+import { t } from '../../i18n/I18n.ts';
 import Input from 'antd/es/input';
 import Button from 'antd/es/button';
 

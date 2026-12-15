@@ -6,7 +6,7 @@
 import { COLLAB_OP, COLLAB_ROLE, STATUS } from '@attestkern/app-contracts';
 import * as React from 'react';
 import Button from 'antd/es/button';
-import { t } from '../../i18n/i18n.ts';
+import { t } from '../../i18n/I18n.ts';
 import type { CollaborationController } from './CollaborationController.ts';
 import type { CollaborationViewState } from './CollaborationViewState.ts';
 import { CardHead, EmptyState, StatusPill } from './CollabPrimitives.tsx';

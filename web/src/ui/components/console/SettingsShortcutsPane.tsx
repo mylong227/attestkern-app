@@ -3,7 +3,7 @@
 // 2026-11-02 从 `SettingsSurface` 抽出（`check.mjs` 函数体行数铁律：原 `renderShortcuts`
 // 一个箭头函数 22 行；抽出的目的只是让容器保持薄组合，展示内容逐字未改）。
 
-import { t } from '../../i18n/i18n.ts';
+import { t } from '../../i18n/I18n.ts';
 import { KeyboardShortcuts, type ShortcutAction } from '../../models/KeyboardShortcuts.ts';
 import { ConsoleCard, ConsoleRow } from './ConsoleUI.tsx';
 

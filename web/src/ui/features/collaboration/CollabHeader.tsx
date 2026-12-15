@@ -5,7 +5,7 @@
 
 import * as React from 'react';
 import { icon } from '../../kit/Icon.tsx';
-import { t } from '../../i18n/i18n.ts';
+import { t } from '../../i18n/I18n.ts';
 
 /** 工作台顶栏的属性。 */
 export interface CollabHeaderProps {

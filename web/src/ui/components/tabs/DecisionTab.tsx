@@ -11,14 +11,14 @@ import Skeleton from 'antd/es/skeleton';
 import Space from 'antd/es/space';
 import Tag from 'antd/es/tag';
 import Typography from 'antd/es/typography';
-import { useApp } from '../../context.ts';
+import { useApp } from '../../Context.ts';
 import { ClipboardCopier } from '../../models/ClipboardCopier.ts';
 import { icon } from '../../kit/Icon.tsx';
-import { t } from '../../i18n/i18n.ts';
+import { t } from '../../i18n/I18n.ts';
 import type {
   DecisionRowLike,
   DecisionTurnSummaryLike,
-} from '../../../types/models.ts';
+} from '../../../types/Models.ts';
 import { DecisionDetailPanel } from './decision/DecisionDetailPanel.tsx';
 import {
   AuditSettingsDialog,
@@ -26,8 +26,8 @@ import {
   VerificationDrawer,
 } from './decision/DecisionDialogs.tsx';
 import { DecisionList } from './decision/DecisionList.tsx';
-import { filterRows, type DecisionFilter } from './decision/decisionModel.ts';
-import { useDecisionLedger } from './decision/useDecisionLedger.ts';
+import { filterRows, type DecisionFilter } from './decision/DecisionModel.ts';
+import { useDecisionLedger } from './decision/UseDecisionLedger.ts';
 
 /** 决策账本面板入参。 */
 export interface DecisionTabProps {

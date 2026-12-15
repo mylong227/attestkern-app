@@ -6,8 +6,8 @@ import type {
   TurnRunResult,
   InterjectResult,
   ThreadGetResult,
-} from '../../types/models.ts';
-import type { ApiTransport } from './rpcTransport.ts';
+} from '../../types/Models.ts';
+import type { ApiTransport } from './RpcTransport.ts';
 
 /** threads 域的 RPC 面。 */
 export class ThreadsApi {
@@ -112,14 +112,14 @@ export class ThreadsApi {
   }
 
   // ---- 配置 / 审批 ----
-  public modesGet(threadId: string): Promise<import('../../types/models.ts').SessionModes> {
+  public modesGet(threadId: string): Promise<import('../../types/Models.ts').SessionModes> {
     return this.rpc(RPC.modes.get, { threadId });
   }
   /** 更新会话模式；传空串 / false 即清除该项。 */
   public modesSet(
     threadId: string,
     patch: { goal?: string; planMode?: boolean; sketchMode?: boolean },
-  ): Promise<import('../../types/models.ts').SessionModes> {
+  ): Promise<import('../../types/Models.ts').SessionModes> {
     return this.rpc(RPC.modes.set, { threadId, ...patch });
   }
   /** 审批档位表（后端单一来源，含描述与风险级别）。 */

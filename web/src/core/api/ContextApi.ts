@@ -1,7 +1,7 @@
 // context 域 API（W4 域拆分，2026-11-21）：方法自 ApiClient 原样迁移，宿主从 ApiClient 换成 transport 注入。
 // this.rpc 字面量形态保留（apiClientParity 判据按字面量提取，提取源已同步改为 core/api/ 目录）。
 import { RPC } from '@attestkern/app-contracts';
-import type { ApiTransport } from './rpcTransport.ts';
+import type { ApiTransport } from './RpcTransport.ts';
 
 /** context 域的 RPC 面。 */
 export class ContextApi {
@@ -13,7 +13,7 @@ export class ContextApi {
     this.rpc = rpc;
   }
 
-  public contextUsage(threadId: string): Promise<import('../../types/models.ts').ContextUsageReport> {
+  public contextUsage(threadId: string): Promise<import('../../types/Models.ts').ContextUsageReport> {
     return this.rpc(RPC.context.usage, { threadId });
   }
   /**
@@ -21,14 +21,14 @@ export class ContextApi {
    * 返回形状（GovernanceHistory 联合类型）由调用方给出——它依赖组件本地的 GovernanceRow，
    * 不上提到 models（避免为单个面板污染公共类型面）。
    */
-  public contextStudio(threadId: string): Promise<import('../../types/models.ts').ContextStudioSnapshotLike> {
+  public contextStudio(threadId: string): Promise<import('../../types/Models.ts').ContextStudioSnapshotLike> {
     return this.rpc(RPC.context.studio, { threadId });
   }
   /** 追加一条跨重置交接便签（工作区级）。 */
   public contextHandoffAdd(
     text: string,
     tags?: readonly string[],
-  ): Promise<import('../../types/models.ts').HandoffNoteLike | null> {
+  ): Promise<import('../../types/Models.ts').HandoffNoteLike | null> {
     return this.rpc(RPC.context.handoff.add, tags === undefined ? { text } : { text, tags: [...tags] });
   }
   /** 清空交接便签（破坏性；UI 必须二次确认）。 */
@@ -38,7 +38,7 @@ export class ContextApi {
   /** 强制压缩一个空闲会话（写回压缩游标；UI 必须二次确认）。 */
   public contextCompact(
     threadId: string,
-  ): Promise<import('../../types/models.ts').ContextCompactionResultLike> {
+  ): Promise<import('../../types/Models.ts').ContextCompactionResultLike> {
     return this.rpc(RPC.context.compact, { threadId, confirm: true });
   }
   /** 凭证回合列表：按 user 事件切分的回合摘要（系统回合单独标注）。 */

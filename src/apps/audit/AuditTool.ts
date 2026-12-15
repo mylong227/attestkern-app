@@ -1,7 +1,7 @@
 import { AppText } from '../i18n/AppText.ts';
 import { readdirSync, statSync } from 'node:fs';
 import { basename, extname, join } from 'node:path';
-import { API_VERSION } from '../../version.ts';
+import { API_VERSION } from '../../Version.ts';
 import { AuditFormatting } from './AuditFormatting.ts';
 import { AuditRedactor } from './AuditRedactor.ts';
 import { AuditReportBuilder } from './AuditReportBuilder.ts';

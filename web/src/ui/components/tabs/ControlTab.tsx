@@ -16,8 +16,8 @@ import * as React from 'react';
 import type { ReactElement } from 'react';
 // 子路径导入（不走 barrel，理由见 vite.config.ts「分块改造」注释）。
 import Tabs from 'antd/es/tabs';
-import { useApp } from '../../context.ts';
-import { t } from '../../i18n/i18n.ts';
+import { useApp } from '../../Context.ts';
+import { t } from '../../i18n/I18n.ts';
 import { FleetMode } from './control/FleetMode.tsx';
 import { ContextMode } from './control/ContextMode.tsx';
 import { ProofMode } from './control/ProofMode.tsx';
