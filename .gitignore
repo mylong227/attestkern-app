@@ -18,6 +18,9 @@ web/archive/
 .omniharness/
 .attestkern/
 .workbuddy/
+# 编辑器插件投递的上传/粘贴副本（Qoder 等 IDE 的会话暂存；与本仓无关，曾被误提交）
+.qoder-input-files/
+.qoder-input-images/
 *.log
 *.tgz
 # 唯一例外：应用消费的内核发行物（scripts/vendorKernel.mjs 生成，必须随仓提交）
