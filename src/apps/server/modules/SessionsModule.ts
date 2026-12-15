@@ -1,3 +1,4 @@
+import { RPC } from '@attestkern/app-contracts';
 import { AppText } from '../../i18n/AppText.ts';
 import type { ServerModule, ServerModuleContext } from '../core/serverModule.ts';
 
@@ -10,7 +11,7 @@ export class SessionsModule implements ServerModule {
 
   public register(ctx: ServerModuleContext): void {
     const s = ctx.services;
-    ctx.rpc('sessions.list', async (params) => {
+    ctx.rpc(RPC.sessions.list, async (params) => {
       const includeArchived = params['includeArchived'] !== false;
       // mock/演示会话默认不列出（本机 152 个里 144 个是 mock）；调试时显式传 includeMock:true。
       const includeMock = params['includeMock'] === true;
@@ -33,19 +34,19 @@ export class SessionsModule implements ServerModule {
         })),
       };
     });
-    ctx.rpc('sessions.rename', async (params) =>
+    ctx.rpc(RPC.sessions.rename, async (params) =>
       s.sessionArchive.rename(String(params['sessionId'] ?? ''), String(params['title'] ?? '')),
     );
-    ctx.rpc('sessions.delete', async (params) => {
+    ctx.rpc(RPC.sessions.delete, async (params) => {
       const id = String(params['sessionId'] ?? '');
       if (s.isSessionRunning(id)) return { ok: false, error: 'session_running' };
       return s.sessionArchive.delete(id);
     });
-    ctx.rpc('sessions.fork', async (params) =>
+    ctx.rpc(RPC.sessions.fork, async (params) =>
       s.sessionArchive.fork(String(params['sessionId'] ?? '')),
     );
     // 归档 / 取消归档（只写侧车，不动事件流）：归档会话在 UI 里折叠到「已归档」组。
-    ctx.rpc('sessions.archive', async (params) =>
+    ctx.rpc(RPC.sessions.archive, async (params) =>
       s.sessionArchive.setArchived(
         String(params['sessionId'] ?? ''),
         params['archived'] !== false,
@@ -56,7 +57,7 @@ export class SessionsModule implements ServerModule {
     // 归入项目（2026-11-20 批次三从 surface.ts 按域归位）：只改存档首行
     // session_meta.workspace；目标目录先经 configStore 校验存在（fail-closed），
     // 运行中的会话由存档的 runningChecker 拒绝。
-    ctx.rpc('sessions.setWorkspace', async (params) => {
+    ctx.rpc(RPC.sessions.setWorkspace, async (params) => {
       const sessionId = typeof params['sessionId'] === 'string' ? params['sessionId'] : '';
       // 运行中的会话不允许改写归属（存档正被 write-behind 追加）；注释与实现必须一致。
       if (s.isSessionRunning(sessionId)) {
@@ -65,14 +66,14 @@ export class SessionsModule implements ServerModule {
       const workspace = typeof params['workspace'] === 'string' ? params['workspace'] : '';
       return s.assignSessionWorkspace(sessionId, s.requireDirectory(workspace));
     });
-    ctx.rpc('sessions.setPinned', async (params) =>
+    ctx.rpc(RPC.sessions.setPinned, async (params) =>
       s.sessionArchive.setPinned(
         String(params['sessionId'] ?? ''),
         params['pinned'] === true,
       ),
     );
     // 保存左栏拖拽排序（用户指定顺序；未登记的会话仍按 mtime 倒序排在其后）。
-    ctx.rpc('sessions.reorder', async (params) => {
+    ctx.rpc(RPC.sessions.reorder, async (params) => {
       const raw = params['ids'];
       const ids = Array.isArray(raw) ? raw.map((x) => String(x)) : [];
       return s.sessionArchive.reorder(ids);

@@ -1,5 +1,6 @@
 // threads 域 API（W4 域拆分，2026-11-21）：方法自 ApiClient 原样迁移，宿主从 ApiClient 换成 transport 注入。
 // this.rpc 字面量形态保留（apiClientParity 判据按字面量提取，提取源已同步改为 core/api/ 目录）。
+import { RPC } from '@attestkern/app-contracts';
 import type {
   FileAttachment,
   TurnRunResult,
@@ -21,7 +22,7 @@ export class ThreadsApi {
   public async runTurn(
     params: { threadId?: string; prompt: string; images?: { url?: string; data?: string; mediaType?: string }[]; files?: FileAttachment[] },
   ): Promise<TurnRunResult> {
-    const result = await this.rpc('turns.run', params) as TurnRunResult | { ok: false; error: string } | undefined;
+    const result = await this.rpc(RPC.turns.run, params) as TurnRunResult | { ok: false; error: string } | undefined;
     if (
       result === undefined || result === null || typeof result !== 'object' ||
       (result as { ok?: unknown })['ok'] === false ||
@@ -42,7 +43,7 @@ export class ThreadsApi {
    * @returns 中断 RPC 的响应（{ ok: true, threadId }）。
    */
   public abortTurn(threadId?: string): Promise<{ ok: boolean; threadId: string | null; abortedGraphs: unknown }> {
-    return this.rpc('turns.abort', threadId === undefined ? {} : { threadId });
+    return this.rpc(RPC.turns.abort, threadId === undefined ? {} : { threadId });
   }
   /**
    * 回合中插话（A8）：把一条用户追加指令入队，服务端在下一步边界注入。
@@ -58,7 +59,7 @@ export class ThreadsApi {
     images?: { url?: string; data?: string; mediaType?: string }[],
     files?: FileAttachment[],
   ): Promise<{ ok: boolean; queued?: boolean; error?: string }> {
-    return this.rpc('turns.steer', {
+    return this.rpc(RPC.turns.steer, {
       threadId,
       text,
       ...(images !== undefined && images.length > 0 ? { images } : {}),
@@ -77,7 +78,7 @@ export class ThreadsApi {
     images?: { url?: string; data?: string; mediaType?: string }[];
     files?: FileAttachment[];
   }): Promise<InterjectResult> {
-    return this.rpc('turns.interject', params);
+    return this.rpc(RPC.turns.interject, params);
   }
   /**
    * 读取线程事件；可选分页（取尾部 / 用 `before` 向上补拉）。
@@ -89,7 +90,7 @@ export class ThreadsApi {
     threadId: string,
     opts: { readonly limit?: number; readonly before?: string } = {},
   ): Promise<ThreadGetResult> {
-    return this.rpc('threads.get', {
+    return this.rpc(RPC.threads.get, {
       threadId,
       ...(opts.limit !== undefined ? { limit: opts.limit } : {}),
       ...(opts.before !== undefined ? { before: opts.before } : {}),
@@ -107,19 +108,19 @@ export class ThreadsApi {
     threadId: string,
     keepEventId: string,
   ): Promise<{ ok: boolean; kept?: number; dropped?: number; error?: string }> {
-    return this.rpc('threads.rewind', { threadId, keepEventId });
+    return this.rpc(RPC.threads.rewind, { threadId, keepEventId });
   }
 
   // ---- 配置 / 审批 ----
   public modesGet(threadId: string): Promise<import('../../types/models.ts').SessionModes> {
-    return this.rpc('modes.get', { threadId });
+    return this.rpc(RPC.modes.get, { threadId });
   }
   /** 更新会话模式；传空串 / false 即清除该项。 */
   public modesSet(
     threadId: string,
     patch: { goal?: string; planMode?: boolean; sketchMode?: boolean },
   ): Promise<import('../../types/models.ts').SessionModes> {
-    return this.rpc('modes.set', { threadId, ...patch });
+    return this.rpc(RPC.modes.set, { threadId, ...patch });
   }
   /** 审批档位表（后端单一来源，含描述与风险级别）。 */
 }

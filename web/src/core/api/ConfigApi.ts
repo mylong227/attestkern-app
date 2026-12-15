@@ -1,5 +1,6 @@
 // config 域 API（W4 域拆分，2026-11-21）：方法自 ApiClient 原样迁移，宿主从 ApiClient 换成 transport 注入。
 // this.rpc 字面量形态保留（apiClientParity 判据按字面量提取，提取源已同步改为 core/api/ 目录）。
+import { RPC } from '@attestkern/app-contracts';
 import type {
   Config,
 } from '../../types/models.ts';
@@ -17,7 +18,7 @@ export class ConfigApi {
   }
 
   public getConfig(): Promise<Config> {
-    return this.rpc('config.get', {});
+    return this.rpc(RPC.config.get, {});
   }
   /**
    * 写配置补丁：键级类型受 contracts 的 `config.update` schema 约束（标量/枚举/对象段；
@@ -28,7 +29,7 @@ export class ConfigApi {
   public updateConfig(
     patch: RpcParamsOf['config.update'],
   ): Promise<{ ok: boolean; saved?: string; autoApprove: boolean }> {
-    return this.rpc('config.update', patch);
+    return this.rpc(RPC.config.update, patch);
   }
   /** 厂商目录（#模型接入页）：服务端单一下发，含当前厂商与其可用模型 + 该厂商合法 reasoning_effort 档位。 */
   public modelCatalog(): Promise<{
@@ -45,19 +46,19 @@ export class ConfigApi {
       effortsByModel?: Record<string, string[]>;
     };
   }> {
-    return this.rpc('model.catalog', {});
+    return this.rpc(RPC.model.catalog, {});
   }
   /** 单价表下发（#9）：服务端参考价单一真源；ModelPricing 服务端表优先、内置表兜底。 */
   public modelPricing(): Promise<import('../../types/models.ts').ModelPricingTable> {
-    return this.rpc('model.pricing', {});
+    return this.rpc(RPC.model.pricing, {});
   }
   /** 适配器凭据面（P2 预检）：服务端 env 实测的 credentialReady；只回布尔与 env 名，不回凭据值。 */
   public modelAdapters(): Promise<{ adapters: import('../../types/models.ts').AdapterCredentialInfo[] }> {
-    return this.rpc('model.adapters', {});
+    return this.rpc(RPC.model.adapters, {});
   }
   /** Token 消耗统计：按模型 / 按会话聚合调用次数与 token 用量。 */
   public probeModels(provider?: string): Promise<{ providers: import('../../types/models.ts').ProviderProbeResult[] }> {
-    return this.rpc('model.probe', provider === undefined ? undefined : { provider });
+    return this.rpc(RPC.model.probe, provider === undefined ? undefined : { provider });
   }
   /** 工作区列表（当前 + 已添加项目）。 */
   public searchAll(
@@ -70,7 +71,7 @@ export class ConfigApi {
     contents?: import('../../types/models.ts').SearchHit[];
     contentsTruncated?: boolean;
   }> {
-    return this.rpc('search.all', limit === undefined ? { query } : { query, limit });
+    return this.rpc(RPC.search.all, limit === undefined ? { query } : { query, limit });
   }
 
   // ---- 控制室（2026-11-10，v1 全部只读：编队 / 上下文 / 凭证） ----

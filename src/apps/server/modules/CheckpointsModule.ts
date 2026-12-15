@@ -1,3 +1,4 @@
+import { RPC } from '@attestkern/app-contracts';
 import type { ServerModule, ServerModuleContext } from '../core/serverModule.ts';
 
 /**
@@ -11,9 +12,9 @@ export class CheckpointsModule implements ServerModule {
 
   public register(ctx: ServerModuleContext): void {
     const s = ctx.services;
-    ctx.rpc('checkpoint.list', (params) => s.checkpoints.list(params));
-    ctx.rpc('checkpoint.create', (params) => s.checkpoints.create(params));
-    ctx.rpc('checkpoint.rollback', (params) => s.checkpoints.rollback(params));
+    ctx.rpc(RPC.checkpoint.list, (params) => s.checkpoints.list(params));
+    ctx.rpc(RPC.checkpoint.create, (params) => s.checkpoints.create(params));
+    ctx.rpc(RPC.checkpoint.rollback, (params) => s.checkpoints.rollback(params));
   }
 }
 

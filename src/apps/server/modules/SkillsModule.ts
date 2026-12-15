@@ -1,3 +1,5 @@
+import { NOTIFY } from '@attestkern/app-contracts';
+import { RPC } from '@attestkern/app-contracts';
 import { AppText } from '../../i18n/AppText.ts';
 import type { ServerModule, ServerModuleContext } from '../core/serverModule.ts';
 import {
@@ -39,19 +41,19 @@ export class SkillsModule implements ServerModule {
       tags?: readonly string[] | undefined;
     }[] => s.configStore.fileConfig().skills ?? [];
 
-    ctx.rpc('skills.list', () =>
+    ctx.rpc(RPC.skills.list, () =>
       // 形状兼容：保持旧 `{skills: [...]}` 包装（composer `/` 选择器与 SkillsTab 同消费），
       // 行字段做增量扩展（source/editable/overridden）——消费方零破坏。
       Promise.resolve({ skills: listSkillsView(registrySkills(), configSkills()) }),
     );
-    ctx.rpc('skills.get', (params) => {
+    ctx.rpc(RPC.skills.get, (params) => {
       const name = params['name'];
       if (typeof name !== 'string' || name.trim() === '') {
         throw new Error(AppText.t('skills.get 需要 name'));
       }
       return Promise.resolve(getSkillView(registrySkills(), configSkills(), name));
     });
-    ctx.rpc('skills.diff', (params) => {
+    ctx.rpc(RPC.skills.diff, (params) => {
       const draft = draftOf(params);
       const mode = configSkills().some((s) => s.name === draft.name) ? 'edit' : 'create';
       const issues = validateDraft(draft, mode, configSkills());
@@ -63,7 +65,7 @@ export class SkillsModule implements ServerModule {
         ...(issues.length === 0 ? {} : { reason: 'differential-test-failed', issues }),
       });
     });
-    ctx.rpc('skills.apply', (params) => {
+    ctx.rpc(RPC.skills.apply, (params) => {
       const draft = draftOf(params);
       const mode = configSkills().some((s) => s.name === draft.name) ? 'edit' : 'create';
       const issues = validateDraft(draft, mode, configSkills());
@@ -73,10 +75,10 @@ export class SkillsModule implements ServerModule {
       }
       const next = applyDraft(configSkills(), draft);
       s.configStore.update({ skills: next });
-      ctx.notify('skills.changed', {});
+      ctx.notify(NOTIFY.skills.changed, {});
       return Promise.resolve({ applied: true, skillName: draft.name, count: next.length });
     });
-    ctx.rpc('skills.delete', (params) => {
+    ctx.rpc(RPC.skills.delete, (params) => {
       const name = params['name'];
       if (typeof name !== 'string' || name.trim() === '') {
         throw new Error(AppText.t('skills.delete 需要 name'));
@@ -86,7 +88,7 @@ export class SkillsModule implements ServerModule {
         throw new Error(`skills.delete 拒绝：config 内没有技能 ${name}（bundled/workspace 技能随包只读）`);
       }
       s.configStore.update({ skills: next });
-      ctx.notify('skills.changed', {});
+      ctx.notify(NOTIFY.skills.changed, {});
       return Promise.resolve({ applied: true, skillName: name, count: next.length });
     });
   }

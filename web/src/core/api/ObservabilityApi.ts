@@ -1,5 +1,6 @@
 // observability 域 API（W4 域拆分，2026-11-21）：方法自 ApiClient 原样迁移，宿主从 ApiClient 换成 transport 注入。
 // this.rpc 字面量形态保留（apiClientParity 判据按字面量提取，提取源已同步改为 core/api/ 目录）。
+import { RPC } from '@attestkern/app-contracts';
 import type { ApiTransport } from './rpcTransport.ts';
 
 /** observability 域的 RPC 面。 */
@@ -19,11 +20,11 @@ export class ObservabilityApi {
     total: { calls: number; prompt: number; completion: number; total: number };
     sessions: { sessionId: string; calls: number; total: number }[];
   }> {
-    return this.rpc('usage.stats', {});
+    return this.rpc(RPC.usage.stats, {});
   }
   /** 厂商连通探测：真实请求 /models，返回实测状态与模型清单。 */
   public daemonStatus(): Promise<{ running: boolean; pid?: number }> {
-    return this.rpc('daemon.status', {});
+    return this.rpc(RPC.daemon.status, {});
   }
   /**
    * 环境诊断报告（只读，2026-10-11 Web 交付）。
@@ -37,7 +38,7 @@ export class ObservabilityApi {
     | { ok: true; report: import('../../types/models.ts').DoctorReportLike }
     | { ok: false; reason: string }
   > {
-    return this.rpc('doctor.report', workspaceRoot === undefined ? undefined : { workspaceRoot });
+    return this.rpc(RPC.doctor.report, workspaceRoot === undefined ? undefined : { workspaceRoot });
   }
 
   /**
@@ -47,7 +48,7 @@ export class ObservabilityApi {
    * @returns 七分区健康报告（含人读 summary）
    */
   public kernelHealth(): Promise<import('../../types/models.ts').KernelHealthSnapshotLike> {
-    return this.rpc('kernel.health', {});
+    return this.rpc(RPC.kernel.health, {});
   }
 
   /**
@@ -66,7 +67,7 @@ export class ObservabilityApi {
     actor?: string;
     limit?: number;
   }): Promise<import('../../types/models.ts').AuditQueryResult> {
-    return this.rpc('audit.query', params);
+    return this.rpc(RPC.audit.query, params);
   }
 
   /**
@@ -78,7 +79,7 @@ export class ObservabilityApi {
     limit?: number;
     kind?: string;
   }): Promise<import('../../types/models.ts').TraceReadResultLike> {
-    return this.rpc('trace.read', { sessionId: params.session, ...(params.kind === undefined ? {} : { kind: params.kind }), ...(params.limit === undefined ? {} : { limit: params.limit }) });
+    return this.rpc(RPC.trace.read, { sessionId: params.session, ...(params.kind === undefined ? {} : { kind: params.kind }), ...(params.limit === undefined ? {} : { limit: params.limit }) });
   }
   /**
    * 全部会话存档列表（含工作区标记），供按项目收纳。running = 服务端真实运行态。
@@ -86,14 +87,14 @@ export class ObservabilityApi {
    * @returns 存档目录与有序会话列表
    */
   public quotaGet(): Promise<import('../../types/models.ts').QuotaStatus> {
-    return this.rpc('quota.get', {});
+    return this.rpc(RPC.quota.get, {});
   }
   /** 调整配额档位与基础日预算。 */
   public quotaSet(patch: {
     plan?: string;
     dailyTokens?: number;
   }): Promise<import('../../types/models.ts').QuotaStatus> {
-    return this.rpc('quota.set', patch);
+    return this.rpc(RPC.quota.set, patch);
   }
   /** 读当前会话的模式（目标 / 计划 / 绘图）。 */
 }

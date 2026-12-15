@@ -1,5 +1,14 @@
 import type { CliArgs } from './ArgParser.ts';
 import { MODEL_ADAPTER_IDS } from '../../host/kernel/contracts.ts';
+import {
+  APPROVAL_VALUES,
+  BUDGET_EXCEED_VALUES,
+  ELEVATED_SANDBOX_VALUES,
+  ESCALATION_VALUES,
+  REASONING_VALUES,
+  SANDBOX_VALUES,
+  STORAGE_ADAPTER_VALUES,
+} from '@attestkern/app-contracts';
 
 /**
  * CLI 枚举参数白名单（与 `CliArgs` 联合类型同源：`satisfies` 保证二者漂移即编译报错）。
@@ -18,52 +27,14 @@ export const MODEL_ADAPTERS = MODEL_ADAPTER_IDS satisfies readonly CliArgs['mode
  * 推理强度 7 档白名单（#B6）：与内核 `ENUM_VALUES.reasoning` 同源语义，
  * `satisfies` 保证与 `CliArgs.reasoning` 联合类型漂移即编译报错。
  */
-export const REASONINGS = [
-  'none',
-  'minimal',
-  'low',
-  'medium',
-  'high',
-  'xhigh',
-  'max',
-] as const satisfies readonly NonNullable<CliArgs['reasoning']>[];
-export const STORAGE_ADAPTERS = [
-  'memory',
-  'jsonl',
-  'sqlite',
-] as const satisfies readonly CliArgs['storageAdapter'][];
-export const APPROVALS = [
-  'auto',
-  'deny',
-  'rules',
-  'guardian',
-  'plan',
-  'ask',
-] as const satisfies readonly CliArgs['approval'][];
+export const REASONINGS = REASONING_VALUES satisfies readonly NonNullable<CliArgs['reasoning']>[];
+export const STORAGE_ADAPTERS = STORAGE_ADAPTER_VALUES satisfies readonly CliArgs['storageAdapter'][];
+export const APPROVALS = APPROVAL_VALUES satisfies readonly CliArgs['approval'][];
 export const APPROVAL_ASKS = ['allow', 'deny'] as const satisfies readonly CliArgs['approvalAsk'][];
-export const SANDBOX_PROFILES = [
-  'passthrough',
-  'policy',
-  'restricted',
-  'windows-native',
-  'landlock',
-  'seatbelt',
-  'bwrap',
-  'unshare',
-  'wsl-bwrap',
-  // P2-2：容器沙箱（可选档、非默认；需外部 Docker/Podman，缺运行时 fail-closed）。
-  'container',
-] as const satisfies readonly CliArgs['sandbox'][];
-export const ESCALATIONS = [
-  'deny',
-  'ask',
-  'auto',
-] as const satisfies readonly CliArgs['escalation'][];
-export const ELEVATED_SANDBOXES = [
-  'passthrough',
-  'policy',
-  'restricted',
-] as const satisfies readonly CliArgs['elevatedSandbox'][];
+// 容器沙箱（container）是可选档、非默认（需外部 Docker/Podman，缺运行时 fail-closed）。
+export const SANDBOX_PROFILES = SANDBOX_VALUES satisfies readonly CliArgs['sandbox'][];
+export const ESCALATIONS = ESCALATION_VALUES satisfies readonly CliArgs['escalation'][];
+export const ELEVATED_SANDBOXES = ELEVATED_SANDBOX_VALUES satisfies readonly CliArgs['elevatedSandbox'][];
 export const EVENT_PORTS = ['console', 'silent'] as const satisfies readonly CliArgs['events'][];
 export const SPILL_ADAPTERS = [
   'memory',
@@ -81,7 +52,7 @@ export const KV_ADAPTERS = [
   'sqlite',
 ] as const satisfies readonly NonNullable<CliArgs['kvAdapter']>[];
 /** (P5) 成本预算耗尽行为白名单（枚举参数 fail-closed 校验，禁裸强转）。 */
-export const BUDGET_ON_EXCEED = ['fail', 'warn'] as const satisfies readonly NonNullable<
+export const BUDGET_ON_EXCEED = BUDGET_EXCEED_VALUES satisfies readonly NonNullable<
   CliArgs['costBudgetOnExceed']
 >[];
 /**

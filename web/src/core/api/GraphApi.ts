@@ -1,5 +1,6 @@
 // graph 域 API（W4 域拆分，2026-11-21）：方法自 ApiClient 原样迁移，宿主从 ApiClient 换成 transport 注入。
 // this.rpc 字面量形态保留（apiClientParity 判据按字面量提取，提取源已同步改为 core/api/ 目录）。
+import { RPC } from '@attestkern/app-contracts';
 import type {
   GraphSummary,
   GraphGetResult,
@@ -20,25 +21,25 @@ export class GraphApi {
   }
 
   public listGraphs(): Promise<GraphSummary[]> {
-    return this.rpc('graph.list', {});
+    return this.rpc(RPC.graph.list, {});
   }
   public getGraph(id: string): Promise<GraphGetResult> {
-    return this.rpc('graph.get', { id });
+    return this.rpc(RPC.graph.get, { id });
   }
   public deleteGraph(id: string): Promise<unknown> {
-    return this.rpc('graph.delete', { id });
+    return this.rpc(RPC.graph.delete, { id });
   }
   public saveGraph(def: GraphDef): Promise<{ id: string }> {
-    return this.rpc('graph.save', { def: def as unknown as Record<string, unknown> });
+    return this.rpc(RPC.graph.save, { def: def as unknown as Record<string, unknown> });
   }
   public runGraphById(id: string): Promise<GraphRunResult> {
-    return this.rpc('graph.run', { id });
+    return this.rpc(RPC.graph.run, { id });
   }
   public runGraph(def: GraphDef): Promise<GraphRunResult> {
-    return this.rpc('graph.run', { def: def as unknown as Record<string, unknown> });
+    return this.rpc(RPC.graph.run, { def: def as unknown as Record<string, unknown> });
   }
   public graphStatus(runId: string): Promise<GraphStatusResult> {
-    return this.rpc('graph.status', { runId });
+    return this.rpc(RPC.graph.status, { runId });
   }
   /**
    * 续跑既有图运行（`graph.resume`）：服务端从该运行的存档读回规格与已完成步骤，
@@ -51,7 +52,7 @@ export class GraphApi {
    * @returns 该次续跑的 `{ runId, nodeCount }`（runId 与传入值相同）
    */
   public resumeGraph(runId: string): Promise<GraphRunResult> {
-    return this.rpc('graph.resume', { runId });
+    return this.rpc(RPC.graph.resume, { runId });
   }
 
   // ---- 工作台界面能力（上下文容量 / 配额 / 会话模式 / 权限档位 / 检索） ----

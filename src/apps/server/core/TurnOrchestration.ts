@@ -1,3 +1,4 @@
+import { NOTIFY } from '@attestkern/app-contracts';
 import { AppText } from '../../i18n/AppText.ts';
 import { RuntimeConfig } from '../../config/RuntimeConfig.ts';
 import type { ImageContent, FileAttachment } from '../../../host/kernel/contracts.ts';
@@ -173,7 +174,7 @@ export class TurnOrchestration {
   /** 导航刷新是旁路通知，传输已关闭时不能覆盖回合自身的成功或失败结果。 */
   private notifySessionsChanged(sessionId?: string): void {
     try {
-      this.s.options.transport.send({ jsonrpc: '2.0', method: 'sessions.changed', params: sessionId ? { sessionId } : {} });
+      this.s.options.transport.send({ jsonrpc: '2.0', method: NOTIFY.sessions.changed, params: sessionId ? { sessionId } : {} });
     } catch {
       log.warn('sessions.changed.notify_failed');
     }

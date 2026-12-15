@@ -1,11 +1,13 @@
 // 由 scripts/generateRpcClient.ts 生成，勿手改。
 // 重新生成：node scripts/generateRpcClient.ts
 import type { RpcMethod } from './RpcMethods.ts';
+import type { AppLocale, ApprovalMode, BudgetOnExceed, ChatMode, ElevatedSandboxProfile, EscalationMode, ModelAdapterId, ReasoningEffort, SandboxProfile, StorageAdapterId } from './ConfigEnums.ts';
 
 /**
  * 方法入参映射（窄化自 RPC_PARAM_SCHEMAS + 服务端 handler 消费点）。
  * 空对象 schema 的方法参数为 `Record<string, never>`（调用处传 `{}`）；
  * 收紧域方法给出**真实字段形状**——前端传错字段名/类型时 tsc 直接红。
+ * 枚举字段引用 contracts `ConfigEnums` 的派生类型，值表不在本文件展开。
  */
 export interface RpcParamsOf {
   'agents.list': Record<string, never>;
@@ -92,23 +94,23 @@ export interface RpcParamsOf {
   };
   'config.get': Record<string, never>;
   'config.update': {
-    modelAdapter?: 'mock' | 'openai' | 'anthropic' | 'responses' | 'llamacpp' | 'gemini' | null;
+    modelAdapter?: ModelAdapterId | null;
     model?: string | null;
     baseUrl?: string | null;
     apiKey?: string | null;
     providerKeys?: Record<string, unknown> | null;
-    storageAdapter?: 'memory' | 'jsonl' | 'sqlite' | null;
+    storageAdapter?: StorageAdapterId | null;
     storageDir?: string | null;
-    approval?: 'auto' | 'deny' | 'rules' | 'guardian' | 'ask' | 'plan' | null;
-    reasoning?: 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max' | null;
-    sandbox?: 'passthrough' | 'policy' | 'restricted' | 'windows-native' | 'landlock' | 'seatbelt' | 'bwrap' | 'unshare' | 'wsl-bwrap' | 'container' | null;
-    escalation?: 'deny' | 'ask' | 'auto' | null;
-    elevatedSandbox?: 'passthrough' | 'policy' | 'restricted' | null;
+    approval?: ApprovalMode | null;
+    reasoning?: ReasoningEffort | null;
+    sandbox?: SandboxProfile | null;
+    escalation?: EscalationMode | null;
+    elevatedSandbox?: ElevatedSandboxProfile | null;
     maxSteps?: number | null;
     permission?: Record<string, unknown> | null;
     costBudgetUsd?: number | null;
     costBudgetSoftRatio?: number | null;
-    costBudgetOnExceed?: 'fail' | 'warn' | null;
+    costBudgetOnExceed?: BudgetOnExceed | null;
     modelCircuitBreaker?: boolean | null;
     modelCircuitBreakerThreshold?: number | null;
     modelCircuitBreakerOpenMs?: number | null;
@@ -126,8 +128,8 @@ export interface RpcParamsOf {
     decisionEngine?: Record<string, unknown> | null;
     calibratedAutonomy?: Record<string, unknown> | null;
     rbac?: Record<string, unknown> | null;
-    locale?: 'zh' | 'en' | null;
-    chatMode?: 'queue' | 'steer' | null;
+    locale?: AppLocale | null;
+    chatMode?: ChatMode | null;
     autoApprove?: boolean;
     setProviderKey?: Record<string, unknown>;
     enableProvider?: string;

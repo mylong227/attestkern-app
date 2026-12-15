@@ -1,3 +1,4 @@
+import { NOTIFY } from '@attestkern/app-contracts';
 import { AppText } from '../../../i18n/AppText.ts';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
@@ -42,7 +43,7 @@ export class DeliveryService {
     const creation = Promise.resolve().then(() => {
       if (this.closed) throw new Error(AppText.t('任务中心正在关闭'));
       const key = createHash('sha256').update(process.platform === 'win32' ? repo.toLowerCase() : repo).digest('hex').slice(0, 24);
-      const project = new DeliveryProject(repo, join(this.directory, key), this.ports, this.factory, this.capacity, this.validationCapacity, (params) => this.notify('delivery.changed', params));
+      const project = new DeliveryProject(repo, join(this.directory, key), this.ports, this.factory, this.capacity, this.validationCapacity, (params) => this.notify(NOTIFY.delivery.changed, params));
       this.projects.set(registryKey, project);
       return project;
     }).finally(() => { this.pending.delete(registryKey); });
@@ -80,7 +81,7 @@ export class DeliveryService {
     let project = this.projects.get(key);
     if (!project) {
       const hash = createHash('sha256').update(key).digest('hex').slice(0, 24);
-      project = new DeliveryProject(root, join(this.directory, 'c', hash), this.ports, factory, this.capacity, this.validationCapacity, (params) => this.notify('delivery.changed', params));
+      project = new DeliveryProject(root, join(this.directory, 'c', hash), this.ports, factory, this.capacity, this.validationCapacity, (params) => this.notify(NOTIFY.delivery.changed, params));
       this.projects.set(key, project);
     }
     return project;

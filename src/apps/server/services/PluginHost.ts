@@ -1,3 +1,4 @@
+import { NOTIFY } from '@attestkern/app-contracts';
 import { AppText } from '../../i18n/AppText.ts';
 import { Container } from '../../../host/kernel/core.ts';
 import { ServiceKeys } from '../../composition/Runtime.ts';
@@ -139,7 +140,7 @@ export class PluginHost {
         config.workspaceRoot,
       );
       if (loaded.length > 0) {
-        this.deps.transport.send(jsonRpc.notify('plugin.loaded', { names: loaded }));
+        this.deps.transport.send(jsonRpc.notify(NOTIFY.plugin.loaded, { names: loaded }));
       }
     } catch (error) {
       this.notifyLoadError({ error: this.deps.messageOf(error) });
@@ -174,7 +175,7 @@ export class PluginHost {
       onUnload: (name) => this.notifyProfile('unload', name),
       onError: (name, error) =>
         this.deps.transport.send(
-          jsonRpc.notify('profile.error', { name, error: this.deps.messageOf(error) }),
+          jsonRpc.notify(NOTIFY.profile.error, { name, error: this.deps.messageOf(error) }),
         ),
     });
   }
@@ -189,7 +190,7 @@ export class PluginHost {
     if (payload.name !== undefined) {
       body['name'] = payload.name;
     }
-    this.deps.transport.send(jsonRpc.notify('plugin.loadError', body));
+    this.deps.transport.send(jsonRpc.notify(NOTIFY.plugin.loadError, body));
   }
 
   /**
@@ -199,6 +200,6 @@ export class PluginHost {
    * @returns 无返回值。
    */
   private notifyProfile(type: 'install' | 'load' | 'unload', name: string): void {
-    this.deps.transport.send(jsonRpc.notify('profile.event', { type, name }));
+    this.deps.transport.send(jsonRpc.notify(NOTIFY.profile.event, { type, name }));
   }
 }

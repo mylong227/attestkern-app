@@ -1,4 +1,11 @@
 // 设置字段 · runtime 域（W2 拆分）：运行时栏 48 行，按卡片分组（storage/memory/budget/context/exec/guard/expert）。
+import {
+  BUDGET_EXCEED_VALUES,
+  ELEVATED_SANDBOX_VALUES,
+  MODEL_ADAPTER_VALUES,
+  SANDBOX_VALUES,
+  STORAGE_ADAPTER_VALUES,
+} from '@attestkern/app-contracts';
 import type { SettingsField } from './settingsTypes.ts';
 
 /** runtime 栏的字段清单（顺序 = 栏内渲染顺序）。 */
@@ -8,8 +15,8 @@ export const SETTINGS_FIELDS_RUNTIME: readonly SettingsField[] = [
     tab: 'runtime',
     label: '模型适配器',
     kind: 'select',
-    // 内核 ENUM_VALUES.modelAdapter 共 6 值（2026-11-14 补全漂移：llamacpp/gemini 此前漏了）。
-    options: ['mock', 'openai', 'anthropic', 'responses', 'llamacpp', 'gemini'],
+    // 值表来自 contracts ConfigEnums（与 RPC schema / CLI 白名单同一份，新增适配器只改一处）。
+    options: MODEL_ADAPTER_VALUES,
     hint: '切换适配器会同时刷新可用模型清单',
     group: 'exec',
   },
@@ -18,18 +25,7 @@ export const SETTINGS_FIELDS_RUNTIME: readonly SettingsField[] = [
     tab: 'runtime',
     label: '沙箱',
     kind: 'select',
-    options: [
-      'passthrough',
-      'policy',
-      'restricted',
-      'windows-native',
-      'wsl-bwrap',
-      'unshare',
-      'bwrap',
-      'landlock',
-      'seatbelt',
-      'container',
-    ],
+    options: SANDBOX_VALUES,
     hint: 'policy/restricted 只做进程内策略；windows-native 在 Windows 提供原生写隔离（需 attestkern-cli）；读/网络真隔离用 wsl-bwrap 或 container（需 Docker/Podman）',
     needRestart: true,
     group: 'exec',
@@ -39,7 +35,7 @@ export const SETTINGS_FIELDS_RUNTIME: readonly SettingsField[] = [
     tab: 'runtime',
     label: '越权动作沙箱',
     kind: 'select',
-    options: ['passthrough', 'policy', 'restricted'],
+    options: ELEVATED_SANDBOX_VALUES,
     hint: '提权命令等越权动作被批准时的降级执行档；不得弱于基础沙箱（内核 fail-closed 拒绝更弱的组合）',
     needRestart: true,
     group: 'exec',
@@ -49,7 +45,7 @@ export const SETTINGS_FIELDS_RUNTIME: readonly SettingsField[] = [
     tab: 'runtime',
     label: '会话存储',
     kind: 'select',
-    options: ['memory', 'jsonl', 'sqlite'],
+    options: STORAGE_ADAPTER_VALUES,
     hint: '会话与事件的落盘方式；切换在重启后生效',
     needRestart: true,
     group: 'storage',
@@ -102,7 +98,7 @@ export const SETTINGS_FIELDS_RUNTIME: readonly SettingsField[] = [
     tab: 'runtime',
     label: '超预算行为',
     kind: 'select',
-    options: ['fail', 'warn'],
+    options: BUDGET_EXCEED_VALUES,
     hint: 'fail=中止回合 / warn=仅提示并继续',
     needRestart: true,
     group: 'budget',

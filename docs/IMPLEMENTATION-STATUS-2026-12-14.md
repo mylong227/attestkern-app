@@ -57,6 +57,15 @@
 | 模块缩进（P3） | 19 个 `XxxModule.register` 的工厂迁移残留缩进与错位闭合括号统一为 4/2 空格 |
 | 交付测试环境依赖（P2） | 复核确认 `TaskWorkspaceManager`/`DeliveryGit`/`CollaborationRepositories` 的 `realpathSync.native` 修复是本机 8.3 短路径（`TEMP=D:\CODEXD~1`）下 delivery 套件全绿的必要条件 |
 
+### 2026-12-15 硬编码集中管理批次
+
+| 项 | 结果 |
+| --- | --- |
+| RPC 方法名常量（139 个） | `generateContracts.ts` 额外生成 `RPC.<domain>.<method>` 嵌套常量（含叶子必须属于 `RpcMethod` 的编译期自检）；服务端 22 个模块的 `ctx.rpc(...)` 与前端 20 个域 API 的 `this.rpc(...)` 共 **275 处字面量**改为常量引用。生成器 schema 推导同步支持常量形态（`RpcParams.ts` 字段推断未退化：270 字段 / 146 必填不变） |
+| 通知事件名常量（17 个） | 新增 `packages/contracts/src/NotifyEvents.ts`：`NOTIFY_EVENTS` 值表 + `NOTIFY.*` 常量 + 双向覆盖的编译期自检；服务端发送点（`ServerEventBridge`/`TurnOrchestration`/`DeliveryService`/`Graphs/Skills/Memory/Plugins` 模块/`PluginHost`/`WebLiveView`/`SseFanout`）与前端路由点（`StreamEventRouter`/`notify.ts`）统一引用 |
+| 配置枚举值表单源 | 新增 `packages/contracts/src/ConfigEnums.ts`：10 组 `*_VALUES` 常量 + `typeof` 派生类型（`ModelAdapterId`/`ReasoningEffort`/`SandboxProfile`/`ApprovalMode`/…）+ `CONFIG_ENUMS` 登记表。RPC schema 引用 `*_VALUES`、`RpcParamsOf` 引用派生类型（不再展开字面量联合）；设置页下拉、`ComposerOptions` 档位序、`ModelRouterDraft`、CLI 白名单（`cliEnums.ts`）、web `ChatMode`/`ConfigEnums` 全部改为引用同一份 |
+| 门禁 | 新增 `tests/notifyParity.test.ts`：发送点/路由点裸字面量拦截、路由 case 值域登记校验、`RPC` 常量与 `RPC_METHODS` 一一对应、register/域 API 禁写方法名字面量；`contractsParity` 增加「schema 与派生类型都引用同一份值表」判据 |
+
 ### P4/P3 已完成
 
 - CJK 排版：`text-wrap: pretty/balance`、表格/代码等宽数字。
@@ -97,7 +106,7 @@
 | `npm run kernel:check` | ✅ 362 源文件 / 52 包导入 / alpha.65 integrity / native ping |
 | `npm run docs:check` | ✅ 33 个 Markdown 链接与计数一致 |
 | `npm run check:exports` | ✅ exit 0 |
-| `npx vitest run --project fast` | ✅ 227 文件 / 1116 用例（含 config.update 真实补丁与内核枚举镜像判据） |
+| `npx vitest run --project fast` | ✅ 228 文件 / 1121 用例（含 config.update 真实补丁、内核枚举镜像、常量单源门禁） |
 | `npx vitest run --project delivery` | ✅ 3 文件 / 42 用例（含 TEMP 8.3 短路径修复后的 worktree 归属裁决） |
 | 内核 `npm run coverage` | ✅ 1029 文件 / 7254 用例通过；statements 99.29%、branches 98.00% |
 | 内核 `npm run stress` | ✅ 9 文件 / 24 用例 |
@@ -107,7 +116,7 @@
 | `npm run smoke` | ✅ 8/8 + 原生 ping |
 | `npm run desktop:build` / `desktop:test` | ✅ 57/57 |
 | 真 Chrome 全量套件 | ✅ 36 文件 / 84 用例；`themeSchemes` 注入前等待新文档 `head` 就绪 |
-| `npm run web:test`（全量） | ✅ 266 文件 / 1242 用例（fast 227/1116 + delivery 3/42 + Chrome 36/84） |
+| `npm run web:test`（全量） | ✅ 267 文件 / 1247 用例（fast 228/1121 + delivery 3/42 + Chrome 36/84） |
 
 > 旧的 `startAll` 开发进程已停止；默认 `dist` 构建与冒烟均通过。
 >

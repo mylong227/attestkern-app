@@ -49,13 +49,20 @@ function clientSources(): string[] {
   ];
 }
 
-/** 从客户端源码提取 `this.rpc('X'` 的全部方法字面量（单/双引号/模板串均收）。 */
+/**
+ * 从客户端源码提取 `this.rpc(...)` 的方法名。
+ *
+ * 两种写法都收：字面量（历史）与 `RPC.<domain>.<method>` 常量引用（2026-12-15 起统一）。
+ * 常量路径与方法名同构（`RPC.changes.comments.list` → `changes.comments.list`），
+ * 因此不需要再查生成物做映射。
+ * @returns 去重后的方法名列表
+ */
 function clientMethods(): string[] {
   const out = clientSources().flatMap((source) => [
     ...stripComments(source).matchAll(
-      /this\.rpc(?:HandleErrors)?[<(]?\s*(['"`])([a-z]+\.[a-zA-Z.]+)\1/g,
+      /this\.rpc(?:HandleErrors)?[<(]?\s*(?:'([a-z]+\.[a-zA-Z.]+)'|RPC\.([A-Za-z0-9_.]+))/g,
     ),
-  ]).map((m) => m[2]!);
+  ]).map((m) => m[1] ?? m[2]!);
   return [...new Set(out)];
 }
 

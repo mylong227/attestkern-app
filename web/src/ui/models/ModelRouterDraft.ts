@@ -12,6 +12,7 @@
 // 分层与 SettingsModel 一致：这里只管「草稿 ⇄ 配置段」的翻译与预挡校验，落盘统一走
 // SettingsModel.save（整段提交，服务端按段替换；内核 normalizeConfig 是最终裁决）。
 
+import { MODEL_ADAPTER_VALUES } from '@attestkern/app-contracts';
 import type { Config, ModelRouterConfig } from '../../types/models.ts';
 
 /** 路由策略清单（内核 RouterStrategy 全集，kernel #B4）。 */
@@ -55,8 +56,8 @@ export const MODEL_ROLES: readonly ModelRoleOption[] = [
   { id: 'subagent', label: '子代理', hint: 'subagent 派生的模型' },
 ];
 
-/** 路由条目适配器清单（内核 modelAdapterId 全集；凭据走各自环境变量）。 */
-export const ROUTER_ADAPTERS: readonly string[] = ['mock', 'openai', 'anthropic', 'responses', 'llamacpp', 'gemini'];
+/** 路由条目适配器清单（contracts `MODEL_ADAPTER_VALUES`；凭据走各自环境变量）。 */
+export const ROUTER_ADAPTERS: readonly string[] = MODEL_ADAPTER_VALUES;
 
 /** 条目草稿：只保留 UI 可编辑面（模型名 + 适配器 + 厂商；pricing/maxContextTokens 经配置文件设置）。 */
 interface RouterEntryDraft {

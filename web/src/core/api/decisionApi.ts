@@ -1,5 +1,6 @@
 // decision 域 API（W4 域拆分，2026-11-21）：方法自 ApiClient 原样迁移，宿主从 ApiClient 换成 transport 注入。
 // this.rpc 字面量形态保留（apiClientParity 判据按字面量提取，提取源已同步改为 core/api/ 目录）。
+import { RPC } from '@attestkern/app-contracts';
 import type { ApiTransport } from './rpcTransport.ts';
 
 /** decision 域的 RPC 面。 */
@@ -15,7 +16,7 @@ export class DecisionApi {
   public decisionSession(
     threadId: string,
   ): Promise<import('../../types/models.ts').DecisionResultLike<import('../../types/models.ts').DecisionSessionViewLike>> {
-    return this.rpc('decision.session', { threadId });
+    return this.rpc(RPC.decision.session, { threadId });
   }
 
   /** 单条决策详情。 */
@@ -23,14 +24,14 @@ export class DecisionApi {
     threadId: string,
     recordId: string,
   ): Promise<import('../../types/models.ts').DecisionResultLike<import('../../types/models.ts').DecisionDetailViewLike>> {
-    return this.rpc('decision.detail', { threadId, recordId });
+    return this.rpc(RPC.decision.detail, { threadId, recordId });
   }
 
   /** 导出标准 AAT（JSON + sha256 由前端下载；确认由 UI 承担、RPC 再校验）。 */
   public decisionExport(
     threadId: string,
   ): Promise<import('../../types/models.ts').DecisionResultLike<import('../../types/models.ts').DecisionExportResultLike>> {
-    return this.rpc('decision.export', { threadId, confirm: true });
+    return this.rpc(RPC.decision.export, { threadId, confirm: true });
   }
 
   /** 保存决策审计设置（用户级；开启前的回合不补造）。 */
@@ -38,7 +39,7 @@ export class DecisionApi {
     enabled: boolean,
     principal: string | undefined,
   ): Promise<import('../../types/models.ts').DecisionConfigureResultLike | import('../../types/models.ts').DecisionFailureLike> {
-    return this.rpc('decision.configure', {
+    return this.rpc(RPC.decision.configure, {
       enabled,
       ...(principal !== undefined ? { principal } : {}),
       confirm: true,

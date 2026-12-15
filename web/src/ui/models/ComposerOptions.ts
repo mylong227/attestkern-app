@@ -5,6 +5,7 @@
 // `ApprovalTierCatalog`、`PermissionTierModel` 的兜底表构成同一句话的第三份副本。现在悬浮提示
 // 直接读档位表的 `description`（见 `PermissionPicker`）。
 
+import { REASONING_VALUES } from '@attestkern/app-contracts';
 import { t } from '../i18n/i18n.ts';
 
 /** 下拉项。 */
@@ -59,15 +60,8 @@ export type EffortsByModel = Readonly<Record<string, readonly string[]>>;
  * 为什么需要它：进度条形态的档位选择器把"档位"画成"填充比例"，顺序即读数；
  * 而 `reasoningEffort` 只保证是合法集合，不保证有序（各厂商自有字典）。
  */
-const REASONING_ORDER: readonly string[] = [
-  'none',
-  'minimal',
-  'low',
-  'medium',
-  'high',
-  'xhigh',
-  'max',
-];
+// 档位序 = contracts `REASONING_VALUES` 的顺序（弱 → 强）：值表单一来源，新增档位只改 contracts。
+const REASONING_ORDER: readonly string[] = REASONING_VALUES;
 
 /** 输入区选项构建器。 */
 export class ComposerOptions {

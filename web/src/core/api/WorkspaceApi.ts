@@ -1,5 +1,6 @@
 // workspace 域 API（W4 域拆分，2026-11-21）：方法自 ApiClient 原样迁移，宿主从 ApiClient 换成 transport 注入。
 // this.rpc 字面量形态保留（apiClientParity 判据按字面量提取，提取源已同步改为 core/api/ 目录）。
+import { RPC } from '@attestkern/app-contracts';
 import type {
   FsNode,
   FsReadResult,
@@ -17,7 +18,7 @@ export class WorkspaceApi {
   }
 
   public listWorkspaces(): Promise<{ current: string; workspaces: string[] }> {
-    return this.rpc('workspace.list', {});
+    return this.rpc(RPC.workspace.list, {});
   }
   /**
    * daemon 运行态（只读，2026-10-11 Web 交付）：与 `attestkern daemon status` **同一事实源**
@@ -25,7 +26,7 @@ export class WorkspaceApi {
    * @returns `{running, pid?}`；未运行时 `running:false` 且无 pid。
    */
   public addWorkspace(path: string): Promise<{ current: string; workspaces: string[] }> {
-    return this.rpc('workspace.add', { path });
+    return this.rpc(RPC.workspace.add, { path });
   }
 
   /**
@@ -35,7 +36,7 @@ export class WorkspaceApi {
    * @returns `{ workspace?, workspaces }`：生效后的当前根（发生切换时）与最新项目列表
    */
   public removeWorkspace(path: string): Promise<{ workspace?: string; workspaces: string[] }> {
-    return this.rpc('workspace.remove', { path });
+    return this.rpc(RPC.workspace.remove, { path });
   }
 
   /** 服务端目录浏览（+ 添加项目的文件夹选择器 / 附件文件选择器数据源）。
@@ -53,11 +54,11 @@ export class WorkspaceApi {
         files?: { name: string; size: number; mediaType: string }[];
       }
   > {
-    return this.rpc('fs.browse', { ...(path === undefined ? {} : { path }), ...(includeFiles === undefined ? {} : { includeFiles }) });
+    return this.rpc(RPC.fs.browse, { ...(path === undefined ? {} : { path }), ...(includeFiles === undefined ? {} : { includeFiles }) });
   }
   /** 新建文件夹（+ 新建项目）：在 parent 目录下创建 name，返回新目录绝对路径。 */
   public mkdirFs(parent: string, name: string): Promise<{ path: string }> {
-    return this.rpc('fs.mkdir', { parent, name });
+    return this.rpc(RPC.fs.mkdir, { parent, name });
   }
   /** 附件读取（FilePicker 选完文件后批量读 base64）：不限工作区，类型/大小白名单。
    *  单文件失败不阻断整体，结果按 files/errors 分开返回。 */
@@ -71,11 +72,11 @@ export class WorkspaceApi {
     }[];
     errors: { path: string; error: string }[];
   }> {
-    return this.rpc('attach.read', { paths });
+    return this.rpc(RPC.attach.read, { paths });
   }
   /** 切换项目：服务端重建运行时组件，下回合即在新工作区执行。 */
   public switchWorkspace(path: string): Promise<{ ok: boolean; workspace: string }> {
-    return this.rpc('workspace.switch', { path });
+    return this.rpc(RPC.workspace.switch, { path });
   }
   /**
    * 把一条会话**归入指定项目**（侧栏右键「归入当前项目」）：服务端只改存档首行
@@ -85,10 +86,10 @@ export class WorkspaceApi {
    * @returns `{ ok, workspace }`：生效后的归一工作区路径
    */
   public listFs(depth = 3): Promise<{ tree: FsNode[] }> {
-    return this.rpc('fs.list', { depth });
+    return this.rpc(RPC.fs.list, { depth });
   }
   public readFs(path: string): Promise<FsReadResult> {
-    return this.rpc('fs.read', { path });
+    return this.rpc(RPC.fs.read, { path });
   }
 
   /**
@@ -99,7 +100,7 @@ export class WorkspaceApi {
    * @returns 存在的普通文件为 true；越界/目录/不存在为 false
    */
   public async fileExists(path: string): Promise<boolean> {
-    const r = (await this.rpc('fs.exists', { path })) as { exists?: boolean };
+    const r = (await this.rpc(RPC.fs.exists, { path })) as { exists?: boolean };
     return r.exists === true;
   }
 

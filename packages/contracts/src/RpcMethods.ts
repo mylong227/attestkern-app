@@ -287,3 +287,238 @@ export const RPC_OWNERS: Readonly<Record<RpcMethod, string>> = {
   'workspace.remove': 'workspace',
   'workspace.switch': 'workspace',
 };
+
+/**
+ * RPC 方法名**常量**（按 `.` 分段的嵌套对象）：服务端注册与前端调用都引用它，
+ * 不再各自手写字符串。值就是方法名本身，类型是字面量，可直接传给
+ * `ctx.rpc` / `this.rpc`（形参要求 `RpcMethod`）。
+ */
+export const RPC = {
+  agents: {
+    list: 'agents.list',
+  },
+  approval: {
+    pending: 'approval.pending',
+    respond: 'approval.respond',
+    tiers: 'approval.tiers',
+  },
+  attach: {
+    read: 'attach.read',
+  },
+  audit: {
+    query: 'audit.query',
+  },
+  automations: {
+    create: 'automations.create',
+    delete: 'automations.delete',
+    list: 'automations.list',
+    run: 'automations.run',
+    setEnabled: 'automations.setEnabled',
+  },
+  bundle: {
+    pack: 'bundle.pack',
+    unpack: 'bundle.unpack',
+  },
+  changes: {
+    comments: {
+      add: 'changes.comments.add',
+      delete: 'changes.comments.delete',
+      list: 'changes.comments.list',
+    },
+    list: 'changes.list',
+    revertFile: 'changes.revertFile',
+    revertHunk: 'changes.revertHunk',
+    stageFile: 'changes.stageFile',
+    stageHunk: 'changes.stageHunk',
+  },
+  checkpoint: {
+    create: 'checkpoint.create',
+    list: 'checkpoint.list',
+    rollback: 'checkpoint.rollback',
+  },
+  config: {
+    get: 'config.get',
+    update: 'config.update',
+  },
+  context: {
+    compact: 'context.compact',
+    handoff: {
+      add: 'context.handoff.add',
+      clear: 'context.handoff.clear',
+    },
+    studio: 'context.studio',
+    usage: 'context.usage',
+  },
+  daemon: {
+    status: 'daemon.status',
+  },
+  decision: {
+    configure: 'decision.configure',
+    detail: 'decision.detail',
+    export: 'decision.export',
+    session: 'decision.session',
+  },
+  delivery: {
+    accept: 'delivery.accept',
+    applyDraft: 'delivery.applyDraft',
+    archive: 'delivery.archive',
+    cancelTask: 'delivery.cancelTask',
+    collaboration: 'delivery.collaboration',
+    conversation: 'delivery.conversation',
+    create: 'delivery.create',
+    criteria: 'delivery.criteria',
+    get: 'delivery.get',
+    inspect: 'delivery.inspect',
+    integrate: 'delivery.integrate',
+    list: 'delivery.list',
+    log: 'delivery.log',
+    pause: 'delivery.pause',
+    plan: 'delivery.plan',
+    propose: 'delivery.propose',
+    report: 'delivery.report',
+    resolveFinding: 'delivery.resolveFinding',
+    start: 'delivery.start',
+    stop: 'delivery.stop',
+    updateBase: 'delivery.updateBase',
+  },
+  doctor: {
+    report: 'doctor.report',
+  },
+  fleet: {
+    applyPatch: 'fleet.applyPatch',
+    cancel: 'fleet.cancel',
+    list: 'fleet.list',
+    patch: 'fleet.patch',
+  },
+  fs: {
+    browse: 'fs.browse',
+    exists: 'fs.exists',
+    list: 'fs.list',
+    mkdir: 'fs.mkdir',
+    read: 'fs.read',
+  },
+  governance: {
+    history: 'governance.history',
+  },
+  graph: {
+    delete: 'graph.delete',
+    get: 'graph.get',
+    list: 'graph.list',
+    resume: 'graph.resume',
+    run: 'graph.run',
+    save: 'graph.save',
+    status: 'graph.status',
+  },
+  kernel: {
+    health: 'kernel.health',
+  },
+  memory: {
+    add: 'memory.add',
+    delete: 'memory.delete',
+    facts: 'memory.facts',
+    list: 'memory.list',
+    search: 'memory.search',
+    update: 'memory.update',
+  },
+  model: {
+    adapters: 'model.adapters',
+    catalog: 'model.catalog',
+    pricing: 'model.pricing',
+    probe: 'model.probe',
+  },
+  modes: {
+    get: 'modes.get',
+    set: 'modes.set',
+  },
+  plugins: {
+    install: 'plugins.install',
+    list: 'plugins.list',
+    reload: 'plugins.reload',
+    remove: 'plugins.remove',
+    search: 'plugins.search',
+  },
+  profile: {
+    active: 'profile.active',
+    apply: 'profile.apply',
+    delete: 'profile.delete',
+    list: 'profile.list',
+    save: 'profile.save',
+  },
+  proof: {
+    build: 'proof.build',
+    export: 'proof.export',
+    turns: 'proof.turns',
+    verify: 'proof.verify',
+  },
+  question: {
+    pending: 'question.pending',
+    respond: 'question.respond',
+  },
+  quota: {
+    get: 'quota.get',
+    set: 'quota.set',
+  },
+  rpc: {
+    list: 'rpc.list',
+  },
+  search: {
+    all: 'search.all',
+  },
+  sessions: {
+    archive: 'sessions.archive',
+    delete: 'sessions.delete',
+    fork: 'sessions.fork',
+    list: 'sessions.list',
+    rename: 'sessions.rename',
+    reorder: 'sessions.reorder',
+    setPinned: 'sessions.setPinned',
+    setWorkspace: 'sessions.setWorkspace',
+  },
+  skills: {
+    apply: 'skills.apply',
+    delete: 'skills.delete',
+    diff: 'skills.diff',
+    get: 'skills.get',
+    list: 'skills.list',
+  },
+  threads: {
+    continue: 'threads.continue',
+    create: 'threads.create',
+    fork: 'threads.fork',
+    get: 'threads.get',
+    rewind: 'threads.rewind',
+  },
+  trace: {
+    read: 'trace.read',
+  },
+  turns: {
+    abort: 'turns.abort',
+    interject: 'turns.interject',
+    run: 'turns.run',
+    steer: 'turns.steer',
+  },
+  usage: {
+    stats: 'usage.stats',
+  },
+  vault: {
+    delete: 'vault.delete',
+    list: 'vault.list',
+    set: 'vault.set',
+  },
+  workspace: {
+    add: 'workspace.add',
+    list: 'workspace.list',
+    remove: 'workspace.remove',
+    switch: 'workspace.switch',
+  },
+} as const;
+
+/**
+ * 编译期自检：每个叶子都必须是 `RpcMethod`（生成器若漏改分段逻辑立即报错）。
+ * 也保证 `RPC.a.b` 的静态类型就是 `'a.b'` 而不是 `string`。
+ */
+const RPC_REFS: readonly RpcMethod[] = Object.values(RPC).flatMap(function leaves(node: unknown): RpcMethod[] {
+  if (typeof node === 'string') return [node as RpcMethod];
+  return Object.values(node as Record<string, unknown>).flatMap(leaves);
+});
+void RPC_REFS;

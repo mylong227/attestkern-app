@@ -1,3 +1,4 @@
+import { RPC } from '@attestkern/app-contracts';
 import { AppText } from '../../i18n/AppText.ts';
 import type { ServerModule, ServerModuleContext } from '../core/serverModule.ts';
 
@@ -14,13 +15,13 @@ export class DecisionModule implements ServerModule {
 
   public register(ctx: ServerModuleContext): void {
     const s = ctx.services;
-    ctx.rpc('decision.session', async (params) => {
+    ctx.rpc(RPC.decision.session, async (params) => {
       return s.decision.sessionOf(stringOf(params['threadId']));
     });
-    ctx.rpc('decision.detail', async (params) => {
+    ctx.rpc(RPC.decision.detail, async (params) => {
       return s.decision.detailOf(stringOf(params['threadId']), stringOf(params['recordId']));
     });
-    ctx.rpc('decision.export', async (params) => {
+    ctx.rpc(RPC.decision.export, async (params) => {
       if (params['confirm'] !== true) {
         return {
           ok: false,
@@ -30,7 +31,7 @@ export class DecisionModule implements ServerModule {
       }
       return s.decision.exportOf(stringOf(params['threadId']));
     });
-    ctx.rpc('decision.configure', async (params) => {
+    ctx.rpc(RPC.decision.configure, async (params) => {
       if (params['confirm'] !== true) {
         return {
           ok: false,

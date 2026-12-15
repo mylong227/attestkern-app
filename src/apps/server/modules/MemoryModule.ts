@@ -1,3 +1,5 @@
+import { NOTIFY } from '@attestkern/app-contracts';
+import { RPC } from '@attestkern/app-contracts';
 import { AppText } from '../../i18n/AppText.ts';
 import type { LongTermMemoryPort, MemoryFact, MemoryFactPatch } from '../../../host/kernel/contracts.ts';
 import { Id } from '../../../host/kernel/util.ts';
@@ -60,18 +62,18 @@ export class MemoryModule implements ServerModule {
   public register(ctx: ServerModuleContext): void {
     const s = ctx.services;
     const store = (): LongTermMemoryPort => s.options.config.longTermMemory;
-    ctx.rpc('memory.facts', async () => factsSnapshot(store(), Date.now()));
-    ctx.rpc('memory.list', async () => {
+    ctx.rpc(RPC.memory.facts, async () => factsSnapshot(store(), Date.now()));
+    ctx.rpc(RPC.memory.list, async () => {
       const facts = store().all();
       return { count: facts.length, facts: facts.map((f) => ({ ...f })) };
     });
-    ctx.rpc('memory.add', async (params) => {
+    ctx.rpc(RPC.memory.add, async (params) => {
       const fact = newFactFrom(params);
       store().remember(fact);
-      ctx.notify('memory.changed', {});
+      ctx.notify(NOTIFY.memory.changed, {});
       return { ok: true, id: fact.id };
     });
-    ctx.rpc('memory.update', async (params) => {
+    ctx.rpc(RPC.memory.update, async (params) => {
       const id = memoryId(params, 'memory.update');
       const patch: MemoryFactPatch = {};
       if (typeof params['text'] === 'string') patch.text = params['text'];
@@ -81,19 +83,19 @@ export class MemoryModule implements ServerModule {
       if (!ok) {
         throw new Error(AppText.t('未找到记忆: ') + id);
       }
-      ctx.notify('memory.changed', {});
+      ctx.notify(NOTIFY.memory.changed, {});
       return { ok: true };
     });
-    ctx.rpc('memory.delete', async (params) => {
+    ctx.rpc(RPC.memory.delete, async (params) => {
       const id = memoryId(params, 'memory.delete');
       const ok = store().delete(id);
       if (!ok) {
         throw new Error(AppText.t('未找到记忆: ') + id);
       }
-      ctx.notify('memory.changed', {});
+      ctx.notify(NOTIFY.memory.changed, {});
       return { ok: true };
     });
-    ctx.rpc('memory.search', async (params) => {
+    ctx.rpc(RPC.memory.search, async (params) => {
       const query = params['query'];
       if (typeof query !== 'string' || query.trim() === '') {
         throw new Error(AppText.t('memory.search 需要非空 query'));

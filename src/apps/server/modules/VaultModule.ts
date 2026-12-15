@@ -1,3 +1,4 @@
+import { RPC } from '@attestkern/app-contracts';
 import { AppText } from '../../i18n/AppText.ts';
 import type { ServerModule, ServerModuleContext } from '../core/serverModule.ts';
 
@@ -25,14 +26,14 @@ export class VaultModule implements ServerModule {
   public readonly name = 'vault';
 
   public register(ctx: ServerModuleContext): void {
-    ctx.rpc('vault.list', async (): Promise<VaultListResponse> => {
+    ctx.rpc(RPC.vault.list, async (): Promise<VaultListResponse> => {
       const vault = ctx.services.options.vault;
       if (vault === undefined) {
         return { ok: false, reason: AppText.t('vault 未接线（serve 组合根未注入 vault）') };
       }
       return { ok: true, names: await vault.listSecrets() };
     });
-    ctx.rpc('vault.set', async (params): Promise<VaultWriteResponse> => {
+    ctx.rpc(RPC.vault.set, async (params): Promise<VaultWriteResponse> => {
       const vault = ctx.services.options.vault;
       if (vault === undefined) {
         return { ok: false, reason: AppText.t('vault 未接线（serve 组合根未注入 vault）') };
@@ -49,7 +50,7 @@ export class VaultModule implements ServerModule {
       await vault.setSecret(name, secret);
       return { ok: true, name };
     });
-    ctx.rpc('vault.delete', async (params): Promise<VaultWriteResponse> => {
+    ctx.rpc(RPC.vault.delete, async (params): Promise<VaultWriteResponse> => {
       const vault = ctx.services.options.vault;
       if (vault === undefined) {
         return { ok: false, reason: AppText.t('vault 未接线（serve 组合根未注入 vault）') };

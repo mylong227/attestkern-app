@@ -1,3 +1,4 @@
+import { RPC } from '@attestkern/app-contracts';
 import type { ServerModule, ServerModuleContext } from '../core/serverModule.ts';
 import { stringOf } from './rpcParams.ts';
 
@@ -13,21 +14,21 @@ export class FleetModule implements ServerModule {
 
   public register(ctx: ServerModuleContext): void {
     const s = ctx.services;
-    ctx.rpc('fleet.list', async (params) => {
+    ctx.rpc(RPC.fleet.list, async (params) => {
       const threadId = stringOf(params['threadId']);
       const traceExists = async (sessionId: string): Promise<boolean> =>
         s.sessionTraceExists(sessionId);
       return s.fleet.snapshotOf(threadId, traceExists);
     });
-    ctx.rpc('fleet.patch', async (params) => {
+    ctx.rpc(RPC.fleet.patch, async (params) => {
       const path = stringOf(params['path']);
       return s.fleetPatch.read(path);
     });
-    ctx.rpc('fleet.applyPatch', async (params) => {
+    ctx.rpc(RPC.fleet.applyPatch, async (params) => {
       const path = stringOf(params['path']);
       return s.fleetPatchApplier.apply(path, params['confirm'] === true);
     });
-    ctx.rpc('fleet.cancel', async (params) => {
+    ctx.rpc(RPC.fleet.cancel, async (params) => {
       return s.fleetControl.cancel(stringOf(params['callId']));
     });
   }

@@ -1,5 +1,6 @@
 // vault 域 API（W4 域拆分，2026-11-21）：方法自 ApiClient 原样迁移，宿主从 ApiClient 换成 transport 注入。
 // this.rpc 字面量形态保留（apiClientParity 判据按字面量提取，提取源已同步改为 core/api/ 目录）。
+import { RPC } from '@attestkern/app-contracts';
 import type { ApiTransport } from './rpcTransport.ts';
 
 /** vault 域的 RPC 面。 */
@@ -13,7 +14,7 @@ export class VaultApi {
   }
 
   public vaultList(): Promise<import('../../types/models.ts').VaultListResult> {
-    return this.rpc('vault.list', {});
+    return this.rpc(RPC.vault.list, {});
   }
 
   /**
@@ -26,7 +27,7 @@ export class VaultApi {
     name: string,
     secret: string,
   ): Promise<import('../../types/models.ts').VaultWriteResult> {
-    return this.rpc('vault.set', { name, secret });
+    return this.rpc(RPC.vault.set, { name, secret });
   }
 
   /**
@@ -35,7 +36,7 @@ export class VaultApi {
    * @returns `{ok:true, name, removed}`（removed=false 表示本来就没有）或 `{ok:false, reason}`
    */
   public vaultDelete(name: string): Promise<import('../../types/models.ts').VaultWriteResult> {
-    return this.rpc('vault.delete', { name });
+    return this.rpc(RPC.vault.delete, { name });
   }
 
   /**

@@ -6,6 +6,7 @@
 //
 // 归属注记：`memory.changed` 的 300ms 去抖在 handler 内实现（AppController.memoryChanged）。
 
+import { NOTIFY } from '@attestkern/app-contracts';
 import type { SseEnvelope, ThreadEvent } from '../../types/models.ts';
 
 /** SSE 事件路由的处理器集合（AppController 提供实现）。 */
@@ -47,48 +48,48 @@ export interface StreamEventHandlers {
 export function routeStreamMessage(msg: SseEnvelope, h: StreamEventHandlers): void {
   const params = msg.params as Record<string, unknown>;
   switch (msg.method) {
-    case 'delivery.changed':
+    case NOTIFY.delivery.changed:
       h.deliveryChanged?.(params);
       break;
-    case 'sessions.changed':
+    case NOTIFY.sessions.changed:
       h.sessionsChanged?.();
       break;
-    case 'thread.event':
+    case NOTIFY.thread.event:
       h.threadEvent(params.event as ThreadEvent);
       break;
-    case 'approval.request':
+    case NOTIFY.approval.request:
       h.approvalRequest(params);
       break;
-    case 'question.request':
+    case NOTIFY.question.request:
       h.questionRequest(params);
       break;
-    case 'memory.changed':
+    case NOTIFY.memory.changed:
       h.memoryChanged();
       break;
-    case 'profile.event':
+    case NOTIFY.profile.event:
       h.profilesReload();
       break;
-    case 'profile.applied':
+    case NOTIFY.profile.applied:
       h.profileApplied(params);
       break;
-    case 'profile.error':
-    case 'plugin.loaded':
-    case 'plugin.loadError':
+    case NOTIFY.profile.error:
+    case NOTIFY.plugin.loaded:
+    case NOTIFY.plugin.loadError:
       h.profilePluginToast(msg.method, params);
       break;
-    case 'thread.tool_input':
+    case NOTIFY.thread.tool_input:
       h.toolInput(params);
       break;
-    case 'thread.stream_reset':
+    case NOTIFY.thread.stream_reset:
       h.streamReset?.(params);
       break;
-    case 'thread.text_delta':
+    case NOTIFY.thread.text_delta:
       h.textDelta(params);
       break;
-    case 'graph.progress':
+    case NOTIFY.graph.progress:
       h.graphProgress(params);
       break;
-    case 'graph.done':
+    case NOTIFY.graph.done:
       h.graphDone(params);
       break;
   }

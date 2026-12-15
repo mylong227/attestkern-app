@@ -1,3 +1,4 @@
+import { RPC } from '@attestkern/app-contracts';
 import type { ServerModule, ServerModuleContext } from '../core/serverModule.ts';
 
 /**
@@ -15,7 +16,7 @@ export class IntrospectModule implements ServerModule {
 
   public register(ctx: ServerModuleContext): void {
     const s = ctx.services;
-    ctx.rpc('rpc.list', async () => {
+    ctx.rpc(RPC.rpc.list, async () => {
       const builtin = [...s.rpcOwners.entries()].map(([method, owner]) => ({
         method,
         owner,

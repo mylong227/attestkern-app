@@ -1,3 +1,5 @@
+import { NOTIFY } from '@attestkern/app-contracts';
+import { RPC } from '@attestkern/app-contracts';
 import { AppText } from '../../i18n/AppText.ts';
 import { PluginLoader } from '../../../host/kernel/plugin.ts';
 import { PluginProfileStore, type PluginProfile } from '../../../host/kernel/plugin.ts';
@@ -39,26 +41,26 @@ function registerProfileHandlers(
   const workspaceRoot = () => s.displayConfig['workspace'] ?? process.cwd();
   const storeOf = () => new PluginProfileStore(workspaceRoot());
 
-  ctx.rpc('profile.list', async () => storeOf().list());
-  ctx.rpc('profile.save', async (params) => {
+  ctx.rpc(RPC.profile.list, async () => storeOf().list());
+  ctx.rpc(RPC.profile.save, async (params) => {
     const profile = params['profile'] as PluginProfile | undefined;
     if (profile === undefined || typeof profile.name !== 'string') {
       throw new Error(AppText.t('profile.save 需要 profile.name'));
     }
     return { id: storeOf().save(profile) };
   });
-  ctx.rpc('profile.delete', async (params) => {
+  ctx.rpc(RPC.profile.delete, async (params) => {
     const id = params['id'];
     if (typeof id !== 'string' || id.length === 0) {
       throw new Error(AppText.t('profile.delete 需要 id'));
     }
     return { ok: storeOf().delete(id) };
   });
-  ctx.rpc('profile.active', async () => {
+  ctx.rpc(RPC.profile.active, async () => {
     await s.plugins.ensure();
     return { plugins: s.pluginManager?.names() ?? [] };
   });
-  ctx.rpc('profile.apply', async (params) => {
+  ctx.rpc(RPC.profile.apply, async (params) => {
     await s.plugins.ensure();
     const registry = s.options.registry;
     const manager = s.pluginManager;
@@ -82,13 +84,13 @@ function registerProfileHandlers(
       throw new Error(AppText.t('profile.apply 需要有效的 id 或内联 profile'));
     }
     const result = await PluginProfileStore.applyProfile(manager, pluginsDir, registry, profile, {
-      onInstall: (name) => ctx.notify('profile.event', { type: 'install', name }),
-      onLoad: (name) => ctx.notify('profile.event', { type: 'load', name }),
-      onUnload: (name) => ctx.notify('profile.event', { type: 'unload', name }),
+      onInstall: (name) => ctx.notify(NOTIFY.profile.event, { type: 'install', name }),
+      onLoad: (name) => ctx.notify(NOTIFY.profile.event, { type: 'load', name }),
+      onUnload: (name) => ctx.notify(NOTIFY.profile.event, { type: 'unload', name }),
       onError: (name, error) =>
-        ctx.notify('profile.error', { name, error: ctx.messageOf(error) }),
+        ctx.notify(NOTIFY.profile.error, { name, error: ctx.messageOf(error) }),
     });
-    ctx.notify('profile.applied', { name: profile.name, ...result });
+    ctx.notify(NOTIFY.profile.applied, { name: profile.name, ...result });
     return result;
   });
 }
@@ -103,7 +105,7 @@ function registerBundleHandlers(
   const workspaceRoot = () => s.displayConfig['workspace'] ?? process.cwd();
   const storeOf = () => new PluginProfileStore(workspaceRoot());
 
-  ctx.rpc('bundle.pack', async (params) => {
+  ctx.rpc(RPC.bundle.pack, async (params) => {
     const registry = s.options.registry;
     const pluginsDir = s.pluginsDir;
     if (registry === undefined || pluginsDir === undefined) {
@@ -134,7 +136,7 @@ function registerBundleHandlers(
     });
     return { path: result.path, manifest: result.manifest };
   });
-  ctx.rpc('bundle.unpack', async (params) => {
+  ctx.rpc(RPC.bundle.unpack, async (params) => {
     const zipPath = params['zipPath'];
     const pluginsDir = s.pluginsDir;
     if (typeof zipPath !== 'string' || zipPath.length === 0) {
@@ -169,7 +171,7 @@ function registerMarketHandlers(
   if (registry === undefined) {
     return;
   }
-  ctx.rpc('plugins.list', async () => {
+  ctx.rpc(RPC.plugins.list, async () => {
     // 启动优化后插件在 listen 之后加载：市场列表必须等 Profile 也应用完，避免“加载中空库”。
     await s.awaitPlugins();
     await s.plugins.ensure();
@@ -177,7 +179,7 @@ function registerMarketHandlers(
     const loaded = new Set(s.pluginManager?.names() ?? []);
     return list.map((m) => ({ ...m, loaded: loaded.has(m.name) }));
   });
-  ctx.rpc('plugins.search', async (params) => {
+  ctx.rpc(RPC.plugins.search, async (params) => {
     await s.awaitPlugins();
     await s.plugins.ensure();
     const query = typeof params['query'] === 'string' ? params['query'] : undefined;
@@ -188,21 +190,21 @@ function registerMarketHandlers(
       manifest: { ...d.manifest, loaded: loaded.has(d.manifest.name) },
     }));
   });
-  ctx.rpc('plugins.install', (params) => {
+  ctx.rpc(RPC.plugins.install, (params) => {
     const name = params['name'];
     if (typeof name !== 'string' || name.length === 0) {
       throw new Error(AppText.t('plugins.install 需要 name'));
     }
     return registry.install(name);
   });
-  ctx.rpc('plugins.remove', (params) => {
+  ctx.rpc(RPC.plugins.remove, (params) => {
     const name = params['name'];
     if (typeof name !== 'string' || name.length === 0) {
       throw new Error(AppText.t('plugins.remove 需要 name'));
     }
     return registry.remove(name).then(() => ({ ok: true, name }));
   });
-  ctx.rpc('plugins.reload', async () => {
+  ctx.rpc(RPC.plugins.reload, async () => {
     await s.plugins.ensure();
     if (s.pluginManager === undefined || s.pluginsDir === undefined) {
       return { ok: false, reason: AppText.t('插件目录未配置') };
@@ -210,12 +212,12 @@ function registerMarketHandlers(
     const loaded = await PluginLoader.loadInstalledPlugins(
       s.pluginManager,
       s.pluginsDir,
-      (name, error) => ctx.notify('plugin.loadError', { name, error: ctx.messageOf(error) }),
+      (name, error) => ctx.notify(NOTIFY.plugin.loadError, { name, error: ctx.messageOf(error) }),
       undefined,
       s.displayConfig['workspace'] ?? process.cwd(),
     );
     if (loaded.length > 0) {
-      ctx.notify('plugin.loaded', { names: loaded, reloaded: true });
+      ctx.notify(NOTIFY.plugin.loaded, { names: loaded, reloaded: true });
     }
     return { ok: true, loaded };
   });

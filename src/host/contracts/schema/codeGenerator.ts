@@ -1,3 +1,4 @@
+import { NOTIFY } from '@attestkern/app-contracts';
 import type { FieldSchema, MethodSchema, ProtocolSchema } from '../../extensions/contracts/schema/protocolSchema.ts';
 
 /**
@@ -126,7 +127,7 @@ export class CodeGenerator {
         (name) => `${this.camel(name)}: ${this.tsType(method.params[name] ?? { type: 'string' })}`,
       )
       .join(', ');
-    const event = method.stream?.event ?? 'thread.event';
+    const event = method.stream?.event ?? NOTIFY.thread.event;
     return [
       `  /** ${method.description} —— 流式版（订阅 \`${event}\`）。 */`,
       `  ${this.camel(method.name)}Stream(${signature}, onEvent: (params: Record<string, unknown>) => void): Promise<${this.tsResultType(method)}> {`,
@@ -247,7 +248,7 @@ export class CodeGenerator {
           `${this.camelToSnake(name)}: ${this.pyType(method.params[name] ?? { type: 'string' })}`,
       )
       .join(', ');
-    const event = method.stream?.event ?? 'thread.event';
+    const event = method.stream?.event ?? NOTIFY.thread.event;
     return [
       `    def ${this.snake(method.name)}_stream(self, ${signature}, on_event) -> dict:`,
       `        """${method.description} —— 流式版（订阅 ${event}）"""`,

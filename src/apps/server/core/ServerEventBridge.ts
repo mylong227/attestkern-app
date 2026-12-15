@@ -1,3 +1,4 @@
+import { NOTIFY } from '@attestkern/app-contracts';
 import { RuntimeConfig } from '../../config/RuntimeConfig.ts';
 import { jsonRpc } from '../../../host/kernel/runtime.ts';
 import type { Transport } from '../../../host/kernel/runtime.ts';
@@ -123,7 +124,7 @@ export class ServerEventBridge {
         this.deps.metrics?.recordEvent(event);
         this.deps.audit?.record({ type: event.type, sessionId: event.sessionId, detail: event });
         this.deps.transport.send(
-          jsonRpc.notify('thread.event', { threadId: event.sessionId, event }),
+          jsonRpc.notify(NOTIFY.thread.event, { threadId: event.sessionId, event }),
         );
       },
     };
@@ -171,7 +172,7 @@ export class ServerEventBridge {
           : undefined;
       this.pending.register(requestId, { resolve }, timeout);
       this.deps.transport.send(
-        jsonRpc.notify('approval.request', {
+        jsonRpc.notify(NOTIFY.approval.request, {
           requestId,
           threadId: request.sessionId,
           toolName: request.toolName,
@@ -326,7 +327,7 @@ export class ServerEventBridge {
         timeout,
       );
       this.deps.transport.send(
-        jsonRpc.notify('question.request', {
+        jsonRpc.notify(NOTIFY.question.request, {
           requestId,
           // threadId 与 sessionId 同值并存（2026-11-01）：前端通知契约统一读 threadId（桌面通知深链），
           // sessionId 字段保留向后兼容。

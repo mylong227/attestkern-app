@@ -103,13 +103,22 @@ test('① ApiClient 的方法名与 RPC 名一致（改错名字 ⇒ 面板永�
   const readApi = (name: string): string =>
     readFileSync(`web/src/core/api/${name}Api.ts`, 'utf8');
   const observability = readApi('observability');
-  assert.match(observability, /this\.rpc\('daemon\.status'/u, 'daemonStatus 必须调 daemon.status');
-  assert.match(observability, /this\.rpc\('doctor\.report'/u, 'doctorReport 必须调 doctor.report');
-  assert.match(observability, /this\.rpc\('kernel\.health'/u, 'kernelHealth 必须调 kernel.health');
+  // 方法名统一走 contracts 常量（`RPC.daemon.status`）：判据同时接受字面量与常量两种写法。
+  // 注意：用字符串拼接构造正则，避免模板串里 `\s` / `\(` 在转义层面被吃掉（曾导致无效正则）；
+  // 末尾 `(?=\s*[,)])` 是必要的右边界——否则 `RPC.doctor.reportTypo` 会被前缀匹配放过。
+  const callOf = (method: string): RegExp => {
+    const escaped = method.split('.').join('\\.');
+    const literal = `this\\.rpc\\('${escaped}'`;
+    const constant = `this\\.rpc\\(RPC\\.${escaped}`;
+    return new RegExp(`(?:${literal}|${constant})(?=\\s*[,)])`, 'u');
+  };
+  assert.match(observability, callOf('daemon.status'), 'daemonStatus 必须调 daemon.status');
+  assert.match(observability, callOf('doctor.report'), 'doctorReport 必须调 doctor.report');
+  assert.match(observability, callOf('kernel.health'), 'kernelHealth 必须调 kernel.health');
   // 正对照：把方法名换掉必须被本检查的谓词识别（防"只要文件里有这串就算过"）。
-  const mutated = observability.replace("this.rpc('doctor.report'", "this.rpc('doctor.reportTypo'");
+  const mutated = observability.replace('RPC.doctor.report', 'RPC.doctor.reportTypo');
   assert.notStrictEqual(mutated, observability, '正对照变异未命中 ⇒ 判据锚点漂了');
-  assert.doesNotMatch(mutated, /this\.rpc\('doctor\.report'/u, '改错 RPC 名却检不出来 ⇒ 判据①恒真');
+  assert.doesNotMatch(mutated, callOf('doctor.report'), '改错 RPC 名却检不出来 ⇒ 判据①恒真');
 });
 
 test('② 未接线直说：ok:false ⇒ 显示"未接线"且**不得**出现乐观文案', async () => {

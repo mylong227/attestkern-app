@@ -190,5 +190,6 @@ test('接线守卫：服务端唯一真源（面板不再读 localStorage），A
   assert.doesNotMatch(panel, /SessionPins/u, '面板不得再持 localStorage 置顶副本（服务端侧车为唯一真源）');
   assert.match(panel, /sessions\.filter\(\(x\) => x\.pinned === true\)/u, '置顶集合必须从会话条目的 pinned 字段派生');
   assert.match(app, /onTogglePin: \(id, pinned\) => void ctrl\.sessions\.setPinned\(id, pinned\)/u, 'App 必须把置顶接到控制器');
-  assert.match(api, /rpc\('sessions\.setPinned'/u, 'ApiClient 必须调用服务端 setPinned');
+  // 方法名统一走 contracts 常量（`RPC.sessions.setPinned`），字面量写法兼容保留。
+  assert.match(api, /rpc\(\s*(?:'sessions\.setPinned'|RPC\.sessions\.setPinned)/u, 'ApiClient 必须调用服务端 setPinned');
 });

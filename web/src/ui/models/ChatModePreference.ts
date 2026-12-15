@@ -9,8 +9,12 @@
  * 浏览器另有 localStorage 缓存，供首帧快速恢复（挂载后以服务端配置为准回灌，与 locale 同款）。
  */
 
-/** 聊天模式。 */
-export type ChatMode = 'queue' | 'steer';
+// 类型与值表同源 contracts（`CHAT_MODE_VALUES`）：与服务端 config.update 的 chatMode 枚举
+// 是同一份声明，不再本地手抄一份联合。
+import { CHAT_MODE_VALUES, narrowEnumValue } from '@attestkern/app-contracts';
+import type { ChatMode } from '@attestkern/app-contracts';
+
+export type { ChatMode };
 
 /** 缺省模式：队列（不打断在跑任务，行为最可预期）。 */
 export const DEFAULT_CHAT_MODE: ChatMode = 'queue';
@@ -26,7 +30,9 @@ export class ChatModePreference {
    * @returns 合法模式
    */
   public static parse(value: unknown): ChatMode {
-    return value === 'steer' ? 'steer' : DEFAULT_CHAT_MODE;
+    return typeof value === 'string'
+      ? narrowEnumValue(CHAT_MODE_VALUES, value) ?? DEFAULT_CHAT_MODE
+      : DEFAULT_CHAT_MODE;
   }
 
   /**

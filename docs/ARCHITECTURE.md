@@ -34,14 +34,19 @@ apps/server（src/）               应用编排：交付、协作、插件、�
 - 方法清单由 `scripts/generateContracts.ts` 从 `coreModules()` 生成到
   `packages/contracts/src/rpc-manifest.json` 与 `RpcMethods.ts`。
 - `RpcMethod` 联合覆盖全部方法；`web/src/core/ApiClient.ts` 与 22 个域 API 的方法名都受它约束。
+- **方法名与事件名只有一处声明**：`RPC.<domain>.<method>`（`RpcMethods.ts` 生成物）与
+  `NOTIFY.<domain>.<event>`（`NotifyEvents.ts`）——服务端 `ctx.rpc(...)`/`ctx.notify(...)`
+  与前端 `this.rpc(...)`/`case ...` 都引用常量，禁止再写裸字符串（`tests/notifyParity.test.ts` 机检）；
+  配置文件之外的枚举（适配器/沙箱/推理/审批/语言/聊天模式）同理集中在 `ConfigEnums.ts`。
 - 变更流程：改模块 → `npm run contracts:generate` → `tests/contractsParity.test.ts` → typecheck。
 - 参数 schema：`RpcParams.ts` 已覆盖 139/139 方法（270 个已推断字段、146 个必填）；schema 数据源
   是 `generateRpcParams.ts` 的 OVERRIDES 表——按**服务端 handler 消费点**声明（客户端没有字面量
   调用的方法也由此获得约束）；26 个无入参方法登记白名单机检。`validateRpcParams` 在 `AppServer`
   边界递归校验必填/枚举/数组/对象/格式（旧 `protocolSchema` 仍保留 8 条强 schema 用于 SDK 生成）。
   **标量键必须按服务端消费类型声明**（`config.update` 的 number/boolean/string/枚举，不能一律
-  `object`）；`nullable: true` 表示该字段接受 `null`（清除语义）。枚举值镜像内核
-  `configFieldSpecs.ENUM_VALUES`，由 `contractsParity` 对照内核机检。
+  `object`）；`nullable: true` 表示该字段接受 `null`（清除语义）。枚举**值表**在
+  `ConfigEnums.ts`（`*_VALUES` 常量），生成物只引用常量与 `typeof` 派生类型、不展开字面量；
+  值表镜像内核 `configFieldSpecs.ENUM_VALUES`，由 `contractsParity` 对照内核机检。
 - 类型化客户端：`RpcParamsOf.ts`（`RpcParamsOf` 按方法入参映射，`generateRpcClient.ts` 从同一
   OVERRIDES 表生成）；`ApiTransport` 与 `ApiClient.rpc` 的参数受其约束，域 API 返回形状按服务端
   handler 标注（`Promise<unknown>` 已清零）。UI 侧来自服务端目录的字符串枚举（推理档位、审批档位）

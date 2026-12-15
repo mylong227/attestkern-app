@@ -14,7 +14,7 @@ import { pathToFileURL } from 'node:url';
 import { coreModules } from '../src/apps/server/modules/index.ts';
 import type { ServerModuleContext } from '../src/apps/server/core/serverModule.ts';
 import { RPC_METHODS, RPC_OWNERS } from '@attestkern/app-contracts/RpcMethods';
-import { RPC_PARAM_SCHEMAS, validateRpcParams } from '@attestkern/app-contracts';
+import { CONFIG_ENUMS, RPC_PARAM_SCHEMAS, validateRpcParams } from '@attestkern/app-contracts';
 
 /** 与生成脚本相同的桩：只收集 rpc 注册名。 */
 function registered(): { name: string; owner: string }[] {
@@ -190,8 +190,9 @@ test('config.update 接受前端真实补丁（标量/枚举/null 清除/对象�
 });
 
 /**
- * 内核枚举镜像一致性（2026-12-15）：`scripts/generateRpcParams.ts` 的 KERNEL_ENUMS 必须
- * 与 `@attestkern/kernel` 的 `configFieldSpecs.ENUM_VALUES` 逐项相同。
+ * 内核枚举镜像一致性（2026-12-15）：contracts `ConfigEnums` 的值表必须与
+ * `@attestkern/kernel` 的 `configFieldSpecs.ENUM_VALUES` 逐项相同，且 RPC schema 与
+ * 枚举派生类型**引用同一份值表**（不是各自抄一遍）。
  *
  * 为什么不在 contracts 里直接 import 内核值：contracts 只依赖自身（架构门禁）。镜像靠本
  * 判据钉住——内核新增一个枚举值而应用侧没跟，这里红。
@@ -199,7 +200,7 @@ test('config.update 接受前端真实补丁（标量/枚举/null 清除/对象�
  * 实现说明：内核 `exports` 未开放 `configFieldSpecs` 子路径，故按**文件路径**加载 dist 产物
  * （`@vite-ignore` 绕过打包期解析）。加载失败必须显式失败，不允许静默跳过。
  */
-test('config.update 枚举镜像与内核 ENUM_VALUES 一致', async () => {
+test('config.update 枚举镜像与内核 ENUM_VALUES 一致（值表单源）', async () => {
   const specUrl = pathToFileURL(
     resolve('node_modules', '@attestkern', 'kernel', 'dist', 'kernel', 'config', 'configFieldSpecs.js'),
   ).href;
@@ -207,13 +208,34 @@ test('config.update 枚举镜像与内核 ENUM_VALUES 一致', async () => {
     ENUM_VALUES: Record<string, readonly string[]>;
   };
   assert.ok(spec.ENUM_VALUES !== undefined, '未能加载内核 ENUM_VALUES：镜像判据必须能对照，不允许静默跳过');
-  for (const key of ['modelAdapter', 'storageAdapter', 'approval', 'reasoning', 'sandbox', 'escalation', 'elevatedSandbox', 'locale', 'chatMode', 'costBudgetOnExceed'] as const) {
+  for (const [key, entry] of Object.entries(CONFIG_ENUMS)) {
+    // ① contracts 值表 == 内核 ENUM_VALUES
+    assert.deepEqual(
+      [...entry.values].sort(),
+      [...spec.ENUM_VALUES[key]!].sort(),
+      `ConfigEnums.${key} 的值表与内核 ENUM_VALUES 漂移`,
+    );
+    // ② RPC schema 引用同一份值表（生成物里是常量引用，值相等即证明未另抄）
     const field = RPC_PARAM_SCHEMAS['config.update']?.[key];
     assert.ok(field?.enum !== undefined, `config.update.${key} 必须声明枚举`);
-    assert.deepEqual(
-      [...field.enum].sort(),
-      [...spec.ENUM_VALUES[key]!].sort(),
-      `config.update.${key} 的枚举与内核 ENUM_VALUES 漂移`,
+    assert.deepEqual([...field.enum], [...entry.values], `config.update.${key} 未引用 ConfigEnums 值表`);
+    // ③ 派生类型与值表同名登记（生成物 import 的是 entry.typeName）
+    assert.equal(
+      typeof entry.typeName,
+      'string',
+      `ConfigEnums.${key} 必须登记派生类型名（RpcParamsOf 引用它而不是展开字面量）`,
+    );
+  }
+});
+
+test('config.update 枚举在 RpcParamsOf 中按类型引用（不再展开字面量联合）', () => {
+  const source = readFileSync(join('packages', 'contracts', 'src', 'RpcParamsOf.ts'), 'utf8');
+  const block = source.slice(source.indexOf("'config.update': {"), source.indexOf("'context.compact': {"));
+  for (const [key, entry] of Object.entries(CONFIG_ENUMS)) {
+    assert.match(
+      block,
+      new RegExp(`\\b${key}\\?: ${entry.typeName} \\| null;`, 'u'),
+      `RpcParamsOf.config.update.${key} 必须引用 ${entry.typeName} 而不是展开字面量`,
     );
   }
 });

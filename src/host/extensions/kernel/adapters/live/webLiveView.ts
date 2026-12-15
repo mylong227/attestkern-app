@@ -1,3 +1,4 @@
+import { NOTIFY } from '@attestkern/app-contracts';
 import type { ToolInputDelta } from '../../../../kernel/contracts.ts';
 import type { ToolInputSink } from '../../../../kernel/contracts.ts';
 
@@ -33,7 +34,7 @@ export class WebLiveView implements ToolInputSink {
    * @returns 无返回值。
    */
   public onToolInput(delta: ToolInputDelta): void {
-    this.broadcaster.notify('thread.tool_input', {
+    this.broadcaster.notify(NOTIFY.thread.tool_input, {
       sessionId: delta.sessionId ?? null,
       id: delta.id ?? null,
       name: delta.name ?? null,
@@ -43,7 +44,7 @@ export class WebLiveView implements ToolInputSink {
 
   /** Retract provisional output only for the retrying session. */
   public onStreamReset(sessionId: string, attempt: number): void {
-    this.broadcaster.notify('thread.stream_reset', { sessionId, attempt });
+    this.broadcaster.notify(NOTIFY.thread.stream_reset, { sessionId, attempt });
   }
 
   /**
@@ -58,6 +59,6 @@ export class WebLiveView implements ToolInputSink {
    * @returns 无返回值。
    */
   public onTextDelta(text: string, sessionId?: string): void {
-    this.broadcaster.notify('thread.text_delta', { text, sessionId: sessionId ?? null });
+    this.broadcaster.notify(NOTIFY.thread.text_delta, { text, sessionId: sessionId ?? null });
   }
 }

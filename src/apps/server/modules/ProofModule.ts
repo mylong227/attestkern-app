@@ -1,3 +1,4 @@
+import { RPC } from '@attestkern/app-contracts';
 import type { ServerModule, ServerModuleContext } from '../core/serverModule.ts';
 import { numberOf, stringOf } from './rpcParams.ts';
 
@@ -10,19 +11,19 @@ export class ProofModule implements ServerModule {
 
   public register(ctx: ServerModuleContext): void {
     const s = ctx.services;
-    ctx.rpc('proof.turns', async (params) => {
+    ctx.rpc(RPC.proof.turns, async (params) => {
       const threadId = stringOf(params['threadId']);
       return s.proof.turnsOf(threadId);
     });
-    ctx.rpc('proof.build', async (params) => {
+    ctx.rpc(RPC.proof.build, async (params) => {
       const threadId = stringOf(params['threadId']);
       return s.proof.buildOf(threadId, numberOf(params['turnIndex']));
     });
-    ctx.rpc('proof.export', async (params) => {
+    ctx.rpc(RPC.proof.export, async (params) => {
       const threadId = stringOf(params['threadId']);
       return s.proof.exportOf(threadId, numberOf(params['turnIndex']));
     });
-    ctx.rpc('proof.verify', async (params) => {
+    ctx.rpc(RPC.proof.verify, async (params) => {
       return s.proofVerifier.verifyOf(params['bundle']);
     });
   }

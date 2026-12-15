@@ -1,3 +1,4 @@
+import { NOTIFY } from '@attestkern/app-contracts';
 import { RuntimeConfig } from '../../config/RuntimeConfig.ts';
 import type { ServerResponse } from 'node:http';
 import type { RpcMessage } from '../../../host/kernel/runtime.ts';
@@ -150,7 +151,7 @@ export class SseFanout {
    */
   public broadcast(message: RpcMessage): void {
     const isThreadEvent =
-      'method' in message && (message as { method?: string }).method === 'thread.event';
+      'method' in message && (message as { method?: string }).method === NOTIFY.thread.event;
     let frame = `data: ${JSON.stringify(message)}\n\n`;
     if (isThreadEvent) {
       // 一条流混合多个会话，重放水位用**全局序号**才不会漏掉别的会话在断线窗口内的事件。

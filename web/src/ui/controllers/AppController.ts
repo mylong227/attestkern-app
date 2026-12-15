@@ -5,6 +5,7 @@
 // SSE 路由、主题 / 面板 / 抽屉 / 布局 / 审批、context value 与命令集。
 // 行为与旧版 useAppController 内联实现逐字节等价。
 
+import { NOTIFY } from '@attestkern/app-contracts';
 import { errorMessageOf } from '../../core/errorText.ts';
 import { ApiClient } from '../../core/ApiClient.ts';
 import type { AppRoute } from '../models/Router.ts';
@@ -523,7 +524,7 @@ export class AppController {
       profilesReload: () => this.host.patch((s) => ({ profilesReloadKey: s.profilesReloadKey + 1 })),
       profileApplied: (params) => {
         this.host.patch((s) => ({ profilesReloadKey: s.profilesReloadKey + 1 }));
-        this.applyProfilePluginToast('profile.applied', params);
+        this.applyProfilePluginToast(NOTIFY.profile.applied, params);
       },
       profilePluginToast: (method, params) => this.applyProfilePluginToast(method, params),
       toolInput: (params) => this.children.sessions.updateToolInput(params),

@@ -1,5 +1,6 @@
 // automations 域 API（W4 域拆分，2026-11-21）：方法自 ApiClient 原样迁移，宿主从 ApiClient 换成 transport 注入。
 // this.rpc 字面量形态保留（apiClientParity 判据按字面量提取，提取源已同步改为 core/api/ 目录）。
+import { RPC } from '@attestkern/app-contracts';
 import type { ApiTransport } from './rpcTransport.ts';
 
 /** automations 域的 RPC 面。 */
@@ -23,7 +24,7 @@ export class AutomationsApi {
       lastRunAt?: string;
     }[]
   > {
-    return this.rpc('automations.list', {});
+    return this.rpc(RPC.automations.list, {});
   }
 
   /**
@@ -36,7 +37,7 @@ export class AutomationsApi {
     prompt: string;
     intervalMinutes: number;
   }): Promise<unknown> {
-    return this.rpc('automations.create', input);
+    return this.rpc(RPC.automations.create, input);
   }
 
   /**
@@ -45,7 +46,7 @@ export class AutomationsApi {
    * @returns 是否删除
    */
   public deleteAutomation(id: string): Promise<boolean> {
-    return this.rpc('automations.delete', { id });
+    return this.rpc(RPC.automations.delete, { id });
   }
 
   /**
@@ -55,7 +56,7 @@ export class AutomationsApi {
    * @returns 更新后的任务
    */
   public setAutomationEnabled(id: string, enabled: boolean): Promise<unknown> {
-    return this.rpc('automations.setEnabled', { id, enabled });
+    return this.rpc(RPC.automations.setEnabled, { id, enabled });
   }
 
   /**
@@ -64,6 +65,6 @@ export class AutomationsApi {
    * @returns 新会话结果
    */
   public runAutomation(id: string): Promise<unknown> {
-    return this.rpc('automations.run', { id });
+    return this.rpc(RPC.automations.run, { id });
   }
 }

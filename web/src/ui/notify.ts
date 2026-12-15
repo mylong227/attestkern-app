@@ -4,6 +4,7 @@
 // plugin.loadError）或只触发静默刷新（profile.applied），用户无从得知成败。
 // 抽出为纯函数，便于在 AppController 路由时调用，也便于单元测试（无副作用、无外部依赖）。
 
+import { NOTIFY } from '@attestkern/app-contracts';
 import type { ToastKind } from '../core/ToastService.ts';
 import { t } from './i18n/i18n.ts';
 
@@ -36,9 +37,9 @@ export function formatProfilePluginToast(method: string, params: Record<string, 
     : [];
   const reloaded = params['reloaded'] === true;
   switch (method) {
-    case 'profile.error':
+    case NOTIFY.profile.error:
       return { message: t('插件集「{name}」应用失败：{error}', { name: name ?? t('未知'), error }), kind: 'err' };
-    case 'plugin.loadError':
+    case NOTIFY.plugin.loadError:
       return {
         message:
           name !== undefined
@@ -46,14 +47,14 @@ export function formatProfilePluginToast(method: string, params: Record<string, 
             : t('插件加载失败：{error}', { error }),
         kind: 'err',
       };
-    case 'plugin.loaded':
+    case NOTIFY.plugin.loaded:
       return {
         message: reloaded
           ? t('已重新加载插件：{names}', { names: names.join('、') })
           : t('已加载插件：{names}', { names: names.join('、') }),
         kind: 'ok',
       };
-    case 'profile.applied':
+    case NOTIFY.profile.applied:
       return { message: t('已应用插件集「{name}」', { name: name ?? t('未知') }), kind: 'ok' };
     default:
       return null;

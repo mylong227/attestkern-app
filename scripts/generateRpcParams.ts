@@ -16,6 +16,7 @@ import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { RPC_METHODS } from '../packages/contracts/src/RpcMethods.ts';
+import { CONFIG_ENUMS } from '../packages/contracts/src/ConfigEnums.ts';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const API_DIR = join(ROOT, 'web', 'src', 'core', 'api');
@@ -27,6 +28,10 @@ interface FieldOverride {
   readonly type: FieldType;
   readonly required?: boolean;
   readonly enum?: readonly (string | number | boolean)[];
+  /** 枚举值表常量名（contracts `ConfigEnums` 的 `*_VALUES`）：引用而非展开字面量。 */
+  readonly enumConst?: string;
+  /** 枚举派生类型名（contracts `ConfigEnums`）：`RpcParamsOf` 直接引用该类型。 */
+  readonly enumType?: string;
   readonly format?: 'path' | 'id' | 'iso-time' | 'sha256' | 'url';
   readonly items?: FieldOverride;
   readonly properties?: Readonly<Record<string, FieldOverride>>;
@@ -46,33 +51,21 @@ const strings = (required = true): FieldOverride => ({ type: 'array', required, 
  * 见 `ServerConfigStore.update` 的 cleared 分支——`null` 不是「空值」，是「删键」。
  */
 const clearable = (field: FieldOverride): FieldOverride => ({ ...field, required: false, nullable: true });
-/** 可清除的枚举字段。 */
-const clearableEnum = (values: readonly string[]): FieldOverride => clearable({ type: 'string', enum: values });
+/**
+ * 可清除的枚举字段：值**不展开**，只记 contracts `ConfigEnums` 里的常量名/类型名——
+ * 生成物引用同一份值表，新增一档只改 `packages/contracts/src/ConfigEnums.ts` 一处。
+ */
+const clearableEnum = (key: keyof typeof CONFIG_ENUMS): FieldOverride => {
+  const entry = CONFIG_ENUMS[key];
+  return clearable({
+    type: 'string',
+    enum: entry.values,
+    enumConst: entry.constName,
+    enumType: entry.typeName,
+  });
+};
 /** 可清除的对象/段字段（SECTION_REPLACE_KEYS 整段替换语义）。 */
 const clearableSection = (): FieldOverride => clearable({ type: 'object' });
-
-/**
- * 内核配置键的合法值集合（镜像 `@attestkern/kernel` 的 `configFieldSpecs.ENUM_VALUES`）。
- *
- * 为什么在应用侧重复：contracts 不能依赖内核运行时（`packages/contracts` 只依赖自身），
- * 而 RPC 边界校验必须在内核之前 fail-closed。镜像一致性由 `tests/contractsParity.test.ts`
- * 对照内核导出值机检——单改一边会红。
- */
-const KERNEL_ENUMS = {
-  modelAdapter: ['mock', 'openai', 'anthropic', 'responses', 'llamacpp', 'gemini'],
-  storageAdapter: ['memory', 'jsonl', 'sqlite'],
-  approval: ['auto', 'deny', 'rules', 'guardian', 'ask', 'plan'],
-  reasoning: ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'],
-  sandbox: [
-    'passthrough', 'policy', 'restricted', 'windows-native', 'landlock', 'seatbelt',
-    'bwrap', 'unshare', 'wsl-bwrap', 'container',
-  ],
-  escalation: ['deny', 'ask', 'auto'],
-  elevatedSandbox: ['passthrough', 'policy', 'restricted'],
-  locale: ['zh', 'en'],
-  chatMode: ['queue', 'steer'],
-  costBudgetOnExceed: ['fail', 'warn'],
-} as const;
 
 /**
  * 服务端派生的高价值收紧域。与字面量推断的关系：本表只声明**服务端 handler 实际消费**的
@@ -267,29 +260,29 @@ const OVERRIDES: Readonly<Record<string, Readonly<Record<string, FieldOverride>>
   'config.get': {},
   'config.update': {
     // 逐键按**服务端真实消费类型**声明（`ServerConfigStore.update` → 内核 `configFieldSpecs`）：
-    //  · 枚举：ENUM_VALUES（镜像见 KERNEL_ENUMS，判据对照内核机检）；
+    //  · 枚举：值表在 contracts `ConfigEnums`（镜像内核 ENUM_VALUES，判据对照机检）；
     //  · 数字 / 布尔：NUMBER_FIELDS / BOOLEAN_FIELDS；
     //  · 字符串：STRING_FIELDS；
     //  · 对象段：SECTION_REPLACE_KEYS + permission / providerKeys（整段替换语义）。
     // 全部 nullable：`null` = 显式删除该键（`ServerConfigStore` 的 cleared 分支），设置页「清空」依赖它。
     // 此前整表一律按 object 声明，把 maxSteps/baseUrl/approval 等标量键全部误判 ⇒ AppServer 边界 -32602。
-    modelAdapter: clearableEnum(KERNEL_ENUMS.modelAdapter),
+    modelAdapter: clearableEnum('modelAdapter'),
     model: clearable(text(false)),
     baseUrl: clearable(text(false)),
     apiKey: clearable(text(false)),
     providerKeys: clearableSection(),
-    storageAdapter: clearableEnum(KERNEL_ENUMS.storageAdapter),
+    storageAdapter: clearableEnum('storageAdapter'),
     storageDir: clearable(text(false)),
-    approval: clearableEnum(KERNEL_ENUMS.approval),
-    reasoning: clearableEnum(KERNEL_ENUMS.reasoning),
-    sandbox: clearableEnum(KERNEL_ENUMS.sandbox),
-    escalation: clearableEnum(KERNEL_ENUMS.escalation),
-    elevatedSandbox: clearableEnum(KERNEL_ENUMS.elevatedSandbox),
+    approval: clearableEnum('approval'),
+    reasoning: clearableEnum('reasoning'),
+    sandbox: clearableEnum('sandbox'),
+    escalation: clearableEnum('escalation'),
+    elevatedSandbox: clearableEnum('elevatedSandbox'),
     maxSteps: clearable(number(false)),
     permission: clearableSection(),
     costBudgetUsd: clearable(number(false)),
     costBudgetSoftRatio: clearable(number(false)),
-    costBudgetOnExceed: clearableEnum(KERNEL_ENUMS.costBudgetOnExceed),
+    costBudgetOnExceed: clearableEnum('costBudgetOnExceed'),
     modelCircuitBreaker: clearable(bool(false)),
     modelCircuitBreakerThreshold: clearable(number(false)),
     modelCircuitBreakerOpenMs: clearable(number(false)),
@@ -309,8 +302,8 @@ const OVERRIDES: Readonly<Record<string, Readonly<Record<string, FieldOverride>>
     decisionEngine: clearableSection(),
     calibratedAutonomy: clearableSection(),
     rbac: clearableSection(),
-    locale: clearableEnum(KERNEL_ENUMS.locale),
-    chatMode: clearableEnum(KERNEL_ENUMS.chatMode),
+    locale: clearableEnum('locale'),
+    chatMode: clearableEnum('chatMode'),
     autoApprove: bool(false),
     // 特殊动作（不落盘，消费后即弃）：单厂商 Key 原子合并/清除 + 一键启用厂商。
     setProviderKey: {
@@ -479,10 +472,13 @@ function scanFile(file: string, schemas: Map<string, Schema>): void {
   } catch {
     return;
   }
-  const call = /\.rpc\s*(?:<[^>]*>)?\s*\(\s*'([^']+)'\s*,/gu;
+  // 方法名两种写法都收：字面量（历史）与 `RPC.<domain>.<method>` 常量引用（当前）。
+  // RPC 常量的嵌套路径与方法名同构（`RPC.changes.comments.list` → `changes.comments.list`），
+  // 所以直接取点分路径即可，不需要再读生成物做映射。
+  const call = /\.rpc\s*(?:<[^>]*>)?\s*\(\s*(?:'([^']+)'|RPC\.([A-Za-z0-9_.]+))/gu;
   let match: RegExpExecArray | null;
   while ((match = call.exec(text)) !== null) {
-    const method = match[1]!;
+    const method = match[1] ?? match[2]!;
     const schema = schemas.get(method) ?? {};
     const rest = text.slice(match.index + match[0].length);
     const firstBrace = rest.indexOf('{');
@@ -535,10 +531,28 @@ const typedFields = allFields.filter((field) => field.type !== 'unknown').length
 const requiredFields = allFields.filter((field) => field.required === true).length;
 const typedMethods = RPC_METHODS.filter((method) => Object.keys(mergedSchemaOf(method)).length > 0).length;
 
+/** 需要 import 的枚举值表常量（只收集实际用到的）。 */
+const usedEnumConsts = new Set<string>();
+
+/**
+ * 序列化单个字段：带 `enumConst` 的枚举渲染成**常量引用**（`enum: MODEL_ADAPTER_VALUES`），
+ * 其余字段按 JSON 字面量输出——值表只在 contracts `ConfigEnums.ts` 声明一次。
+ */
+const fieldLiteral = (field: FieldOverride): string => {
+  if (field.enumConst === undefined) return JSON.stringify(field);
+  usedEnumConsts.add(field.enumConst);
+  const rest: Record<string, unknown> = { ...field };
+  delete rest['enum'];
+  delete rest['enumType'];
+  delete rest['enumConst'];
+  const head = Object.keys(rest).length === 0 ? '' : JSON.stringify(rest).slice(0, -1) + ',';
+  return `${head}"enum": ${field.enumConst}}`;
+};
+
 const rows = RPC_METHODS.map((method) => {
   const schema = mergedSchemaOf(method);
   const fields = Object.entries(schema)
-    .map(([name, field]) => `    ${JSON.stringify(name)}: ${JSON.stringify(field)},`)
+    .map(([name, field]) => `    ${JSON.stringify(name)}: ${fieldLiteral(field)},`)
     .join('\n');
   return `  '${method}': {\n${fields}\n  },`;
 }).join('\n');
@@ -548,6 +562,7 @@ writeFileSync(
   `// 由 scripts/generateRpcParams.ts 生成，勿手改。
 // 重新生成：node scripts/generateRpcParams.ts
 import type { RpcMethod } from './RpcMethods.ts';
+${usedEnumConsts.size === 0 ? '' : `import { ${[...usedEnumConsts].sort().join(', ')} } from './ConfigEnums.ts';\n`}
 
 /** 参数字段类型（unknown = 已知字段名但类型无法从字面量推断，不校验）。 */
 export type RpcParamFieldType = 'string' | 'number' | 'boolean' | 'array' | 'object' | 'unknown';

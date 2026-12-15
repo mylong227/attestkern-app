@@ -1,3 +1,5 @@
+import { NOTIFY } from '@attestkern/app-contracts';
+import { RPC } from '@attestkern/app-contracts';
 import { AppText } from '../../i18n/AppText.ts';
 import { WorkflowRunner, WorkflowRunLog } from '../../../host/kernel/autonomy.ts';
 import type { WorkflowDef } from '../../../host/kernel/autonomy.ts';
@@ -28,8 +30,8 @@ export class GraphsModule implements ServerModule {
       notify: ctx.notify,
       messageOf: ctx.messageOf,
     };
-    ctx.rpc('graph.list', async () => s.runtime.graphStore().list());
-    ctx.rpc('graph.get', async (params) => {
+    ctx.rpc(RPC.graph.list, async () => s.runtime.graphStore().list());
+    ctx.rpc(RPC.graph.get, async (params) => {
       const idParam = params['id'];
       if (typeof idParam !== 'string' || idParam.length === 0) {
         throw new Error(AppText.t('graph.get 需要 id'));
@@ -40,7 +42,7 @@ export class GraphsModule implements ServerModule {
       }
       return def;
     });
-    ctx.rpc('graph.save', async (params) => {
+    ctx.rpc(RPC.graph.save, async (params) => {
       const def = params['def'];
       if (!isWorkflowDefLike(def)) {
         throw new Error(AppText.t('graph.save 需要 def（含 name 与 steps）'));
@@ -48,18 +50,18 @@ export class GraphsModule implements ServerModule {
       const savedId = s.runtime.graphStore().save(def as WorkflowDef);
       return { ok: true, id: savedId };
     });
-    ctx.rpc('graph.delete', async (params) => {
+    ctx.rpc(RPC.graph.delete, async (params) => {
       const idParam = params['id'];
       if (typeof idParam !== 'string' || idParam.length === 0) {
         throw new Error(AppText.t('graph.delete 需要 id'));
       }
       return { ok: s.runtime.graphStore().delete(idParam) };
     });
-    ctx.rpc('graph.run', async (params) => runGraph(deps, params));
+    ctx.rpc(RPC.graph.run, async (params) => runGraph(deps, params));
     // 续跑入口（2026-10-08）：自 `graph.run` 的运行存档读回规格与已完成步骤，交给同一条落地管道。
     // 规格来自**存档首行**（不取调用方传入的定义）——这样「续跑哪一份定义」没有歧义；
     // 存档缺失 / 损坏 / 自校验失败一律作为 RPC 错误上抛（fail-closed，绝不新建一次「看着像续跑」的运行）。
-    ctx.rpc('graph.resume', async (params) => {
+    ctx.rpc(RPC.graph.resume, async (params) => {
       const runId = params['runId'];
       if (typeof runId !== 'string' || runId.length === 0) {
         throw new Error(AppText.t('graph.resume 需要 runId（来自上次 graph.run 的返回值）'));
@@ -72,7 +74,7 @@ export class GraphsModule implements ServerModule {
       const replay = new WorkflowRunLog((await s.runtime.graphPorts()).workspaceRoot).read(runId);
       return startGraphRun(deps, replay.header.spec, undefined, owner, runId);
     });
-    ctx.rpc('graph.status', async (params) => {
+    ctx.rpc(RPC.graph.status, async (params) => {
       const runId = params['runId'];
       if (typeof runId !== 'string') {
         throw new Error(AppText.t('graph.status 需要 runId'));
@@ -161,7 +163,7 @@ async function startGraphRun(
         node.steps = update.steps;
         node.durationMs = update.durationMs;
       }
-      deps.notify('graph.progress', { runId, ...update });
+      deps.notify(NOTIFY.graph.progress, { runId, ...update });
     },
   });
   // 续跑（`graph.resume`）与首跑走同一条落地管道：唯一的差别是交给 runner 的是 `resume(runId)`
@@ -172,7 +174,7 @@ async function startGraphRun(
       state.done = true;
       state.ok = result.ok;
       state.blackboard = result.blackboard;
-      deps.notify('graph.done', {
+      deps.notify(NOTIFY.graph.done, {
         runId,
         ok: result.ok,
         blackboard: { ...result.blackboard },
@@ -181,7 +183,7 @@ async function startGraphRun(
     .catch((error: unknown) => {
       state.done = true;
       state.ok = false;
-      deps.notify('graph.done', { runId, ok: false, error: deps.messageOf(error) });
+      deps.notify(NOTIFY.graph.done, { runId, ok: false, error: deps.messageOf(error) });
     })
     .finally(() => deps.graphRuns.release(runId));
   return { runId, nodeCount: def.steps.length };

@@ -1,5 +1,6 @@
 // control 域 API（W4 域拆分，2026-11-21）：方法自 ApiClient 原样迁移，宿主从 ApiClient 换成 transport 注入。
 // this.rpc 字面量形态保留（apiClientParity 判据按字面量提取，提取源已同步改为 core/api/ 目录）。
+import { RPC } from '@attestkern/app-contracts';
 import type {
   QuestionAnswerSubmission,
   ApprovalRequest,
@@ -18,7 +19,7 @@ export class ControlApi {
   }
 
   public respondApproval(requestId: string, decision: string): Promise<{ ok: boolean }> {
-    return this.rpc('approval.respond', { requestId, decision });
+    return this.rpc(RPC.approval.respond, { requestId, decision });
   }
 
   /**
@@ -34,7 +35,7 @@ export class ControlApi {
     requestId: string,
     answers: readonly QuestionAnswerSubmission[],
   ): Promise<{ ok: boolean; error?: string }> {
-    return this.rpc('question.respond', { requestId, answers: [...answers] });
+    return this.rpc(RPC.question.respond, { requestId, answers: [...answers] });
   }
 
   /**
@@ -46,7 +47,7 @@ export class ControlApi {
    * @returns 在途审批清单（形状与 `approval.request` 通知一致；可能为空）。
    */
   public pendingApprovals(): Promise<ApprovalRequest[]> {
-    return this.rpc('approval.pending', {});
+    return this.rpc(RPC.approval.pending, {});
   }
 
   /**
@@ -55,16 +56,16 @@ export class ControlApi {
    * @returns 在途提问清单（形状与 `question.request` 通知一致；可能为空；`threadId` 为会话归属）。
    */
   public pendingQuestions(): Promise<(QuestionRequest & { threadId?: string | null })[]> {
-    return this.rpc('question.pending', {});
+    return this.rpc(RPC.question.pending, {});
   }
 
   /** 列出某会话的全部检查点（label/时间/事件数/是否含文件快照）。 */
   public approvalTiers(): Promise<{ tiers: import('../../types/models.ts').ApprovalTier[] }> {
-    return this.rpc('approval.tiers', {});
+    return this.rpc(RPC.approval.tiers, {});
   }
   /** 可选智能体清单（内置角色 + 编排图 + 插件）。 */
   public agentsList(): Promise<{ agents: import('../../types/models.ts').AgentCatalogEntry[] }> {
-    return this.rpc('agents.list', {});
+    return this.rpc(RPC.agents.list, {});
   }
   /** 一条查询同时搜工作区文件与历史会话。 */
 }

@@ -1,3 +1,4 @@
+import { RPC } from '@attestkern/app-contracts';
 import { AppText } from '../../i18n/AppText.ts';
 import type { ServerModule, ServerModuleContext } from '../core/serverModule.ts';
 
@@ -23,16 +24,16 @@ export class AutomationsModule implements ServerModule {
       if (store === undefined) throw new Error(AppText.t('自动化未接线'));
       return store;
     };
-    ctx.rpc('automations.list', () => Promise.resolve(store?.list() ?? []));
-    ctx.rpc('automations.create', (params) => Promise.resolve(requireStore().create(params)));
-    ctx.rpc('automations.delete', (params) =>
+    ctx.rpc(RPC.automations.list, () => Promise.resolve(store?.list() ?? []));
+    ctx.rpc(RPC.automations.create, (params) => Promise.resolve(requireStore().create(params)));
+    ctx.rpc(RPC.automations.delete, (params) =>
       Promise.resolve(requireStore().delete(String(params['id'] ?? ''))),
     );
-    ctx.rpc('automations.setEnabled', (params) => {
+    ctx.rpc(RPC.automations.setEnabled, (params) => {
       const id = String(params['id'] ?? '');
       return Promise.resolve(requireStore().setEnabled(id, params['enabled'] === true));
     });
-    ctx.rpc('automations.run', async (params) => {
+    ctx.rpc(RPC.automations.run, async (params) => {
       const target = requireStore();
       const id = String(params['id'] ?? '');
       const automation = target.get(id);

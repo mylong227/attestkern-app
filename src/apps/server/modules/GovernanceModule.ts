@@ -1,3 +1,4 @@
+import { RPC } from '@attestkern/app-contracts';
 import { join } from 'node:path';
 import { HashChainPromotionLedger } from '../../../host/kernel/evolution.ts';
 import { FeatureEntitlements } from '../../license/FeatureEntitlements.ts';
@@ -29,7 +30,7 @@ export class GovernanceModule implements ServerModule {
 
   public register(ctx: ServerModuleContext): void {
     const s = ctx.services;
-    ctx.rpc('governance.history', async () => governanceView(s));
+    ctx.rpc(RPC.governance.history, async () => governanceView(s));
   }
 }
 

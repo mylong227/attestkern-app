@@ -1,5 +1,6 @@
 // plugins 域 API（W4 域拆分，2026-11-21）：方法自 ApiClient 原样迁移，宿主从 ApiClient 换成 transport 注入。
 // this.rpc 字面量形态保留（apiClientParity 判据按字面量提取，提取源已同步改为 core/api/ 目录）。
+import { RPC } from '@attestkern/app-contracts';
 import type {
   PluginManifest,
   PluginSearchEntry,
@@ -18,23 +19,23 @@ export class PluginsApi {
   }
 
   public listPlugins(): Promise<PluginManifest[]> {
-    return this.rpc('plugins.list', {});
+    return this.rpc(RPC.plugins.list, {});
   }
   /**
    * `/` 技能选择器数据（Skill Lab v1 起含 source/editable/overridden 增量字段）。
    * @returns 技能清单
    */
   public searchPlugins(query = ''): Promise<PluginSearchEntry[]> {
-    return this.rpc('plugins.search', { query });
+    return this.rpc(RPC.plugins.search, { query });
   }
   public installPlugin(name: string): Promise<unknown> {
-    return this.rpc('plugins.install', { name });
+    return this.rpc(RPC.plugins.install, { name });
   }
   public removePlugin(name: string): Promise<unknown> {
-    return this.rpc('plugins.remove', { name });
+    return this.rpc(RPC.plugins.remove, { name });
   }
   public reloadPlugins(): Promise<PluginReloadResult> {
-    return this.rpc('plugins.reload', {});
+    return this.rpc(RPC.plugins.reload, {});
   }
 
   // ---- 长期记忆 ----

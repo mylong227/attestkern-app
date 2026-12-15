@@ -1,6 +1,8 @@
 // 由 scripts/generateRpcParams.ts 生成，勿手改。
 // 重新生成：node scripts/generateRpcParams.ts
 import type { RpcMethod } from './RpcMethods.ts';
+import { APPROVAL_VALUES, BUDGET_EXCEED_VALUES, CHAT_MODE_VALUES, ELEVATED_SANDBOX_VALUES, ESCALATION_VALUES, LOCALE_VALUES, MODEL_ADAPTER_VALUES, REASONING_VALUES, SANDBOX_VALUES, STORAGE_ADAPTER_VALUES } from './ConfigEnums.ts';
+
 
 /** 参数字段类型（unknown = 已知字段名但类型无法从字面量推断，不校验）。 */
 export type RpcParamFieldType = 'string' | 'number' | 'boolean' | 'array' | 'object' | 'unknown';
@@ -118,23 +120,23 @@ export const RPC_PARAM_SCHEMAS: Readonly<
 
   },
   'config.update': {
-    "modelAdapter": {"type":"string","enum":["mock","openai","anthropic","responses","llamacpp","gemini"],"required":false,"nullable":true},
+    "modelAdapter": {"type":"string","required":false,"nullable":true,"enum": MODEL_ADAPTER_VALUES},
     "model": {"type":"string","required":false,"nullable":true},
     "baseUrl": {"type":"string","required":false,"nullable":true},
     "apiKey": {"type":"string","required":false,"nullable":true},
     "providerKeys": {"type":"object","required":false,"nullable":true},
-    "storageAdapter": {"type":"string","enum":["memory","jsonl","sqlite"],"required":false,"nullable":true},
+    "storageAdapter": {"type":"string","required":false,"nullable":true,"enum": STORAGE_ADAPTER_VALUES},
     "storageDir": {"type":"string","required":false,"nullable":true},
-    "approval": {"type":"string","enum":["auto","deny","rules","guardian","ask","plan"],"required":false,"nullable":true},
-    "reasoning": {"type":"string","enum":["none","minimal","low","medium","high","xhigh","max"],"required":false,"nullable":true},
-    "sandbox": {"type":"string","enum":["passthrough","policy","restricted","windows-native","landlock","seatbelt","bwrap","unshare","wsl-bwrap","container"],"required":false,"nullable":true},
-    "escalation": {"type":"string","enum":["deny","ask","auto"],"required":false,"nullable":true},
-    "elevatedSandbox": {"type":"string","enum":["passthrough","policy","restricted"],"required":false,"nullable":true},
+    "approval": {"type":"string","required":false,"nullable":true,"enum": APPROVAL_VALUES},
+    "reasoning": {"type":"string","required":false,"nullable":true,"enum": REASONING_VALUES},
+    "sandbox": {"type":"string","required":false,"nullable":true,"enum": SANDBOX_VALUES},
+    "escalation": {"type":"string","required":false,"nullable":true,"enum": ESCALATION_VALUES},
+    "elevatedSandbox": {"type":"string","required":false,"nullable":true,"enum": ELEVATED_SANDBOX_VALUES},
     "maxSteps": {"type":"number","required":false,"nullable":true},
     "permission": {"type":"object","required":false,"nullable":true},
     "costBudgetUsd": {"type":"number","required":false,"nullable":true},
     "costBudgetSoftRatio": {"type":"number","required":false,"nullable":true},
-    "costBudgetOnExceed": {"type":"string","enum":["fail","warn"],"required":false,"nullable":true},
+    "costBudgetOnExceed": {"type":"string","required":false,"nullable":true,"enum": BUDGET_EXCEED_VALUES},
     "modelCircuitBreaker": {"type":"boolean","required":false,"nullable":true},
     "modelCircuitBreakerThreshold": {"type":"number","required":false,"nullable":true},
     "modelCircuitBreakerOpenMs": {"type":"number","required":false,"nullable":true},
@@ -152,8 +154,8 @@ export const RPC_PARAM_SCHEMAS: Readonly<
     "decisionEngine": {"type":"object","required":false,"nullable":true},
     "calibratedAutonomy": {"type":"object","required":false,"nullable":true},
     "rbac": {"type":"object","required":false,"nullable":true},
-    "locale": {"type":"string","enum":["zh","en"],"required":false,"nullable":true},
-    "chatMode": {"type":"string","enum":["queue","steer"],"required":false,"nullable":true},
+    "locale": {"type":"string","required":false,"nullable":true,"enum": LOCALE_VALUES},
+    "chatMode": {"type":"string","required":false,"nullable":true,"enum": CHAT_MODE_VALUES},
     "autoApprove": {"type":"boolean","required":false},
     "setProviderKey": {"type":"object","required":false,"additionalProperties":false,"properties":{"vendor":{"type":"string","required":true},"key":{"type":"string","required":false}}},
     "enableProvider": {"type":"string","required":false},
