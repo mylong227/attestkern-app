@@ -28,7 +28,7 @@ describe('legacyRenderMarkdown 引用面锁死（生产不可达的兜底资产�
     // 允许面：format.ts（定义 + 兜底分支）、markdown.ts（legacy/full 混渲的回退调用点，L6 登记）、
     // format.test.ts（直测）、本判据文件（自引用字符串）。
     // 大小写不敏感匹配：文件名统一 PascalCase 后仍指向同一批资产
-    const lower = p => p.toLowerCase();
+    const lower = (p: string) => p.toLowerCase();
     const allowed = normalized.filter((p) => {
       const q = lower(p);
       return (

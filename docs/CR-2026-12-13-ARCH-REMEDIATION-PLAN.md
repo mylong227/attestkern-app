@@ -530,6 +530,6 @@ apps/desktop/                 # 现 desktop/：保持独立包
 
 ## 13. 附：本次计划的边界说明
 
-- 内核是外部 npm 包（`vendor/attestkern-kernel-0.1.0-alpha.64.tgz`）；所有“下沉”都必须走 kernel 仓发版 + `kernel:vendor` + `kernel:surface`，应用仓不能直接改 `node_modules`。
+- 内核是外部 npm 包（`vendor/attestkern-kernel-0.1.0-alpha.65.tgz`）；所有“下沉”都必须走 kernel 仓发版 + `kernel:vendor` + `kernel:surface`，应用仓不能直接改 `node_modules`。
 - 本文不包含具体代码改动；P0 的基线采集与判据先行是后续所有批次的准入条件。
 - 与 CR-2026-12-13 的关系：该轮修复解决的是安全/正确性缺陷；本计划解决的是**结构、契约、性能与体验**的长期成本，二者不互相替代。

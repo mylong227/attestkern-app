@@ -35,10 +35,10 @@ test('launchReadiness.DEFAULT_SERVE_PORT 必须派生自 devConfig（不得手�
 
 test('vite dev 端口必须单源自 devConfig.uiPort（vite.config.ts 消费方锚点）', () => {
   const viteSrc = readFileSync(new URL('../vite.config.ts', import.meta.url), 'utf8');
-  assert.match(viteSrc, /from '\.\/web\/devConfig\.ts'/, 'vite.config 必须从 web/devConfig 取地址');
+  assert.match(viteSrc, /from '\.\/web\/[Dd]evConfig\.ts'/, 'vite.config 必须从 web/DevConfig 取地址');
   assert.match(viteSrc, /dev\.uiPort/, 'vite dev 端口必须消费 dev.uiPort（禁止再写字面量）');
   // web 包本地构建配置与根配置同源：同一份 devConfig，不复制第二份地址逻辑。
   const webViteSrc = readFileSync(new URL('../web/vite.config.ts', import.meta.url), 'utf8');
-  assert.match(webViteSrc, /from '\.\/devConfig\.ts'/, 'web/vite.config 必须从 web/devConfig 取地址');
+  assert.match(webViteSrc, /from '\.\/[Dd]evConfig\.ts'/, 'web/vite.config 必须从 web/DevConfig 取地址');
   assert.match(webViteSrc, /dev\.uiPort/, 'web vite dev 端口必须消费 dev.uiPort');
 });

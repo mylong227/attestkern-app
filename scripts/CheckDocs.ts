@@ -8,8 +8,8 @@
  * 判据（任一失败退出码 1）：
  * 1. 白名单 Markdown 里的相对链接必须解析到存在的路径（外链 / 纯锚点跳过）；
  * 2. README 与 `docs/KERNEL-CONTRACT.md` 声明的域数、域模块数、RPC 方法数，
- *    必须等于实测值（`src/host/kernel/*.ts` 文件数、`modules/index.ts` 登记数、
- *    parity 快照里的 `expect(methods.length).toBe(N)`）。
+ *    必须等于实测值（`src/host/kernel/*.ts` 文件数、`coreModules()` 实测模块数、
+ *    `coreModules()` 注册的方法数——与 GenerateContracts 同源，P3-13）。
  *
  * 范围：README、CONTRIBUTING、docs/**、desktop/README、src/host/extensions/README、vendor/README。
  * 仓库外的引用（如 `../omniharness-kernel` 兄弟仓）按外链跳过——CI 检出里不存在，不能用它判死。
@@ -18,6 +18,8 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { coreModules } from '../src/apps/server/modules/index.ts';
+import type { ServerModuleContext } from '../src/apps/server/core/ServerModule.ts';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -135,15 +137,25 @@ function checkCounts(): void {
   const domains = readdirSync(join(ROOT, 'src/host/kernel')).filter((name) =>
     name.endsWith('.ts'),
   ).length;
-  const registry = readText('src/apps/server/modules/index.ts');
-  const modules = (registry.match(/^\s+\w+Module\(\),/gmu) ?? []).length;
-  const parity = readText('tests/ServerModulesParity.test.ts');
-  const methodsMatch = /expect\(methods\.length\)\.toBe\((\d+)\)/u.exec(parity);
-  if (methodsMatch === null) {
-    fail('tests/serverModulesParity.test.ts: 找不到 RPC 方法数断言');
-    return;
+  // P3-13：域模块数 / RPC 方法数从 coreModules() 注册表实测，与 GenerateContracts 同源。
+  // 不再从 modules/index.ts 的源码文本或 parity 快照断言里正则抠数字——那样门禁会在
+  // 源码格式/测试写法变化时误判，且与方法清单本身可能漂移。
+  const moduleList = coreModules();
+  const modules = moduleList.length;
+  const rpcNames = new Set<string>();
+  for (const module of moduleList) {
+    const ctx = {
+      rpc: (name: string): void => {
+        if (rpcNames.has(name)) throw new Error(`重复 RPC 方法：${name}`);
+        rpcNames.add(name);
+      },
+      services: { options: { registry: {} } },
+      notify: (): void => undefined,
+      messageOf: (error: unknown): string => String(error),
+    } as unknown as ServerModuleContext;
+    module.register(ctx);
   }
-  const methods = Number(methodsMatch[1]);
+  const methods = rpcNames.size;
 
   const readme = readText('README.md');
   const contract = readText('docs/KERNEL-CONTRACT.md');

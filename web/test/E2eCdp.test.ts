@@ -14,8 +14,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { join } from 'node:path';
-import { requireBrowser } from './browserSwitch.ts';
-import { makeAttestTemp, rmRfRetry } from './attestTemp.ts';
+import { requireBrowser } from './BrowserSwitch.ts';
+import { makeAttestTemp, rmRfRetry } from './AttestTemp.ts';
 import {
   findBrowser,
   serveStatic,
@@ -26,7 +26,7 @@ import {
   waitForPageWs,
   CdpSession,
   WEB_ROOT_PATH,
-} from './browserHarness.ts';
+} from './BrowserHarness.ts';
 
 const STUB_NAME = '_e2e-stub-cdp.html';
 
