@@ -1,7 +1,14 @@
 import type {
+  ApprovalDecision,
   ApprovalPhase,
   ApprovalResult,
   ConformalStatus,
+  DecisionBasis as ContractsDecisionBasis,
+  DecisionCheckCode,
+  DecisionDisposition as ContractsDecisionDisposition,
+  DecisionEffectClass as ContractsDecisionEffectClass,
+  DecisionFailureCode as ContractsDecisionFailureCode,
+  DecisionResult as ContractDecisionResult,
   StructuralStatus,
   VerdictStatus,
 } from '@attestkern/app-contracts';
@@ -63,25 +70,17 @@ export interface DecisionCounts {
   readonly conformal: number;
 }
 
-/** 最终去向（服务端计算，前端只渲染）。 */
-export type DecisionDisposition =
-  | 'allowed'
-  | 'allowed_by_conformal'
-  | 'allowed_by_approval'
-  | 'denied'
-  | 'denied_after_conformal'
-  | 'escalated_pending'
-  | 'approved_not_executed'
-  | 'unavailable';
+/** 最终去向（服务端计算，前端只渲染；值表见 contracts `DECISION_DISPOSITION`）。 */
+export type DecisionDisposition = ContractsDecisionDisposition;
 
-/** 依据分类。 */
-export type DecisionBasis = 'conformal' | 'human' | 'rule' | 'default' | 'unavailable' | 'unknown';
+/** 依据分类（值表见 contracts `DECISION_BASIS`）。 */
+export type DecisionBasis = ContractsDecisionBasis;
 
-/** 效果类（无 CTA 记录时省略，不猜）。 */
-type DecisionEffectClass = 'READ_ONLY' | 'STATE_MUTATING' | 'PRIVILEGED_ACTUATE';
+/** 效果类（无 CTA 记录时省略，不猜；值表见 contracts `DECISION_EFFECT_CLASS`）。 */
+type DecisionEffectClass = ContractsDecisionEffectClass;
 
 /** 执行前决策结果（内核 `AuditDecisionResult` 子集）。 */
-type DecisionAuditResult = 'allow' | 'deny' | 'require_approval' | 'no_rule' | 'unavailable';
+type DecisionAuditResult = ContractDecisionResult;
 
 /** 列表行（紧凑；详情另取）。 */
 export interface DecisionRow {
@@ -124,19 +123,7 @@ export interface DecisionTurnSummary {
 
 /** 单项结构 / 共形复核结论。 */
 export interface DecisionCheck {
-  readonly code:
-    | 'AUDIT_CHAIN'
-    | 'AAT_CHAIN'
-    | 'SEQUENCE'
-    | 'SESSION'
-    | 'AUTHORIZATION'
-    | 'PRINCIPAL'
-    | 'CONFORMAL_UNITS'
-    | 'CONFORMAL_DIGEST'
-    | 'CONFORMAL_THRESHOLD'
-    | 'CONFORMAL_RISK_SCORE'
-    | 'CONFORMAL_MODEL'
-    | 'CONFORMAL_ABOVE_THRESHOLD';
+  readonly code: DecisionCheckCode;
   readonly status: VerdictStatus;
   readonly detail: string;
 }
@@ -234,7 +221,7 @@ export interface DecisionDetailView {
     readonly requestDigest: string;
     readonly policySnapshotHash: string;
     readonly result: DecisionAuditResult;
-    readonly defaultApplied: 'allow' | 'deny';
+    readonly defaultApplied: ApprovalDecision;
     readonly failClosed: boolean;
     readonly evaluatorId: string;
     readonly authorizationId?: string | undefined;
@@ -283,15 +270,7 @@ export interface DecisionExportResult {
 }
 
 /** 失败码。 */
-type DecisionFailureCode =
-  | 'no_session'
-  | 'aat_unavailable'
-  | 'audit_chain_broken'
-  | 'record_not_found'
-  | 'export_too_large'
-  | 'export_blocked'
-  | 'confirm_required'
-  | 'config_write_failed';
+type DecisionFailureCode = ContractsDecisionFailureCode;
 
 /** 判别失败。 */
 export interface DecisionFailure {

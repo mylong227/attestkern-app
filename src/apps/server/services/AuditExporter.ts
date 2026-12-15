@@ -3,6 +3,7 @@ import type { AuditChainReport, AuditEvent } from './AuditSink.ts';
 import type { AuditQuery } from './../../../host/contracts/ports/server/auditQuery.ts';
 import type { AuditFormat } from './../../../host/contracts/ports/server/auditFormat.ts';
 import { ArrayAt } from '../../../host/kernel/util.ts';
+import { DIGEST_ALGORITHM, DIGEST_ENCODING } from './DigestAlgorithm.ts';
 
 /**
  * @beta
@@ -128,9 +129,9 @@ export class AuditExporter {
     const firstEvent = times.length > 0 ? ArrayAt.at(times, 0) : null;
     const lastEvent = times.length > 0 ? ArrayAt.at(times, times.length - 1) : null;
     const integrityHash = crypto
-      .createHash('sha256')
+      .createHash(DIGEST_ALGORITHM.sha256)
       .update(JSON.stringify(filtered))
-      .digest('hex');
+      .digest(DIGEST_ENCODING.hex);
     return {
       schema: 'attestkern.audit.compliance/v1',
       generatedAt: new Date().toISOString(),

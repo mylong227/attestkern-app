@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { DIGEST_ALGORITHM, DIGEST_ENCODING } from '../server/services/DigestAlgorithm.ts';
 
 /**
  * 脱敏的**纯值工具**（路径规范化 / 末两段 / 哈希 / 熵）——2026-11-04 P3。
@@ -42,9 +43,9 @@ export class AuditRedactionValues {
    * @returns 8 位十六进制。
    */
   public static hash8(value: string): string {
-    return createHash('sha256')
+    return createHash(DIGEST_ALGORITHM.sha256)
       .update(value, 'utf8')
-      .digest('hex')
+      .digest(DIGEST_ENCODING.hex)
       .slice(0, AuditRedactionValues.HASH_CHARS);
   }
 

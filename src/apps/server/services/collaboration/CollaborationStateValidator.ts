@@ -1,4 +1,10 @@
-import { STATUS } from '@attestkern/app-contracts';
+import {
+  COLLAB_ROLE,
+  COLLAB_ROLE_VALUES,
+  ORDER_STATUS_VALUES,
+  REPAIR_SOURCE_VALUES,
+  STATUS,
+} from '@attestkern/app-contracts';
 import type { CollaborationState } from '../../../../types/delivery/CollaborationState.ts';
 import type { CollaborationMember } from '../../../../types/delivery/CollaborationMember.ts';
 import type { CollaborationMembership } from '../../../../types/delivery/CollaborationMembership.ts';
@@ -18,7 +24,7 @@ export class CollaborationStateValidator {
   private static migrate(parsed: Record<string, unknown>): CollaborationState {
     const state = structuredClone(parsed) as unknown as CollaborationState;
     const now = new Date().toISOString();
-    const owner = state.members.find((item) => item.role === 'owner' && item.active) ?? state.members[0];
+    const owner = state.members.find((item) => item.role === COLLAB_ROLE.owner && item.active) ?? state.members[0];
     if (!owner) throw new Error('Organization requires an owner');
     const organizationId = 'default-organization';
     const projectIds = [...new Set(state.repositories.map((item) => item.projectId))];
@@ -61,7 +67,7 @@ export class CollaborationStateValidator {
     for (const member of state.members) this.member(member, state);
     for (const organization of state.organizations) {
       const owner = state.members.find((item) => item.id === organization.ownerId && item.active);
-      if (!owner || CollaborationOrganizations.membership(owner, organization.id)?.role !== 'owner') throw new Error('Organization requires an active owner');
+      if (!owner || CollaborationOrganizations.membership(owner, organization.id)?.role !== COLLAB_ROLE.owner) throw new Error('Organization requires an active owner');
     }
     const settings = this.settings(state.settings);
     for (const account of state.accounts) {
@@ -101,14 +107,14 @@ export class CollaborationStateValidator {
     for (const order of state.orders) {
       CollaborationInput.text(order.projectId, 'delivery project'); CollaborationInput.integer(order.version, 'delivery version', 1);
       if (!state.organizations.some((item) => item.id === order.organizationId && item.projectIds.includes(order.projectId))) throw new Error('Malformed delivery organization');
-      this.choice(order.status, ['draft', 'running', 'paused', 'needs_attention', 'awaiting_acceptance', 'accepted', 'archived'], 'delivery status');
+      this.choice(order.status, [...ORDER_STATUS_VALUES], 'delivery status');
       if (!Array.isArray(order.tasks) || order.tasks.length < 1 || order.tasks.length > 5 || !Array.isArray(order.candidates) || !Array.isArray(order.candidateHistory) || !Array.isArray(order.approvals) || !Array.isArray(order.readRepositoryIds) || !Array.isArray(order.acceptance)) throw new Error('Malformed delivery');
       for (const key of ['references', 'repositories', 'baseCandidates', 'taskHistory', 'diagnoses', 'jointChecks', 'jointEvidence'] as const) if (!Array.isArray(order[key])) throw new Error('Malformed delivery ' + key);
       CollaborationInput.integer(order.concurrency, 'concurrency', 1, 3);
       for (const task of order.tasks) { this.choice(task.status, ['pending', 'running', 'ready', 'failed', 'blocked', 'canceled', 'interrupted'], 'task status'); if (!Array.isArray(task.dependencies) || !Array.isArray(task.acceptance)) throw new Error('Malformed task'); CollaborationInput.record(task.consumed); }
       const repair = CollaborationInput.record(order.repair);
       if (typeof repair['enabled'] !== 'boolean' || !Array.isArray(repair['sources'])) throw new Error('Malformed repair policy');
-      for (const source of repair['sources']) this.choice(source, ['webhook-checks', 'webhook-review'], 'repair source');
+      for (const source of repair['sources']) this.choice(source, [...REPAIR_SOURCE_VALUES], 'repair source');
       for (const key of ['rounds', 'maxRounds', 'budgetMicros', 'spentMicros', 'repeated']) CollaborationInput.integer(repair[key], key);
     }
     for (const webhook of state.webhooks) {
@@ -144,7 +150,7 @@ export class CollaborationStateValidator {
     return value;
   }
   private static member(member: CollaborationMember, state: CollaborationState): void {
-    this.choice(member.role, ['owner', 'admin', 'developer', 'reviewer', 'observer', 'budget'], 'role');
+    this.choice(member.role, [...COLLAB_ROLE_VALUES], 'role');
     if (typeof member.active !== 'boolean' || !Array.isArray(member.repositoryIds) || !member.repositoryIds.every((id) => typeof id === 'string') || typeof member.tokenHash !== 'string' || (member.tokenHash !== '' && !/^[a-f0-9]{64}$/.test(member.tokenHash)) || !Array.isArray(member.memberships)) throw new Error('Malformed member');
     if (member.expiresAt !== undefined) this.date(member.expiresAt, 'member expiry');
     for (const membership of member.memberships) this.membership(membership, state);
@@ -152,7 +158,7 @@ export class CollaborationStateValidator {
   }
   private static membership(membership: CollaborationMembership, state: CollaborationState): void {
     if (!state.organizations.some((item) => item.id === membership.organizationId)) throw new Error('Malformed membership organization');
-    this.choice(membership.role, ['owner', 'admin', 'developer', 'reviewer', 'observer', 'budget'], 'membership role');
+    this.choice(membership.role, [...COLLAB_ROLE_VALUES], 'membership role');
     if (!Array.isArray(membership.repositoryIds) || !Array.isArray(membership.directories)) throw new Error('Malformed membership');
     for (const repositoryId of membership.repositoryIds) if (!state.repositories.some((item) => item.id === repositoryId && item.organizationId === membership.organizationId)) throw new Error('Membership repository is outside organization');
     for (const directory of membership.directories) {

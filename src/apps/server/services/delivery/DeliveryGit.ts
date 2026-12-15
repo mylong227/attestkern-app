@@ -3,6 +3,7 @@ import { mkdirSync, unlinkSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { AsyncChildProcess, SecretRedactor } from '../../../../host/kernel/util.ts';
+import { GIT } from '../GitCommand.ts';
 
 /** Git operations use explicit directories and temporary indices. */
 export class DeliveryGit {
@@ -38,7 +39,7 @@ export class DeliveryGit {
 
   public async root(cwd: string): Promise<string> {
     // native realpath 把 8.3 短名（TEMP=CODEXD~1 场景）解析为 git 实际输出的长路径。
-    return realpathSync.native(await this.run(cwd, ['rev-parse', '--show-toplevel']));
+    return realpathSync.native(await this.run(cwd, [GIT.revParse, '--show-toplevel']));
   }
 
   public async serialized<T>(action: () => Promise<T>): Promise<T> {
@@ -51,17 +52,17 @@ export class DeliveryGit {
     const index = join(this.temp, randomUUID() + '.index');
     const env = { GIT_INDEX_FILE: index };
     try {
-      await this.run(cwd, ['read-tree', 'HEAD'], signal, env);
+      await this.run(cwd, [GIT.readTree, 'HEAD'], signal, env);
       // 不再单独 `add --update`：它没有 pathspec，会把已跟踪 `.env` 的**修改**无条件暂存。
       // 一次 `add --all` 带排除表即可覆盖新增 + 修改；已跟踪的 `.env` 保留 HEAD 版本，
       // 因此不会出现在候选提交/评审 patch 里，也不会被 push。
-      await this.run(cwd, ['add', '--all', '--', '.', ...this.excludes], signal, env);
+      await this.run(cwd, [GIT.add, '--all', '--', '.', ...this.excludes], signal, env);
       for (const template of DeliveryGit.ENV_TEMPLATES) {
         // `--ignore-errors` 不适用于缺失 pathspec；先用 ls-files 判断是否存在可加入项。
-        const found = await this.run(cwd, ['ls-files', '--others', '--cached', '--', template], signal, env);
-        if (found !== '') await this.run(cwd, ['add', '--force', '--', template], signal, env);
+        const found = await this.run(cwd, [GIT.lsFiles, '--others', '--cached', '--', template], signal, env);
+        if (found !== '') await this.run(cwd, [GIT.add, '--force', '--', template], signal, env);
       }
-      return await this.run(cwd, ['write-tree'], signal, env);
+      return await this.run(cwd, [GIT.writeTree], signal, env);
     } finally {
       for (const path of [index, index + '.lock']) {
         try { unlinkSync(path); } catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error; }
@@ -71,24 +72,24 @@ export class DeliveryGit {
 
   public async diff(cwd: string, base: string, signal?: AbortSignal): Promise<string> {
     const revision = await this.revision(cwd, signal);
-    return this.run(cwd, ['diff', '--no-ext-diff', '--no-textconv', '--stat', base, revision], signal);
+    return this.run(cwd, [GIT.diff, '--no-ext-diff', '--no-textconv', '--stat', base, revision], signal);
   }
 
   public async patch(cwd: string, base: string, signal?: AbortSignal): Promise<string> {
     const revision = await this.revision(cwd, signal);
-    return this.run(cwd, ['diff', '--no-ext-diff', '--no-textconv', '--no-color', base, revision], signal);
+    return this.run(cwd, [GIT.diff, '--no-ext-diff', '--no-textconv', '--no-color', base, revision], signal);
   }
 
   public async seal(cwd: string, revision: string, message: string, branch: string, signal?: AbortSignal): Promise<string> {
     const ref = 'refs/heads/' + branch;
-    if (!branch.startsWith('attestkern-delivery/') || await this.run(cwd, ['symbolic-ref', 'HEAD'], signal) !== ref) throw new Error(AppText.t('工作树分支归属已变化'));
-    const parent = await this.run(cwd, ['rev-parse', ref], signal);
+    if (!branch.startsWith('attestkern-delivery/') || await this.run(cwd, [GIT.symbolicRef, 'HEAD'], signal) !== ref) throw new Error(AppText.t('工作树分支归属已变化'));
+    const parent = await this.run(cwd, [GIT.revParse, ref], signal);
     if (await this.revision(cwd, signal) !== revision) throw new Error(AppText.t('代码已变化，请重新验证和评审'));
-    const parentTree = await this.run(cwd, ['rev-parse', parent + '^{tree}'], signal);
+    const parentTree = await this.run(cwd, [GIT.revParse, parent + '^{tree}'], signal);
     const commit = parentTree === revision ? parent : await this.run(cwd, ['-c', 'user.name=AttestKernel', '-c', 'user.email=attestkern@localhost', 'commit-tree', revision, '-p', parent, '-m', message], signal);
-    await this.run(cwd, ['update-ref', ref, commit, parent], signal);
-    if (await this.run(cwd, ['symbolic-ref', 'HEAD'], signal) !== ref) throw new Error(AppText.t('保存过程中工作树分支被切换，已保留改动'));
-    await this.run(cwd, ['read-tree', revision], signal);
+    await this.run(cwd, [GIT.updateRef, ref, commit, parent], signal);
+    if (await this.run(cwd, [GIT.symbolicRef, 'HEAD'], signal) !== ref) throw new Error(AppText.t('保存过程中工作树分支被切换，已保留改动'));
+    await this.run(cwd, [GIT.readTree, revision], signal);
     if (await this.revision(cwd, signal) !== revision) throw new Error(AppText.t('保存结果时检测到新改动，请重新验证'));
     return commit;
   }

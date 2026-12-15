@@ -50,6 +50,8 @@ import { ServePortConflict } from './ServePortConflict.ts';
 import { ServeDefaults } from './ServeDefaults.ts';
 import { CliIdentityDaemonCmds } from './CliIdentityDaemonCmds.ts';
 import { ENV } from '@attestkern/app-contracts';
+import type { AppLocale } from '@attestkern/app-contracts';
+
 /** 服务端 / 身份 / 后台类子命令。 */
 export class CliServerCmds extends CliIdentityDaemonCmds {
   /**
@@ -547,7 +549,7 @@ export class CliServerCmds extends CliIdentityDaemonCmds {
     readonly audit: AuditSink | undefined;
     readonly displayConfig: Record<string, string>;
     /** 界面语言（用户级配置的 locale；缺省 zh）。 */
-    readonly locale: 'zh' | 'en';
+    readonly locale: AppLocale;
     /** 子代理父子树（alpha.21）：与 buildConfig 期注入的是同一实例。 */
     readonly subagentTree: import('../../host/kernel/contracts.ts').SubagentTreePort;
   }): Promise<AppServerOptions> {

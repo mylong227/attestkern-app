@@ -2,6 +2,7 @@ import { AppText } from '../../../i18n/AppText.ts';
 import { relative, isAbsolute, resolve, sep } from 'node:path';
 import { existsSync, statSync } from 'node:fs';
 import type { TaskContract } from '@attestkern/app-contracts/task';
+import { GIT } from '../GitCommand.ts';
 
 /**
  * TaskContract 执行层强制器：把「创建时校验过」的契约变成执行/集成期真实生效的约束。
@@ -89,7 +90,7 @@ export class TaskContractEnforcer {
   ): Promise<string[]> {
     if (!existsSync(workspace) || !statSync(workspace).isDirectory() || !/^[a-f0-9]{40,64}$/u.test(base)) return [];
     if (!/^(?:HEAD|[a-f0-9]{40,64})$/u.test(to)) return [];
-    const output = await gitRun(workspace, ['diff', '--name-only', base + '..' + to], signal).catch(() => '');
+    const output = await gitRun(workspace, [GIT.diff, '--name-only', base + '..' + to], signal).catch(() => '');
     if (output === '') return [];
     return output.split('\n').map((line) => line.trim()).filter((line) => line !== '');
   }

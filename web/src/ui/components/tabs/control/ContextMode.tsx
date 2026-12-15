@@ -43,6 +43,7 @@ import { PanelSection } from '../../../kit/PanelSection.tsx';
 import { StatusTag } from '../../../kit/StatusTag.tsx';
 import type { StatusKind } from '../../../kit/StatusTag.tsx';
 import { useContextStudio } from './useContextStudio.ts';
+import { CONTEXT_SOURCE } from '@attestkern/app-contracts';
 
 /** 上下文模式入参。 */
 export interface ContextModeProps {
@@ -58,7 +59,7 @@ export interface ContextModeProps {
  * @returns StatusTag 的语义档。
  */
 function sourceStatusKind(source: ContextStudioSnapshotLike['report']['source']): StatusKind {
-  if (source === 'measured') return 'ok';
+  if (source === CONTEXT_SOURCE.measured) return 'ok';
   if (source === 'estimated') return 'neutral';
   return 'warn';
 }
@@ -172,7 +173,11 @@ const CompositionSection = React.memo(function CompositionSection(
 ): ReactElement {
   const { report, compacting, onCompact } = props;
   const sourceLabel =
-    report.source === 'measured' ? t('实测') : report.source === 'estimated' ? t('估算') : t('无数据');
+    report.source === CONTEXT_SOURCE.measured
+        ? t('实测')
+        : report.source === CONTEXT_SOURCE.estimated
+          ? t('估算')
+          : t('无数据');
   return (
     <PanelSection
       title={t('本轮构成')}

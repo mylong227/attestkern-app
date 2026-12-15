@@ -1,4 +1,4 @@
-import { STATUS } from '@attestkern/app-contracts';
+import { DEPENDENCY_POLICY, FINDING_RESOLUTION, FINDING_SEVERITY, STATUS } from '@attestkern/app-contracts';
 import { AppText } from '../../../i18n/AppText.ts';
 import { DeliveryTargetGuard } from './DeliveryTargetGuard.ts';
 import { DeliveryPlanService } from './DeliveryPlanService.ts';
@@ -23,6 +23,7 @@ import { IntegrationService } from './IntegrationService.ts';
 import { DeliveryOrderState } from './DeliveryOrderState.ts';
 import type { DeliveryRuntimeFactory } from './DeliveryRuntimeFactory.ts';
 import { validateTaskContract } from '@attestkern/app-contracts/task';
+import { GIT } from '../GitCommand.ts';
 
 /** Project-scoped facade. Its root never follows the currently selected workspace. */
 export class DeliveryProject {
@@ -73,7 +74,7 @@ export class DeliveryProject {
     let order = this.repository.get(id);
     if (!this.busy(id) && order.status !== STATUS.accepted && order.status !== STATUS.archived && order.candidate?.status === STATUS.interrupted && order.candidate.observedHead === undefined) {
       await this.workspaces.validate(order, 'candidate', order.candidate.workspace, order.candidate.branch);
-      const observedHead = await this.git.run(order.candidate.workspace, ['rev-parse', 'HEAD']);
+      const observedHead = await this.git.run(order.candidate.workspace, [GIT.revParse, 'HEAD']);
       if (this.repository.get(id).version !== order.version || this.busy(id)) return this.repository.get(id);
       order = this.repository.change(id, (record) => { if (record.candidate !== undefined) record.candidate.observedHead = observedHead; });
     }
@@ -111,11 +112,11 @@ export class DeliveryProject {
     const checks = DeliveryInput.checks(params['checks']);
     const target = await new DeliveryTargetGuard(this.git).capture(this.repo, typeof params['targetRef'] === 'string' ? params['targetRef'] : undefined);
     if (params['baseArtifact'] !== undefined && (typeof params['baseArtifact'] !== 'string' || !/^[a-f0-9]{40,64}$/.test(params['baseArtifact']))) throw new Error('Invalid base artifact');
-    const base = typeof params['baseArtifact'] === 'string' ? await this.git.run(this.repo, ['rev-parse', '--verify', params['baseArtifact'] + '^{commit}']) : target.commit;
+    const base = typeof params['baseArtifact'] === 'string' ? await this.git.run(this.repo, [GIT.revParse, '--verify', params['baseArtifact'] + '^{commit}']) : target.commit;
     const now = new Date().toISOString();
     const acceptance = DeliveryInput.strings(contract.acceptance, AppText.t('验收项'), 50);
     return this.repository.add({
-      id: randomUUID(), requestId, repo: this.repo, base, target, dependencyPolicy: params['dependencyPolicy'] === 'lockfile' ? 'lockfile' : 'manual', createdAt: now, updatedAt: now,
+      id: randomUUID(), requestId, repo: this.repo, base, target, dependencyPolicy: params['dependencyPolicy'] === DEPENDENCY_POLICY.lockfile ? DEPENDENCY_POLICY.lockfile : DEPENDENCY_POLICY.manual, createdAt: now, updatedAt: now,
       title: DeliveryInput.text(params['title'] ?? goal.slice(0, 80), AppText.t('标题'), 120),
       goal, acceptance, contract, checks,
       concurrency: DeliveryInput.concurrency(params['concurrency'] ?? 2),
@@ -182,12 +183,12 @@ export class DeliveryProject {
   public async resolveFinding(id: string, taskId: string, findingId: string, resolution: string, reason: string): Promise<DeliveryOrder> {
     return this.operation(id, async () => {
     DeliveryOrderState.assertMutable(this.repository.get(id));
-    if (resolution !== 'dismissed' && resolution !== 'accepted') throw new Error(AppText.t('修复问题后请重新执行验证和评审'));
+    if (resolution !== FINDING_RESOLUTION.dismissed && resolution !== FINDING_RESOLUTION.accepted) throw new Error(AppText.t('修复问题后请重新执行验证和评审'));
     this.repository.change(id, (order) => {
       const findings = taskId === 'candidate' ? order.candidate?.findings : DeliveryOrderState.task(order, taskId).attempts.at(-1)?.findings;
       const finding = findings?.find((row) => row.id === findingId);
       if (finding === undefined) throw new Error(AppText.t('问题不存在'));
-      if (resolution === 'accepted' && finding.severity !== 'P3') throw new Error(AppText.t('阻塞问题需修复或有证据地驳回'));
+      if (resolution === FINDING_RESOLUTION.accepted && finding.severity !== FINDING_SEVERITY.p3) throw new Error(AppText.t('阻塞问题需修复或有证据地驳回'));
       finding.status = resolution; finding.resolution = DeliveryInput.text(reason, AppText.t('处理依据'), 4000);
     });
     if (taskId === 'candidate') await this.integration.finalizeReviewed(id);

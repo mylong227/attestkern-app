@@ -24,7 +24,7 @@ export class DeliveryEnvironmentInspector {
     }
     const firstName = basename(first).replace(/\.(cmd|exe|bat|com)$/i, '').toLowerCase();
     const name = ['npm', 'pnpm', 'yarn'].includes(firstName) ? firstName : command.match(/(?:^|[\s;&|])(npm|pnpm|yarn)(?:\.(?:cmd|bat|exe|com))?(?=\s|$)/)?.[1];
-    if (name === undefined) return { runtime, packageManager: { name: 'not_used', status: CHECK_ENV_STATUS.notUsed } };
+    if (name === undefined) return { runtime, packageManager: { name: CHECK_ENV_STATUS.notUsed, status: CHECK_ENV_STATUS.notUsed } };
     if (compound || firstName !== name) return { runtime, packageManager: { name, status: CHECK_ENV_STATUS.unresolved } };
     const executable = this.resolve(firstName === name ? first : name, cwd);
     if (executable === undefined) return { runtime, packageManager: { name, status: CHECK_ENV_STATUS.unresolved } };

@@ -1,12 +1,4 @@
-import {
-  AUTH,
-  CACHE_CONTROL,
-  EXT_MIME,
-  HEADER,
-  isFilesPath,
-  MIME,
-  ROUTE,
-} from '@attestkern/app-contracts';
+import { AUTH, CACHE_CONTROL, EXT_MIME, HEADER, MIME, ROUTE, isFilesPath } from '@attestkern/app-contracts';
 import type { HealthStatus } from '@attestkern/app-contracts';
 import { AppText } from '../../i18n/AppText.ts';
 import { HttpBridgeTransport } from './HttpBridgeTransport.ts';
@@ -30,6 +22,7 @@ import type {
   ResolvedRuntimeLimits,
   RuntimeLimitsConfig,
 } from '../../../host/kernel/contracts.ts';
+import { DIGEST_ALGORITHM, DIGEST_ENCODING } from '../services/DigestAlgorithm.ts';
 
 /** HTTP 桥接传输：POST/WS 请求关联响应，通知广播到 SSE/WS 客户端。 */
 
@@ -541,7 +534,7 @@ export class HttpServer {
         const raw = await readFile(file);
         asset = {
           key,
-          etag: `"${createHash('sha1').update(raw).digest('base64')}"`,
+          etag: `"${createHash(DIGEST_ALGORITHM.sha1).update(raw).digest(DIGEST_ENCODING.base64)}"`,
           contentType: this.contentType(file),
           raw,
         };
@@ -698,7 +691,7 @@ export class HttpServer {
    */
   private enterpriseCookie(subject: string): string {
     const key = this.options.authToken ?? '';
-    const signature = createHmac('sha256', key).update(subject).digest('base64url');
+    const signature = createHmac(DIGEST_ALGORITHM.sha256, key).update(subject).digest(DIGEST_ENCODING.base64url);
     const secure = ServerAuthGuard.secureCookies(
       this.options.host ?? ServerAuthGuard.DEFAULT_HOST,
     );
@@ -735,7 +728,7 @@ export class HttpServer {
     }
     const provided = Buffer.from(raw.slice(dot + 1), 'utf8');
     const expected = Buffer.from(
-      createHmac('sha256', key).update(subject).digest('base64url'),
+      createHmac(DIGEST_ALGORITHM.sha256, key).update(subject).digest(DIGEST_ENCODING.base64url),
       'utf8',
     );
     return (

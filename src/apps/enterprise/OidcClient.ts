@@ -8,6 +8,7 @@ import type { AuthState } from './../../host/contracts/ports/enterprise/authStat
 import type { IdTokenVerifierPort } from './../../host/contracts/ports/enterprise/idTokenVerifier.ts';
 import type { PkcePair, TokenSet } from './../../host/contracts/ports/enterprise/oidcFlow.ts';
 import { ENV } from '@attestkern/app-contracts';
+import { DIGEST_ALGORITHM } from '../server/services/DigestAlgorithm.ts';
 
 /**
  * 企业级 SSO（OIDC）无第三方依赖实现（D2）。
@@ -155,7 +156,7 @@ export class OidcClient {
    */
   public generatePkcePair(): PkcePair {
     const verifier = this.b64url(crypto.randomBytes(32));
-    const challenge = this.b64url(crypto.createHash('sha256').update(verifier).digest());
+    const challenge = this.b64url(crypto.createHash(DIGEST_ALGORITHM.sha256).update(verifier).digest());
     return { verifier, challenge, method: 'S256' };
   }
 

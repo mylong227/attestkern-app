@@ -7,7 +7,10 @@ import * as React from 'react';
 import Tag from 'antd/es/tag';
 
 /** 支持的状态语义（与 theme.css 的语义族一一对应；neutral = 无色灰标）。 */
-export type StatusKind = 'ok' | 'warn' | 'err' | 'info' | 'neutral';
+import type { StatusKind } from '@attestkern/app-contracts';
+
+/** 徽标语义（值表见 contracts `STATUS_KIND`；此处只为既有 import 路径再导出）。 */
+export type { StatusKind };
 
 /** StatusKind → antd Tag color preset（neutral 不带 color，走默认灰）。 */
 const TAG_COLOR: Record<StatusKind, string | undefined> = {

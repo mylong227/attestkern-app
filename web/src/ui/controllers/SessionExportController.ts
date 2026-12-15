@@ -10,6 +10,7 @@ import type { TraceRow } from '../models/TraceFilter.ts';
 import type { ThreadEvent } from '../../types/models.ts';
 import type { SessionEntry } from '../shared.ts';
 import { t } from '../i18n/i18n.ts';
+import type { ToastKind } from '@attestkern/app-contracts';
 
 /** 导出宿主：AppController 注入的最小依赖面。 */
 export interface ExportHost {
@@ -22,7 +23,7 @@ export interface ExportHost {
   /** 历史是否还有更多（导出标注 partial）。 */
   readonly historyHasMore: boolean;
   /** 用户提示出口。 */
-  readonly toast: (message: string, kind?: 'info' | 'ok' | 'err') => void;
+  readonly toast: (message: string, kind?: ToastKind) => void;
 }
 
 /** 会话导出与深链分享（唯一职责：导出/复制，不承载流路由或状态机）。 */

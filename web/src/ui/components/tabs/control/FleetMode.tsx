@@ -6,7 +6,7 @@
 // 2026-11-11 控制台 antd 化：车道列表用 `Collapse`（标题即行、展开即详情，键盘可达），
 // 状态用 `StatusTag`，事实表用 `Descriptions`，动作与补丁预览用 `Button` / `Alert` / `Skeleton`。
 
-import { STATUS } from '@attestkern/app-contracts';
+import { FLEET_ISOLATION, FLEET_VERIFICATION, STATUS } from '@attestkern/app-contracts';
 import { errorMessageOf } from '../../../../core/errorText.ts';
 import * as React from 'react';
 import type { ReactElement } from 'react';
@@ -349,7 +349,7 @@ function LaneLabel(props: LaneLabelProps): ReactElement {
         {node.task}
       </Typography.Text>
       <Typography.Text type="secondary" className="mono">
-        {node.isolation === 'copy' ? t('copy') : t('worktree')}
+        {node.isolation === FLEET_ISOLATION.copy ? t('copy') : t('worktree')}
       </Typography.Text>
       <Typography.Text type="secondary">{metricOf(node.steps, t(' 步'))}</Typography.Text>
       <Typography.Text type="secondary">
@@ -412,7 +412,7 @@ function LaneDetail(props: LaneDetailProps): ReactElement {
             key: 'isolation',
             label: t('隔离方式'),
             children:
-              node.isolation === 'copy'
+              node.isolation === FLEET_ISOLATION.copy
                 ? t('copy（整目录拷贝降级，禁写）')
                 : t('worktree（git 分支隔离）'),
           },
@@ -576,13 +576,13 @@ function canPreviewPatch(node: FleetNodeLike): boolean {
  */
 function verificationText(node: FleetNodeLike): string {
   switch (node.verificationState) {
-    case 'passed':
+    case FLEET_VERIFICATION.passed:
       return t('已通过验证');
-    case 'failed':
+    case FLEET_VERIFICATION.failed:
       return t('验证失败');
-    case 'unverified':
+    case FLEET_VERIFICATION.unverified:
       return t('尚未运行验证（收尾未核验）');
-    case 'not-run':
+    case FLEET_VERIFICATION.notRun:
       return t('尚未运行验证');
     default:
       return t('无验证信息');

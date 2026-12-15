@@ -6,6 +6,7 @@
 
 import type { Config } from '../../../types/models.ts';
 import type { IconName } from '../../kit/Icon.tsx';
+import type { FsNodeKind } from '@attestkern/app-contracts';
 
 /** 设置分栏 key。 */
 export type SettingsTabKey =
@@ -76,7 +77,7 @@ export interface SettingsField {
    * 'file' = 文件选择（FilePicker）。声明后行内渲染「选择…」按钮弹起统一资源选择面板，
    * 手输通道保留。判据 pickerUniformity 钉住「路径字段必须有 browse」。
    */
-  browse?: 'dir' | 'file';
+  browse?: FsNodeKind;
   /**
    * 落盘时把值写成"清除"（服务端约定 `null` = 显式清除）而不是 no-op。
    * 目前只有 `baseUrl` 需要：留空＝回落厂商默认端点。

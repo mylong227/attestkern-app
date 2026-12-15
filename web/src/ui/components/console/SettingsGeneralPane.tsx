@@ -13,6 +13,7 @@ import type { ChatMode } from '../../models/ChatModePreference.ts';
 import { ConsoleCard, ConsoleInfoRow, ConsoleRow, ConsoleSegmented } from './ConsoleUI.tsx';
 import Slider from 'antd/es/slider';
 import Button from 'antd/es/button';
+import type { ThemeMode } from '@attestkern/app-contracts';
 
 /** 主题三态（跟随系统 → 深色 → 浅色）。 */
 const THEME_PREFS: readonly { key: ThemePreference; icon: 'monitor' | 'moon' | 'sun'; label: string }[] =
@@ -41,7 +42,7 @@ const SCHEME_OPTIONS: readonly { key: ThemeScheme; label: string }[] = [
  * @returns 两张外观设置卡
  */
 function ThemeCards(props: {
-  theme: 'dark' | 'light';
+  theme: ThemeMode;
   themePref: ThemePreference;
   schemePref: ThemeScheme;
   onThemePrefChange: (pref: ThemePreference) => void;
@@ -291,7 +292,7 @@ function ProductInfoCard(): ReactElement {
 /** 「常规」栏的入参（只包含这一栏真正用到的字段）。 */
 export interface SettingsGeneralPaneProps {
   /** 当前实际生效的主题。 */
-  theme: 'dark' | 'light';
+  theme: ThemeMode;
   /** 主题偏好。 */
   themePref: ThemePreference;
   /** 设置主题偏好。 */

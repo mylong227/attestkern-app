@@ -5,13 +5,14 @@
 
 import { t } from '../../i18n/i18n.ts';
 import { busySendOf } from './composerLabels.ts';
+import type { ChatMode } from '@attestkern/app-contracts';
 
 /** 发送区按钮的入参。 */
 export interface ComposerSendControlsProps {
   /** 是否有回合在跑（决定是「入队/插话 + 停止」还是单纯发送）。 */
   readonly busy: boolean | undefined;
   /** 当前聊天模式（决定 busy 态按钮语义）。 */
-  readonly mode: 'queue' | 'steer' | undefined;
+  readonly mode: ChatMode | undefined;
   /** 空闲态是否禁用发送（回合不可用时由上层传入）。 */
   readonly disabled: boolean | undefined;
   /** 发送 / 入队 / 插话（同一上抛，路由在 ComposerController）。 */

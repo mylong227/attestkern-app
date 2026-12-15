@@ -1,3 +1,4 @@
+import { COLLAB_AUDIT_OP, COLLAB_ROLE } from '@attestkern/app-contracts';
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import type { CollaborationOrganization } from '../../../../types/delivery/CollaborationOrganization.ts';
 import type { CollaborationDirectoryPermission } from '../../../../types/delivery/CollaborationDirectoryPermission.ts';
@@ -8,8 +9,24 @@ import { CollaborationStore } from './CollaborationStore.ts';
 import { CollaborationInput } from './CollaborationInput.ts';
 import { CollaborationOrganizations } from './CollaborationOrganizations.ts';
 import { CollaborationPathPolicy } from './CollaborationPathPolicy.ts';
+import { DIGEST_ALGORITHM, DIGEST_ENCODING } from '../DigestAlgorithm.ts';
 
 /** Member identities belong to the collaboration gateway, not the legacy serve token. */
+/**
+ * 可被邀请的角色（`owner` 不在其中：所有者只能由转移产生，不能邀请一个）。
+ *
+ * 与 `COLLAB_ROLE_VALUES` 的差集在此显式声明，而不是在判定点写 `['admin', …]` 字面量——
+ * 加一个新角色时，这里不改就邀请不到，改错就邀请到 owner。
+ */
+const INVITABLE_ROLES: readonly CollaborationMembership['role'][] = [
+  COLLAB_ROLE.admin,
+  COLLAB_ROLE.developer,
+  COLLAB_ROLE.reviewer,
+  COLLAB_ROLE.observer,
+  COLLAB_ROLE.budget,
+];
+
+
 export class CollaborationAccess {
   public constructor(private readonly store: CollaborationStore, private readonly projectId?: string) {}
   public authenticate(token: string): string {
@@ -30,7 +47,7 @@ export class CollaborationAccess {
     if (!organization.active && action !== 'read') throw new Error('Organization is archived read-only');
     const actions = this.granted(membership.role);
     if (!actions.includes('*') && !actions.includes(action)) throw new Error('Permission denied: ' + action);
-    if (membership.role !== 'owner' && membership.role !== 'admin' && repositoryIds.some((id) => !membership.repositoryIds.includes(id))) throw new Error('Repository permission denied');
+    if (membership.role !== COLLAB_ROLE.owner && membership.role !== COLLAB_ROLE.admin && repositoryIds.some((id) => !membership.repositoryIds.includes(id))) throw new Error('Repository permission denied');
     return member;
   }
   public role(actor: string): CollaborationMembership['role'] { return this.membership(this.assert(actor, 'read')).role; }
@@ -39,7 +56,7 @@ export class CollaborationAccess {
   public assertPath(actor: string, repositoryId: string, path: string, write: boolean): void {
     const member = this.assert(actor, write ? 'run' : 'read', [repositoryId]);
     const membership = this.membership(member);
-    if (membership.role === 'owner' || membership.role === 'admin') return;
+    if (membership.role === COLLAB_ROLE.owner || membership.role === COLLAB_ROLE.admin) return;
     CollaborationPathPolicy.assert(membership.directories, repositoryId, path, write);
   }
   public assertPaths(actor: string, repositoryId: string, paths: readonly string[], write: boolean): void {
@@ -53,8 +70,8 @@ export class CollaborationAccess {
   public invite(actor: string, input: Record<string, unknown>, version: number): { id: string; token: string; reused: boolean } {
     this.assert(actor, 'members');
     const role = CollaborationInput.text(input['role'], 'role') as CollaborationMembership['role'];
-    if (!['admin', 'developer', 'reviewer', 'observer', 'budget'].includes(role)) throw new Error('Invalid invite role');
-    if (role === 'admin' && this.role(actor) !== 'owner') throw new Error('Only owner may grant admin');
+    if (!INVITABLE_ROLES.includes(role)) throw new Error('Invalid invite role');
+    if (role === COLLAB_ROLE.admin && this.role(actor) !== COLLAB_ROLE.owner) throw new Error('Only owner may grant admin');
     const token = randomBytes(32).toString('base64url'), hash = this.digest(token);
     const repositoryIds = CollaborationInput.strings(input['repositoryIds'] ?? [], 'repository scope');
     const directories = this.directories(input['directoryPermissions'] ?? [], repositoryIds);
@@ -73,7 +90,7 @@ export class CollaborationAccess {
       }
       member.memberships.push({ organizationId: organization.id, role, repositoryIds, directories });
       member.role = role; member.repositoryIds = repositoryIds;
-      this.audit(state, actor, 'member.invite', id, role);
+      this.audit(state, actor, COLLAB_AUDIT_OP.memberInvite, id, role);
     }, version);
     return { id, token, reused: existingId !== '' };
   }
@@ -82,12 +99,12 @@ export class CollaborationAccess {
     this.store.change((state) => {
       const organization = this.organization(state), member = state.members.find((item) => item.id === id);
       const membership = member && CollaborationOrganizations.membership(member, organization.id);
-      if (!member || !membership || membership.role === 'owner' || id === actor) throw new Error('Cannot revoke owner or current member');
-      if (membership.role === 'admin' && this.role(actor) !== 'owner') throw new Error('Only owner may revoke admin');
+      if (!member || !membership || membership.role === COLLAB_ROLE.owner || id === actor) throw new Error('Cannot revoke owner or current member');
+      if (membership.role === COLLAB_ROLE.admin && this.role(actor) !== COLLAB_ROLE.owner) throw new Error('Only owner may revoke admin');
       member.memberships = member.memberships.filter((item) => item.organizationId !== organization.id);
       if (!member.memberships.length) { member.active = false; member.tokenHash = ''; }
       else { member.role = member.memberships[0]!.role; member.repositoryIds = member.memberships[0]!.repositoryIds; }
-      this.audit(state, actor, 'member.revoke', id, 'organization membership revoked; history retained');
+      this.audit(state, actor, COLLAB_AUDIT_OP.memberRevoke, id, 'organization membership revoked; history retained');
     }, version);
   }
   public audit(state: CollaborationState, actorId: string, action: string, target: string, detail: string): void {
@@ -108,8 +125,15 @@ export class CollaborationAccess {
     });
   }
   private paths(value: unknown, label: string): string[] { return CollaborationInput.strings(value, label, 30).map((path) => CollaborationPathPolicy.normalize(path, label)); }
-  private digest(value: string): string { return createHash('sha256').update(value).digest('hex'); }
+  private digest(value: string): string { return createHash(DIGEST_ALGORITHM.sha256).update(value).digest(DIGEST_ENCODING.hex); }
   private granted(role: CollaborationMembership['role']): string[] {
-    return { owner: ['*'], admin: ['read', 'run', 'repositories', 'members', 'publish', 'webhooks'], developer: ['read', 'run', 'publish'], reviewer: ['read', 'approve'], observer: ['read'], budget: ['read', 'budget'] }[role];
+    return {
+      [COLLAB_ROLE.owner]: ['*'],
+      [COLLAB_ROLE.admin]: ['read', 'run', 'repositories', 'members', 'publish', 'webhooks'],
+      [COLLAB_ROLE.developer]: ['read', 'run', 'publish'],
+      [COLLAB_ROLE.reviewer]: ['read', 'approve'],
+      [COLLAB_ROLE.observer]: ['read'],
+      [COLLAB_ROLE.budget]: ['read', 'budget'],
+    }[role];
   }
 }

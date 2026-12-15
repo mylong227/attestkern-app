@@ -4,7 +4,8 @@
  * 只放**原生壳**会展示的字符串（菜单/托盘/对话框/启动错误）；渲染层 UI 有自己的 i18n，
  * 不要把两套词条混在一起。键是稳定标识，不是中文句子——这样改文案不会改调用点。
  */
-import type { DesktopLocale } from './DesktopI18n.ts';
+import { DESKTOP_LOCALE } from '@attestkern/app-contracts';
+import type { DesktopLocale } from '@attestkern/app-contracts';
 
 /** 文案键。 */
 export type DesktopMessageKey =
@@ -278,6 +279,6 @@ const EN: Record<DesktopMessageKey, string> = {
 
 /** 全部语言包。 */
 export const DESKTOP_MESSAGES: Record<DesktopLocale, Record<DesktopMessageKey, string>> = {
-  'zh-CN': ZH,
-  'en-US': EN,
+  [DESKTOP_LOCALE.zh]: ZH,
+  [DESKTOP_LOCALE.en]: EN,
 };

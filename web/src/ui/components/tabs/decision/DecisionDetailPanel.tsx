@@ -16,6 +16,7 @@ import {
   effectClassLabel,
   shortHash,
 } from './decisionModel.ts';
+import { DECISION_DISPOSITION } from '@attestkern/app-contracts';
 
 /** 详情面板入参。 */
 export interface DecisionDetailPanelProps {
@@ -401,10 +402,10 @@ function whyText(detail: DecisionDetailViewLike): string {
       tail: executionTail(detail),
     });
   }
-  if (detail.row.disposition === 'escalated_pending') {
+  if (detail.row.disposition === DECISION_DISPOSITION.escalatedPending) {
     return t('审批层要求升级；还没有最终回答，因此没有执行。');
   }
-  if (detail.row.disposition === 'approved_not_executed') {
+  if (detail.row.disposition === DECISION_DISPOSITION.approvedNotExecuted) {
     return t('审批已批准；但没有发起工具调用，最终未执行。');
   }
   if (isDenied(result)) {
@@ -433,7 +434,7 @@ function executionTail(detail: DecisionDetailViewLike): string {
  * @returns 拒绝 / 共形后被拦 / 不可用。
  */
 function isDenied(disposition: DecisionDispositionLike): boolean {
-  return disposition === 'denied' || disposition === 'denied_after_conformal' || disposition === 'unavailable';
+  return disposition === DECISION_DISPOSITION.denied || disposition === DECISION_DISPOSITION.deniedAfterConformal || disposition === DECISION_DISPOSITION.unavailable;
 }
 
 /**

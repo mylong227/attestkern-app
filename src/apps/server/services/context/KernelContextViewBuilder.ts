@@ -18,15 +18,16 @@
 import type { ResolvedConfig } from '../../../../host/kernel/contracts.ts';
 import type { RuntimeHealthProbe } from '../KernelHealthBridge.ts';
 import { ENV } from '@attestkern/app-contracts';
+import type { RetrievalMode, RewriterMode } from '@attestkern/app-contracts';
 
 /** 检索供给视图（`retrievalContext` 段的有效值）。 */
 interface KernelRetrievalView {
   /** off = 关闭；bm25 = 每步按预算注入会话历史片段。 */
-  readonly mode: 'off' | 'bm25';
+  readonly mode: RetrievalMode;
   /** 查询改写器：model = 经模型改写；off = 关闭。 */
-  readonly rewriter: 'off' | 'model';
+  readonly rewriter: RewriterMode;
   /** 精排器：model = 经模型语义精排；off = 关闭。 */
-  readonly rerank: 'off' | 'model';
+  readonly rerank: RewriterMode;
   /** 单步注入条数（未配置时为 undefined，内核按出厂默认）。 */
   readonly maxSnippets: number | undefined;
   /** 单步注入 token 上限（未配置时为 undefined，内核按出厂默认）。 */

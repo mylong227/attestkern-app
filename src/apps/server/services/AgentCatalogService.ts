@@ -1,9 +1,10 @@
 import type { GraphSummary } from '../../../host/kernel/autonomy.ts';
 import type { PluginManifest } from '../../../host/kernel/plugin.ts';
+import type { AgentKind as ContractsAgentKind } from '@attestkern/app-contracts';
 import { BUILTIN_AGENT_PERSONAS } from '../../../host/extensions/kernel/subagent/agentPersonas.ts';
 
 /** 智能体目录条目的来源类型。 */
-type AgentKind = 'builtin' | 'graph' | 'plugin';
+type AgentKind = ContractsAgentKind;
 
 /** 智能体目录条目（UI「+ → 智能体」列表项，选中后由前端合成回合指令）。 */
 export interface AgentCatalogEntry {

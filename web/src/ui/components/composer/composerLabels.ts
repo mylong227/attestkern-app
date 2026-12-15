@@ -4,6 +4,7 @@
 // 与聊天模式（队列 / 插话）同源，便于单测与复用。
 
 import { t } from '../../i18n/i18n.ts';
+import type { ChatMode } from '@attestkern/app-contracts';
 
 /** FilePicker 错误条的固定外边距（原 Composer 内的 PICKER_ERR_BOX）。 */
 export const PICKER_ERR_BOX: Record<string, string> = { margin: '6px 14px 0' };
@@ -24,7 +25,7 @@ export interface BusySendLabel {
  * @param mode 当前聊天模式（undefined 时按队列文案）
  * @returns 已本地化的占位符
  */
-export function placeholderOf(busy: boolean | undefined, mode: 'queue' | 'steer' | undefined): string {
+export function placeholderOf(busy: boolean | undefined, mode: ChatMode | undefined): string {
   if (busy !== true) return t('发消息或创建任务，/ 调用技能，@ 文件或对话');
   return mode === 'steer'
     ? t('任务进行中：Enter 插话；无关内容会中断并转新任务')
@@ -36,7 +37,7 @@ export function placeholderOf(busy: boolean | undefined, mode: 'queue' | 'steer'
  * @param mode 当前聊天模式（undefined 时按队列）
  * @returns 按钮属性
  */
-export function busySendOf(mode: 'queue' | 'steer' | undefined): BusySendLabel {
+export function busySendOf(mode: ChatMode | undefined): BusySendLabel {
   return mode === 'steer'
     ? { glyph: '↪', label: t('插话'), title: t('插话（Enter 发送，下一步生效）') }
     : {

@@ -10,6 +10,7 @@ import { QuestionCard } from '../../components/QuestionCard.tsx';
 import { t } from '../../i18n/i18n.ts';
 import type { DeliverySnapshot } from '@attestkern/app-contracts/delivery/DeliverySnapshot.ts';
 import { DeliveryAttentionService } from './DeliveryAttentionService.ts';
+import type { ApprovalDecision } from '@attestkern/app-contracts';
 
 interface Props { readonly snapshot: DeliverySnapshot; readonly select: (orderId: string) => void; }
 
@@ -21,7 +22,7 @@ export function DeliveryAttention({ snapshot, select }: Props): React.ReactEleme
   const [actionError, setActionError] = React.useState<string | null>(null);
   const [pending, setPending] = React.useState<string | null>(null);
   const scope = React.useRef(snapshot.repo); scope.current = snapshot.repo;
-  const approve = async (requestId: string, decision: 'allow' | 'deny'): Promise<void> => {
+  const approve = async (requestId: string, decision: ApprovalDecision): Promise<void> => {
     const repo = snapshot.repo; setPending(requestId); setActionError(null);
     try { await service.approve(repo, requestId, decision); if (scope.current === repo) await refresh(); }
     catch (failure) { if (scope.current === repo) setActionError(failure instanceof Error ? failure.message : String(failure)); }

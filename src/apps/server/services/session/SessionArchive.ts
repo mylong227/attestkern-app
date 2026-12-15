@@ -23,6 +23,7 @@ import { SessionScanCache } from './SessionScanCache.ts';
 import { WorkspaceIdentity } from '../../../../host/kernel/util.ts';
 import { SessionSummaryBuilder, type SessionSummary } from '../../../../host/kernel/util.ts';
 import type { SessionEvent } from '../../../../host/kernel/contracts.ts';
+import { SESSION_FAILURE } from '@attestkern/app-contracts';
 
 /** 会话存档默认子目录（相对工作区）。 */
 const DEFAULT_SESSIONS_DIR = '.attestkern/sessions';
@@ -332,12 +333,12 @@ export class SessionArchive {
   public setArchived(sessionId: string, archived: boolean): { ok: boolean; error?: string } {
     const dir = this.storageLocation();
     if (dir === undefined || this.resolveSessionFile(sessionId) === undefined) {
-      return { ok: false, error: 'session_not_found' };
+      return { ok: false, error: SESSION_FAILURE.notFound };
     }
     const move = archived
       ? SessionArchiveLayout.archive(dir, sessionId)
       : SessionArchiveLayout.restore(dir, sessionId);
-    if (move === 'missing') return { ok: false, error: 'session_not_found' };
+    if (move === 'missing') return { ok: false, error: SESSION_FAILURE.notFound };
     // 旁路摘要跟着存档一起挪：否则归档会话在主目录留一份孤儿、归档目录又要重新解析。
     const sideBefore = SessionSummarySidecar.sessionSummaryPath(
       archived
@@ -420,7 +421,7 @@ export class SessionArchive {
    */
   public rename(sessionId: string, title: string): { ok: boolean; error?: string } {
     if (this.resolveSessionFile(sessionId) === undefined) {
-      return { ok: false, error: 'session_not_found' };
+      return { ok: false, error: SESSION_FAILURE.notFound };
     }
     const map = this.sidecars.readTitles();
     const t = title.trim();
@@ -437,8 +438,8 @@ export class SessionArchive {
    */
   public delete(sessionId: string): { ok: boolean; error?: string } {
     const file = this.resolveSessionFile(sessionId);
-    if (file === undefined) return { ok: false, error: 'session_not_found' };
-    if (this.isRunning(sessionId)) return { ok: false, error: 'session_running' };
+    if (file === undefined) return { ok: false, error: SESSION_FAILURE.notFound };
+    if (this.isRunning(sessionId)) return { ok: false, error: SESSION_FAILURE.running };
     rmSync(file, { force: true });
     // 删除旁路摘要：它只是缓存，但留着会变成孤儿文件（小，但会随删除累积）。
     rmSync(SessionSummarySidecar.sessionSummaryPath(file), { force: true });
@@ -458,7 +459,7 @@ export class SessionArchive {
    */
   public fork(sessionId: string): { ok: boolean; newSessionId?: string; error?: string } {
     const file = this.resolveSessionFile(sessionId);
-    if (file === undefined) return { ok: false, error: 'session_not_found' };
+    if (file === undefined) return { ok: false, error: SESSION_FAILURE.notFound };
     const newId = randomUUID().replace(/-/g, '');
     const dest = join(this.storageLocation() as string, `${newId}.jsonl`);
     copyFileSync(file, dest);

@@ -21,6 +21,7 @@ import {
 import { t } from '../../i18n/i18n.ts';
 import type { ApiClient } from '../../../core/ApiClient.ts';
 import type { DialogService } from '../../../core/DialogService.ts';
+import type { ToastKind } from '@attestkern/app-contracts';
 
 /** 变更清单响应。 */
 interface ChangesData {
@@ -149,7 +150,7 @@ function useChangesPatch(
 }
 
 /** 行内评论：列表 / 草稿 / 增删。 */
-function useDiffComments(api: ApiClient, toast: (message: string, kind?: 'err' | 'ok') => void) {
+function useDiffComments(api: ApiClient, toast: (message: string, kind?: ToastKind) => void) {
   /** 全部行内评论（工作区级）。 */
   const [comments, setComments] = React.useState<DiffComment[]>([]);
   /** 行内评论草稿锚点。 */
@@ -207,7 +208,7 @@ function useDiffComments(api: ApiClient, toast: (message: string, kind?: 'err' |
 /** 审查动作：stage / 丢弃（文件与 hunk 两级），带忙碌键与统一刷新。 */
 function useReviewOps(
   api: ApiClient,
-  toast: (message: string, kind?: 'err' | 'ok') => void,
+  toast: (message: string, kind?: ToastKind) => void,
   dialog: DialogService,
   reloadAfter: (path: string) => Promise<void>,
 ) {
@@ -290,7 +291,7 @@ function useReviewKeyboard(input: {
   revertHunk: (path: string, hunk: string, idx: number) => Promise<void>;
   setDraft: (anchor: CommentAnchor | null) => void;
   setDraftText: (text: string) => void;
-  toast: (message: string, kind?: 'err' | 'ok') => void;
+  toast: (message: string, kind?: ToastKind) => void;
 }) {
   const [, setSelected] = React.useState<number>(-1);
   const [help, setHelp] = React.useState<boolean>(false);
@@ -370,7 +371,7 @@ function handleReviewAction(
     revertHunk: (path: string, hunk: string, idx: number) => Promise<void>;
     setDraft: (anchor: CommentAnchor | null) => void;
     setDraftText: (text: string) => void;
-    toast: (message: string, kind?: 'err' | 'ok') => void;
+    toast: (message: string, kind?: ToastKind) => void;
     setSelected: (value: number) => void;
   },
 ): void {

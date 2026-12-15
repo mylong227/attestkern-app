@@ -43,6 +43,7 @@ import {
   type ComposerAttachmentsApi,
 } from './composer/useComposerAttachments.ts';
 import { useComposerVoice, type ComposerVoiceApi } from './composer/useComposerVoice.ts';
+import type { ApplyOutcome, ToastKind } from '@attestkern/app-contracts';
 
 /** Composer 组件的入参。 */
 export interface ComposerProps {
@@ -74,9 +75,9 @@ export interface ComposerProps {
     goal?: string;
     planMode?: boolean;
     sketchMode?: boolean;
-  }) => Promise<'applied' | 'deferred'>;
+  }) => Promise<ApplyOutcome>;
   /** 轻提示（AddMenu / 容量面板加载失败等）。 */
-  onToast?: (msg: string, kind?: 'info' | 'err') => void;
+  onToast?: (msg: string, kind?: ToastKind) => void;
   /** 跳到右侧某面板（AddMenu 点插件时打开「插件」页）。 */
   onOpenTab?: (key: string) => void;
   /** 打开文件（AddMenu 搜索命中为文件时）。 */

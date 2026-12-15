@@ -28,17 +28,19 @@ import { t } from '../../i18n/i18n.ts';
 import Select from 'antd/es/select';
 import Input from 'antd/es/input';
 import Button from 'antd/es/button';
+import { PERMISSION_RULE_DECISION_VALUES } from '@attestkern/app-contracts';
+import type { PermissionRuleDecision } from '@attestkern/app-contracts';
 
 /** 一条可编辑规则（与服务端 `ApprovalRule` 字段同形；`decision` 必填）。 */
 interface EditableRule {
-  decision: 'allow' | 'deny' | 'ask';
+  decision: PermissionRuleDecision;
   toolName: string;
   commandPrefix: string;
   commandGlob: string;
 }
 
 /** 合法裁决值（与服务端枚举一致；面板显式列出，避免用户撞 400）。 */
-const DECISIONS: readonly EditableRule['decision'][] = ['allow', 'deny', 'ask'];
+const DECISIONS: readonly EditableRule['decision'][] = [...PERMISSION_RULE_DECISION_VALUES];
 
 /** 合法字段名（与服务端 `RULE_KEYS` 一致）。 */
 const RULE_FIELDS = ['toolName', 'commandPrefix', 'commandGlob', 'decision'] as const;

@@ -14,6 +14,8 @@ import { emptyNote } from '../../format.ts';
 import { t } from '../../i18n/i18n.ts';
 import Input from 'antd/es/input';
 import Button from 'antd/es/button';
+import { DIFF_LINE_KIND, DIFF_SIDE } from '@attestkern/app-contracts';
+import type { DiffSide } from '@attestkern/app-contracts';
 
 /** 单文件变更行。 */
 export interface ChangeFile {
@@ -27,7 +29,7 @@ export interface ChangeFile {
 export interface DiffComment {
   id: string;
   path: string;
-  side: 'old' | 'new';
+  side: DiffSide;
   line: number;
   text: string;
   ts: string;
@@ -36,7 +38,7 @@ export interface DiffComment {
 /** 评论锚点：文件 + 侧别 + 行号。 */
 export interface CommentAnchor {
   path: string;
-  side: 'old' | 'new';
+  side: DiffSide;
   line: number;
 }
 
@@ -87,9 +89,9 @@ export interface ReviewCtx {
  * @param row diff 行
  * @returns 侧别与行号（无行号时为 undefined）
  */
-function anchorOf(row: DiffRow): { side: 'old' | 'new'; line: number | undefined } {
-  const side: 'old' | 'new' = row.kind === 'del' ? 'old' : 'new';
-  return { side, line: side === 'old' ? row.oldNo : row.newNo };
+function anchorOf(row: DiffRow): { side: DiffSide; line: number | undefined } {
+  const side: DiffSide = row.kind === DIFF_LINE_KIND.del ? DIFF_SIDE.old : DIFF_SIDE.new;
+  return { side, line: side === DIFF_SIDE.old ? row.oldNo : row.newNo };
 }
 
 /**
@@ -158,7 +160,7 @@ function renderComment(c: DiffComment, ctx: ReviewCtx): ReactElement {
   return (
     <div key={'c' + c.id} className="diff-comment">
       <span className="dc-mark">
-        {icon('message', { size: 12 })} {c.side === 'new' ? t('新') : t('旧')} L{c.line}
+        {icon('message', { size: 12 })} {c.side === DIFF_SIDE.new ? t('新') : t('旧')} L{c.line}
       </span>
       <span className="dc-text">{c.text}</span>
       <Button

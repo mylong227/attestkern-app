@@ -12,8 +12,10 @@
  *  - `truncated` / `aborted` / `writesUnrecoverable` 原样透传，**不得渲染成成功**。
  */
 
-/** 单条编队车道状态（显式枚举，前端按值选文案与色点）。 */
-export type FleetStatus = 'queued' | 'running' | 'ok' | 'failed' | 'aborted' | 'truncated';
+import type { FleetIsolation, FleetStatus, FleetVerificationState } from '@attestkern/app-contracts';
+
+/** 单条编队车道状态（值表见 contracts `FLEET_STATUS`，前端按值选文案与色点）。 */
+export type { FleetStatus };
 
 /** 一条子代理车道（父会话事件流里的一次 subagent 派生）。 */
 export interface FleetNode {
@@ -50,9 +52,9 @@ export interface FleetNode {
   /** copy 降级档禁写：写类工具被禁用，改动不可能存在。 */
   readonly writesForbidden?: boolean;
   /** 隔离方式：worktree（git 分支隔离）或 copy（整目录拷贝降级）。 */
-  readonly isolation: 'worktree' | 'copy';
+  readonly isolation: FleetIsolation;
   /** 验证状态（内核口径：`unverified` 不得读成通过）。 */
-  readonly verificationState?: 'not-run' | 'failed' | 'unverified' | 'passed';
+  readonly verificationState?: FleetVerificationState;
   /** 失败 / 取消原因（status=failed/aborted 时的可读文案）。 */
   readonly error?: string;
   /** 该子会话是否已有持久化轨迹存档（详情「查看轨迹」可用性）。 */

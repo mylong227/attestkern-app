@@ -13,6 +13,7 @@ import { AppText } from '../i18n/AppText.ts';
 import { SdkClient } from '../../host/kernel/runtime.ts';
 import { WebSocketSdkSocket, type SdkSocket } from '../../host/kernel/runtime.ts';
 import { CliArgReader } from './CliArgReader.ts';
+import { RPC } from '@attestkern/app-contracts';
 
 /** 用法提示。 */
 const USAGE =
@@ -25,7 +26,7 @@ const USAGE =
  * 取 `config.get` 而不是自造 `ping`：app-server 没有 `ping` 方法（那是 MCP 协议的方法），
  * 探测必须打真实存在的最轻 RPC，否则「连通性检查」永远只得到「方法不存在」。
  */
-const PING_METHOD = 'config.get';
+const PING_METHOD = RPC.config.get;
 
 /** SdkCommand 依赖（缺省走真实 WebSocket）。 */
 export interface SdkCommandDeps {

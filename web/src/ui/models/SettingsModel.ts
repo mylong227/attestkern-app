@@ -29,6 +29,8 @@ import {
   fieldId,
   type SettingsField,
 } from './settings/settingsTypes.ts';
+import { DESKTOP_LOCALE } from '@attestkern/app-contracts';
+import type { ToastKind } from '@attestkern/app-contracts';
 
 // 目录符号重导出（既有消费面 settingsFields/ConsoleRegistry/判据等零改动；按域取自拆分模块）。
 export {
@@ -101,7 +103,8 @@ export interface SettingsModelDeps {
    */
   onConfigSaved?: ((patch: Record<string, unknown>) => void) | undefined;
   /** 提示（错误与成功各一档）。 */
-  toast: (msg: string, kind: 'ok' | 'err') => void;
+  /** 设置页只发成功/失败两种提示；类型收窄自 `ToastKind`，不另立词表。 */
+  toast: (msg: string, kind: Extract<ToastKind, 'ok' | 'err'>) => void;
 }
 
 /**
@@ -254,7 +257,7 @@ export class SettingsModel {
         /* 回写只影响展示；失败不能把已落盘的结果报成保存失败 */
       }
       // B3 语言收敛：壳层语言跟随 web 设置（桌面桥可用时；浏览器/旧 preload no-op）。
-      if (patch['locale'] === 'zh-CN' || patch['locale'] === 'en-US') {
+      if (patch['locale'] === DESKTOP_LOCALE.zh || patch['locale'] === DESKTOP_LOCALE.en) {
         desktopBridge()?.setDesktopLocale?.(patch['locale']);
       }
       this.flashSaved(t('已保存'), savedField);

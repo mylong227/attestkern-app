@@ -16,6 +16,8 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CONFIG_ENUMS } from '../packages/contracts/src/ConfigEnums.ts';
+import { RPC } from '../packages/contracts/src/RpcMethods.ts';
+import { DEPENDENCY_POLICY_VALUES, FINDING_RESOLUTION_VALUES } from '../packages/contracts/src/Vocabulary.ts';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = join(ROOT, 'packages', 'contracts', 'src', 'RpcParamsOf.ts');
@@ -27,6 +29,7 @@ interface FieldShape {
   readonly enum?: readonly (string | number | boolean)[];
   readonly enumConst?: string;
   readonly enumType?: string;
+  readonly enumModule?: string;
   readonly items?: { readonly type: string; readonly format?: string };
   readonly format?: string;
   readonly nullable?: boolean;
@@ -37,16 +40,20 @@ function loadOverrides(): Record<string, Record<string, unknown>> {
   const src = readFileSync(join(ROOT, 'scripts', 'generateRpcParams.ts'), 'utf8');
   const start = src.indexOf('const OVERRIDES');
   const objStart = src.indexOf('{', start);
-  const endMarker = src.indexOf("'workspace.list': {}", objStart);
+  const endMarker = src.indexOf('[RPC.workspace.list]: {}', objStart);
   const entryEnd = src.indexOf('},', endMarker) + 2;
   const body = src.slice(objStart, entryEnd) + '\n}';
   // OVERRIDES 字面量里用到 generateRpcParams 的字段构造助手（clearable / clearableEnum /
-  // clearableSection）——求值时注入等价实现，枚举取值经 CONFIG_ENUMS 从同一份值表取得。
+  // clearableSection / vocabularyEnum）与 RPC 方法名表，以及 `vocabularyEnum` 实参里引用的
+  // 词表值（如 `DEPENDENCY_POLICY_VALUES`）——求值时注入等价实现与同一份值表，
+  // 方法名直接引用 contracts 的 `RPC`（不做第二份字面量）。
   const fn = new Function(
-    'id', 'text', 'bool', 'number', 'strings', 'clearable', 'clearableEnum', 'clearableSection',
+    'RPC', 'id', 'text', 'bool', 'number', 'strings', 'clearable', 'clearableEnum', 'clearableSection',
+    'vocabularyEnum', 'DEPENDENCY_POLICY_VALUES', 'FINDING_RESOLUTION_VALUES',
     `return (${body});`,
   );
   return fn(
+    RPC,
     (r = true) => ({ type: 'string', format: 'id', required: r }),
     (r = true) => ({ type: 'string', required: r }),
     (r = true) => ({ type: 'boolean', required: r }),
@@ -62,19 +69,36 @@ function loadOverrides(): Record<string, Record<string, unknown>> {
         enum: entry.values,
         enumConst: entry.constName,
         enumType: entry.typeName,
+        enumModule: 'ConfigEnums.ts',
       };
     },
     () => ({ type: 'object', required: false, nullable: true }),
+    (values: readonly string[], constName: string, typeName: string, required = true) => ({
+      type: 'string',
+      required,
+      enum: values,
+      enumConst: constName,
+      enumType: typeName,
+      enumModule: 'Vocabulary.ts',
+    }),
+    DEPENDENCY_POLICY_VALUES,
+    FINDING_RESOLUTION_VALUES,
   ) as Record<string, Record<string, unknown>>;
 }
 
-/** 生成物需要 import 的枚举类型名（只收集实际用到的）。 */
-const usedEnumTypes = new Set<string>();
+/** 生成物需要 import 的枚举类型名（按 contracts 模块分组，只收集实际用到的）。 */
+const usedEnumTypes = new Map<string, Set<string>>();
+/** 登记一个枚举类型的引用（生成物据模块名分组 import）。 */
+function useEnumType(module: string, name: string): void {
+  const bucket = usedEnumTypes.get(module) ?? new Set<string>();
+  bucket.add(name);
+  usedEnumTypes.set(module, bucket);
+}
 
 /** 单个字段的 TS 类型表达式。 */
 function typeOf(field: FieldShape): string {
   if (field.enumType !== undefined) {
-    usedEnumTypes.add(field.enumType);
+    useEnumType(field.enumModule ?? 'ConfigEnums.ts', field.enumType);
     return field.enumType;
   }
   if (field.enum !== undefined) {
@@ -107,8 +131,11 @@ function renderMethod(method: string, fields: Record<string, unknown>): string {
 const overrides = loadOverrides();
 
 // 全量方法清单（从 RpcMethods.ts 读取，避免再起 coreModules 进程）。
+// 该文件里方法名出现两次（`RPC_METHODS` 清单与 `RPC` 嵌套表），去重后顺序即清单顺序。
 const methodsSrc = readFileSync(join(ROOT, 'packages', 'contracts', 'src', 'RpcMethods.ts'), 'utf8');
-const methods = [...methodsSrc.matchAll(/'([a-z]+\.[a-zA-Z.]+)',/gu)].map((match) => match[1]!);
+const methods = [
+  ...new Set([...methodsSrc.matchAll(/'([a-z]+\.[a-zA-Z.]+)',/gu)].map((match) => match[1]!)),
+];
 
 const lines = methods.map((method) => renderMethod(method, (overrides[method] ?? {}) as Record<string, unknown>));
 
@@ -117,12 +144,15 @@ writeFileSync(
   `// 由 scripts/generateRpcClient.ts 生成，勿手改。
 // 重新生成：node scripts/generateRpcClient.ts
 import type { RpcMethod } from './RpcMethods.ts';
-${usedEnumTypes.size === 0 ? '' : `import type { ${[...usedEnumTypes].sort().join(', ')} } from './ConfigEnums.ts';\n`}
+${[...usedEnumTypes.entries()]
+  .sort(([a], [b]) => a.localeCompare(b))
+  .map(([module, names]) => `import type { ${[...names].sort().join(', ')} } from './${module}';\n`)
+  .join('')}
 /**
  * 方法入参映射（窄化自 RPC_PARAM_SCHEMAS + 服务端 handler 消费点）。
  * 空对象 schema 的方法参数为 \`Record<string, never>\`（调用处传 \`{}\`）；
  * 收紧域方法给出**真实字段形状**——前端传错字段名/类型时 tsc 直接红。
- * 枚举字段引用 contracts \`ConfigEnums\` 的派生类型，值表不在本文件展开。
+ * 枚举字段引用 contracts（\`ConfigEnums\` / \`Vocabulary\`）的派生类型，值表不在本文件展开。
  */
 export interface RpcParamsOf {
 ${lines.join('\n')}
@@ -135,5 +165,7 @@ export type RpcParamsByMethod = { readonly [M in RpcMethod]: RpcParamsOf[M] };
 );
 
 process.stdout.write(
-  `RpcParamsOf: ${String(methods.length)} 方法入参映射 / ${String(usedEnumTypes.size)} 个枚举类型引用 → packages/contracts/src/RpcParamsOf.ts\n`,
+  `RpcParamsOf: ${String(methods.length)} 方法入参映射 / ${String(
+    [...usedEnumTypes.values()].reduce((sum, names) => sum + names.size, 0),
+  )} 个枚举类型引用 → packages/contracts/src/RpcParamsOf.ts\n`,
 );

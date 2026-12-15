@@ -1,4 +1,7 @@
 import { AppText } from '../../i18n/AppText.ts';
+import { SKILL_SOURCE } from '@attestkern/app-contracts';
+import type { SkillEditMode, SkillSource } from '@attestkern/app-contracts';
+
 // 技能实验室编辑服务（2026-11-20，docs/design/skill-lab v1）：
 // 纯逻辑层（零 IO / 零 RPC 依赖，node 直测）——CRISPR SPI 语义的 app 侧落地：
 // 定点编辑（精确点名）+ 差异测试（fail-closed）+ 回滚（不写盘即无副作用）。
@@ -22,7 +25,7 @@ export interface SkillListRow {
   description: string;
   tags: readonly string[];
   /** 来源：config=内联可编辑 / bundled=随包只读 / workspace=工作区只读。 */
-  source: 'config' | 'bundled' | 'workspace';
+  source: SkillSource;
   /** 是否可在 Skill Lab 编辑/删除（config 侧 true）。 */
   editable: boolean;
   /** 同名技能同时存在于 config 与 registry（覆盖编辑态，registry 旧值待下一会话生效）。 */
@@ -122,7 +125,7 @@ export function getSkillView(
       description: regHit.description,
       instructions: regHit.instructions,
       tags: regHit.tags ?? [],
-      source: regHit.trust === 'workspace' ? 'workspace' : 'bundled',
+      source: regHit.trust === 'workspace' ? SKILL_SOURCE.workspace : SKILL_SOURCE.bundled,
       editable: false,
     };
   }
@@ -138,7 +141,7 @@ export function getSkillView(
  */
 export function validateDraft(
   draft: SkillDraft,
-  mode: 'create' | 'edit',
+  mode: SkillEditMode,
   configSkills: readonly ConfigSkillLike[],
 ): readonly string[] {
   const issues: string[] = [];

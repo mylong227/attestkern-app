@@ -14,6 +14,13 @@ import type { CapabilityConfig } from '../../host/kernel/contracts.ts';
 import type { RbacConfig } from '../../host/kernel/contracts.ts';
 import type { DecisionEngineConfig } from '../../host/kernel/contracts.ts';
 import type { RuntimeLimitsConfig } from '../../host/kernel/contracts.ts';
+import type {
+  ApprovalDecision,
+  ElevatedSandboxProfile,
+  EscalationMode,
+  SandboxProfile,
+} from '@attestkern/app-contracts';
+
 /**
  * CLI 参数 DTO（2026-10-31 从 argParser.ts 抽出，断开 argParser ⇄ 协作类的依赖环）。
  * 只放类型：默认值实例（CliDefaults）留在 argParser。
@@ -37,7 +44,7 @@ export interface CliArgs {
   /** 审批策略（auto/deny/rules/guardian/plan/ask）。 */
   approval: 'auto' | 'deny' | 'rules' | 'guardian' | 'plan' | 'ask';
   /** rules 模式未命中规则时的裁决（allow/deny）。 */
-  approvalAsk: 'allow' | 'deny';
+  approvalAsk: ApprovalDecision;
   /** 权限参数级规则（A2，来自配置 permission.rules）：与内置规则合并，命中即按其 decision 裁决。 */
   permissionRules?: readonly PermissionRuleConfig[] | undefined;
   /** SSRF / 出站策略表（来自配置 ssrfPolicy；供 CLI 出站守卫与组合根 A2A 使用）。 */
@@ -47,21 +54,11 @@ export interface CliArgs {
   /** 权限规则未命中时的默认裁决（A2，来自配置 permission.defaultDecision；缺省 allow，保持既有零行为变更）。 */
   permissionDefault?: PermissionRuleDecision | undefined;
   /** 沙箱 profile（passthrough 全放行 / policy 默认拦截 / OS 级后端等）。 */
-  sandbox:
-    | 'passthrough'
-    | 'policy'
-    | 'restricted'
-    | 'windows-native'
-    | 'landlock'
-    | 'seatbelt'
-    | 'bwrap'
-    | 'unshare'
-    | 'wsl-bwrap'
-    | 'container';
+  sandbox: SandboxProfile;
   /** 升级审批模式（#G3/G4，默认 deny=fail-closed 不提权）。沙箱拒绝时咨询：ask 交互 / auto 自动（危险动作仍 abort）。 */
-  escalation: 'deny' | 'ask' | 'auto';
+  escalation: EscalationMode;
   /** 提权后的复核沙箱（#G3/G4，默认 policy=fail-closed 收紧）：escalate 裁决后以此复核放行，危险命令/工作区外路径仍拦截。 */
-  elevatedSandbox: 'passthrough' | 'policy' | 'restricted';
+  elevatedSandbox: ElevatedSandboxProfile;
   /** 事件端口（console 进度走 stderr / silent 静默）。 */
   events: 'console' | 'silent';
   /** 上下文压缩 token 预算（缺省 8000，或按 contextWindow 的 75% 推导）。 */

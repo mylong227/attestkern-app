@@ -6,12 +6,12 @@
 // 环境变量：HAMMER_CONCURRENCY（缺省 32）/ HAMMER_ROUNDS（缺省 20，每轮每 worker 一次调用）。
 // 只读方法（config.get / kernel.health / sessions.list / rpc.list），不改任何状态。
 import process from 'node:process';
-import { ROUTE } from '@attestkern/app-contracts';
+import { ROUTE, RPC } from '@attestkern/app-contracts';
 
 const CONCURRENCY = Number(process.env.HAMMER_CONCURRENCY ?? 32);
 const ROUNDS = Number(process.env.HAMMER_ROUNDS ?? 20);
 const TOKEN = 'hammer-token-0123456789abcdef';
-const METHODS = ['config.get', 'kernel.health', 'sessions.list', 'rpc.list'];
+const METHODS = [RPC.config.get, RPC.kernel.health, RPC.sessions.list, RPC.rpc.list];
 
 // dist 产物不经 TS 解析（脚本区与 src 解耦）——这里钉的是嵌入 API 的稳定契约形状。
 interface EmbedHarness {

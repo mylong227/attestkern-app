@@ -31,6 +31,7 @@ import type { LicenseTier } from './../../host/contracts/ports/license/licenseTi
 import { log } from '../../host/kernel/util.ts';
 import { arch, cpus, hostname, platform } from 'node:os';
 import { Ed25519PublicKey } from '../../host/kernel/util.ts';
+import { DIGEST_ALGORITHM, DIGEST_ENCODING } from '../server/services/DigestAlgorithm.ts';
 
 /** 档位（由低到高；`core` 永远可用）。 */
 export type { LicenseTier } from './../../host/contracts/ports/license/licenseTier.ts';
@@ -145,7 +146,7 @@ export class LicenseEngine {
   public static machineFingerprint(): string {
     const model = cpus()[0]?.model ?? 'unknown-cpu';
     const facts = [hostname(), platform(), arch(), model].join('|');
-    return createHash('sha256').update(facts, 'utf8').digest('hex').slice(0, 16);
+    return createHash(DIGEST_ALGORITHM.sha256).update(facts, 'utf8').digest(DIGEST_ENCODING.hex).slice(0, 16);
   }
 
   /**

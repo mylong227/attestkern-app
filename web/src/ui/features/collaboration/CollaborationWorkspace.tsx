@@ -4,7 +4,7 @@
 // 工作台升级成全屏浮层（portal 到 body），并保留「返回工作台」。表单弹窗统一用
 // CollabModal（z-index 1200），确保永远盖在聚焦浮层（1050）之上。
 
-import { STATUS } from '@attestkern/app-contracts';
+import { COLLAB_OP, STATUS } from '@attestkern/app-contracts';
 import * as React from 'react';
 import { createPortal } from 'react-dom';
 import Button from 'antd/es/button';
@@ -165,7 +165,7 @@ export function CollaborationWorkspace({
                   <Button
                     size="small"
                     disabled={task.childId === undefined || s.busy}
-                    onClick={() => void c.action('delivery.inspect', { taskId: task.id })}
+                    onClick={() => void c.action(COLLAB_OP.delivery.inspect, { taskId: task.id })}
                   >
                     {t('检查与差异')}
                   </Button>
@@ -380,7 +380,7 @@ export function CollaborationWorkspace({
                     <div className="collab-actionbar-secondary">
                       <Button
                         disabled={s.busy || !can('run') || order.status !== STATUS.running}
-                        onClick={() => void c.action('delivery.pause')}
+                        onClick={() => void c.action(COLLAB_OP.delivery.pause)}
                       >
                         {t('暂停调度')}
                       </Button>
@@ -394,7 +394,7 @@ export function CollaborationWorkspace({
                       >
                         {t('归档与清理')}
                       </Button>
-                      <Button danger disabled={s.busy || !can('run')} onClick={() => void c.action('delivery.stop')}>
+                      <Button danger disabled={s.busy || !can('run')} onClick={() => void c.action(COLLAB_OP.delivery.stop)}>
                         {t('停止任务')}
                       </Button>
                     </div>
@@ -406,7 +406,7 @@ export function CollaborationWorkspace({
                           !can('run') ||
                           ([STATUS.accepted, STATUS.archived] as readonly string[]).includes(order.status)
                         }
-                        onClick={() => void c.action('delivery.start')}
+                        onClick={() => void c.action(COLLAB_OP.delivery.start)}
                       >
                         {order.status === STATUS.paused ? t('继续调度') : t('确认计划并开始')}
                       </Button>
@@ -417,7 +417,7 @@ export function CollaborationWorkspace({
                           ([STATUS.running, STATUS.accepted, STATUS.archived] as readonly string[]).includes(order.status) ||
                           !order.tasks.every((task) => task.status === STATUS.ready)
                         }
-                        onClick={() => void c.action('delivery.integrate')}
+                        onClick={() => void c.action(COLLAB_OP.delivery.integrate)}
                       >
                         {t('集成并检查')}
                       </Button>
@@ -428,7 +428,7 @@ export function CollaborationWorkspace({
                           !can('approve') ||
                           order.status !== STATUS.awaitingAcceptance
                         }
-                        onClick={() => void c.action('delivery.accept')}
+                        onClick={() => void c.action(COLLAB_OP.delivery.accept)}
                       >
                         {t('验收候选')}
                       </Button>
@@ -464,13 +464,13 @@ export function CollaborationWorkspace({
                   onGithub={(id) => c.open('github', id)}
                   onWebhook={(id) => c.open('webhook', id)}
                   onDisconnect={(id) =>
-                    void c.action('github.disconnect', { id: id })
+                    void c.action(COLLAB_OP.github.disconnect, { id: id })
                   }
                   onDeactivate={(id) =>
-                    void c.action('repository.deactivate', { id: id })
+                    void c.action(COLLAB_OP.repository.deactivate, { id: id })
                   }
                   onDisableWebhook={(id) =>
-                    void c.action('webhook.disable', { repositoryId: id })
+                    void c.action(COLLAB_OP.webhook.disable, { repositoryId: id })
                   }
                 />
               ) : null}
@@ -522,7 +522,7 @@ export function CollaborationWorkspace({
                             <Button
                               size="small"
                               disabled={s.busy}
-                              onClick={() => void c.action('pr.sync', { id: pull.id })}
+                              onClick={() => void c.action(COLLAB_OP.pr.sync, { id: pull.id })}
                             >
                               {t('核对远端状态')}
                             </Button>
@@ -587,7 +587,7 @@ export function CollaborationWorkspace({
                                   !([STATUS.running, STATUS.paused] as readonly string[]).includes(item.status)
                                 }
                                 onClick={() =>
-                                  void c.action('delivery.stop', { id: item.id })
+                                  void c.action(COLLAB_OP.delivery.stop, { id: item.id })
                                 }
                               >
                                 {t('停止本交付任务')}

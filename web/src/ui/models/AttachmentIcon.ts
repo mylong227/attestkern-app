@@ -2,11 +2,12 @@
 
 import type { FileAttachment } from '../../types/models.ts';
 import type { IconName } from '../kit/Icon.tsx';
+import type { ChatAttachmentKind } from '@attestkern/app-contracts';
 
 /** 本地草稿附件（含预览 URL，仅前端使用）。 */
 export interface AttachmentDraft extends FileAttachment {
   id: string;
-  kind: 'image' | 'video' | 'file';
+  kind: ChatAttachmentKind;
   previewUrl?: string;
   size?: number;
 }

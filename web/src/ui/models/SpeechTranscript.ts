@@ -2,6 +2,8 @@
 // 只声明用到的字段（避免 any）；不支持的环境由工厂返回 null，调用方 fail-closed 隐藏入口。
 
 /** 识别候选。 */
+import { DESKTOP_LOCALE } from '@attestkern/app-contracts';
+
 interface SpeechAlternativeLike {
   transcript: string;
 }
@@ -61,7 +63,7 @@ export class SpeechRecognitionFactory {
   }
 
   /** 创建并配置一个中文连续识别器；环境不支持时返回 null。 */
-  public static create(lang = 'zh-CN'): SpeechRecognitionLike | null {
+  public static create(lang = DESKTOP_LOCALE.zh): SpeechRecognitionLike | null {
     const Ctor = SpeechRecognitionFactory.ctor();
     if (Ctor === null) return null;
     const recog = new Ctor();

@@ -2,7 +2,7 @@
 // 重新生成：node scripts/generateRpcParams.ts
 import type { RpcMethod } from './RpcMethods.ts';
 import { APPROVAL_VALUES, BUDGET_EXCEED_VALUES, CHAT_MODE_VALUES, ELEVATED_SANDBOX_VALUES, ESCALATION_VALUES, LOCALE_VALUES, MODEL_ADAPTER_VALUES, REASONING_VALUES, SANDBOX_VALUES, STORAGE_ADAPTER_VALUES } from './ConfigEnums.ts';
-
+import { DEPENDENCY_POLICY_VALUES, FINDING_RESOLUTION_VALUES } from './Vocabulary.ts';
 
 /** 参数字段类型（unknown = 已知字段名但类型无法从字面量推断，不校验）。 */
 export type RpcParamFieldType = 'string' | 'number' | 'boolean' | 'array' | 'object' | 'unknown';
@@ -234,7 +234,7 @@ export const RPC_PARAM_SCHEMAS: Readonly<
     "concurrency": {"type":"number","required":false},
     "targetRef": {"type":"string","required":false},
     "baseArtifact": {"type":"string","required":false},
-    "dependencyPolicy": {"type":"string","required":false,"enum":["manual","lockfile"]},
+    "dependencyPolicy": {"type":"string","required":false,"enum": DEPENDENCY_POLICY_VALUES},
     "allowedPaths": {"type":"array","required":false,"items":{"type":"string","required":true}},
     "forbiddenPaths": {"type":"array","required":false,"items":{"type":"string","required":true}},
     "budget": {"type":"object","required":false,"additionalProperties":false,"properties":{"maxSteps":{"type":"number","required":false},"maxToolCalls":{"type":"number","required":false},"maxOutputTokens":{"type":"number","required":false},"timeoutMs":{"type":"number","required":false}}},
@@ -291,7 +291,7 @@ export const RPC_PARAM_SCHEMAS: Readonly<
     "id": {"type":"string","format":"id","required":true},
     "taskId": {"type":"string","format":"id","required":true},
     "findingId": {"type":"string","format":"id","required":true},
-    "resolution": {"type":"string","required":true,"enum":["dismissed","accepted"]},
+    "resolution": {"type":"string","required":true,"enum": FINDING_RESOLUTION_VALUES},
     "reason": {"type":"string","required":true},
   },
   'delivery.start': {

@@ -5,9 +5,41 @@ import type {
   ApprovalPhase,
   ApprovalResult,
   ConformalStatus,
+  DecisionResult,
   StructuralStatus,
   VerdictStatus,
 } from '../Statuses.ts';
+import type {
+  AgentKind,
+  ApprovalDecision,
+  CompactionFailureCode,
+  ContextUsageSource,
+  DecisionBasis,
+  DecisionDisposition,
+  DecisionEffectClass,
+  DecisionFailureCode,
+  DiffLineKind,
+  FleetIsolation,
+  FleetPatchFailureCode,
+  FleetPatchReadFailureCode,
+  FleetVerificationState,
+  FsNodeKind,
+  HandoffSource,
+  InterjectAction,
+  ProofCheckCode,
+  ProofFailureCode,
+  ProofState,
+  ProofVerifyFailureCode,
+  ProviderProbeSource,
+  RetrievalMode,
+  RewriterMode,
+  RiskLevel,
+  SearchHitKind,
+  SignatureAlgorithm,
+  SkillEditMode,
+  SkillSource,
+  ToggleState,
+} from '../Vocabulary.ts';
 
 /**
  * 事件类型（2026-11-21 W1 round-trip 对齐内核 `SessionEvent` 全集：补 'rollback' 与
@@ -71,8 +103,8 @@ export interface TurnRunResult {
 export interface InterjectResult {
   ok: boolean;
   threadId?: string;
-  /** 服务端采取的动作（`ok:false` 时缺省）。 */
-  action?: 'steered' | 'interrupted';
+  /** 服务端采取的动作（`ok:false` 时缺省；值表见 `Vocabulary.ts` 的 `INTERJECT_ACTION`）。 */
+  action?: InterjectAction;
   /** steering 是否真的入队（`action==='steered'` 时有意义）。 */
   queued?: boolean;
   /** 判定依据（可在 UI 上如实说明「为什么被打断」）。 */
@@ -111,7 +143,7 @@ export interface SkillListRow {
   description: string;
   tags: string[];
   /** 来源：config=内联可编辑 / bundled=随包只读 / workspace=工作区只读。 */
-  source: 'config' | 'bundled' | 'workspace';
+  source: SkillSource;
   /** 是否可在 Skill Lab 编辑/删除。 */
   editable: boolean;
   /** 同名技能同时在 config 与运行 registry（覆盖编辑态）。 */
@@ -130,7 +162,7 @@ export interface SkillGetView {
 
 /** 差异行（web SkillDiff 模型的渲染单元）。 */
 export interface SkillDiffLine {
-  kind: 'same' | 'add' | 'del';
+  kind: DiffLineKind;
   text: string;
 }
 
@@ -139,7 +171,7 @@ export interface SkillEditReport {
   applied: boolean;
   dryRun?: boolean;
   skillName: string;
-  mode?: 'create' | 'edit';
+  mode?: SkillEditMode;
   reason?: string;
   issues?: string[];
   count?: number;
@@ -256,21 +288,21 @@ export interface Config {
  */
 interface RetrievalContextConfig {
   /** off = 关闭（缺省）；bm25 = 每步按预算注入会话历史检索片段。 */
-  mode?: 'off' | 'bm25';
+  mode?: RetrievalMode;
   /** 单步最多注入条数（正整数；内核出厂 4）。 */
   maxSnippets?: number;
   /** 单步注入 token 上限（正整数；内核出厂 600）。 */
   maxTokens?: number;
   /** 查询改写器：model = 每步经模型改写为自足查询（缺省 off）。 */
-  rewriter?: 'off' | 'model';
+  rewriter?: RewriterMode;
   /** 检索精排器：model = 候选经模型语义精排（缺省 off）。 */
-  rerank?: 'off' | 'model';
+  rerank?: RewriterMode;
 }
 
 /** 语义召回配置（内核 `FileConfig.semanticRecall`）。 */
 interface SemanticRecallConfig {
   /** off = 纯 BM25（缺省）；on = 装配本地嵌入并走混合检索。 */
-  mode?: 'off' | 'on';
+  mode?: ToggleState;
 }
 
 /** 上下文工程策略（内核 `FileConfig.contextPolicy`，M63 降档阶梯 + M65 缓存守卫）。 */
@@ -321,7 +353,7 @@ export interface ProviderProbeResult {
   configured: boolean;
   ok: boolean;
   models: string[];
-  source: 'models-endpoint' | 'chat-probe' | 'preset' | 'none';
+  source: ProviderProbeSource;
   error?: string;
 }
 
@@ -482,7 +514,7 @@ export interface GraphRunState {
 export interface FsNode {
   name: string;
   path: string;
-  type: 'file' | 'dir';
+  type: FsNodeKind;
   children?: FsNode[];
 }
 
@@ -620,7 +652,7 @@ export interface ContextUsageReport {
   mcpToolCount: number;
   systemToolCount: number;
   /** `measured`=取最近一次真实请求的实测快照；`estimated`=按事件日志重投影；`empty`=无数据。 */
-  source: 'measured' | 'estimated' | 'empty';
+  source: ContextUsageSource;
   cache: ContextCacheStat;
   collectedAt: string;
 }
@@ -674,7 +706,7 @@ export interface ApprovalTier {
   value: string;
   label: string;
   description: string;
-  risk: 'low' | 'medium' | 'high';
+  risk: RiskLevel;
   fullAccess: boolean;
 }
 
@@ -682,14 +714,14 @@ export interface ApprovalTier {
 export interface AgentCatalogEntry {
   id: string;
   name: string;
-  kind: 'builtin' | 'graph' | 'plugin';
+  kind: AgentKind;
   description: string;
   directive?: string;
 }
 
 /** 检索命中（文件 / 聊天标题 / 对话内容 / 工作区内容）。 */
 export interface SearchHit {
-  kind: 'file' | 'chat' | 'chat-text' | 'content';
+  kind: SearchHitKind;
   id: string;
   label: string;
   hint: string;
@@ -825,8 +857,8 @@ export interface FleetNodeLike {
   patchTruncated?: boolean;
   writesUnrecoverable?: boolean;
   writesForbidden?: boolean;
-  isolation: 'worktree' | 'copy';
-  verificationState?: 'not-run' | 'failed' | 'unverified' | 'passed';
+  isolation: FleetIsolation;
+  verificationState?: FleetVerificationState;
   error?: string;
   traceAvailable?: boolean;
 }
@@ -869,9 +901,9 @@ export interface CompactionMarkLike {
 /** 内核上下文策略视图（服务端 `KernelContextView` 同形，alpha.19 三段的生效快照）。 */
 export interface KernelContextViewLike {
   retrievalContext: {
-    mode: 'off' | 'bm25';
-    rewriter: 'off' | 'model';
-    rerank: 'off' | 'model';
+    mode: RetrievalMode;
+    rewriter: RewriterMode;
+    rerank: RewriterMode;
     maxSnippets?: number | undefined;
     maxTokens?: number | undefined;
   };
@@ -913,13 +945,7 @@ interface ContextCompactionViewLike {
 /** `context.compact` 判别失败。 */
 interface ContextCompactionFailureLike {
   ok: false;
-  code:
-    | 'no_session'
-    | 'session_running'
-    | 'compaction_noop'
-    | 'compaction_failed'
-    | 'compaction_persist_failed'
-    | 'confirm_required';
+  code: CompactionFailureCode;
   message: string;
 }
 
@@ -932,12 +958,12 @@ export interface HandoffNoteLike {
   text: string;
   tags: readonly string[];
   createdAt: string;
-  source: 'user' | 'agent';
+  source: HandoffSource;
 }
 
 /** 单项复核结论（`proof.build` 的 checks 元素）。 */
 export interface ProofCheckLike {
-  code: 'EVENT_COUNT' | 'EVENT_ROOT' | 'SESSION' | 'TOOL_SURFACE' | 'AUDIT_CHAIN' | 'SIGNATURE';
+  code: ProofCheckCode;
   status: VerdictStatus;
   detail: string;
   kernelCode?: string;
@@ -960,9 +986,9 @@ export interface ProofBundleViewLike {
   displayIndex: number;
   certificate?: ExecutionCertificateLike;
   /** 本机签名标识（kid/alg；不含签名字节）。 */
-  signature?: { kid: string; alg: 'EdDSA' | 'ES256' };
+  signature?: { kid: string; alg: SignatureAlgorithm };
   checks: readonly ProofCheckLike[];
-  state: 'unverified' | 'structural' | 'signed' | 'failed';
+  state: ProofState;
   eventCount: number;
   auditRecords: number;
   collectedAt: string;
@@ -980,7 +1006,7 @@ interface FleetPatchViewLike {
 /** `fleet.patch` 判别失败。 */
 interface FleetPatchFailureLike {
   ok: false;
-  code: 'patch_forbidden' | 'patch_unavailable' | 'patch_not_text';
+  code: FleetPatchReadFailureCode;
   message: string;
 }
 
@@ -995,18 +1021,7 @@ export type FleetPatchResultLike = FleetPatchViewLike | FleetPatchFailureLike;
 /** `fleet.applyPatch` 返回体。 */
 export type FleetPatchApplyResultLike =
   | { ok: true; path: string }
-  | {
-      ok: false;
-      code:
-        | 'confirm_required'
-        | 'patch_forbidden'
-        | 'patch_unavailable'
-        | 'patch_not_text'
-        | 'patch_truncated'
-        | 'patch_conflict'
-        | 'git_unavailable';
-      message: string;
-    };
+  | { ok: false; code: FleetPatchFailureCode; message: string };
 
 /** 一条导入证据包的会话摘要。 */
 interface ProofVerifySessionLike {
@@ -1034,7 +1049,7 @@ interface ProofVerifyViewLike {
 /** `proof.verify` 判别失败。 */
 interface ProofVerifyFailureLike {
   ok: false;
-  code: 'bundle_invalid' | 'bundle_too_large';
+  code: ProofVerifyFailureCode;
   message: string;
 }
 
@@ -1065,7 +1080,7 @@ export interface ProofExportResultLike {
 /** 凭证 RPC 的判别失败（服务端 ProofFailure 同形）。 */
 export interface ProofFailureLike {
   ok: false;
-  code: 'proof_empty' | 'proof_invalid' | 'export_too_large' | 'no_session';
+  code: ProofFailureCode;
   message: string;
 }
 
@@ -1106,25 +1121,22 @@ interface DecisionCountsLike {
   conformal: number;
 }
 
-/** 最终去向。 */
-export type DecisionDispositionLike =
-  | 'allowed'
-  | 'allowed_by_conformal'
-  | 'allowed_by_approval'
-  | 'denied'
-  | 'denied_after_conformal'
-  | 'escalated_pending'
-  | 'approved_not_executed'
-  | 'unavailable';
+/**
+ * 最终去向（与服务端 `decisionTypes.ts` 的 `DecisionDisposition` 同表）。
+ *
+ * 保留 `…Like` 这个名字只为历史 import 兼容——值表在 `Vocabulary.ts`，服务端与前端共用一份，
+ * 此前两边各写一遍 8 个值、还必须逐字相同。
+ */
+export type DecisionDispositionLike = DecisionDisposition;
 
-/** 依据分类。 */
-export type DecisionBasisLike = 'conformal' | 'human' | 'rule' | 'default' | 'unavailable' | 'unknown';
+/** 依据分类（值表见 `Vocabulary.ts` 的 `DECISION_BASIS`）。 */
+export type DecisionBasisLike = DecisionBasis;
 
-/** 效果类。 */
-export type DecisionEffectClassLike = 'READ_ONLY' | 'STATE_MUTATING' | 'PRIVILEGED_ACTUATE';
+/** 效果类（值表见 `Vocabulary.ts` 的 `DECISION_EFFECT_CLASS`）。 */
+export type DecisionEffectClassLike = DecisionEffectClass;
 
-/** 决策结果。 */
-type DecisionAuditResultLike = 'allow' | 'deny' | 'require_approval' | 'no_rule' | 'unavailable';
+/** 决策结果（值表见 `Statuses.ts` 的 `DECISION_RESULT`）。 */
+type DecisionAuditResultLike = DecisionResult;
 
 /** 列表行。 */
 export interface DecisionRowLike {
@@ -1243,7 +1255,7 @@ export interface DecisionDetailViewLike {
     requestDigest: string;
     policySnapshotHash: string;
     result: DecisionAuditResultLike;
-    defaultApplied: 'allow' | 'deny';
+    defaultApplied: ApprovalDecision;
     failClosed: boolean;
     evaluatorId: string;
     authorizationId?: string | undefined;
@@ -1300,15 +1312,7 @@ export interface DecisionConfigureResultLike {
 /** 决策账本判别失败。 */
 export interface DecisionFailureLike {
   ok: false;
-  code:
-    | 'no_session'
-    | 'aat_unavailable'
-    | 'audit_chain_broken'
-    | 'record_not_found'
-    | 'export_too_large'
-    | 'export_blocked'
-    | 'confirm_required'
-    | 'config_write_failed';
+  code: DecisionFailureCode;
   message: string;
 }
 

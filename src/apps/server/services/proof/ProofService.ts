@@ -1,4 +1,4 @@
-import { VERDICT_STATUS } from '@attestkern/app-contracts';
+import { PROOF_CHECK_CODE, PROOF_FAILURE, PROOF_STATE, VERDICT_STATUS } from '@attestkern/app-contracts';
 import { AppText } from '../../../i18n/AppText.ts';
 import type { SessionEvent, ToolDefinition } from '../../../../host/kernel/contracts.ts';
 import { AuditBundles, EventMerkle, ExecutionCertificates, Jcs } from '../../../../host/kernel/util.ts';
@@ -60,13 +60,13 @@ export class ProofService {
    */
   public async turnsOf(threadId: string): Promise<readonly ProofTurnSummary[] | ProofFailure> {
     if (threadId === '') {
-      return ProofService.failure('no_session', AppText.t('先选择一个会话，再打开凭证。'));
+      return ProofService.failure(PROOF_FAILURE.noSession, AppText.t('先选择一个会话，再打开凭证。'));
     }
     let events: readonly SessionEvent[];
     try {
       events = await this.deps.events(threadId);
     } catch (error) {
-      return ProofService.failure('proof_invalid', `事件流不可读：${ProofService.messageOf(error)}`);
+      return ProofService.failure(PROOF_FAILURE.invalid, `事件流不可读：${ProofService.messageOf(error)}`);
     }
     return ProofTurnSlicer.slice(events).map((slice) => ProofService.summaryOf(threadId, events, slice));
   }
@@ -89,7 +89,7 @@ export class ProofService {
         ...(this.hasToolSurface() ? { tools: this.safeTools() } : {}),
       });
     } catch (error) {
-      return ProofService.failure('proof_invalid', `证书构造失败：${ProofService.messageOf(error)}`);
+      return ProofService.failure(PROOF_FAILURE.invalid, `证书构造失败：${ProofService.messageOf(error)}`);
     }
     const signed = await this.signOf(certificate);
     const checks = this.checksOf(threadId, turnEvents, certificate, signed);
@@ -103,7 +103,7 @@ export class ProofService {
         ? { signature: { kid: this.deps.signer.kid, alg: this.deps.signer.alg } }
         : {}),
       checks,
-      state: failed ? 'failed' : signed !== undefined ? 'signed' : 'structural',
+      state: failed ? PROOF_STATE.failed : signed !== undefined ? PROOF_STATE.signed : PROOF_STATE.structural,
       eventCount: turnEvents.length,
       auditRecords: this.auditRecordsOf(threadId),
       collectedAt: new Date().toISOString(),
@@ -138,7 +138,7 @@ export class ProofService {
     const size = Buffer.byteLength(content, 'utf8');
     if (size > EXPORT_MAX_BYTES) {
       return ProofService.failure(
-        'export_too_large',
+        PROOF_FAILURE.exportTooLarge,
         `证据包超过 ${Math.round(EXPORT_MAX_BYTES / 1024)} KB（实测 ${size} 字节），请改用下载端点或分片导出。`,
       );
     }
@@ -177,27 +177,27 @@ export class ProofService {
     | ProofFailure
   > {
     if (threadId === '') {
-      return ProofService.failure('no_session', AppText.t('先选择一个会话，再打开凭证。'));
+      return ProofService.failure(PROOF_FAILURE.noSession, AppText.t('先选择一个会话，再打开凭证。'));
     }
     if (!Number.isInteger(turnIndex) || turnIndex < 0) {
-      return ProofService.failure('proof_invalid', `回合下标非法：${String(turnIndex)}。`);
+      return ProofService.failure(PROOF_FAILURE.invalid, `回合下标非法：${String(turnIndex)}。`);
     }
     let events: readonly SessionEvent[];
     try {
       events = await this.deps.events(threadId);
     } catch (error) {
-      return ProofService.failure('proof_invalid', `事件流不可读：${ProofService.messageOf(error)}`);
+      return ProofService.failure(PROOF_FAILURE.invalid, `事件流不可读：${ProofService.messageOf(error)}`);
     }
     const slices = ProofTurnSlicer.slice(events);
     const slice = slices[turnIndex];
     if (slice === undefined) {
       return ProofService.failure(
-        'proof_invalid',
+        PROOF_FAILURE.invalid,
         `回合 ${String(turnIndex)} 不存在（本会话共 ${String(slices.length)} 个回合）。`,
       );
     }
     if (ProofTurnSlicer.eventsOf(events, slice).length === 0) {
-      return ProofService.failure('proof_empty', AppText.t('这个回合没有可复核的事件。'));
+      return ProofService.failure(PROOF_FAILURE.empty, AppText.t('这个回合没有可复核的事件。'));
     }
     return { events, slice };
   }
@@ -220,13 +220,13 @@ export class ProofService {
     const audit = this.auditCheck(threadId);
     return [
       ProofService.checkOf(
-        'EVENT_COUNT',
+        PROOF_CHECK_CODE.eventCount,
         certificate.eventCount === turnEvents.length ? 'pass' : 'fail',
         `证书绑定 ${String(certificate.eventCount)} 条，当前事件流 ${String(turnEvents.length)} 条。`,
         certificate.eventCount === turnEvents.length ? undefined : 'EVENT_COUNT_MISMATCH',
       ),
       ProofService.checkOf(
-        'EVENT_ROOT',
+        PROOF_CHECK_CODE.eventRoot,
         root === certificate.eventRoot ? 'pass' : 'fail',
         root === certificate.eventRoot
           ? `Merkle 根一致（${root.slice(0, 12)}…）。`
@@ -234,7 +234,7 @@ export class ProofService {
         root === certificate.eventRoot ? undefined : 'EVENT_ROOT_MISMATCH',
       ),
       ProofService.checkOf(
-        'SESSION',
+        PROOF_CHECK_CODE.session,
         certificate.sessionId === threadId ? 'pass' : 'fail',
         `证书会话 ${certificate.sessionId}，请求会话 ${threadId}。`,
         certificate.sessionId === threadId ? undefined : 'SESSION_MISMATCH',
@@ -258,14 +258,14 @@ export class ProofService {
     const signer = this.deps.signer;
     if (signer === undefined) {
       return ProofService.checkOf(
-        'SIGNATURE',
+        PROOF_CHECK_CODE.signature,
         'warn',
         AppText.t('未配置签名器：结构自洽（未签名），复核方无法确认签发方身份。'),
       );
     }
     if (signed === undefined) {
       return ProofService.checkOf(
-        'SIGNATURE',
+        PROOF_CHECK_CODE.signature,
         'fail',
         `本机签名器已配置（kid ${signer.kid}），但签名失败；不能声称已签名。`,
         'SIGNATURE_FAILED',
@@ -276,14 +276,14 @@ export class ProofService {
     });
     if (!verdict.ok) {
       return ProofService.checkOf(
-        'SIGNATURE',
+        PROOF_CHECK_CODE.signature,
         'fail',
         `签名验签失败：${verdict.problems.map((problem) => problem.code).join(', ')}。`,
         verdict.problems[0]?.code,
       );
     }
     return ProofService.checkOf(
-      'SIGNATURE',
+      PROOF_CHECK_CODE.signature,
       'pass',
       `本机签名验签通过（kid ${signer.kid}，${signer.alg}）。`,
     );
@@ -296,11 +296,11 @@ export class ProofService {
    */
   private toolSurfaceCheck(certificate: ExecutionCertificate): ProofCheck {
     if (certificate.toolSurfaceDigest === undefined) {
-      return ProofService.checkOf('TOOL_SURFACE', 'warn', AppText.t('证书未绑定工具面摘要。'));
+      return ProofService.checkOf(PROOF_CHECK_CODE.toolSurface, 'warn', AppText.t('证书未绑定工具面摘要。'));
     }
     const digest = ExecutionCertificates.digestOf(this.safeTools());
     return ProofService.checkOf(
-      'TOOL_SURFACE',
+      PROOF_CHECK_CODE.toolSurface,
       digest === certificate.toolSurfaceDigest ? 'pass' : 'fail',
       `工具面摘要 ${digest === certificate.toolSurfaceDigest ? AppText.t('一致') : AppText.t('不一致')}（${digest.slice(0, 12)}…）。`,
       digest === certificate.toolSurfaceDigest ? undefined : 'TOOL_SURFACE_MISMATCH',
@@ -315,27 +315,27 @@ export class ProofService {
   private auditCheck(threadId: string): ProofCheck {
     const sink = this.deps.audit();
     if (sink === undefined) {
-      return ProofService.checkOf('AUDIT_CHAIN', 'warn', AppText.t('本地审计链未启用（serve 组合根未注入 audit sink）。'));
+      return ProofService.checkOf(PROOF_CHECK_CODE.auditChain, 'warn', AppText.t('本地审计链未启用（serve 组合根未注入 audit sink）。'));
     }
     let all: ReturnType<AuditSink['read']>;
     try {
       all = sink.read();
     } catch (error) {
       return ProofService.checkOf(
-        'AUDIT_CHAIN',
+        PROOF_CHECK_CODE.auditChain,
         'warn',
         `本地审计链不可读：${ProofService.messageOf(error)}。`,
       );
     }
     const records = all.filter((event) => event.sessionId === threadId);
     if (records.length === 0) {
-      return ProofService.checkOf('AUDIT_CHAIN', 'warn', AppText.t('本地审计链没有该会话的记录。'));
+      return ProofService.checkOf(PROOF_CHECK_CODE.auditChain, 'warn', AppText.t('本地审计链没有该会话的记录。'));
     }
     const seqs = records.map((event) => event.seq).filter((seq): seq is number => typeof seq === 'number');
     const first = seqs.length > 0 ? String(Math.min(...seqs)) : '—';
     const last = seqs.length > 0 ? String(Math.max(...seqs)) : '—';
     return ProofService.checkOf(
-      'AUDIT_CHAIN',
+      PROOF_CHECK_CODE.auditChain,
       'pass',
       `本地审计链已记录该会话 ${String(records.length)} 条（seq ${first}–${last}）；这不等于内核回执链。`,
     );

@@ -11,6 +11,7 @@ import {
   type SpeechRecognitionLike,
 } from '../../models/SpeechTranscript.ts';
 import { growComposerTextarea } from './composerCompletions.ts';
+import { DESKTOP_LOCALE } from '@attestkern/app-contracts';
 
 /** 语音输入接口。 */
 export interface ComposerVoiceApi {
@@ -44,7 +45,7 @@ export function useComposerVoice(
       recogRef.current?.stop();
       return;
     }
-    const recog = SpeechRecognitionFactory.create('zh-CN');
+    const recog = SpeechRecognitionFactory.create(DESKTOP_LOCALE.zh);
     if (recog === null) return;
     recog.onresult = (e) => {
       const ta = taRef.current;

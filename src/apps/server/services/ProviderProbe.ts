@@ -12,6 +12,8 @@ import type { ProviderPreset } from './ProviderPresets.ts';
 import { SsrfGuard } from '../../../host/kernel/security.ts';
 import type { SsrfPolicy } from '../../../host/kernel/security.ts';
 import { Retry } from '../../../host/kernel/util.ts';
+import { PROVIDER_PROBE_SOURCE } from '@attestkern/app-contracts';
+import type { ProviderProbeSource } from '@attestkern/app-contracts';
 
 /**
  * ProviderProbe 相关纯函数工具（C7 收口：原顶层内部函数迁入）。
@@ -164,7 +166,7 @@ export class ProviderProbe {
       configured: !preset.needsKey || (key !== undefined && key.length > 0),
     };
     if (!base.configured) {
-      return { ...base, ok: false, models: preset.models, source: 'none', error: AppText.t('未配置 API Key') };
+      return { ...base, ok: false, models: preset.models, source: PROVIDER_PROBE_SOURCE.none, error: AppText.t('未配置 API Key') };
     }
     try {
       const ids = await ProviderProbe.fetchModelsEndpoint(
@@ -173,16 +175,16 @@ export class ProviderProbe {
         ssrfPolicy,
       );
       if (ids !== undefined) {
-        return { ...base, ok: true, models: ids, source: 'models-endpoint' };
+        return { ...base, ok: true, models: ids, source: PROVIDER_PROBE_SOURCE.modelsEndpoint };
       }
       await ProviderProbe.probeViaChat(preset, preset.needsKey ? key : undefined, ssrfPolicy);
-      return { ...base, ok: true, models: preset.models, source: 'chat-probe' };
+      return { ...base, ok: true, models: preset.models, source: PROVIDER_PROBE_SOURCE.chatProbe };
     } catch (error) {
       return {
         ...base,
         ok: false,
         models: preset.models,
-        source: 'none',
+        source: PROVIDER_PROBE_SOURCE.none,
         error: error instanceof Error ? error.message : String(error),
       };
     }
@@ -200,7 +202,7 @@ export interface ProviderProbeResult {
   /** 实测拿到的模型清单（/models 成功时为真实清单，否则为预设兜底清单）。 */
   readonly models: readonly string[];
   /** 实测来源：models 端点 / chat 探测 / 预设清单。 */
-  readonly source: 'models-endpoint' | 'chat-probe' | 'preset' | 'none';
+  readonly source: ProviderProbeSource;
   /** 失败原因（ok=false 时可读）。 */
   readonly error?: string;
 }

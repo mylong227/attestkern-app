@@ -1,6 +1,6 @@
 /** 沙箱 preload：只暴露 window.attestkern 最小桥，不暴露 ipcRenderer/Node。 */
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
-import type { DesktopUpdateStatus } from '@attestkern/app-contracts';
+import type { DesktopLocale, DesktopUpdateStatus } from '@attestkern/app-contracts';
 import { IPC } from '../shared/IpcChannels.ts';
 
 /** 桥 API 版本（与 UI/壳握手；变更即 bump）。 */
@@ -33,7 +33,7 @@ const api = Object.freeze({
   getInfo: () => ipcRenderer.invoke(IPC.getInfo),
   setCloseToTray: (enabled: boolean) => ipcRenderer.invoke(IPC.setCloseToTray, enabled),
   // B3 语言收敛（纯增量能力，旧 UI 不调用无害）：跟随 web 设置切换壳层语言。
-  setDesktopLocale: (locale: 'zh-CN' | 'en-US') => ipcRenderer.invoke(IPC.setLocale, locale),
+  setDesktopLocale: (locale: DesktopLocale) => ipcRenderer.invoke(IPC.setLocale, locale),
   setOpenAtLogin: (enabled: boolean) => ipcRenderer.invoke(IPC.setOpenAtLogin, enabled),
   openLogs: () => ipcRenderer.invoke(IPC.openLogs),
   showDiagnostics: () => ipcRenderer.invoke(IPC.showDiagnostics),

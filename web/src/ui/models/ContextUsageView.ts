@@ -4,6 +4,7 @@
 import type { ContextUsageReport, ContextUsageRow } from '../../types/models.ts';
 import { TokenScaleFormatter } from './TokenScaleFormatter.ts';
 import { t } from '../i18n/i18n.ts';
+import { CONTEXT_SOURCE } from '@attestkern/app-contracts';
 
 /** 单行视图数据。 */
 export interface ContextUsageRowView {
@@ -137,7 +138,7 @@ export class ContextUsageView {
    * 不标注就会让用户把估算当精确值看。
    */
   public get sourceLabel(): string {
-    if (this.report.source === 'measured') return t('实测');
+    if (this.report.source === CONTEXT_SOURCE.measured) return t('实测');
     if (this.report.source === 'estimated') return t('估算');
     return '';
   }

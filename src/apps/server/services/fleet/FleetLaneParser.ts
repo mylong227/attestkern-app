@@ -1,4 +1,5 @@
-import { STATUS } from '@attestkern/app-contracts';
+import { FLEET_ISOLATION, FLEET_VERIFICATION, STATUS } from '@attestkern/app-contracts';
+import type { FleetIsolation } from '@attestkern/app-contracts';
 import { AppText } from '../../../i18n/AppText.ts';
 import type { SessionEvent } from '../../../../host/kernel/contracts.ts';
 import type { FleetNode, FleetStatus } from './fleetSnapshot.ts';
@@ -103,7 +104,7 @@ export class FleetLaneParser {
         task,
         status: STATUS.running,
         startedAt: event.timestamp,
-        isolation: 'worktree',
+        isolation: FLEET_ISOLATION.worktree,
       },
     };
   }
@@ -136,7 +137,7 @@ export class FleetLaneParser {
     const status = FleetLaneParser.statusOf(payload, output);
     const writes = FleetLaneParser.writesOf(output);
     const verification = output.includes(FleetLaneParser.UNVERIFIED_MARK)
-      ? ('unverified' as const)
+      ? FLEET_VERIFICATION.unverified
       : undefined;
     const patchPath = head !== undefined ? FleetLaneParser.patchPathOf(output, head.id) : undefined;
     return {
@@ -209,7 +210,7 @@ export class FleetLaneParser {
     readonly patchTruncated?: boolean;
     readonly writesUnrecoverable?: boolean;
     readonly writesForbidden?: boolean;
-    readonly isolation?: 'worktree' | 'copy';
+    readonly isolation?: FleetIsolation;
   } {
     const forbidden = output.includes(FleetLaneParser.WRITES_FORBIDDEN_MARK);
     const unrecoverable = output.includes(FleetLaneParser.WRITES_UNRECOVERABLE_MARK);
@@ -220,7 +221,7 @@ export class FleetLaneParser {
       ...(truncated ? { patchTruncated: true } : {}),
       ...(unrecoverable ? { writesUnrecoverable: true } : {}),
       ...(forbidden ? { writesForbidden: true } : {}),
-      ...(forbidden ? { isolation: 'copy' as const } : {}),
+      ...(forbidden ? { isolation: FLEET_ISOLATION.copy } : {}),
     };
   }
 

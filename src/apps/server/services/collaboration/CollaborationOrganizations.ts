@@ -1,4 +1,4 @@
-import { STATUS } from '@attestkern/app-contracts';
+import { COLLAB_AUDIT_OP, COLLAB_ROLE, STATUS } from '@attestkern/app-contracts';
 import { randomUUID } from 'node:crypto';
 import type { CollaborationOrganization } from '../../../../types/delivery/CollaborationOrganization.ts';
 import type { CollaborationMembership } from '../../../../types/delivery/CollaborationMembership.ts';
@@ -24,7 +24,7 @@ export class CollaborationOrganizations {
   }
   public create(actor: string, input: Record<string, unknown>, version: number): CollaborationOrganization {
     this.access.assert(actor, 'members');
-    if (this.access.role(actor) !== 'owner') throw new Error('Only an organization owner may create an organization');
+    if (this.access.role(actor) !== COLLAB_ROLE.owner) throw new Error('Only an organization owner may create an organization');
     const name = CollaborationInput.text(input['name'], 'organization name', 120);
     return this.store.change((state) => {
       if (state.orders.some((item) => item.projectId === this.projectId)) throw new Error('Create an organization before this project has delivery history');
@@ -43,42 +43,42 @@ export class CollaborationOrganizations {
       state.organizations.push(organization);
       state.projectOrganizations[this.projectId] = organization.id;
       const member = state.members.find((item) => item.id === actor)!;
-      member.memberships.push({ organizationId: organization.id, role: 'owner', repositoryIds, directories: [] });
-      this.access.audit(state, actor, 'organization.create', organization.id, name);
+      member.memberships.push({ organizationId: organization.id, role: COLLAB_ROLE.owner, repositoryIds, directories: [] });
+      this.access.audit(state, actor, COLLAB_AUDIT_OP.organizationCreate, organization.id, name);
       return organization;
     }, version);
   }
   public rename(actor: string, name: string, version: number): void {
     this.access.assert(actor, 'members');
-    if (this.access.role(actor) !== 'owner') throw new Error('Only an organization owner may rename it');
+    if (this.access.role(actor) !== COLLAB_ROLE.owner) throw new Error('Only an organization owner may rename it');
     this.store.change((state) => {
       const organization = CollaborationOrganizations.resolve(state, this.projectId);
       const before = organization.name;
       organization.name = CollaborationInput.text(name, 'organization name', 120);
-      this.access.audit(state, actor, 'organization.rename', organization.id, JSON.stringify({ before, after: organization.name }));
+      this.access.audit(state, actor, COLLAB_AUDIT_OP.organizationRename, organization.id, JSON.stringify({ before, after: organization.name }));
     }, version);
   }
   public transfer(actor: string, newOwnerId: string, version: number): void {
     this.access.assert(actor, 'members');
-    if (this.access.role(actor) !== 'owner') throw new Error('Only an organization owner may transfer ownership');
+    if (this.access.role(actor) !== COLLAB_ROLE.owner) throw new Error('Only an organization owner may transfer ownership');
     this.store.change((state) => {
       const organization = CollaborationOrganizations.resolve(state, this.projectId);
       const target = state.members.find((item) => item.id === newOwnerId && item.active);
       const membership = target && CollaborationOrganizations.membership(target, organization.id);
-      if (!target || (target.expiresAt !== undefined && Date.parse(target.expiresAt) <= Date.now()) || !membership || membership.role === 'owner') throw new Error('Target must be another active organization member');
+      if (!target || (target.expiresAt !== undefined && Date.parse(target.expiresAt) <= Date.now()) || !membership || membership.role === COLLAB_ROLE.owner) throw new Error('Target must be another active organization member');
       const current = state.members.find((item) => item.id === actor)!;
       const currentMembership = CollaborationOrganizations.membership(current, organization.id)!;
-      currentMembership.role = 'admin';
-      membership.role = 'owner';
+      currentMembership.role = COLLAB_ROLE.admin;
+      membership.role = COLLAB_ROLE.owner;
       organization.ownerId = target.id;
-      current.role = 'admin';
-      target.role = 'owner';
-      this.access.audit(state, actor, 'organization.transfer', organization.id, target.id);
+      current.role = COLLAB_ROLE.admin;
+      target.role = COLLAB_ROLE.owner;
+      this.access.audit(state, actor, COLLAB_AUDIT_OP.organizationTransfer, organization.id, target.id);
     }, version);
   }
   public remove(actor: string, confirmed: boolean, version: number): void {
     this.access.assert(actor, 'members');
-    if (this.access.role(actor) !== 'owner' || !confirmed) throw new Error('Owner confirmation is required to delete an organization');
+    if (this.access.role(actor) !== COLLAB_ROLE.owner || !confirmed) throw new Error('Owner confirmation is required to delete an organization');
     this.store.change((state) => {
       const organization = CollaborationOrganizations.resolve(state, this.projectId);
       const projectIds = new Set(organization.projectIds), orderIds = new Set(state.orders.filter((item) => projectIds.has(item.projectId)).map((item) => item.id));
@@ -87,7 +87,7 @@ export class CollaborationOrganizations {
       organization.active = false;
       for (const repository of state.repositories.filter((item) => organization.repositoryIds.includes(item.id))) repository.active = false;
       for (const webhook of state.webhooks.filter((item) => organization.repositoryIds.includes(item.repositoryId))) webhook.enabled = false;
-      this.access.audit(state, actor, 'organization.delete', organization.id, 'Soft-deleted; history and settled receipts retained');
+      this.access.audit(state, actor, COLLAB_AUDIT_OP.organizationDelete, organization.id, 'Soft-deleted; history and settled receipts retained');
     }, version);
   }
 }

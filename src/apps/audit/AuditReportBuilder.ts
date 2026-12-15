@@ -13,6 +13,7 @@ import type {
   AuditReportOptions,
   AuditSummary,
 } from './AuditTypes.ts';
+import { DIGEST_ALGORITHM } from '../server/services/DigestAlgorithm.ts';
 
 /**
  * 把"解析结果"组装成**自包含报告**：编号 → 上链 → 摘要 → 文件表 → 覆盖率。
@@ -75,7 +76,7 @@ export class AuditReportBuilder {
       files: this.collectFiles(records),
       records: chained,
       integrity: {
-        algorithm: 'sha256',
+        algorithm: DIGEST_ALGORITHM.sha256,
         genesis: AuditChain.GENESIS,
         head,
         count: chained.length,

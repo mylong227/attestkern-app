@@ -1,5 +1,6 @@
 import type { ContextUsageReport } from '../ContextUsageService.ts';
 import type { KernelContextView } from './KernelContextViewBuilder.ts';
+import type { HandoffSource } from '@attestkern/app-contracts';
 
 /** 压缩状态审计证据的应用侧形状（镜像内核 `CompactionAuditEvidence`——UI 契约面）。 */
 interface CompactionAuditLike {
@@ -73,7 +74,7 @@ export interface HandoffNote {
   /** 写入时刻（ISO 8601）。 */
   readonly createdAt: string;
   /** 来源。 */
-  readonly source: 'user' | 'agent';
+  readonly source: HandoffSource;
 }
 
 /** 上下文工作室快照。 */

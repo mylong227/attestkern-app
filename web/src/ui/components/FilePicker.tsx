@@ -21,6 +21,7 @@ import type { ApiClient } from '../../core/ApiClient.ts';
 import { useWorkspaceTree } from '../hooks/useWorkspaceTree.ts';
 import type { FsNode } from '../../types/models.ts';
 import { t } from '../i18n/i18n.ts';
+import type { FsNodeKind } from '@attestkern/app-contracts';
 
 /** FilePicker 组件的入参。 */
 export interface FilePickerProps {
@@ -197,7 +198,7 @@ function joinPath(base: string, name: string): string {
  * @param size 体积文案（可选）
  * @returns 标题节点
  */
-function lazyTitle(kind: 'dir' | 'file', name: string, size?: string): React.ReactNode {
+function lazyTitle(kind: FsNodeKind, name: string, size?: string): React.ReactNode {
   return (
     <span className="fp-node">
       <span className="fp-node-icon" aria-hidden="true">

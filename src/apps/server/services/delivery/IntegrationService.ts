@@ -16,6 +16,7 @@ import { TaskReviewService } from './TaskReviewService.ts';
 import { DeliveryTargetGuard } from './DeliveryTargetGuard.ts';
 import { TaskContractEnforcer } from './TaskContractEnforcer.ts';
 import type { DeliveryRuntimeFactory } from './DeliveryRuntimeFactory.ts';
+import { GIT } from '../GitCommand.ts';
 
 /** Serializes candidate integration; acceptance always checks the actual source. */
 export class IntegrationService {
@@ -56,7 +57,7 @@ export class IntegrationService {
         if (task.workspace === undefined || attempt?.artifact === undefined || !DeliveryOrderState.inputsMatch(order, task) || await this.git.revision(task.workspace, controller.signal) !== attempt.revision) throw new Error(AppText.t('任务代码已变化：') + task.title);
       }
       const candidate = await this.workspaces.ensure(order, 'candidate', controller.signal);
-      const observedHead = await this.git.run(candidate.workspace, ['rev-parse', 'HEAD'], controller.signal);
+      const observedHead = await this.git.run(candidate.workspace, [GIT.revParse, 'HEAD'], controller.signal);
       this.update(id, (record) => {
         record.status = STATUS.running;
         if (record.candidate?.status === STATUS.interrupted) record.candidate.observedHead = observedHead;
@@ -66,7 +67,7 @@ export class IntegrationService {
       });
       await this.git.serialized(async () => {
         await new DeliveryTargetGuard(this.git).assertCurrent(order, controller.signal);
-        const conflicts = await this.git.run(candidate.workspace, ['diff', '--name-only', '--diff-filter=U'], controller.signal);
+        const conflicts = await this.git.run(candidate.workspace, [GIT.diff, '--name-only', '--diff-filter=U'], controller.signal);
         if (conflicts !== '') throw new Error(AppText.t('候选工作区仍有冲突，请解决并提交后重新集成：') + candidate.workspace);
         // TaskContract 集成期裁决（P0-1a）：**逐个产物合并前**先裁决该产物自身的改动路径——
         // 越界产物不落进候选分支，避免「先污染再报错」；合并后再整体复核一次（跨任务组合兜底）。
@@ -128,7 +129,7 @@ export class IntegrationService {
     await new DeliveryTargetGuard(this.git).assertCurrent(order);
     if (order.status !== STATUS.awaitingAcceptance || candidate === undefined || candidate.commit !== expectedCommit) throw new Error(AppText.t('候选版本已变化，请刷新后验收'));
     const revision = await this.git.revision(candidate.workspace);
-    if (await this.git.run(candidate.workspace, ['rev-parse', 'HEAD']) !== candidate.commit) throw new Error(AppText.t('候选提交已变化'));
+    if (await this.git.run(candidate.workspace, [GIT.revParse, 'HEAD']) !== candidate.commit) throw new Error(AppText.t('候选提交已变化'));
     if (candidate.reviewedRevision !== revision || candidate.evidence.length !== order.checks.length || candidate.evidence.some((item) => item.status !== STATUS.passed || item.revision !== revision)) throw new Error(AppText.t('集成证据已过期'));
     return this.update(id, (record) => { record.status = STATUS.accepted; record.acceptedCommit = expectedCommit; record.candidate!.status = STATUS.accepted; delete record.error; });
   }

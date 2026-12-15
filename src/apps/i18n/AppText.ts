@@ -10,9 +10,10 @@
 //   3. 新增用户可见文案只允许走本类，不允许散落字面量。
 
 import { EN } from './en/index.ts';
+import type { AppLocale } from '@attestkern/app-contracts';
 
-/** 支持的语言（与服务端 `config.locale` 同集合）。 */
-export type AppLocale = 'zh' | 'en';
+/** 支持的语言（值表见 contracts `LOCALE_VALUES`，与服务端 `config.locale` 同源）。 */
+export type { AppLocale };
 
 /** 当前语言（进程级；服务端随 config 更新、CLI 启动时解析一次）。 */
 let current: AppLocale = 'zh';

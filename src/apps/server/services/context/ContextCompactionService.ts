@@ -4,6 +4,8 @@ import { ContextAssembler, ContextCompactor } from '../../../../host/kernel/cont
 import type { SessionEvent, ToolDefinition } from '../../../../host/kernel/contracts.ts';
 import { Id } from '../../../../host/kernel/util.ts';
 import { CompactionStateCodec } from '../../../../host/kernel/context.ts';
+import { COMPACTION_FAILURE } from '@attestkern/app-contracts';
+import type { CompactionFailureCode } from '@attestkern/app-contracts';
 
 /** 单次手动压缩的结果。 */
 interface ContextCompactionResult {
@@ -19,13 +21,7 @@ interface ContextCompactionResult {
 /** 手动压缩失败。 */
 export interface ContextCompactionFailure {
   readonly ok: false;
-  readonly code:
-    | 'no_session'
-    | 'session_running'
-    | 'compaction_noop'
-    | 'compaction_failed'
-    | 'compaction_persist_failed'
-    | 'confirm_required';
+  readonly code: CompactionFailureCode;
   readonly message: string;
 }
 
@@ -100,11 +96,11 @@ export class ContextCompactionService {
    */
   public async compactOf(threadId: string): Promise<ContextCompactionOutcome> {
     if (threadId === '') {
-      return ContextCompactionService.fail('no_session', AppText.t('先选择一个会话，再执行压缩。'));
+      return ContextCompactionService.fail(COMPACTION_FAILURE.noSession, AppText.t('先选择一个会话，再执行压缩。'));
     }
     if (!this.deps.tryAcquire(threadId)) {
       return ContextCompactionService.fail(
-        'session_running',
+        COMPACTION_FAILURE.sessionRunning,
         AppText.t('会话正在运行，不能手动压缩；等本轮结束后再试。'),
       );
     }
@@ -122,12 +118,12 @@ export class ContextCompactionService {
       events = await this.deps.events(threadId);
     } catch (error) {
       return ContextCompactionService.fail(
-        'compaction_failed',
+        COMPACTION_FAILURE.failed,
         `事件流不可读：${error instanceof Error ? error.message : String(error)}。`,
       );
     }
     if (events.length === 0) {
-      return ContextCompactionService.fail('compaction_noop', AppText.t('会话没有可压缩的事件。'));
+      return ContextCompactionService.fail(COMPACTION_FAILURE.noop, AppText.t('会话没有可压缩的事件。'));
     }
     const windowTokens = this.deps.windowTokens();
     const compactor = new ContextCompactor({
@@ -152,13 +148,13 @@ export class ContextCompactionService {
       );
     } catch (error) {
       return ContextCompactionService.fail(
-        'compaction_failed',
+        COMPACTION_FAILURE.failed,
         `压缩失败：${error instanceof Error ? error.message : String(error)}。`,
       );
     }
     if (result.compacted !== true || result.state === undefined) {
       return ContextCompactionService.fail(
-        'compaction_noop',
+        COMPACTION_FAILURE.noop,
         result.degraded === true
           ? AppText.t('压缩摘要降级，未写入游标；请稍后重试。')
           : AppText.t('内核没有产生可写入的压缩游标（可能没有可折叠历史）。'),
@@ -177,7 +173,7 @@ export class ContextCompactionService {
       await this.deps.save(threadId, [...events, marker]);
     } catch (error) {
       return ContextCompactionService.fail(
-        'compaction_persist_failed',
+        COMPACTION_FAILURE.persistFailed,
         `压缩游标写回失败：${error instanceof Error ? error.message : String(error)}。`,
       );
     }

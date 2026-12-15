@@ -3,6 +3,7 @@ import { AUDIT_VERIFIER_SCRIPT } from './AuditVerifierScript.ts';
 import { AuditFormatting } from './AuditFormatting.ts';
 import { AuditRedactor } from './AuditRedactor.ts';
 import type { AuditChainedRecord, AuditRecord, AuditReport } from './AuditTypes.ts';
+import { DESKTOP_LOCALE } from '@attestkern/app-contracts';
 
 /**
  * 单文件 HTML 报告渲染器（离线可开、自带复核按钮）。
@@ -52,7 +53,7 @@ export class AuditHtmlRenderer {
   public render(report: AuditReport): string {
     return [
       '<!doctype html>',
-      `<html lang="${AppText.locale === 'en' ? 'en' : 'zh-CN'}"><head>`,
+      `<html lang="${AppText.locale === 'en' ? DESKTOP_LOCALE.en : DESKTOP_LOCALE.zh}"><head>`,
       '<meta charset="utf-8" />',
       '<meta name="viewport" content="width=device-width, initial-scale=1" />',
       `<title>${AuditFormatting.escapeHtml(report.title)}</title>`,

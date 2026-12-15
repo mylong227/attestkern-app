@@ -11,6 +11,7 @@ import {
   effectClassLabel,
   rowTone,
 } from './decisionModel.ts';
+import { DECISION_BASIS } from '@attestkern/app-contracts';
 
 /** 决策列表入参。 */
 export interface DecisionListProps {
@@ -78,7 +79,7 @@ function DecisionRow(props: DecisionRowProps): React.ReactElement {
   const labels = dispositionLabels(props.row.disposition);
   const tone = rowTone(props.row);
   const conformalDetail =
-    props.row.basis === 'conformal' && props.row.riskScore !== undefined && props.row.threshold !== undefined
+    props.row.basis === DECISION_BASIS.conformal && props.row.riskScore !== undefined && props.row.threshold !== undefined
       ? `r ${formatNumber(props.row.riskScore)} < τ ${formatNumber(props.row.threshold)}`
       : '';
   return (

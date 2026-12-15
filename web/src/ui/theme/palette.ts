@@ -12,7 +12,10 @@
 // 值的来源：theme.css 2026-10-18「纸与墨」重设计定稿 + §117 的 --tip-* 三枚。
 // 语义注释只写「这个颜色在界面里承担什么」，不重复 theme.css 的设计叙事。
 
-export type ThemeName = 'light' | 'dark';
+import type { ThemeMode } from '@attestkern/app-contracts';
+
+/** 主题名（值表见 contracts `THEME_MODE`；`ThemeName` 这个名字保留给既有调用点）。 */
+export type ThemeName = ThemeMode;
 
 /** 一套主题的全部颜色（与 theme.css 的同名 token 逐值对应）。 */
 export interface Palette {

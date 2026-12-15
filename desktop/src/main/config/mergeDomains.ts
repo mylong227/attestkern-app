@@ -26,6 +26,7 @@ import {
   stringField,
   type Validator,
 } from './fieldHelpers.ts';
+import { DESKTOP_LOCALE_SETTING_VALUES } from '@attestkern/app-contracts';
 
 const ALLOWED_PERMISSIONS: ReadonlySet<string> = new Set([
   'notifications',
@@ -71,7 +72,7 @@ const ALLOWED_PERMISSIONS: ReadonlySet<string> = new Set([
       language: enumField(
         raw['language'],
         base.language,
-        ['system', 'zh-CN', 'en-US'] as const,
+        DESKTOP_LOCALE_SETTING_VALUES,
         'app.language',
         v,
       ),

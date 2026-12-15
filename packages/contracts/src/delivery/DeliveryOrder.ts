@@ -4,13 +4,14 @@ import type { DeliveryCandidate } from './DeliveryCandidate.ts';
 import type { DeliveryPlanDraft } from './DeliveryPlanDraft.ts';
 import type { TaskContract } from '../task.ts';
 import type { OrderStatus } from '../Statuses.ts';
+import type { DependencyPolicy } from '../Vocabulary.ts';
 
 export interface DeliveryOrder {
   readonly id: string;
   readonly repo: string;
   base: string;
   target?: { ref: string; commit: string };
-  dependencyPolicy?: 'manual' | 'lockfile';
+  dependencyPolicy?: DependencyPolicy;
   readonly createdAt: string;
   readonly requestId: string;
   title: string;

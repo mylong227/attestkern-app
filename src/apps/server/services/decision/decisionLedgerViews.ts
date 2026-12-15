@@ -1,4 +1,12 @@
-import { CONFORMAL_STATUS, STATUS, STRUCTURAL_STATUS, VERDICT_STATUS } from '@attestkern/app-contracts';
+import {
+  CONFORMAL_STATUS,
+  DECISION_BASIS,
+  DECISION_CHECK_CODE,
+  DECISION_DISPOSITION,
+  STATUS,
+  STRUCTURAL_STATUS,
+  VERDICT_STATUS,
+} from '@attestkern/app-contracts';
 import { AppText } from '../../../i18n/AppText.ts';
 // 决策账本**会话视图与复核**（2026-11-21 P3 从 decisionLedgerService.ts 拆出）：
 // 回合摘要 / 覆盖范围 / 摘要计数 / 结构复核 / 共形复核 / 空态 / 审计状态 / 边界声明——纯函数。
@@ -84,14 +92,17 @@ export function countsOf(rows: readonly DecisionRow[], records: number): Decisio
   let deny = 0;
   let conformal = 0;
   for (const row of rows) {
-    if (row.basis === 'conformal') conformal += 1;
+    if (row.basis === DECISION_BASIS.conformal) conformal += 1;
     if (
-      row.disposition === 'allowed' ||
-      row.disposition === 'allowed_by_conformal' ||
-      row.disposition === 'allowed_by_approval'
+      row.disposition === DECISION_DISPOSITION.allowed ||
+      row.disposition === DECISION_DISPOSITION.allowedByConformal ||
+      row.disposition === DECISION_DISPOSITION.allowedByApproval
     ) {
       allow += 1;
-    } else if (row.disposition === 'escalated_pending' || row.disposition === 'approved_not_executed') {
+    } else if (
+      row.disposition === DECISION_DISPOSITION.escalatedPending ||
+      row.disposition === DECISION_DISPOSITION.approvedNotExecuted
+    ) {
       escalate += 1;
     } else {
       deny += 1;
@@ -115,36 +126,36 @@ export function structuralOf(snapshot: DecisionAatSnapshot): DecisionStructuralV
   const missingPrincipal = decisions.filter((record) => record.principal === undefined).length;
   const checks: DecisionCheck[] = [
     {
-      code: 'AUDIT_CHAIN',
+      code: DECISION_CHECK_CODE.auditChain,
       status: snapshot.rawAudit.ok ? VERDICT_STATUS.pass : VERDICT_STATUS.fail,
       detail: snapshot.rawAudit.ok
         ? `原始审计链 ${String(snapshot.rawAudit.count)} 条连续。`
         : (snapshot.rawAudit.problems[0]?.detail ?? AppText.t('原始审计链复核失败。')),
     },
     {
-      code: 'AAT_CHAIN',
+      code: DECISION_CHECK_CODE.aatChain,
       status: snapshot.aatVerdict.ok ? VERDICT_STATUS.pass : VERDICT_STATUS.fail,
       detail: snapshot.aatVerdict.ok
         ? `AAT 链 ${String(snapshot.records.length)} 条一致。`
         : (snapshot.aatVerdict.problems[0]?.detail ?? AppText.t('AAT 链复核失败。')),
     },
     {
-      code: 'SEQUENCE',
+      code: DECISION_CHECK_CODE.sequence,
       status: aatCodes.has('SEQUENCE_GAP') ? VERDICT_STATUS.fail : VERDICT_STATUS.pass,
       detail: aatCodes.has('SEQUENCE_GAP') ? AppText.t('AAT 序号有缺口。') : AppText.t('序号连续。'),
     },
     {
-      code: 'SESSION',
+      code: DECISION_CHECK_CODE.session,
       status: aatCodes.has('SESSION_MISMATCH') ? VERDICT_STATUS.fail : VERDICT_STATUS.pass,
       detail: aatCodes.has('SESSION_MISMATCH') ? AppText.t('AAT 记录跨会话。') : AppText.t('记录属于同一会话。'),
     },
     {
-      code: 'AUTHORIZATION',
+      code: DECISION_CHECK_CODE.authorization,
       status: aatCodes.has('AUTHORIZATION_REUSED') ? VERDICT_STATUS.fail : VERDICT_STATUS.pass,
       detail: aatCodes.has('AUTHORIZATION_REUSED') ? AppText.t('单次授权被复用。') : AppText.t('未发现授权复用。'),
     },
     {
-      code: 'PRINCIPAL',
+      code: DECISION_CHECK_CODE.principal,
       status: missingPrincipal > 0 ? VERDICT_STATUS.warn : VERDICT_STATUS.pass,
       detail:
         missingPrincipal > 0
@@ -180,7 +191,7 @@ export function conformalOf(snapshot: DecisionAatSnapshot): DecisionConformalVie
   const codes = new Set(verdict.problems.map((problem) => problem.code));
   const checks: DecisionCheck[] = [
     {
-      code: 'CONFORMAL_UNITS',
+      code: DECISION_CHECK_CODE.conformalUnits,
       status:
         codes.has('CONFORMAL_UNITS_MISSING') ||
         codes.has('CONFORMAL_UNITS_INVALID') ||
@@ -191,7 +202,7 @@ export function conformalOf(snapshot: DecisionAatSnapshot): DecisionConformalVie
       detail: AppText.t('校准单元可还原（full / delta）。'),
     },
     {
-      code: 'CONFORMAL_DIGEST',
+      code: DECISION_CHECK_CODE.conformalDigest,
       status:
         codes.has('CONFORMAL_DIGEST_MISMATCH') || codes.has('CONFORMAL_SNAPSHOT_MISMATCH')
           ? VERDICT_STATUS.fail
@@ -199,22 +210,22 @@ export function conformalOf(snapshot: DecisionAatSnapshot): DecisionConformalVie
       detail: AppText.t('类摘要 / 全类摘要可按包内单元重算。'),
     },
     {
-      code: 'CONFORMAL_THRESHOLD',
+      code: DECISION_CHECK_CODE.conformalThreshold,
       status: codes.has('CONFORMAL_THRESHOLD_MISMATCH') ? 'fail' : 'pass',
       detail: AppText.t('阈值 τ 可由 calibration units 重算。'),
     },
     {
-      code: 'CONFORMAL_RISK_SCORE',
+      code: DECISION_CHECK_CODE.conformalRiskScore,
       status: codes.has('CONFORMAL_RISK_SCORE_MISMATCH') ? 'fail' : 'pass',
       detail: AppText.t('风险分可由 risk features 重算。'),
     },
     {
-      code: 'CONFORMAL_MODEL',
+      code: DECISION_CHECK_CODE.conformalModel,
       status: codes.has('CONFORMAL_RISK_MODEL_MISMATCH') ? 'fail' : 'pass',
       detail: AppText.t('风险权重模型摘要一致。'),
     },
     {
-      code: 'CONFORMAL_ABOVE_THRESHOLD',
+      code: DECISION_CHECK_CODE.conformalAboveThreshold,
       status: codes.has('CONFORMAL_RISK_ABOVE_THRESHOLD') ? 'fail' : 'pass',
       detail: AppText.t('每条放行都满足 riskScore < threshold。'),
     },

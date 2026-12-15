@@ -4,6 +4,7 @@ import { dirname } from 'node:path';
 import { AuditHtmlRenderer } from './AuditHtmlRenderer.ts';
 import { AuditMarkdownRenderer } from './AuditMarkdownRenderer.ts';
 import type { AuditOutputFormat, AuditReport } from './AuditTypes.ts';
+import { DIGEST_ALGORITHM, DIGEST_ENCODING } from '../server/services/DigestAlgorithm.ts';
 
 /**
  * 报告的落盘与回读（HTML / Markdown / JSON 三种形态）。
@@ -42,7 +43,7 @@ export class AuditReportStore {
       artifact: { sha256: AuditReportStore.ARTIFACT_TOKEN },
     };
     const text = renderer.render(tokenized);
-    const digest = createHash('sha256').update(text, 'utf8').digest('hex');
+    const digest = createHash(DIGEST_ALGORITHM.sha256).update(text, 'utf8').digest(DIGEST_ENCODING.hex);
     return text.replace(AuditReportStore.ARTIFACT_TOKEN, digest);
   }
 

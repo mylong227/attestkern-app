@@ -15,8 +15,9 @@
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { RPC_METHODS } from '../packages/contracts/src/RpcMethods.ts';
+import { RPC, RPC_METHODS } from '../packages/contracts/src/RpcMethods.ts';
 import { CONFIG_ENUMS } from '../packages/contracts/src/ConfigEnums.ts';
+import { DEPENDENCY_POLICY_VALUES, FINDING_RESOLUTION_VALUES } from '../packages/contracts/src/Vocabulary.ts';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const API_DIR = join(ROOT, 'web', 'src', 'core', 'api');
@@ -24,14 +25,18 @@ const EXTRA = [join(ROOT, 'web', 'src', 'core', 'ApiClient.ts')];
 
 type FieldType = 'string' | 'number' | 'boolean' | 'array' | 'object' | 'unknown';
 type Schema = Record<string, FieldType>;
+/** 值表 / 派生类型所在的 contracts 模块（生成物据此后把 import 指向正确的文件）。 */
+type EnumModule = 'ConfigEnums.ts' | 'Vocabulary.ts';
 interface FieldOverride {
   readonly type: FieldType;
   readonly required?: boolean;
   readonly enum?: readonly (string | number | boolean)[];
-  /** 枚举值表常量名（contracts `ConfigEnums` 的 `*_VALUES`）：引用而非展开字面量。 */
+  /** 枚举值表常量名（contracts `*_VALUES`）：引用而非展开字面量。 */
   readonly enumConst?: string;
-  /** 枚举派生类型名（contracts `ConfigEnums`）：`RpcParamsOf` 直接引用该类型。 */
+  /** 枚举派生类型名（contracts）：`RpcParamsOf` 直接引用该类型。 */
   readonly enumType?: string;
+  /** 值表 / 派生类型所在的 contracts 模块（缺省 `ConfigEnums`；词表在 `Vocabulary`）。 */
+  readonly enumModule?: EnumModule;
   readonly format?: 'path' | 'id' | 'iso-time' | 'sha256' | 'url';
   readonly items?: FieldOverride;
   readonly properties?: Readonly<Record<string, FieldOverride>>;
@@ -62,8 +67,32 @@ const clearableEnum = (key: keyof typeof CONFIG_ENUMS): FieldOverride => {
     enum: entry.values,
     enumConst: entry.constName,
     enumType: entry.typeName,
+    enumModule: 'ConfigEnums.ts',
   });
 };
+/**
+ * 契约词表枚举字段（`Vocabulary.ts` 的 `*_VALUES`）：与 {@link clearableEnum} 同理，
+ * 只是值表在词表文件。用于 delivery 侧的 `dependencyPolicy` / `resolution` 这类
+ * 前后端共享但**不属于配置**的取值。
+ * @param values 值表（`Vocabulary.ts` 的 `*_VALUES`）
+ * @param constName 值表常量名
+ * @param typeName 派生类型名
+ * @param required 是否必填（缺省必填）
+ * @returns 字段覆盖（引用值表而不是展开字面量）
+ */
+const vocabularyEnum = (
+  values: readonly string[],
+  constName: string,
+  typeName: string,
+  required = true,
+): FieldOverride => ({
+  type: 'string',
+  required,
+  enum: values,
+  enumConst: constName,
+  enumType: typeName,
+  enumModule: 'Vocabulary.ts',
+});
 /** 可清除的对象/段字段（SECTION_REPLACE_KEYS 整段替换语义）。 */
 const clearableSection = (): FieldOverride => clearable({ type: 'object' });
 
@@ -74,92 +103,92 @@ const clearableSection = (): FieldOverride => clearable({ type: 'object' });
  * 调用的方法（如 audit.query、trace.read）也因此能获得真实约束，而不是空 schema。
  */
 const OVERRIDES: Readonly<Record<string, Readonly<Record<string, FieldOverride>>>> = {
-  'approval.respond': { requestId: id(), decision: text() },
-  'attach.read': { paths: strings() },
-  'automations.delete': { id: id() },
-  'automations.run': { id: id() },
-  'automations.setEnabled': { id: id(), enabled: bool() },
-  'bundle.unpack': { zipPath: text() },
-  'changes.comments.add': { path: text(), side: text(), line: number(), text: text() },
-  'changes.comments.delete': { id: id() },
-  'changes.list': { path: text() },
-  'changes.revertFile': { path: text() },
-  'changes.revertHunk': { path: text(), hunk: text() },
-  'changes.stageFile': { path: text() },
-  'changes.stageHunk': { path: text(), hunk: text(), isNew: bool(false) },
-  'context.compact': { threadId: id(), confirm: bool(false) },
-  'context.handoff.add': { text: text(), tags: strings(false) },
-  'context.studio': { threadId: id() },
-  'context.usage': { threadId: id() },
-  'decision.configure': { enabled: bool(), confirm: bool(false) },
-  'decision.detail': { threadId: id(), recordId: id() },
-  'decision.export': { threadId: id(), confirm: bool(false) },
-  'decision.session': { threadId: id() },
-  'doctor.report': { workspaceRoot: text() },
-  'fleet.applyPatch': { path: text(), confirm: bool(false) },
-  'fleet.cancel': { callId: id() },
-  'fleet.list': { threadId: id() },
-  'fleet.patch': { path: text() },
-  'fs.browse': { path: text(false), includeFiles: bool(false) },
-  'fs.exists': { path: text() },
-  'fs.list': { depth: number(false) },
-  'fs.mkdir': { parent: text(), name: text() },
-  'fs.read': { path: text() },
-  'graph.delete': { id: id() },
-  'graph.get': { id: id() },
-  'graph.resume': { runId: id() },
-  'graph.run': { id: id(false), def: { type: 'object', required: false } },
-  'graph.save': { def: { type: 'object', required: true } },
-  'graph.status': { runId: id() },
-  'memory.delete': { id: id() },
-  'memory.search': { query: text(), limit: number(false) },
-  'model.probe': { provider: text() },
-  'plugins.install': { name: text() },
-  'plugins.remove': { name: text() },
-  'plugins.search': { query: text() },
-  'profile.apply': { id: id() },
-  'profile.delete': { id: id() },
-  'profile.save': { profile: { type: 'object', required: true } },
-  'proof.build': { threadId: id(), turnIndex: number() },
-  'proof.export': { threadId: id(), turnIndex: number() },
-  'proof.turns': { threadId: id() },
-  'proof.verify': { bundle: { type: 'object', required: true } },
-  'question.respond': { requestId: id(), answers: { type: 'array', required: true, items: { type: 'object', required: true } } },
-  'search.all': { query: text(), limit: number(false) },
-  'skills.delete': { name: text() },
-  'skills.get': { name: text() },
-  'vault.delete': { name: text() },
-  'vault.set': { name: text(), secret: text() },
-  'workspace.add': { path: text() },
-  'workspace.remove': { path: text() },
-  'workspace.switch': { path: text() },
-  'sessions.list': {
+  [RPC.approval.respond]: { requestId: id(), decision: text() },
+  [RPC.attach.read]: { paths: strings() },
+  [RPC.automations.delete]: { id: id() },
+  [RPC.automations.run]: { id: id() },
+  [RPC.automations.setEnabled]: { id: id(), enabled: bool() },
+  [RPC.bundle.unpack]: { zipPath: text() },
+  [RPC.changes.comments.add]: { path: text(), side: text(), line: number(), text: text() },
+  [RPC.changes.comments.delete]: { id: id() },
+  [RPC.changes.list]: { path: text() },
+  [RPC.changes.revertFile]: { path: text() },
+  [RPC.changes.revertHunk]: { path: text(), hunk: text() },
+  [RPC.changes.stageFile]: { path: text() },
+  [RPC.changes.stageHunk]: { path: text(), hunk: text(), isNew: bool(false) },
+  [RPC.context.compact]: { threadId: id(), confirm: bool(false) },
+  [RPC.context.handoff.add]: { text: text(), tags: strings(false) },
+  [RPC.context.studio]: { threadId: id() },
+  [RPC.context.usage]: { threadId: id() },
+  [RPC.decision.configure]: { enabled: bool(), confirm: bool(false) },
+  [RPC.decision.detail]: { threadId: id(), recordId: id() },
+  [RPC.decision.export]: { threadId: id(), confirm: bool(false) },
+  [RPC.decision.session]: { threadId: id() },
+  [RPC.doctor.report]: { workspaceRoot: text() },
+  [RPC.fleet.applyPatch]: { path: text(), confirm: bool(false) },
+  [RPC.fleet.cancel]: { callId: id() },
+  [RPC.fleet.list]: { threadId: id() },
+  [RPC.fleet.patch]: { path: text() },
+  [RPC.fs.browse]: { path: text(false), includeFiles: bool(false) },
+  [RPC.fs.exists]: { path: text() },
+  [RPC.fs.list]: { depth: number(false) },
+  [RPC.fs.mkdir]: { parent: text(), name: text() },
+  [RPC.fs.read]: { path: text() },
+  [RPC.graph.delete]: { id: id() },
+  [RPC.graph.get]: { id: id() },
+  [RPC.graph.resume]: { runId: id() },
+  [RPC.graph.run]: { id: id(false), def: { type: 'object', required: false } },
+  [RPC.graph.save]: { def: { type: 'object', required: true } },
+  [RPC.graph.status]: { runId: id() },
+  [RPC.memory.delete]: { id: id() },
+  [RPC.memory.search]: { query: text(), limit: number(false) },
+  [RPC.model.probe]: { provider: text() },
+  [RPC.plugins.install]: { name: text() },
+  [RPC.plugins.remove]: { name: text() },
+  [RPC.plugins.search]: { query: text() },
+  [RPC.profile.apply]: { id: id() },
+  [RPC.profile.delete]: { id: id() },
+  [RPC.profile.save]: { profile: { type: 'object', required: true } },
+  [RPC.proof.build]: { threadId: id(), turnIndex: number() },
+  [RPC.proof.export]: { threadId: id(), turnIndex: number() },
+  [RPC.proof.turns]: { threadId: id() },
+  [RPC.proof.verify]: { bundle: { type: 'object', required: true } },
+  [RPC.question.respond]: { requestId: id(), answers: { type: 'array', required: true, items: { type: 'object', required: true } } },
+  [RPC.search.all]: { query: text(), limit: number(false) },
+  [RPC.skills.delete]: { name: text() },
+  [RPC.skills.get]: { name: text() },
+  [RPC.vault.delete]: { name: text() },
+  [RPC.vault.set]: { name: text(), secret: text() },
+  [RPC.workspace.add]: { path: text() },
+  [RPC.workspace.remove]: { path: text() },
+  [RPC.workspace.switch]: { path: text() },
+  [RPC.sessions.list]: {
     includeArchived: bool(false),
     includeMock: bool(false),
     workspace: text(false),
   },
-  'sessions.rename': { sessionId: id(), title: text() },
-  'sessions.delete': { sessionId: id() },
-  'sessions.fork': { sessionId: id() },
-  'sessions.archive': { sessionId: id(), archived: bool() },
-  'sessions.setWorkspace': { sessionId: id(), workspace: text() },
-  'sessions.setPinned': { sessionId: id(), pinned: bool() },
-  'sessions.reorder': { ids: strings() },
-  'checkpoint.list': { sessionId: id() },
-  'checkpoint.create': { sessionId: id(), label: text() },
-  'checkpoint.rollback': { sessionId: id(), label: text(false) },
-  'threads.create': { prompt: text(), threadId: id(false) },
-  'threads.continue': { threadId: id(), prompt: text() },
-  'threads.fork': { threadId: id() },
-  'threads.get': { threadId: id(), limit: number(false), before: id(false) },
-  'threads.rewind': { threadId: id(), keepEventId: id() },
-  'turns.run': { threadId: id(false), prompt: text(), images: { type: 'array', required: false, items: { type: 'object', required: true } }, files: { type: 'array', required: false, items: { type: 'object', required: true } } },
-  'turns.abort': { threadId: id(false) },
-  'turns.steer': { threadId: id(), text: text(), images: { type: 'array', required: false, items: { type: 'object', required: true } }, files: { type: 'array', required: false, items: { type: 'object', required: true } } },
-  'turns.interject': { threadId: id(), prompt: text(), images: { type: 'array', required: false, items: { type: 'object', required: true } }, files: { type: 'array', required: false, items: { type: 'object', required: true } } },
-  'modes.get': { threadId: id() },
-  'modes.set': { threadId: id(), goal: text(false), planMode: bool(false), sketchMode: bool(false) },
-  'delivery.create': {
+  [RPC.sessions.rename]: { sessionId: id(), title: text() },
+  [RPC.sessions.delete]: { sessionId: id() },
+  [RPC.sessions.fork]: { sessionId: id() },
+  [RPC.sessions.archive]: { sessionId: id(), archived: bool() },
+  [RPC.sessions.setWorkspace]: { sessionId: id(), workspace: text() },
+  [RPC.sessions.setPinned]: { sessionId: id(), pinned: bool() },
+  [RPC.sessions.reorder]: { ids: strings() },
+  [RPC.checkpoint.list]: { sessionId: id() },
+  [RPC.checkpoint.create]: { sessionId: id(), label: text() },
+  [RPC.checkpoint.rollback]: { sessionId: id(), label: text(false) },
+  [RPC.threads.create]: { prompt: text(), threadId: id(false) },
+  [RPC.threads.continue]: { threadId: id(), prompt: text() },
+  [RPC.threads.fork]: { threadId: id() },
+  [RPC.threads.get]: { threadId: id(), limit: number(false), before: id(false) },
+  [RPC.threads.rewind]: { threadId: id(), keepEventId: id() },
+  [RPC.turns.run]: { threadId: id(false), prompt: text(), images: { type: 'array', required: false, items: { type: 'object', required: true } }, files: { type: 'array', required: false, items: { type: 'object', required: true } } },
+  [RPC.turns.abort]: { threadId: id(false) },
+  [RPC.turns.steer]: { threadId: id(), text: text(), images: { type: 'array', required: false, items: { type: 'object', required: true } }, files: { type: 'array', required: false, items: { type: 'object', required: true } } },
+  [RPC.turns.interject]: { threadId: id(), prompt: text(), images: { type: 'array', required: false, items: { type: 'object', required: true } }, files: { type: 'array', required: false, items: { type: 'object', required: true } } },
+  [RPC.modes.get]: { threadId: id() },
+  [RPC.modes.set]: { threadId: id(), goal: text(false), planMode: bool(false), sketchMode: bool(false) },
+  [RPC.delivery.create]: {
     repo: text(false),
     requestId: id(),
     goal: text(),
@@ -182,7 +211,7 @@ const OVERRIDES: Readonly<Record<string, Readonly<Record<string, FieldOverride>>
     concurrency: number(false),
     targetRef: text(false),
     baseArtifact: text(false),
-    dependencyPolicy: { type: 'string', required: false, enum: ['manual', 'lockfile'] },
+    dependencyPolicy: vocabularyEnum(DEPENDENCY_POLICY_VALUES, 'DEPENDENCY_POLICY_VALUES', 'DependencyPolicy', false),
     allowedPaths: strings(false),
     forbiddenPaths: strings(false),
     budget: {
@@ -199,33 +228,33 @@ const OVERRIDES: Readonly<Record<string, Readonly<Record<string, FieldOverride>>
     evidence: { type: 'array', required: false, items: { type: 'object', required: true } },
     keepOnFailure: bool(false),
   },
-  'delivery.list': { repo: text(false) },
-  'delivery.get': { repo: text(false), id: id() },
-  'delivery.propose': { repo: text(false), id: id() },
-  'delivery.criteria': { repo: text(false), id: id(), acceptance: strings(false) },
-  'delivery.plan': { repo: text(false), id: id(), tasks: { type: 'array', required: true, items: { type: 'object', required: true } }, planVersion: number(), acceptance: strings(false) },
-  'delivery.applyDraft': { repo: text(false), id: id() },
-  'delivery.updateBase': { repo: text(false), id: id() },
-  'delivery.start': { repo: text(false), id: id(), planVersion: number() },
-  'delivery.pause': { repo: text(false), id: id() },
-  'delivery.stop': { repo: text(false), id: id() },
-  'delivery.cancelTask': { repo: text(false), id: id(), taskId: id() },
-  'delivery.integrate': { repo: text(false), id: id() },
-  'delivery.accept': { repo: text(false), id: id(), commit: text() },
-  'delivery.resolveFinding': {
+  [RPC.delivery.list]: { repo: text(false) },
+  [RPC.delivery.get]: { repo: text(false), id: id() },
+  [RPC.delivery.propose]: { repo: text(false), id: id() },
+  [RPC.delivery.criteria]: { repo: text(false), id: id(), acceptance: strings(false) },
+  [RPC.delivery.plan]: { repo: text(false), id: id(), tasks: { type: 'array', required: true, items: { type: 'object', required: true } }, planVersion: number(), acceptance: strings(false) },
+  [RPC.delivery.applyDraft]: { repo: text(false), id: id() },
+  [RPC.delivery.updateBase]: { repo: text(false), id: id() },
+  [RPC.delivery.start]: { repo: text(false), id: id(), planVersion: number() },
+  [RPC.delivery.pause]: { repo: text(false), id: id() },
+  [RPC.delivery.stop]: { repo: text(false), id: id() },
+  [RPC.delivery.cancelTask]: { repo: text(false), id: id(), taskId: id() },
+  [RPC.delivery.integrate]: { repo: text(false), id: id() },
+  [RPC.delivery.accept]: { repo: text(false), id: id(), commit: text() },
+  [RPC.delivery.resolveFinding]: {
     repo: text(false),
     id: id(),
     taskId: id(),
     findingId: id(),
-    resolution: { type: 'string', required: true, enum: ['dismissed', 'accepted'] },
+    resolution: vocabularyEnum(FINDING_RESOLUTION_VALUES, 'FINDING_RESOLUTION_VALUES', 'FindingResolution'),
     reason: text(),
   },
-  'delivery.inspect': { repo: text(false), id: id(), taskId: id() },
-  'delivery.archive': { repo: text(false), id: id(), discard: bool() },
-  'delivery.log': { repo: text(false), id: id(), evidenceId: id() },
-  'delivery.conversation': { repo: text(false), id: id(), taskId: id(), attemptId: id() },
-  'delivery.report': { repo: text(false), id: id() },
-  'delivery.collaboration': { op: text(), repo: text(false) },
+  [RPC.delivery.inspect]: { repo: text(false), id: id(), taskId: id() },
+  [RPC.delivery.archive]: { repo: text(false), id: id(), discard: bool() },
+  [RPC.delivery.log]: { repo: text(false), id: id(), evidenceId: id() },
+  [RPC.delivery.conversation]: { repo: text(false), id: id(), taskId: id(), attemptId: id() },
+  [RPC.delivery.report]: { repo: text(false), id: id() },
+  [RPC.delivery.collaboration]: { op: text(), repo: text(false) },
 
   // ---- 服务端 handler 消费点收紧（2026-12-14 批次）----
   // 依据：各域模块 handler 实际读取的 params 字段（消费点即契约）。显式登记「无入参」方法
@@ -233,10 +262,10 @@ const OVERRIDES: Readonly<Record<string, Readonly<Record<string, FieldOverride>>
   // 门禁据此能发现「新方法忘了声明 schema」；字段级约束按 handler 语义收，未知字段仍兼容。
   // 依据：各域模块 handler 实际读取的 params 字段（消费点即契约）。可选/宽松沿用 handler
   // 的实际语义：缺省放行、未知字段仍兼容（additionalProperties 缺省 true）。
-  'agents.list': {},
-  'approval.pending': {},
-  'approval.tiers': {},
-  'audit.query': {
+  [RPC.agents.list]: {},
+  [RPC.approval.pending]: {},
+  [RPC.approval.tiers]: {},
+  [RPC.audit.query]: {
     since: text(false),
     until: text(false),
     type: text(false),
@@ -244,21 +273,21 @@ const OVERRIDES: Readonly<Record<string, Readonly<Record<string, FieldOverride>>
     actor: text(false),
     limit: number(false),
   },
-  'automations.create': {
+  [RPC.automations.create]: {
     name: text(),
     prompt: text(),
     intervalMinutes: number(),
     enabled: bool(false),
   },
-  'automations.list': {},
-  'bundle.pack': {
+  [RPC.automations.list]: {},
+  [RPC.bundle.pack]: {
     id: id(false),
     profile: { type: 'object', required: false },
     keyFile: text(false),
   },
-  'changes.comments.list': {},
-  'config.get': {},
-  'config.update': {
+  [RPC.changes.comments.list]: {},
+  [RPC.config.get]: {},
+  [RPC.config.update]: {
     // 逐键按**服务端真实消费类型**声明（`ServerConfigStore.update` → 内核 `configFieldSpecs`）：
     //  · 枚举：值表在 contracts `ConfigEnums`（镜像内核 ENUM_VALUES，判据对照机检）；
     //  · 数字 / 布尔：NUMBER_FIELDS / BOOLEAN_FIELDS；
@@ -314,56 +343,56 @@ const OVERRIDES: Readonly<Record<string, Readonly<Record<string, FieldOverride>>
     },
     enableProvider: text(false),
   },
-  'context.handoff.clear': {},
-  'daemon.status': {},
-  'governance.history': {},
-  'graph.list': {},
-  'kernel.health': {},
-  'memory.add': {
+  [RPC.context.handoff.clear]: {},
+  [RPC.daemon.status]: {},
+  [RPC.governance.history]: {},
+  [RPC.graph.list]: {},
+  [RPC.kernel.health]: {},
+  [RPC.memory.add]: {
     text: text(),
     topic: text(false),
     importance: number(false),
   },
-  'memory.update': {
+  [RPC.memory.update]: {
     id: id(),
     text: text(false),
     topic: text(false),
     importance: number(false),
   },
-  'memory.facts': {},
-  'memory.list': {},
-  'model.adapters': {},
-  'model.catalog': {},
-  'model.pricing': {},
-  'plugins.list': {},
-  'plugins.reload': {},
-  'profile.active': {},
-  'profile.list': {},
-  'question.pending': {},
-  'quota.get': {},
-  'quota.set': { dailyTokens: number(false) },
-  'rpc.list': {},
-  'skills.apply': {
+  [RPC.memory.facts]: {},
+  [RPC.memory.list]: {},
+  [RPC.model.adapters]: {},
+  [RPC.model.catalog]: {},
+  [RPC.model.pricing]: {},
+  [RPC.plugins.list]: {},
+  [RPC.plugins.reload]: {},
+  [RPC.profile.active]: {},
+  [RPC.profile.list]: {},
+  [RPC.question.pending]: {},
+  [RPC.quota.get]: {},
+  [RPC.quota.set]: { dailyTokens: number(false) },
+  [RPC.rpc.list]: {},
+  [RPC.skills.apply]: {
     name: text(),
     description: text(),
     instructions: text(),
     tags: strings(false),
   },
-  'skills.diff': {
+  [RPC.skills.diff]: {
     name: text(),
     description: text(),
     instructions: text(),
     tags: strings(false),
   },
-  'skills.list': {},
-  'trace.read': {
+  [RPC.skills.list]: {},
+  [RPC.trace.read]: {
     sessionId: id(),
     kind: text(false),
     limit: number(false),
   },
-  'usage.stats': {},
-  'vault.list': {},
-  'workspace.list': {},
+  [RPC.usage.stats]: {},
+  [RPC.vault.list]: {},
+  [RPC.workspace.list]: {},
 };
 
 /** 合并类型：冲突降级 unknown。 */
@@ -531,20 +560,26 @@ const typedFields = allFields.filter((field) => field.type !== 'unknown').length
 const requiredFields = allFields.filter((field) => field.required === true).length;
 const typedMethods = RPC_METHODS.filter((method) => Object.keys(mergedSchemaOf(method)).length > 0).length;
 
-/** 需要 import 的枚举值表常量（只收集实际用到的）。 */
-const usedEnumConsts = new Set<string>();
+/** 需要 import 的枚举值表常量（按 contracts 模块分组，只收集实际用到的）。 */
+const usedEnumConsts = new Map<EnumModule, Set<string>>();
+const useEnumConst = (module: EnumModule, name: string): void => {
+  const bucket = usedEnumConsts.get(module) ?? new Set<string>();
+  bucket.add(name);
+  usedEnumConsts.set(module, bucket);
+};
 
 /**
  * 序列化单个字段：带 `enumConst` 的枚举渲染成**常量引用**（`enum: MODEL_ADAPTER_VALUES`），
- * 其余字段按 JSON 字面量输出——值表只在 contracts `ConfigEnums.ts` 声明一次。
+ * 其余字段按 JSON 字面量输出——值表只在 contracts（`ConfigEnums.ts` / `Vocabulary.ts`）声明一次。
  */
 const fieldLiteral = (field: FieldOverride): string => {
   if (field.enumConst === undefined) return JSON.stringify(field);
-  usedEnumConsts.add(field.enumConst);
+  useEnumConst(field.enumModule ?? 'ConfigEnums.ts', field.enumConst);
   const rest: Record<string, unknown> = { ...field };
   delete rest['enum'];
   delete rest['enumType'];
   delete rest['enumConst'];
+  delete rest['enumModule'];
   const head = Object.keys(rest).length === 0 ? '' : JSON.stringify(rest).slice(0, -1) + ',';
   return `${head}"enum": ${field.enumConst}}`;
 };
@@ -562,8 +597,10 @@ writeFileSync(
   `// 由 scripts/generateRpcParams.ts 生成，勿手改。
 // 重新生成：node scripts/generateRpcParams.ts
 import type { RpcMethod } from './RpcMethods.ts';
-${usedEnumConsts.size === 0 ? '' : `import { ${[...usedEnumConsts].sort().join(', ')} } from './ConfigEnums.ts';\n`}
-
+${[...usedEnumConsts.entries()]
+  .sort(([a], [b]) => a.localeCompare(b))
+  .map(([module, names]) => `import { ${[...names].sort().join(', ')} } from './${module}';\n`)
+  .join('')}
 /** 参数字段类型（unknown = 已知字段名但类型无法从字面量推断，不校验）。 */
 export type RpcParamFieldType = 'string' | 'number' | 'boolean' | 'array' | 'object' | 'unknown';
 

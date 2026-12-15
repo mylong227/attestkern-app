@@ -17,6 +17,7 @@ import { t } from '../i18n/i18n.ts';
 import { ChatMessageQueue, type ImageAttachment, type QueuedMessage } from '../models/ChatMessageQueue.ts';
 import { ChatModePreference, type ChatMode } from '../models/ChatModePreference.ts';
 import type { FileAttachment } from '../../types/models.ts';
+import type { ToastKind } from '@attestkern/app-contracts';
 
 /** ChatQueueController 的依赖（构造注入，测试可全桩）。 */
 export interface ChatQueueControllerDeps {
@@ -25,7 +26,7 @@ export interface ChatQueueControllerDeps {
   /** 只用到配置写回（聊天模式落用户级 attestkern.json）。 */
   readonly api: Pick<ConfigApi, 'updateConfig'>;
   /** 轻提示出口。 */
-  readonly toast: (message: string, kind?: 'ok' | 'err' | 'info') => void;
+  readonly toast: (message: string, kind?: ToastKind) => void;
   /** 是否有回合在飞（在飞时 drain 不发）。 */
   readonly isBusy: () => boolean;
   /** 当前视图代数：新会话没有 id 时仍能隔离各自的队列。 */

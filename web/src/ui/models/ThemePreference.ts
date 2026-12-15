@@ -18,14 +18,17 @@
 // 写入的时机：`applyTheme` 只负责"把偏好应用到 document + 持久化"，解析结果返回给调用方，
 // 由调用方同步进 React 状态（主题必须首帧前生效，React 状态晚一帧可以接受）。
 
+import type { ThemeMode, ThemePreference as ThemePreferenceValue } from '@attestkern/app-contracts';
 import type { ThemeScheme } from '../theme/palette.ts';
 import * as StorageKeys from './StorageKeys.ts';
 
 /** 解析后的主题（真正落在 `<html data-theme>` 上的值）。 */
-export type ThemeMode = 'dark' | 'light';
+/** 已应用的明暗主题（值表见 contracts `THEME_MODE`）。 */
+export type { ThemeMode };
 
 /** 用户偏好（含"跟随系统"）。 */
-export type ThemePreference = ThemeMode | 'system';
+/** 用户偏好（值表见 contracts `THEME_PREFERENCE`，含跟随系统）。 */
+export type ThemePreference = ThemePreferenceValue;
 
 /** localStorage 键名。沿用旧键，避免升级后老用户的选择丢失。 */
 const STORAGE_KEY = StorageKeys.THEME;

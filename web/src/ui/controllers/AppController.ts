@@ -5,10 +5,8 @@
 // SSE 路由、主题 / 面板 / 抽屉 / 布局 / 审批、context value 与命令集。
 // 行为与旧版 useAppController 内联实现逐字节等价。
 
-import { CONNECTION_STATE } from '@attestkern/app-contracts';
-import type { ConnectionState } from '@attestkern/app-contracts';
-import { NOTIFY } from '@attestkern/app-contracts';
-
+import { CONNECTION_STATE, NOTIFY } from '@attestkern/app-contracts';
+import type { ApprovalDecision, ConnectionState, ThemeMode } from '@attestkern/app-contracts';
 import { errorMessageOf } from '../../core/errorText.ts';
 import { ApiClient } from '../../core/ApiClient.ts';
 import type { AppRoute } from '../models/Router.ts';
@@ -125,7 +123,7 @@ export interface AppState {
   /** 右栏「网页」标签状态（内置浏览器：地址 / 重载 / 失败原因）。 */
   browser: BrowserView;
   /** 解析后的实际主题（落在 `<html data-theme>` 上的值）。 */
-  theme: 'dark' | 'light';
+  theme: ThemeMode;
   /**
    * 主题偏好（`system` / `dark` / `light`）。
    *
@@ -870,7 +868,7 @@ export class AppController {
    * @param always 是否记忆为始终允许
    * @returns 异步完成
    */
-  public async respondApproval(decision: 'allow' | 'deny', always: boolean): Promise<void> {
+  public async respondApproval(decision: ApprovalDecision, always: boolean): Promise<void> {
     const req = this.host.getState().approval;
     if (!req) return;
     try {

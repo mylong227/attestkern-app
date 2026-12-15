@@ -1,4 +1,4 @@
-import { STATUS } from '@attestkern/app-contracts';
+import { COLLAB_AUDIT_OP, STATUS } from '@attestkern/app-contracts';
 import { randomUUID } from 'node:crypto';
 import { realpathSync } from 'node:fs';
 import type { CollaborationRepository } from '../../../../types/delivery/CollaborationRepository.ts';
@@ -7,6 +7,7 @@ import { DeliveryInput } from '../delivery/DeliveryInput.ts';
 import { CollaborationStore } from './CollaborationStore.ts';
 import { CollaborationAccess } from './CollaborationAccess.ts';
 import { CollaborationInput } from './CollaborationInput.ts';
+import { GIT } from '../GitCommand.ts';
 
 export class CollaborationRepositories {
   public constructor(private readonly store: CollaborationStore, private readonly access: CollaborationAccess, private readonly git: DeliveryGit, private readonly projectId: string) {}
@@ -16,10 +17,10 @@ export class CollaborationRepositories {
     const requested = realpathSync.native(CollaborationInput.text(input['path'], 'local repository path', 4096));
     const path = realpathSync.native(await this.git.root(requested));
     if (this.normalize(path) !== this.normalize(requested)) throw new Error('Register the Git root, not a nested directory');
-    if ((await this.git.run(path, ['rev-parse', '--show-superproject-working-tree'])).trim() || /^160000 /m.test(await this.git.run(path, ['ls-files', '--stage']))) throw new Error('Submodule repositories are not supported in this version');
+    if ((await this.git.run(path, [GIT.revParse, '--show-superproject-working-tree'])).trim() || /^160000 /m.test(await this.git.run(path, [GIT.lsFiles, '--stage']))) throw new Error('Submodule repositories are not supported in this version');
     const target = CollaborationInput.text(input['target'] ?? 'main', 'target branch', 200);
     await this.git.run(path, ['check-ref-format', 'refs/heads/' + target]);
-    await this.git.run(path, ['rev-parse', '--verify', 'refs/heads/' + target]);
+    await this.git.run(path, [GIT.revParse, '--verify', 'refs/heads/' + target]);
     const repository: CollaborationRepository = { id: randomUUID(), projectId: this.projectId, organizationId: this.access.organization().id, name: CollaborationInput.text(input['name'], 'repository name', 100), path, target, checks: DeliveryInput.checks(input['checks']), active: true };
     if (input['remoteOwner'] || input['remoteRepository']) {
       const owner = CollaborationInput.text(input['remoteOwner'], 'GitHub owner', 100);
@@ -35,18 +36,18 @@ export class CollaborationRepositories {
       state.projectOrganizations[this.projectId] = organization.id;
       if (!organization.projectIds.includes(this.projectId)) organization.projectIds.push(this.projectId);
       organization.repositoryIds.push(repository.id);
-      state.repositories.push(repository); this.access.audit(state, actor, 'repository.register', repository.id, repository.name); return repository;
+      state.repositories.push(repository); this.access.audit(state, actor, COLLAB_AUDIT_OP.repositoryRegister, repository.id, repository.name); return repository;
     }, version);
   }
   public deactivate(actor: string, id: string, version: number): void {
     this.access.assert(actor, 'repositories');
-    this.store.change((state) => { const item = state.repositories.find((repo) => repo.id === id); if (!item) throw new Error('Repository not found'); item.active = false; this.access.audit(state, actor, 'repository.deactivate', id, 'history retained'); }, version);
+    this.store.change((state) => { const item = state.repositories.find((repo) => repo.id === id); if (!item) throw new Error('Repository not found'); item.active = false; this.access.audit(state, actor, COLLAB_AUDIT_OP.repositoryDeactivate, id, 'history retained'); }, version);
   }
   public async update(actor: string, id: string, input: Record<string, unknown>, version: number): Promise<CollaborationRepository> {
     this.access.assert(actor, 'repositories'); const current = this.get(id, false);
     const target = CollaborationInput.text(input['target'] ?? current.target, 'target branch', 200);
     await this.git.run(current.path, ['check-ref-format', 'refs/heads/' + target]);
-    await this.git.run(current.path, ['rev-parse', '--verify', 'refs/heads/' + target]);
+    await this.git.run(current.path, [GIT.revParse, '--verify', 'refs/heads/' + target]);
     const updated: CollaborationRepository = { ...current, name: CollaborationInput.text(input['name'] ?? current.name, 'repository name', 100), target, checks: input['checks'] === undefined ? current.checks : DeliveryInput.checks(input['checks']), active: input['active'] === undefined ? current.active : input['active'] === true };
     if (input['remoteOwner'] !== undefined || input['remoteRepository'] !== undefined) {
       const owner = String(input['remoteOwner'] ?? ''), repository = String(input['remoteRepository'] ?? '');
@@ -58,7 +59,7 @@ export class CollaborationRepositories {
       if (!organization.active) throw new Error('Organization is archived read-only');
       if (state.orders.some((order) => ([STATUS.running, STATUS.paused] as readonly string[]).includes(order.status) && order.tasks.some((task) => task.repositoryId === id))) throw new Error('Stop active work before editing repository settings');
       const index = state.repositories.findIndex((repo) => repo.id === id && repo.projectId === this.projectId); if (index < 0) throw new Error('Repository not found');
-      state.repositories[index] = updated; this.access.audit(state, actor, 'repository.update', id, 'Existing deliveries retain their frozen checks and target'); return updated;
+      state.repositories[index] = updated; this.access.audit(state, actor, COLLAB_AUDIT_OP.repositoryUpdate, id, 'Existing deliveries retain their frozen checks and target'); return updated;
     }, version);
   }
   public get(id: string, active = true): CollaborationRepository {

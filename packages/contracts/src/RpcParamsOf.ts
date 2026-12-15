@@ -2,12 +2,13 @@
 // 重新生成：node scripts/generateRpcClient.ts
 import type { RpcMethod } from './RpcMethods.ts';
 import type { AppLocale, ApprovalMode, BudgetOnExceed, ChatMode, ElevatedSandboxProfile, EscalationMode, ModelAdapterId, ReasoningEffort, SandboxProfile, StorageAdapterId } from './ConfigEnums.ts';
+import type { DependencyPolicy, FindingResolution } from './Vocabulary.ts';
 
 /**
  * 方法入参映射（窄化自 RPC_PARAM_SCHEMAS + 服务端 handler 消费点）。
  * 空对象 schema 的方法参数为 `Record<string, never>`（调用处传 `{}`）；
  * 收紧域方法给出**真实字段形状**——前端传错字段名/类型时 tsc 直接红。
- * 枚举字段引用 contracts `ConfigEnums` 的派生类型，值表不在本文件展开。
+ * 枚举字段引用 contracts（`ConfigEnums` / `Vocabulary`）的派生类型，值表不在本文件展开。
  */
 export interface RpcParamsOf {
   'agents.list': Record<string, never>;
@@ -204,7 +205,7 @@ export interface RpcParamsOf {
     concurrency?: number;
     targetRef?: string;
     baseArtifact?: string;
-    dependencyPolicy?: 'manual' | 'lockfile';
+    dependencyPolicy?: DependencyPolicy;
     allowedPaths?: string[];
     forbiddenPaths?: string[];
     budget?: Record<string, unknown>;
@@ -261,7 +262,7 @@ export interface RpcParamsOf {
     id: string;
     taskId: string;
     findingId: string;
-    resolution: 'dismissed' | 'accepted';
+    resolution: FindingResolution;
     reason: string;
   };
   'delivery.start': {

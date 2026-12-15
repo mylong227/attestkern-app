@@ -21,6 +21,7 @@ import { useAddMenuData } from './useAddMenuData.ts';
 import type { SearchHit } from '../../types/models.ts';
 import type { ApiClient } from '../../core/ApiClient.ts';
 import { t } from '../i18n/i18n.ts';
+import type { ApplyOutcome, ToastKind } from '@attestkern/app-contracts';
 
 /** 搜索防抖时长（ms）。 */
 const SEARCH_DEBOUNCE_MS = UI_TUNABLES.searchDebounceMs;
@@ -45,9 +46,9 @@ export interface AddMenuProps {
     goal?: string;
     planMode?: boolean;
     sketchMode?: boolean;
-  }) => Promise<'applied' | 'deferred'>;
+  }) => Promise<ApplyOutcome>;
   /** 轻提示（加载失败 / 选择智能体等）。 */
-  onToast: (msg: string, kind?: 'info' | 'err') => void;
+  onToast: (msg: string, kind?: ToastKind) => void;
   /** 跳到右侧某面板（点插件时打开「插件」页）。 */
   onOpenTab: (key: string) => void;
   /** 打开文件（搜索命中为文件时）。 */
@@ -293,7 +294,7 @@ function dispatchAddMenuItem(
     toggleMode: (patch: { planMode?: boolean; sketchMode?: boolean }) => Promise<void>;
     onOpenTab: (key: string) => void;
     agents: readonly { id: string; name: string }[];
-    onToast: (msg: string, kind?: 'info' | 'err') => void;
+    onToast: (msg: string, kind?: ToastKind) => void;
     onOpenFile: (path: string) => void;
     onLoadThread: (id: string) => void;
     close: () => void;
@@ -329,8 +330,8 @@ function dispatchAddMenuItem(
 function useAddMenuModes(opts: {
   goal: string;
   patchModes: (patch: { goal?: string; planMode?: boolean; sketchMode?: boolean }) => void;
-  onApplyMode?: ((patch: { goal?: string; planMode?: boolean; sketchMode?: boolean }) => Promise<'applied' | 'deferred'>) | undefined;
-  onToast: (msg: string, kind?: 'info' | 'err') => void;
+  onApplyMode?: ((patch: { goal?: string; planMode?: boolean; sketchMode?: boolean }) => Promise<ApplyOutcome>) | undefined;
+  onToast: (msg: string, kind?: ToastKind) => void;
   dialog: { prompt: (msg: string, value: string, opts?: Record<string, unknown>) => Promise<string | null> };
 }): {
   toggleMode: (patch: { goal?: string; planMode?: boolean; sketchMode?: boolean }) => Promise<void>;

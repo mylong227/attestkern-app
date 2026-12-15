@@ -1,4 +1,4 @@
-import { STATUS } from '@attestkern/app-contracts';
+import { FLEET_VERIFICATION, STATUS } from '@attestkern/app-contracts';
 import { AppText } from '../../../i18n/AppText.ts';
 import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -15,6 +15,7 @@ import type { DeliveryRuntimeFactory } from './DeliveryRuntimeFactory.ts';
 import { DeliveryEnvironmentManager } from './DeliveryEnvironmentManager.ts';
 import { DeliveryUsageCollector } from './DeliveryUsageCollector.ts';
 import { TaskContractEnforcer } from './TaskContractEnforcer.ts';
+import { GIT } from '../GitCommand.ts';
 
 /** Owns one task attempt, including source-bound checks and review. */
 export class TaskExecutionService {
@@ -104,7 +105,7 @@ export class TaskExecutionService {
         const startedAt = Date.now();
         const outcome = await factory.execute(workspace, sessionId, prompt + AppText.t('\n\n验收要求：\n') + current.acceptance.join('\n') + AppText.t('\n\n预期产出：\n') + (current.outputs ?? []).join('\n') + AppText.t('\n\n任务服务端口：') + environment.port + AppText.t('。使用环境变量 PORT；临时目录由本任务独占。') + AppText.t('\n\n前次评审待处理问题：\n') + JSON.stringify(current.attempts.at(-1)?.findings.filter((finding) => finding.status === STATUS.open) ?? []), controller.signal, environment);
         controller.signal.throwIfAborted();
-        if (outcome.aborted || outcome.truncated || outcome.persisted === false || outcome.verificationState === 'failed') throw new Error(AppText.t('任务未完成或执行记录未成功保存'));
+        if (outcome.aborted || outcome.truncated || outcome.persisted === false || outcome.verificationState === FLEET_VERIFICATION.failed) throw new Error(AppText.t('任务未完成或执行记录未成功保存'));
         // TaskContract 执行层强制（P0）：路径约束对实际改动文件裁决，预算按回报用量裁决——
         // 违约即失败收口（keepOnFailure 决定工作树去留），而不是让约束停留在保存面。
         const contract = fresh.contract;
@@ -137,7 +138,7 @@ export class TaskExecutionService {
         try {
           const failed = this.repository.get(orderId);
           const failedTask = DeliveryOrderState.task(failed, taskId);
-          if (failedTask.workspace !== undefined) await this.git.run(failedTask.workspace, ['worktree', 'remove', '--force', '--', failedTask.workspace], undefined).catch(() => {});
+          if (failedTask.workspace !== undefined) await this.git.run(failedTask.workspace, [GIT.worktree, 'remove', '--force', '--', failedTask.workspace], undefined).catch(() => {});
         } catch { /* 保留兜底：清理失败不掩盖原始错误 */ }
       }
       this.update(orderId, (record) => {

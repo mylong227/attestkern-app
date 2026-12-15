@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { Jcs } from '../../host/kernel/util.ts';
 import type { AuditChainedRecord, AuditChainVerification, AuditRecord } from './AuditTypes.ts';
+import { DIGEST_ALGORITHM, DIGEST_ENCODING } from '../server/services/DigestAlgorithm.ts';
 
 /**
  * 审计报告的哈希链（append-only 完整性检测）。
@@ -105,10 +106,10 @@ export class AuditChain {
    * @returns 64 位十六进制摘要。
    */
   private hashOf(prev: string, canonical: string): string {
-    return createHash('sha256')
+    return createHash(DIGEST_ALGORITHM.sha256)
       .update(prev)
       .update(AuditChain.SEPARATOR)
       .update(canonical)
-      .digest('hex');
+      .digest(DIGEST_ENCODING.hex);
   }
 }

@@ -2,7 +2,7 @@
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "workspaces": {
     ".": {
-      "entry": ["scripts/copyAssets.ts", "scripts/eval/hostRpcHammer.ts", "scripts/eval/webStressProbe.ts", "src/apps/cli/auditBin.ts"],
+      "entry": ["scripts/copyAssets.ts", "scripts/eval/hostRpcHammer.ts", "scripts/eval/webStressProbe.ts", "src/apps/cli/AuditBin.ts"],
       "project": ["src/**/*.ts", "scripts/**/*.ts"]
     },
     "web": {

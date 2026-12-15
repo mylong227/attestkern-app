@@ -1,3 +1,5 @@
+import { COLLAB_OP, COLLAB_ROLE, WEBHOOK_REPAIR_SOURCE } from '@attestkern/app-contracts';
+import type { CollaborationOp } from '@attestkern/app-contracts';
 import type { CollaborationReply } from '@attestkern/app-contracts/delivery/CollaborationReply.ts';
 import type { CollaborationOrder } from '@attestkern/app-contracts/delivery/CollaborationOrder.ts';
 import type { CollaborationViewState } from './CollaborationViewState.ts';
@@ -22,7 +24,7 @@ export class CollaborationController {
   }
   public async refresh(): Promise<void> {
     if (this.loading) return; this.loading = true; const generation = this.generation;
-    try { const reply = await this.call('snapshot', {}, this.state.snapshot?.repo); if (this.current(generation) && reply.snapshot.data.version >= (this.state.snapshot?.data.version ?? 0)) this.patch({ snapshot: reply.snapshot, error: null }); }
+    try { const reply = await this.call(COLLAB_OP.snapshot, {}, this.state.snapshot?.repo); if (this.current(generation) && reply.snapshot.data.version >= (this.state.snapshot?.data.version ?? 0)) this.patch({ snapshot: reply.snapshot, error: null }); }
     catch (error) { if (this.current(generation)) this.patch({ error: this.message(error) }); }
     finally { this.loading = false; }
   }
@@ -33,7 +35,7 @@ export class CollaborationController {
     const order = this.order();
     this.requestId = DeliveryId.create();
     const baseStateVersion = String(this.state.snapshot?.data.version ?? 0), baseOrderVersion = String(order?.version ?? 0);
-    const initial: Record<string, string | boolean> = { budget: '10', concurrency: '2', dependencyPolicy: 'manual', repairRounds: '2', repairBudget: '1', repairEnabled: false, repairWebhookChecks: false, repairWebhookReview: false, role: 'developer', days: '7', target: 'main', currency: this.state.snapshot?.data.settings.currency ?? 'USD', strictBudget: this.state.snapshot?.data.settings.strictBudget !== false, model: this.state.snapshot?.model ?? '', organizationLimit: String((this.state.snapshot?.data.settings.organizationLimitMicros ?? 100000000) / 1000000), projectLimit: String((this.state.snapshot?.data.settings.projectLimitMicros ?? 100000000) / 1000000), inputPrice: '', outputPrice: '', priceSource: 'manual', effectiveAt: new Date().toISOString().slice(0, 16), capability: 'bounded', reason: '', id: id ?? '', organizationName: this.state.snapshot?.data.organizations[0]?.name ?? '', newOwnerId: '', confirmed: false, autoRepair: this.state.snapshot?.data.webhooks.find((item) => item.repositoryId === id)?.autoRepair === true, repairChecks: true, repairReview: true, secret: '' };
+    const initial: Record<string, string | boolean> = { budget: '10', concurrency: '2', dependencyPolicy: 'manual', repairRounds: '2', repairBudget: '1', repairEnabled: false, repairWebhookChecks: false, repairWebhookReview: false, role: COLLAB_ROLE.developer, days: '7', target: 'main', currency: this.state.snapshot?.data.settings.currency ?? 'USD', strictBudget: this.state.snapshot?.data.settings.strictBudget !== false, model: this.state.snapshot?.model ?? '', organizationLimit: String((this.state.snapshot?.data.settings.organizationLimitMicros ?? 100000000) / 1000000), projectLimit: String((this.state.snapshot?.data.settings.projectLimitMicros ?? 100000000) / 1000000), inputPrice: '', outputPrice: '', priceSource: 'manual', effectiveAt: new Date().toISOString().slice(0, 16), capability: 'bounded', reason: '', id: id ?? '', organizationName: this.state.snapshot?.data.organizations[0]?.name ?? '', newOwnerId: '', confirmed: false, autoRepair: this.state.snapshot?.data.webhooks.find((item) => item.repositoryId === id)?.autoRepair === true, repairChecks: true, repairReview: true, secret: '' };
     if (modal === 'plan' && order) {
       this.patch({ tasks: order.tasks.map((task) => ({ id: task.id, repositoryId: task.repositoryId, title: task.title, prompt: task.prompt, acceptance: task.acceptance.join('\n'), contract: task.contract, budget: task.budgetMicros === undefined ? '' : String(task.budgetMicros / 1000000), dependencies: structuredClone(task.dependencies) })) });
     } else this.patch({ tasks: [] });
@@ -42,13 +44,13 @@ export class CollaborationController {
       if (repo) Object.assign(initial, { name: repo.name, path: repo.path, target: repo.target, checks: repo.checks.map((item) => item.command).join('\n'), remoteOwner: repo.remote?.owner ?? '', remoteRepository: repo.remote?.repository ?? '', active: repo.active });
     }
     if (modal === 'budget' && order) initial['orderBudget'] = String((this.state.snapshot?.data.accounts.find((item) => item.scope === 'order' && item.ownerId === (order.parentId ?? order.id))?.limitMicros ?? 0) / 1000000);
-    if (modal === 'webhook' && id) { const hook = this.state.snapshot?.data.webhooks.find((item) => item.repositoryId === id); Object.assign(initial, { repositoryId: id, autoRepair: hook?.autoRepair === true, repairChecks: hook?.repairSources.includes('checks') !== false, repairReview: hook?.repairSources.includes('review') !== false }); }
+    if (modal === 'webhook' && id) { const hook = this.state.snapshot?.data.webhooks.find((item) => item.repositoryId === id); Object.assign(initial, { repositoryId: id, autoRepair: hook?.autoRepair === true, repairChecks: hook?.repairSources.includes(WEBHOOK_REPAIR_SOURCE.checks) !== false, repairReview: hook?.repairSources.includes(WEBHOOK_REPAIR_SOURCE.review) !== false }); }
     this.patch({ modal, draft: { ...initial, baseStateVersion, baseOrderVersion }, error: null, result: null });
   }
   public closeModal(): void { this.patch({ modal: null, draft: {}, result: null }); }
   public async cancelRepair(): Promise<void> {
     const generation = this.generation, order = this.order(); if (!order) return;
-    try { await this.call('delivery.stop', { id: order.id }, this.state.snapshot?.repo); }
+    try { await this.call(COLLAB_OP.delivery.stop, { id: order.id }, this.state.snapshot?.repo); }
     catch (error) { if (this.current(generation)) this.patch({ error: this.message(error) }); }
   }
   public addTask(): void {
@@ -60,7 +62,7 @@ export class CollaborationController {
   public task(id: string, update: Partial<CollaborationTaskDraft>): void { this.patch({ tasks: this.state.tasks.map((item) => item.id === id ? { ...item, ...update } : item) }); }
   public removeTask(id: string): void { this.patch({ tasks: this.state.tasks.filter((item) => item.id !== id).map((item) => ({ ...item, dependencies: item.dependencies.filter((edge) => edge.taskId !== id) })) }); }
   public order(): CollaborationOrder | undefined { return this.state.snapshot?.data.orders.find((item) => item.id === this.state.selectedId); }
-  public async action(op: string, extra: Record<string, unknown> = {}): Promise<void> {
+  public async action(op: CollaborationOp, extra: Record<string, unknown> = {}): Promise<void> {
     if (this.state.busy) return;
     const generation = this.generation, order = this.order(), previous = this.state.snapshot;
     this.patch({ busy: true, error: null });
@@ -68,9 +70,9 @@ export class CollaborationController {
       const reply = await this.call(op, { version: previous?.data.version, id: order?.id, orderVersion: order?.version, snapshot: order ? previous?.snapshots[order.id] : undefined, ...extra }, previous?.repo);
       if (!this.current(generation)) return;
       const result = reply.result;
-      const createdId = ['delivery.create', 'repair.trigger'].includes(op) && typeof result === 'object' && result !== null && 'id' in result ? String(result.id) : null;
+      const createdId = ([COLLAB_OP.delivery.create, COLLAB_OP.repair.trigger] as readonly CollaborationOp[]).includes(op) && typeof result === 'object' && result !== null && 'id' in result ? String(result.id) : null;
       const visibleResult = this.state.selectedId === order?.id || !order ? result : null;
-      this.patch({ snapshot: reply.snapshot.data.version >= (this.state.snapshot?.data.version ?? 0) ? reply.snapshot : this.state.snapshot, result: op === 'member.invite' && this.state.modal !== 'invite' ? null : visibleResult ?? null, busy: false, ...(createdId ? { selectedId: createdId, page: 'delivery' } : {}) });
+      this.patch({ snapshot: reply.snapshot.data.version >= (this.state.snapshot?.data.version ?? 0) ? reply.snapshot : this.state.snapshot, result: op === COLLAB_OP.member.invite && this.state.modal !== 'invite' ? null : visibleResult ?? null, busy: false, ...(createdId ? { selectedId: createdId, page: 'delivery' } : {}) });
     } catch (error) { if (this.current(generation)) { this.patch({ busy: false, error: this.message(error) }); await this.refresh(); if (this.current(generation)) this.patch({ error: this.message(error) }); } }
   }
   public async submit(): Promise<void> {
@@ -80,55 +82,55 @@ export class CollaborationController {
     const lines = (value: string): string[] => value.split('\n').map((item) => item.trim()).filter(Boolean);
     let operation: string, input: Record<string, unknown>;
     if (modal === 'repository') {
-      operation = text('id') ? 'repository.update' : 'repository.add'; input = { id: text('id'), name: text('name'), path: text('path'), target: text('target'), remoteOwner: text('remoteOwner'), remoteRepository: text('remoteRepository'), active: form['active'] !== false, checks: lines(text('checks')).map((command, index) => ({ name: 'check ' + (index + 1), command, timeoutMs: 120000 })) };
+      operation = text('id') ? COLLAB_OP.repository.update : COLLAB_OP.repository.add; input = { id: text('id'), name: text('name'), path: text('path'), target: text('target'), remoteOwner: text('remoteOwner'), remoteRepository: text('remoteRepository'), active: form['active'] !== false, checks: lines(text('checks')).map((command, index) => ({ name: 'check ' + (index + 1), command, timeoutMs: 120000 })) };
     } else if (modal === 'create' || modal === 'plan') {
-      operation = modal === 'create' ? 'delivery.create' : 'delivery.plan';
+      operation = modal === 'create' ? COLLAB_OP.delivery.create : COLLAB_OP.delivery.plan;
       const acceptance = lines(text('acceptance'));
       const referenceIds = this.state.snapshot?.data.repositories.filter((repo) => form['reference:' + repo.id] === true && !this.state.tasks.some((task) => task.repositoryId === repo.id)).map((repo) => repo.id) ?? [];
       input = { ...(text('jointChecks').trim() ? { jointChecks: lines(text('jointChecks')).map((command, index) => ({ name: 'joint ' + (index + 1), command, timeoutMs: 120000 })) } : {}), requestId: this.requestId, goal: text('goal'), acceptance, readRepositoryIds: referenceIds, readFiles: Object.fromEntries(referenceIds.map((id) => [id, lines(text('reference-files:' + id))])), budgetMicros: money('budget'), concurrency: Number(text('concurrency')), dependencyPolicy: text('dependencyPolicy'), repairEnabled: form['repairEnabled'] === true, repairRounds: Number(text('repairRounds')), repairBudgetMicros: money('repairBudget'), repairWebhookChecks: form['repairWebhookChecks'] === true, repairWebhookReview: form['repairWebhookReview'] === true, tasks: this.state.tasks.map((task) => ({ ...task, ...(task.budget.trim() ? { budgetMicros: Math.round(Number(task.budget) * 1000000) } : {}), prompt: task.prompt || task.title, acceptance: lines(task.acceptance).length ? lines(task.acceptance) : acceptance })) };
     } else if (modal === 'budget') {
-      operation = 'budget.configure'; input = { ...(text('orderBudget') ? { orderId: this.order()?.id, orderLimitMicros: money('orderBudget') } : {}), currency: text('currency'), organizationLimitMicros: money('organizationLimit'), projectLimitMicros: money('projectLimit'), strictBudget: form['strictBudget'] === true, reason: text('reason'), ...(text('inputPrice') && text('outputPrice') ? { model: text('model'), inputPrice: money('inputPrice'), outputPrice: money('outputPrice'), priceSource: text('priceSource'), effectiveAt: new Date(text('effectiveAt')).toISOString(), capability: text('capability') } : {}) };
+      operation = COLLAB_OP.budget.configure; input = { ...(text('orderBudget') ? { orderId: this.order()?.id, orderLimitMicros: money('orderBudget') } : {}), currency: text('currency'), organizationLimitMicros: money('organizationLimit'), projectLimitMicros: money('projectLimit'), strictBudget: form['strictBudget'] === true, reason: text('reason'), ...(text('inputPrice') && text('outputPrice') ? { model: text('model'), inputPrice: money('inputPrice'), outputPrice: money('outputPrice'), priceSource: text('priceSource'), effectiveAt: new Date(text('effectiveAt')).toISOString(), capability: text('capability') } : {}) };
     } else if (modal === 'invite') {
       const repositoryIds = this.state.snapshot?.data.repositories.filter((item) => item.active && form['scope:' + item.id] === true).map((item) => item.id) ?? [];
-      operation = 'member.invite'; input = { name: text('name'), role: text('role'), days: Number(text('days')), repositoryIds, directoryPermissions: repositoryIds.map((repositoryId) => ({ repositoryId, read: lines(text('readPaths:' + repositoryId)), write: lines(text('writePaths:' + repositoryId)) })).filter((item) => item.read.length || item.write.length) };
+      operation = COLLAB_OP.member.invite; input = { name: text('name'), role: text('role'), days: Number(text('days')), repositoryIds, directoryPermissions: repositoryIds.map((repositoryId) => ({ repositoryId, read: lines(text('readPaths:' + repositoryId)), write: lines(text('writePaths:' + repositoryId)) })).filter((item) => item.read.length || item.write.length) };
     } else if (modal === 'github') {
-      operation = 'github.connect'; input = { id: text('id'), token: text('token') };
+      operation = COLLAB_OP.github.connect; input = { id: text('id'), token: text('token') };
     } else if (modal === 'webhook') {
-      operation = 'webhook.configure'; input = { repositoryId: text('repositoryId'), secret: text('secret'), autoRepair: form['autoRepair'] === true, enabled: true, repairSources: [...(form['repairChecks'] === true ? ['checks'] : []), ...(form['repairReview'] === true ? ['review'] : [])] };
+      operation = COLLAB_OP.webhook.configure; input = { repositoryId: text('repositoryId'), secret: text('secret'), autoRepair: form['autoRepair'] === true, enabled: true, repairSources: [...(form['repairChecks'] === true ? [WEBHOOK_REPAIR_SOURCE.checks] : []), ...(form['repairReview'] === true ? [WEBHOOK_REPAIR_SOURCE.review] : [])] };
     } else if (modal === 'organization-create') {
-      operation = 'organization.create'; input = { name: text('organizationName') };
+      operation = COLLAB_OP.organization.create; input = { name: text('organizationName') };
     } else if (modal === 'organization-rename') {
-      operation = 'organization.rename'; input = { name: text('organizationName') };
+      operation = COLLAB_OP.organization.rename; input = { name: text('organizationName') };
     } else if (modal === 'organization-transfer') {
-      operation = 'organization.transfer'; input = { newOwnerId: text('newOwnerId') };
+      operation = COLLAB_OP.organization.transfer; input = { newOwnerId: text('newOwnerId') };
     } else if (modal === 'organization-delete') {
-      operation = 'organization.delete'; input = { confirmed: form['confirmed'] === true };
+      operation = COLLAB_OP.organization.delete; input = { confirmed: form['confirmed'] === true };
     } else if (modal === 'repair') {
-      operation = 'repair.trigger'; input = { evidence: text('evidence'), authorized: form['authorized'] === true };
+      operation = COLLAB_OP.repair.trigger; input = { evidence: text('evidence'), authorized: form['authorized'] === true };
     } else if (modal === 'reconcile') {
-      operation = 'budget.reconcile'; input = { id: text('id'), amountMicros: money('amount'), receipt: text('receipt') };
+      operation = COLLAB_OP.budget.reconcile; input = { id: text('id'), amountMicros: money('amount'), receipt: text('receipt') };
     } else if (modal === 'merge') {
       const pull = this.state.snapshot?.data.pullRequests.find((item) => item.id === text('id'));
-      operation = 'pr.merge'; input = { id: pull?.id, head: pull?.head, authorized: form['authorized'] === true };
+      operation = COLLAB_OP.pr.merge; input = { id: pull?.id, head: pull?.head, authorized: form['authorized'] === true };
     } else if (modal === 'publish') {
       const row = this.state.result;
       if (typeof row !== 'object' || row === null || !('id' in row) || !('snapshot' in row)) return;
-      operation = 'pr.publish'; input = { id: row.id, snapshot: row.snapshot, authorizePush: form['authorizePush'] === true, authorizeCreate: form['authorizeCreate'] === true, ready: form['ready'] === true };
+      operation = COLLAB_OP.pr.publish; input = { id: row.id, snapshot: row.snapshot, authorizePush: form['authorizePush'] === true, authorizeCreate: form['authorizeCreate'] === true, ready: form['ready'] === true };
     } else if (modal === 'archive') {
-      operation = 'delivery.archive'; input = { discard: form['discard'] === true, confirmed: form['confirmed'] === true };
+      operation = COLLAB_OP.delivery.archive; input = { discard: form['discard'] === true, confirmed: form['confirmed'] === true };
     } else return;
     await this.action(operation, { version: Number(form['baseStateVersion']), orderVersion: Number(form['baseOrderVersion']), ...input });
     if (!this.state.error) {
-      if (operation === 'member.invite') this.patch({ draft: {}, modal: 'invite-result' });
+      if (operation === COLLAB_OP.member.invite) this.patch({ draft: {}, modal: 'invite-result' });
       else this.patch({ modal: null, draft: {} });
     }
   }
-  public async preview(repositoryId: string): Promise<void> { await this.action('pr.preview', { repositoryId }); if (!this.state.error) this.patch({ modal: 'publish', draft: {} }); }
+  public async preview(repositoryId: string): Promise<void> { await this.action(COLLAB_OP.pr.preview, { repositoryId }); if (!this.state.error) this.patch({ modal: 'publish', draft: {} }); }
   public async estimate(): Promise<void> {
     const generation = this.generation, form = this.state.draft, text = (key: string): string => typeof form[key] === 'string' ? String(form[key]) : '';
     const inputTokens = Math.max(256, Math.ceil((text('goal').length + this.state.tasks.reduce((sum, task) => sum + task.prompt.length + task.acceptance.length, 0)) / 3));
     try {
-      const reply = await this.call('budget.estimate', { model: text('model') || this.state.snapshot?.model, inputTokens, outputTokens: Math.max(512, this.state.tasks.length * 2048), calls: Math.max(1, this.state.tasks.length * 3), repairMicros: Math.ceil(Number(text('repairBudget') || 0) * 1000000) }, this.state.snapshot?.repo);
+      const reply = await this.call(COLLAB_OP.budget.estimate, { model: text('model') || this.state.snapshot?.model, inputTokens, outputTokens: Math.max(512, this.state.tasks.length * 2048), calls: Math.max(1, this.state.tasks.length * 3), repairMicros: Math.ceil(Number(text('repairBudget') || 0) * 1000000) }, this.state.snapshot?.repo);
       if (this.current(generation)) this.patch({ result: reply.result ?? null, error: null });
     } catch (error) { if (this.current(generation)) this.patch({ error: this.message(error) }); }
   }

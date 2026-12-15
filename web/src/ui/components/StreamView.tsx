@@ -26,8 +26,7 @@
 // 贴底策略：只在「此前处于底部」时才把新事件拉到屏内；用户上滚后一律保持 scrollTop 不变。
 // 可断言信号：根节点 data-virtual / data-rendered-count / data-total-count / data-event-count。
 
-import type { ConnectionState } from '@attestkern/app-contracts';
-
+import type { ApplyOutcome, ConnectionState, ToastKind } from '@attestkern/app-contracts';
 import * as React from 'react';
 import { icon } from '../kit/Icon.tsx';
 import { t } from '../i18n/i18n.ts';
@@ -146,9 +145,9 @@ export interface StreamViewProps {
     goal?: string;
     planMode?: boolean;
     sketchMode?: boolean;
-  }) => Promise<'applied' | 'deferred'>;
+  }) => Promise<ApplyOutcome>;
   /** 轻提示（AddMenu / 容量面板加载失败等）。 */
-  onToast?: (msg: string, kind?: 'info' | 'err') => void;
+  onToast?: (msg: string, kind?: ToastKind) => void;
   /** 跳到右侧某面板（AddMenu 点插件时打开「插件」页）。 */
   onOpenTab?: (key: string) => void;
   /** 加载历史会话（AddMenu 搜索命中为聊天时）。 */

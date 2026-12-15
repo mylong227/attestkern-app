@@ -3,11 +3,13 @@ import { readdirSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { SEARCH_MAX_VISITED } from './appLimits.ts';
 import type { NativeResearchFs } from './NativeResearchFs.ts';
+import { SEARCH_HIT_KIND } from '@attestkern/app-contracts';
+import type { SearchHitKind } from '@attestkern/app-contracts';
 
 /** 搜索命中条目（文件 / 聊天标题 / 对话内容 / 工作区内容）。 */
 export interface SearchHit {
   /** 条目类型：chat-text = 会话事件内容命中（2026-11-14 会话全文搜索）；content = 工作区文件内容命中（R36）。 */
-  readonly kind: 'file' | 'chat' | 'chat-text' | 'content';
+  readonly kind: SearchHitKind;
   /** 文件为工作区相对路径；聊天 / chat-text 为会话 id。 */
   readonly id: string;
   /** 展示名（文件取基名，聊天 / chat-text 取会话标签）。 */
@@ -123,7 +125,7 @@ export class WorkspaceSearchService {
     const capped = Math.max(1, Math.min(limit, MAX_HITS));
     const raw = await this.deps.content(needle, capped);
     const messages = raw.hits.map((m) => ({
-      kind: 'chat-text' as const,
+      kind: SEARCH_HIT_KIND.chatText,
       id: m.sessionId,
       label: m.label,
       hint: m.snippet,

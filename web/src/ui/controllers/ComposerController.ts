@@ -18,6 +18,7 @@ import { MessageQuote } from '../models/MessageQuote.ts';
 import { ComposerOptions } from '../models/ComposerOptions.ts';
 import { RpcError, INVALID_PARAMS_CODE, SERVER_WAIT_TIMEOUT_CODE } from '../../core/RpcError.ts';
 import { ConfigEnums } from '../../core/ConfigEnums.ts';
+import { INTERJECT_ACTION, RPC } from '@attestkern/app-contracts';
 import type { RpcParamsOf } from '@attestkern/app-contracts';
 import { t } from '../i18n/i18n.ts';
 import { desktopBridge, notifyDesktop } from '../../core/desktop/DesktopBridge.ts';
@@ -384,11 +385,11 @@ export class ComposerController {
       else this.queueController.enqueue(prompt, images, files, false, owner);
       return;
     }
-    if (result.ok && result.action === 'steered') {
+    if (result.ok && result.action === INTERJECT_ACTION.steered) {
       this.services.toast(t('已并入当前任务，下一步生效'), 'info');
       return;
     }
-    if (result.ok && result.action === 'interrupted') {
+    if (result.ok && result.action === INTERJECT_ACTION.interrupted) {
       // 服务端已取消当前回合：收尾按「用户中断」处理（写系统提示、不报错误），
       // 本条内容插到队首，等 runRound 的 finally 续发成新任务。
       if (originalRun !== undefined) originalRun.abortRequested = true;
@@ -693,7 +694,7 @@ export class ComposerController {
     // 界面补丁与落盘补丁分开：AppState.reasoning 是 string，config 补丁里是枚举联合（含 null）。
     const level = clamped !== state.reasoning ? ConfigEnums.reasoning(clamped) : undefined;
     this.host.patch({ model: v, ...(level === undefined ? {} : { reasoning: level }) });
-    const patch: RpcParamsOf['config.update'] = { model: v, ...(level === undefined ? {} : { reasoning: level }) };
+    const patch: RpcParamsOf[typeof RPC.config.update] = { model: v, ...(level === undefined ? {} : { reasoning: level }) };
     try {
       await this.services.api.config.updateConfig(patch);
     } catch (e) {

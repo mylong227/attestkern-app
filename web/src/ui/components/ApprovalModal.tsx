@@ -22,13 +22,14 @@ import { icon } from '../kit/Icon.tsx';
 import { toolVerb } from '../textUtils.ts';
 import type { ApprovalRequest } from '../../types/models.ts';
 import { t } from '../i18n/i18n.ts';
+import type { ApprovalDecision } from '@attestkern/app-contracts';
 
 /** ApprovalModal 组件的入参。 */
 export interface ApprovalModalProps {
   /** 待审批请求；为 null 时不弹。 */
   approval: ApprovalRequest | null;
   /** 用户决策：允许 / 拒绝 + 是否始终允许。 */
-  onRespond: (decision: 'allow' | 'deny', always: boolean) => void;
+  onRespond: (decision: ApprovalDecision, always: boolean) => void;
   /** 点击「更改权限」：让外层打开权限档位选择器（App 置位设置页 / 派发聚焦）。 */
   onChangePermission?: () => void;
 }
@@ -43,7 +44,7 @@ function ApprovalActions(props: {
   denyRef: React.RefObject<HTMLButtonElement | null>;
   allowRef: React.RefObject<HTMLButtonElement | null>;
   changePermRef: React.RefObject<HTMLButtonElement | null>;
-  onRespond: (decision: 'allow' | 'deny', always: boolean) => void;
+  onRespond: (decision: ApprovalDecision, always: boolean) => void;
   onChangePermission?: (() => void) | undefined;
 }): ReactElement {
   const { alwaysRef, denyRef, allowRef, changePermRef, onRespond, onChangePermission } = props;

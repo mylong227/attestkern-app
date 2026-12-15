@@ -1,10 +1,10 @@
 // config 域 API（W4 域拆分，2026-11-21）：方法自 ApiClient 原样迁移，宿主从 ApiClient 换成 transport 注入。
 // this.rpc 字面量形态保留（apiClientParity 判据按字面量提取，提取源已同步改为 core/api/ 目录）。
 import { RPC } from '@attestkern/app-contracts';
+import type { RpcParamsOf } from '@attestkern/app-contracts';
 import type {
   Config,
 } from '../../types/models.ts';
-import type { RpcParamsOf } from '@attestkern/app-contracts';
 import type { ApiTransport } from './rpcTransport.ts';
 
 /** config 域的 RPC 面。 */
@@ -27,7 +27,7 @@ export class ConfigApi {
    * @returns 落盘结果
    */
   public updateConfig(
-    patch: RpcParamsOf['config.update'],
+    patch: RpcParamsOf[typeof RPC.config.update],
   ): Promise<{ ok: boolean; saved?: string; autoApprove: boolean }> {
     return this.rpc(RPC.config.update, patch);
   }

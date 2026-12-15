@@ -7,11 +7,13 @@
 
 import type { SearchHit } from '../../types/models.ts';
 import { t } from '../i18n/i18n.ts';
+import { SEARCH_HIT_KIND } from '@attestkern/app-contracts';
+import type { SearchHitKind } from '@attestkern/app-contracts';
 
 /** 一组搜索结果。 */
 export interface SearchGroup {
   /** 组类型（决定点击后的去向：会话跳转 / 文件预览；content = 工作区内容命中，点击打开所属文件）。 */
-  readonly kind: 'chat' | 'chat-text' | 'file' | 'content';
+  readonly kind: SearchHitKind;
   /** 组标题。 */
   readonly title: string;
   /** 组内命中（已确定性排序）。 */
@@ -85,7 +87,7 @@ export class SearchHitGrouper {
       out.push({ kind: 'chat', title: t('会话'), items: chatsSorted });
     // 对话内容组：会话标题命中之后、文件之前——「我要找的那段话」通常就是它。
     if (messagesSorted.length > 0)
-      out.push({ kind: 'chat-text', title: t('对话内容'), items: messagesSorted });
+      out.push({ kind: SEARCH_HIT_KIND.chatText, title: t('对话内容'), items: messagesSorted });
     if (filesSorted.length > 0)
       out.push({ kind: 'file', title: t('工作区文件'), items: filesSorted });
     if (contentsSorted.length > 0)

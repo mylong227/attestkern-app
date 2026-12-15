@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import type { SessionEvent } from '../../../../host/kernel/contracts.ts';
 import { AatExporter, AuditRecorder, ConformalAatVerifier } from '../../../../host/kernel/util.ts';
 import type { AatRecord, AuditEventPayload, AuditRecord } from '../../../../host/kernel/util.ts';
+import { DIGEST_ALGORITHM, DIGEST_ENCODING } from '../DigestAlgorithm.ts';
 
 /** 原始 audit 链问题（不抛异常，供 UI 逐条展示）。 */
 interface DecisionAuditChainProblem {
@@ -146,7 +147,7 @@ export class DecisionAat {
    * @returns 每次调用返回下一个稳定 id。
    */
   private static idFactoryOf(sessionId: string): () => string {
-    const token = createHash('sha256').update(sessionId).digest('hex').slice(0, 8);
+    const token = createHash(DIGEST_ALGORITHM.sha256).update(sessionId).digest(DIGEST_ENCODING.hex).slice(0, 8);
     let index = 0;
     return () => {
       const id = `aat_${token}_${String(index)}`;

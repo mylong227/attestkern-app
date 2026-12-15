@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { SecretRedactor } from '../../../../host/kernel/util.ts';
 import { StringDecoder } from 'node:string_decoder';
 import type { DeliveryProcessResult } from '../../../../types/delivery/DeliveryProcessResult.ts';
+import { PROCESS_REASON } from '@attestkern/app-contracts';
 
 /**
  * 交付验证子进程的环境白名单。
@@ -72,7 +73,7 @@ export class DeliveryProcess {
         }
       };
       const abort = (): void => { canceled = true; if (reason === 'completed') reason = 'canceled'; stop(); };
-      const timer = setTimeout(() => { output += AppText.t('\n命令超时，已终止进程树'); canceled = true; reason = 'timed_out'; stop(); }, timeoutMs);
+      const timer = setTimeout(() => { output += AppText.t('\n命令超时，已终止进程树'); canceled = true; reason = PROCESS_REASON.timedOut; stop(); }, timeoutMs);
       const finish = (exitCode: number | null): void => {
         if (settled) return;
         settled = true;
@@ -89,7 +90,7 @@ export class DeliveryProcess {
       };
       child.stdout.on('data', (chunk: Buffer) => consume(chunk, stdoutDecoder));
       child.stderr.on('data', (chunk: Buffer) => consume(chunk, stderrDecoder));
-      child.on('error', (error) => { reason = 'spawn_failed'; output += '\n' + error.message; finish(null); });
+      child.on('error', (error) => { reason = PROCESS_REASON.spawnFailed; output += '\n' + error.message; finish(null); });
       child.on('close', finish);
       signal.addEventListener('abort', abort, { once: true });
       if (signal.aborted) abort();

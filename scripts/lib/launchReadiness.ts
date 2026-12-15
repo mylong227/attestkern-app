@@ -14,6 +14,7 @@
  * 入口脚本只留 I/O（真实 `fetch`、真实 `spawn`）与打印。
  */
 import { DEV_DEFAULTS, resolveDevAddress } from '../../web/devConfig.ts';
+import { HEALTH_STATUS } from '@attestkern/app-contracts';
 
 /** 一次就绪探针的分类标签（见 {@link classifyReadyProbe}）。 */
 export type ReadyKind = 'down' | 'degraded' | 'ready' | 'guarded' | 'foreign';
@@ -172,7 +173,7 @@ export function classifyReadyProbe(input?: ReadyProbeInput): ReadyKind {
     return statusCode >= 200 && statusCode < 300 ? 'foreign' : 'down';
   }
   const status = parsed.status;
-  if (statusCode >= 200 && statusCode < 300 && status === 'ok') {
+  if (statusCode >= 200 && statusCode < 300 && status === HEALTH_STATUS.ok) {
     return 'ready';
   }
   if (typeof status === 'string') {

@@ -1,3 +1,5 @@
+import { JSONRPC_VERSION, RPC } from '@attestkern/app-contracts';
+
 /**
  * @beta
  * 字段类型。
@@ -43,7 +45,7 @@ export interface MethodSchema {
  * 协议 schema（单源真相，TS/Python SDK 均由它生成）。
  */
 export interface ProtocolSchema {
-  readonly jsonrpc: '2.0';
+  readonly jsonrpc: typeof JSONRPC_VERSION;
   readonly methods: readonly MethodSchema[];
 }
 
@@ -52,10 +54,10 @@ export interface ProtocolSchema {
  * 单源协议 schema：app-server 方法集。
  */
 export const protocolSchema: ProtocolSchema = {
-  jsonrpc: '2.0',
+  jsonrpc: JSONRPC_VERSION,
   methods: [
     {
-      name: 'threads.create',
+      name: RPC.threads.create,
       description: '创建线程并执行任务',
       params: { prompt: { type: 'string', required: true, description: '任务提示词' } },
       result: {
@@ -69,7 +71,7 @@ export const protocolSchema: ProtocolSchema = {
       },
     },
     {
-      name: 'threads.continue',
+      name: RPC.threads.continue,
       description: '续跑线程',
       params: {
         threadId: { type: 'string', required: true, description: '线程 ID' },
@@ -83,7 +85,7 @@ export const protocolSchema: ProtocolSchema = {
       stream: { event: 'thread.event', description: '续跑期间逐条推送会话事件' },
     },
     {
-      name: 'threads.fork',
+      name: RPC.threads.fork,
       description: '分叉线程',
       params: {
         threadId: { type: 'string', required: true, description: '源线程 ID' },
@@ -97,7 +99,7 @@ export const protocolSchema: ProtocolSchema = {
       stream: { event: 'thread.event', description: '分叉执行期间逐条推送会话事件' },
     },
     {
-      name: 'threads.get',
+      name: RPC.threads.get,
       description: '获取线程事件',
       params: { threadId: { type: 'string', required: true, description: '线程 ID' } },
       result: {
@@ -106,7 +108,7 @@ export const protocolSchema: ProtocolSchema = {
       },
     },
     {
-      name: 'threads.rewind',
+      name: RPC.threads.rewind,
       description: '回退线程（截断到指定事件，重生成的服务端真回退）',
       params: {
         threadId: { type: 'string', required: true, description: '线程 ID' },
@@ -120,7 +122,7 @@ export const protocolSchema: ProtocolSchema = {
       },
     },
     {
-      name: 'turns.run',
+      name: RPC.turns.run,
       description: '运行回合（线程已存在则续跑）',
       params: {
         threadId: { type: 'string', description: '线程 ID（可选）' },
@@ -134,7 +136,7 @@ export const protocolSchema: ProtocolSchema = {
       stream: { event: 'thread.event', description: '回合执行期间逐条推送会话事件' },
     },
     {
-      name: 'approval.respond',
+      name: RPC.approval.respond,
       description: '响应审批上行',
       params: {
         requestId: { type: 'string', required: true, description: '审批请求 ID' },
@@ -143,7 +145,7 @@ export const protocolSchema: ProtocolSchema = {
       result: { ok: { type: 'boolean', description: '是否成功' } },
     },
     {
-      name: 'question.respond',
+      name: RPC.question.respond,
       description: '响应提问上行（提交 ask_user / plan_present 的作答）',
       params: {
         requestId: { type: 'string', required: true, description: '提问请求 ID' },

@@ -6,6 +6,7 @@ import type {
   DecisionEffectClassLike,
   DecisionRowLike,
 } from '../../../../types/models.ts';
+import { DECISION_BASIS, DECISION_DISPOSITION, DECISION_EFFECT_CLASS } from '@attestkern/app-contracts';
 
 /** 结果筛选项（含共形属性）。 */
 export type DecisionFilter = 'all' | 'allow' | 'escalate' | 'deny' | 'conformal';
@@ -24,19 +25,19 @@ export interface DecisionLabels {
  */
 export function dispositionLabels(disposition: DecisionDispositionLike): DecisionLabels {
   switch (disposition) {
-    case 'allowed':
+    case DECISION_DISPOSITION.allowed:
       return { disposition: t('放行'), basis: t('默认'), tone: 'allow' };
-    case 'allowed_by_conformal':
+    case DECISION_DISPOSITION.allowedByConformal:
       return { disposition: t('放行'), basis: t('共形'), tone: 'allow' };
-    case 'allowed_by_approval':
+    case DECISION_DISPOSITION.allowedByApproval:
       return { disposition: t('放行'), basis: t('人工'), tone: 'allow' };
-    case 'denied':
+    case DECISION_DISPOSITION.denied:
       return { disposition: t('拒绝'), basis: t('规则/策略'), tone: 'deny' };
-    case 'denied_after_conformal':
+    case DECISION_DISPOSITION.deniedAfterConformal:
       return { disposition: t('拒绝'), basis: t('共形后被拦'), tone: 'deny' };
-    case 'escalated_pending':
+    case DECISION_DISPOSITION.escalatedPending:
       return { disposition: t('升级'), basis: t('等待审批'), tone: 'escalate' };
-    case 'approved_not_executed':
+    case DECISION_DISPOSITION.approvedNotExecuted:
       return { disposition: t('已批准'), basis: t('未执行'), tone: 'escalate' };
     default:
       return { disposition: t('不可用'), basis: t('未证明'), tone: 'neutral' };
@@ -72,12 +73,12 @@ export function basisLabel(basis: DecisionBasisLike): string {
  */
 export function effectClassLabel(effectClass: DecisionEffectClassLike | undefined): string {
   switch (effectClass) {
-    case 'READ_ONLY':
-      return 'READ_ONLY';
-    case 'STATE_MUTATING':
-      return 'STATE_MUTATING';
-    case 'PRIVILEGED_ACTUATE':
-      return 'PRIVILEGED_ACTUATE';
+    case DECISION_EFFECT_CLASS.readOnly:
+      return DECISION_EFFECT_CLASS.readOnly;
+    case DECISION_EFFECT_CLASS.stateMutating:
+      return DECISION_EFFECT_CLASS.stateMutating;
+    case DECISION_EFFECT_CLASS.privilegedActuate:
+      return DECISION_EFFECT_CLASS.privilegedActuate;
     default:
       return '—';
   }
@@ -103,18 +104,18 @@ export function filterRows(
     if (needle !== '' && !row.toolName.toLowerCase().includes(needle)) return false;
     if (filter === 'allow') {
       return (
-        row.disposition === 'allowed' ||
-        row.disposition === 'allowed_by_conformal' ||
-        row.disposition === 'allowed_by_approval'
+        row.disposition === DECISION_DISPOSITION.allowed ||
+        row.disposition === DECISION_DISPOSITION.allowedByConformal ||
+        row.disposition === DECISION_DISPOSITION.allowedByApproval
       );
     }
     if (filter === 'escalate') {
-      return row.disposition === 'escalated_pending' || row.disposition === 'approved_not_executed';
+      return row.disposition === DECISION_DISPOSITION.escalatedPending || row.disposition === DECISION_DISPOSITION.approvedNotExecuted;
     }
     if (filter === 'deny') {
-      return row.disposition === 'denied' || row.disposition === 'denied_after_conformal' || row.disposition === 'unavailable';
+      return row.disposition === DECISION_DISPOSITION.denied || row.disposition === DECISION_DISPOSITION.deniedAfterConformal || row.disposition === DECISION_DISPOSITION.unavailable;
     }
-    if (filter === 'conformal') return row.basis === 'conformal';
+    if (filter === 'conformal') return row.basis === DECISION_BASIS.conformal;
     return true;
   });
 }

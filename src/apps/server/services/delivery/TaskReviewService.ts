@@ -1,4 +1,4 @@
-import { STATUS } from '@attestkern/app-contracts';
+import { FINDING_SEVERITY_VALUES, STATUS, narrowEnumValue } from '@attestkern/app-contracts';
 import { AppText } from '../../../i18n/AppText.ts';
 import { randomUUID } from 'node:crypto';
 import { isAbsolute } from 'node:path';
@@ -30,8 +30,8 @@ export class TaskReviewService {
     if (!Array.isArray(raw) || raw.length > 30) throw new Error(AppText.t('评审结果格式无效'));
     const findings: DeliveryFinding[] = raw.map((item: unknown) => {
       const row = DeliveryInput.record(item);
-      const severity = row['severity'];
-      if (severity !== 'P0' && severity !== 'P1' && severity !== 'P2' && severity !== 'P3') throw new Error(AppText.t('评审优先级无效'));
+      const severity = narrowEnumValue(FINDING_SEVERITY_VALUES, String(row['severity']));
+      if (severity === undefined) throw new Error(AppText.t('评审优先级无效'));
       const path = DeliveryInput.text(row['path'], AppText.t('问题文件'), 500);
       if (isAbsolute(path) || path.split(/[\\/]/).includes('..')) throw new Error(AppText.t('问题文件必须在任务工作区内'));
       const line = row['line'];

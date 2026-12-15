@@ -3,12 +3,14 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Id } from '../../../host/kernel/util.ts';
 import type { RepoPathGuard } from './RepoPathGuard.ts';
+import { DIFF_SIDE } from '@attestkern/app-contracts';
+import type { DiffSide } from '@attestkern/app-contracts';
 
 /** diff 行内评论记录（锚定 文件 + 行号 + 侧别），持久化在工作区 .attestkern/diff-comments.json。 */
 export interface DiffCommentRecord {
   id: string;
   path: string;
-  side: 'old' | 'new';
+  side: DiffSide;
   line: number;
   text: string;
   ts: string;
@@ -59,7 +61,7 @@ export class DiffCommentStore {
     if (typeof line !== 'number' || !Number.isInteger(line) || line < 0) {
       throw new Error(AppText.t('changes.comments.add 需要非负整数 line'));
     }
-    const side: 'old' | 'new' = params['side'] === 'old' ? 'old' : 'new';
+    const side: DiffSide = params['side'] === DIFF_SIDE.old ? DIFF_SIDE.old : DIFF_SIDE.new;
     const rel = this.options.guard.resolve(rawPath);
     const comment: DiffCommentRecord = {
       id: Id.id('cmt'),
@@ -115,7 +117,7 @@ export class DiffCommentStore {
         if (
           typeof c.id === 'string' &&
           typeof c.path === 'string' &&
-          (c.side === 'old' || c.side === 'new') &&
+          (c.side === DIFF_SIDE.old || c.side === DIFF_SIDE.new) &&
           typeof c.line === 'number' &&
           typeof c.text === 'string' &&
           typeof c.ts === 'string'

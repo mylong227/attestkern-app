@@ -7,6 +7,7 @@ import { DeliveryRepository } from './DeliveryRepository.ts';
 import { DeliveryOrderState } from './DeliveryOrderState.ts';
 import { DeliveryGit } from './DeliveryGit.ts';
 import { DeliveryTargetGuard } from './DeliveryTargetGuard.ts';
+import { GIT } from '../GitCommand.ts';
 
 /** Keeps next-version planning separate from the immutable running plan. */
 export class DeliveryPlanService {
@@ -37,7 +38,7 @@ export class DeliveryPlanService {
   public async updateBase(id: string): Promise<DeliveryOrder> {
     const order = this.repository.get(id);
     DeliveryOrderState.assertMutable(order);
-    const target = order.target === undefined ? await new DeliveryTargetGuard(this.git).capture(order.repo) : { ...order.target, commit: await this.git.run(order.repo, ['rev-parse', '--verify', order.target.ref]) };
+    const target = order.target === undefined ? await new DeliveryTargetGuard(this.git).capture(order.repo) : { ...order.target, commit: await this.git.run(order.repo, [GIT.revParse, '--verify', order.target.ref]) };
     if (target.commit === order.base && order.target !== undefined) return order;
     return this.repository.change(id, (record) => {
       const tasks = record.pendingPlan?.tasks ?? record.tasks;

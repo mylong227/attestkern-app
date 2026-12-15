@@ -1,6 +1,8 @@
 /** 桌面偏好（最近工作区/窗口/开关），原子写。 */
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { DESKTOP_LOCALE } from '@attestkern/app-contracts';
+import type { DesktopLocale } from '@attestkern/app-contracts';
 
 /** 窗口位置与大小。 */
 export interface WindowBounds {
@@ -27,7 +29,7 @@ export interface DesktopState {
   /** 开机启动（默认 false；read() 对旧存档永远回填默认 ⇒ 内存态必设）。 */
   openAtLogin: boolean;
   /** 壳层语言（2026-11-21 B3：web 设置经 IPC 跟随写入；undefined = 未跟随过，用配置缺省）。 */
-  locale?: 'zh-CN' | 'en-US' | undefined;
+  locale?: DesktopLocale | undefined;
 }
 
 const DEFAULT_STATE: DesktopState = {
@@ -50,7 +52,7 @@ export interface DesktopStateOptions {
   /** 首次运行的「开机启动」默认值。 */
   readonly openAtLogin?: boolean;
   /** 壳层语言跟随（B3）。 */
-  readonly locale?: 'zh-CN' | 'en-US' | undefined;
+  readonly locale?: DesktopLocale | undefined;
 }
 
 /** 桌面偏好存储。 */
@@ -134,7 +136,7 @@ export class DesktopStateStore {
    * 壳层语言（B3 跟随 web 设置）。
    * @returns 当前语言或 undefined（未跟随过）。
    */
-  public getLocale(): 'zh-CN' | 'en-US' | undefined {
+  public getLocale(): DesktopLocale | undefined {
     return this.state.locale;
   }
 
@@ -143,7 +145,7 @@ export class DesktopStateStore {
    * @param locale 新语言。
    * @returns 无返回值。
    */
-  public setLocale(locale: 'zh-CN' | 'en-US'): void {
+  public setLocale(locale: DesktopLocale): void {
     this.state = { ...this.state, locale };
     this.save();
   }
@@ -221,7 +223,7 @@ export class DesktopStateStore {
           typeof raw['closeToTray'] === 'boolean' ? raw['closeToTray'] : defaults.closeToTray,
         openAtLogin:
           typeof raw['openAtLogin'] === 'boolean' ? raw['openAtLogin'] : defaults.openAtLogin,
-        locale: raw['locale'] === 'zh-CN' || raw['locale'] === 'en-US' ? raw['locale'] : defaults.locale,
+        locale: raw['locale'] === DESKTOP_LOCALE.zh || raw['locale'] === DESKTOP_LOCALE.en ? raw['locale'] : defaults.locale,
         ...(typeof raw['zoom'] === 'number' && Number.isFinite(raw['zoom'])
           ? { zoom: Math.min(3, Math.max(-3, raw['zoom'])) }
           : {}),

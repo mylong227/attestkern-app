@@ -1,8 +1,9 @@
 import type { CollaborationDirectoryPermission } from './CollaborationDirectoryPermission.ts';
+import type { CollaborationRole } from '../Vocabulary.ts';
 
 export interface CollaborationMembership {
   organizationId: string;
-  role: 'owner' | 'admin' | 'developer' | 'reviewer' | 'observer' | 'budget';
+  role: CollaborationRole;
   repositoryIds: string[];
   directories: CollaborationDirectoryPermission[];
 }

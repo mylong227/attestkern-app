@@ -4,6 +4,7 @@ import type { CollaborationRepository } from './CollaborationRepository.ts';
 import type { CollaborationDiagnosis } from './CollaborationDiagnosis.ts';
 import type { DeliveryCheck } from './DeliveryCheck.ts';
 import type { DeliveryEvidence } from './DeliveryEvidence.ts';
+import type { DependencyPolicy, RepairSource } from '../Vocabulary.ts';
 import type { OrderStatus } from '../Statuses.ts';
 
 export interface CollaborationOrder {
@@ -28,12 +29,12 @@ export interface CollaborationOrder {
   tasks: CollaborationTask[];
   taskHistory: CollaborationTask[];
   concurrency: number;
-  dependencyPolicy: 'manual' | 'lockfile';
+  dependencyPolicy: DependencyPolicy;
   status: OrderStatus;
   candidates: { repositoryId: string; childId: string; scope: string; commit: string; workspace: string; branch: string }[];
   candidateHistory: { snapshot: string; commits: { repositoryId: string; commit: string }[]; artifacts: CollaborationOrder['candidates']; jointEvidence: DeliveryEvidence[]; time: string }[];
   approvals: { actorId: string; snapshot: string; time: string }[];
   parentId?: string;
-  repair: { enabled: boolean; maxRounds: number; rounds: number; budgetMicros: number; spentMicros: number; lastFailure: string; repeated: number; sources: ('webhook-checks' | 'webhook-review')[] };
+  repair: { enabled: boolean; maxRounds: number; rounds: number; budgetMicros: number; spentMicros: number; lastFailure: string; repeated: number; sources: RepairSource[] };
   error?: string;
 }

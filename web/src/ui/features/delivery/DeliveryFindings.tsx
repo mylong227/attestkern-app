@@ -1,4 +1,4 @@
-import { STATUS } from '@attestkern/app-contracts';
+import { FINDING_SEVERITY, STATUS } from '@attestkern/app-contracts';
 import * as React from 'react';
 import Alert from 'antd/es/alert';
 import Button from 'antd/es/button';
@@ -25,7 +25,7 @@ export function DeliveryFindings({ finding, taskId, controller, disabled }: Prop
         <Input.TextArea aria-label={t('处理依据')} placeholder={t('驳回或接受问题时，请说明依据')} value={reason} onChange={(event) => setReason(event.target.value)} />
         <Space wrap>
           <Button disabled={disabled || reason.trim() === ''} onClick={() => void controller.resolve(taskId, finding.id, 'dismissed', reason)}>{t('有依据地驳回')}</Button>
-          {finding.severity === 'P3' && <Button disabled={disabled || reason.trim() === ''} onClick={() => void controller.resolve(taskId, finding.id, 'accepted', reason)}>{t('接受此项')}</Button>}
+          {finding.severity === FINDING_SEVERITY.p3 && <Button disabled={disabled || reason.trim() === ''} onClick={() => void controller.resolve(taskId, finding.id, 'accepted', reason)}>{t('接受此项')}</Button>}
         </Space>
       </> : <span>{finding.resolution}</span>}
     </Space>} />;

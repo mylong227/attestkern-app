@@ -155,6 +155,37 @@ export const FINDING_STATUS = {
   accepted: 'accepted',
 } as const satisfies Record<string, FindingStatus>;
 
+/** 集成候选（`DeliveryCandidate.status`）：一次候选快照自身的推进态（不是订单态）。 */
+export const CANDIDATE_STATUS_VALUES = ['running', 'failed', 'interrupted', 'awaiting_acceptance', 'accepted'] as const;
+/** 集成候选状态。 */
+export type CandidateStatus = (typeof CANDIDATE_STATUS_VALUES)[number];
+/** 集成候选状态常量。 */
+export const CANDIDATE_STATUS = {
+  running: 'running',
+  failed: 'failed',
+  interrupted: 'interrupted',
+  awaitingAcceptance: 'awaiting_acceptance',
+  accepted: 'accepted',
+} as const satisfies Record<string, CandidateStatus>;
+
+/**
+ * 子进程结束原因（`DeliveryProcessResult.reason`，也是环境准备与验证证据的判据来源）。
+ *
+ * 五档区分「正常结束 / 被取消 / 超时 / 输出超限 / 起不来」：`sh` 的退出码不足以表达这些，
+ * 而验证证据与订单状态都按它分类——写错会把「超时」记成「失败」或「通过」。
+ */
+export const PROCESS_REASON_VALUES = ['completed', 'canceled', 'timed_out', 'output_limit', 'spawn_failed'] as const;
+/** 子进程结束原因。 */
+export type ProcessReason = (typeof PROCESS_REASON_VALUES)[number];
+/** 子进程结束原因常量。 */
+export const PROCESS_REASON = {
+  completed: 'completed',
+  canceled: 'canceled',
+  timedOut: 'timed_out',
+  outputLimit: 'output_limit',
+  spawnFailed: 'spawn_failed',
+} as const satisfies Record<string, ProcessReason>;
+
 /** 用量上报（`DeliveryUsage`）。 */
 export const USAGE_STATUS_VALUES = ['reported', 'estimated', 'not_reported'] as const;
 /** 用量状态。 */

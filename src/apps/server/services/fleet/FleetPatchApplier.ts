@@ -3,24 +3,16 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { resolve } from 'node:path';
 import type { FleetPatchReader } from './FleetPatchReader.ts';
+import { GIT } from '../GitCommand.ts';
+import { FLEET_PATCH_FAILURE } from '@attestkern/app-contracts';
+import type { FleetPatchApplyFailureCode } from '@attestkern/app-contracts';
 
 const execFileAsync = promisify(execFile);
 
 /** 应用补丁结果。 */
 export type FleetPatchApplyResult =
   | { readonly ok: true; readonly path: string }
-  | {
-      readonly ok: false;
-      readonly code:
-        | 'confirm_required'
-        | 'patch_forbidden'
-        | 'patch_unavailable'
-        | 'patch_not_text'
-        | 'patch_truncated'
-        | 'patch_conflict'
-        | 'git_unavailable';
-      readonly message: string;
-    };
+  | { readonly ok: false; readonly code: FleetPatchApplyFailureCode; readonly message: string };
 
 /** 应用补丁依赖。 */
 export interface FleetPatchApplierDeps {
@@ -57,7 +49,7 @@ export class FleetPatchApplier {
   public async apply(path: string, confirmed: boolean): Promise<FleetPatchApplyResult> {
     if (!confirmed) {
       return FleetPatchApplier.fail(
-        'confirm_required',
+        FLEET_PATCH_FAILURE.confirmRequired,
         AppText.t('应用补丁会改写主工作区；必须显式确认。'),
       );
     }
@@ -67,32 +59,32 @@ export class FleetPatchApplier {
     }
     if (preview.truncated) {
       return FleetPatchApplier.fail(
-        'patch_truncated',
+        FLEET_PATCH_FAILURE.truncated,
         AppText.t('补丁超过 512 KB 且预览被截断，不能安全应用；请从补丁文件直接处理。'),
       );
     }
     const root = this.deps.workspaceRoot();
     if (root === '') {
-      return FleetPatchApplier.fail('patch_unavailable', AppText.t('工作区未定位，无法应用补丁。'));
+      return FleetPatchApplier.fail(FLEET_PATCH_FAILURE.unavailable, AppText.t('工作区未定位，无法应用补丁。'));
     }
     const absolute = resolve(root, path);
     try {
-      await execFileAsync('git', ['apply', '--whitespace=nowarn', '--check', absolute], {
+      await execFileAsync('git', [GIT.apply, '--whitespace=nowarn', '--check', absolute], {
         cwd: root,
         timeout: 60_000,
         maxBuffer: 2 * 1024 * 1024,
       });
     } catch (error) {
-      return FleetPatchApplier.fromGitError(error, 'patch_conflict');
+      return FleetPatchApplier.fromGitError(error, FLEET_PATCH_FAILURE.conflict);
     }
     try {
-      await execFileAsync('git', ['apply', '--whitespace=nowarn', absolute], {
+      await execFileAsync('git', [GIT.apply, '--whitespace=nowarn', absolute], {
         cwd: root,
         timeout: 60_000,
         maxBuffer: 2 * 1024 * 1024,
       });
     } catch (error) {
-      return FleetPatchApplier.fromGitError(error, 'git_unavailable');
+      return FleetPatchApplier.fromGitError(error, FLEET_PATCH_FAILURE.gitUnavailable);
     }
     return { ok: true, path };
   }
@@ -103,11 +95,11 @@ export class FleetPatchApplier {
    * @param fallback 没有 stderr 时的码
    * @returns 失败
    */
-  private static fromGitError(error: unknown, fallback: 'patch_conflict' | 'git_unavailable'): FleetPatchApplyResult {
+  private static fromGitError(error: unknown, fallback: Extract<FleetPatchApplyFailureCode, typeof FLEET_PATCH_FAILURE.conflict | typeof FLEET_PATCH_FAILURE.gitUnavailable>): FleetPatchApplyResult {
     const record = error as { stderr?: unknown; message?: unknown; code?: unknown };
     const stderr = typeof record.stderr === 'string' ? record.stderr.trim() : '';
     const message = stderr !== '' ? stderr : record.message;
-    const code = record.code === 'ENOENT' ? 'git_unavailable' : fallback;
+    const code = record.code === 'ENOENT' ? FLEET_PATCH_FAILURE.gitUnavailable : fallback;
     return FleetPatchApplier.fail(
       code,
       `补丁应用失败：${typeof message === 'string' && message !== '' ? message : AppText.t('未知 git 错误')}。`,

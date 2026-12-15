@@ -41,6 +41,19 @@ export const SANDBOX_VALUES = [
 ] as const;
 /** 沙箱 profile 标识。 */
 export type SandboxProfile = (typeof SANDBOX_VALUES)[number];
+/** 沙箱 profile 常量（判定点是「哪个后端」，写裸字符串就会静默不匹配）。 */
+export const SANDBOX = {
+  passthrough: 'passthrough',
+  policy: 'policy',
+  restricted: 'restricted',
+  windowsNative: 'windows-native',
+  landlock: 'landlock',
+  seatbelt: 'seatbelt',
+  bwrap: 'bwrap',
+  unshare: 'unshare',
+  wslBwrap: 'wsl-bwrap',
+  container: 'container',
+} as const satisfies Record<string, SandboxProfile>;
 
 /** 越权升级审批模式。 */
 export const ESCALATION_VALUES = ['deny', 'ask', 'auto'] as const;

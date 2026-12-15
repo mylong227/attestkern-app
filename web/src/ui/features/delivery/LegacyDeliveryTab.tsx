@@ -1,4 +1,5 @@
-import { STATUS } from '@attestkern/app-contracts';
+import { DEPENDENCY_POLICY, STATUS } from '@attestkern/app-contracts';
+import type { DependencyPolicy } from '@attestkern/app-contracts';
 import { DeliveryEnvironmentDetails } from './DeliveryEnvironmentDetails.tsx';
 import * as React from 'react';
 import Alert from 'antd/es/alert';
@@ -43,7 +44,7 @@ export function LegacyDeliveryTab(): React.ReactElement {
       <Input.TextArea aria-label={t('验收要求')} placeholder={t('验收要求，每行一项；留空时以目标为准')} rows={2} value={state.acceptance} onChange={(event) => controller.draft({ acceptance: event.target.value })} />
       <Input.TextArea aria-label={t('验证命令')} placeholder={t('填写本项目实际使用的验证命令，每行一条')} rows={3} value={state.commands} onChange={(event) => controller.draft({ commands: event.target.value })} />
       <Space wrap><span>{t('任务并发')}</span><Select aria-label={t('任务并发')} value={state.concurrency} options={[1, 2, 3].map((value) => ({ value, label: String(value) }))} onChange={(concurrency: number) => controller.draft({ concurrency })} />
-        <Select aria-label={t('依赖准备策略')} value={state.dependencyPolicy} options={[{ value: 'manual', label: t('手动准备环境') }, { value: 'lockfile', label: t('按锁文件安装依赖') }]} onChange={(dependencyPolicy: 'manual' | 'lockfile') => controller.draft({ dependencyPolicy })} />
+        <Select aria-label={t('依赖准备策略')} value={state.dependencyPolicy} options={[{ value: DEPENDENCY_POLICY.manual, label: t('手动准备环境') }, { value: DEPENDENCY_POLICY.lockfile, label: t('按锁文件安装依赖') }]} onChange={(dependencyPolicy: DependencyPolicy) => controller.draft({ dependencyPolicy })} />
         <Button type="primary" disabled={busy || state.snapshot === null} onClick={() => void controller.create()}>{t('创建交付单')}</Button></Space>
       <Typography.Text type="secondary">{t('从当前已提交版本开始；原项目未提交的改动保留。验证命令由你配置，AI 计划不能修改这些命令。')}</Typography.Text>
     </Space> }]} defaultActiveKey={['create']} />

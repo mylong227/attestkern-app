@@ -1,3 +1,4 @@
+import type { CandidateStatus } from '../Statuses.ts';
 import type { DeliveryExecutionEnvironment } from './DeliveryExecutionEnvironment.ts';
 import type { DeliveryEvidence } from './DeliveryEvidence.ts';
 import type { DeliveryFinding } from './DeliveryFinding.ts';
@@ -17,7 +18,7 @@ export interface DeliveryCandidate {
   reviewedRevision?: string;
   reviewModel?: string;
   reviewUsage?: DeliveryUsage;
-  status?: 'running' | 'failed' | 'interrupted' | 'awaiting_acceptance' | 'accepted';
+  status?: CandidateStatus;
   startedAt?: string;
   endedAt?: string;
   error?: string;

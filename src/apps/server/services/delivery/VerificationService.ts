@@ -1,4 +1,4 @@
-import { EVIDENCE_STATUS } from '@attestkern/app-contracts';
+import { EVIDENCE_STATUS, PROCESS_REASON } from '@attestkern/app-contracts';
 import { AppText } from '../../../i18n/AppText.ts';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
@@ -25,7 +25,7 @@ export class VerificationService {
         const environment = await new DeliveryEnvironmentInspector(this.processRunner).inspect(check.command, workspace, join(temp, attemptId), signal, variables);
         const result = await this.processRunner.run(check.command, workspace, join(temp, attemptId), check.timeoutMs, signal, variables);
         const fresh = await this.git.revision(workspace) === revision;
-        const status = result.reason === 'timed_out' ? EVIDENCE_STATUS.timedOut : result.reason === 'canceled' || signal.aborted ? EVIDENCE_STATUS.canceled : result.reason !== 'completed' ? EVIDENCE_STATUS.failed : !fresh ? EVIDENCE_STATUS.stale : result.exitCode === 0 ? EVIDENCE_STATUS.passed : EVIDENCE_STATUS.failed;
+        const status = result.reason === PROCESS_REASON.timedOut ? EVIDENCE_STATUS.timedOut : result.reason === PROCESS_REASON.canceled || signal.aborted ? EVIDENCE_STATUS.canceled : result.reason !== PROCESS_REASON.completed ? EVIDENCE_STATUS.failed : !fresh ? EVIDENCE_STATUS.stale : result.exitCode === 0 ? EVIDENCE_STATUS.passed : EVIDENCE_STATUS.failed;
         this.record(workspace, check, attemptId, temp, revision, status, result.exitCode, result.output, startedAt, save, result.reason, environment);
         if (status !== EVIDENCE_STATUS.passed) {
           for (const pending of checks.slice(index + 1)) this.record(workspace, pending, attemptId, temp, revision, EVIDENCE_STATUS.notRun, null, AppText.t('前置检查未通过，未执行后续检查'), new Date().toISOString(), save);

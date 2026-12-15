@@ -26,9 +26,8 @@
 // role=menu + roving tabindex（Tab 进菜单、↑↓ 换项），条目上的 `aria-current="page"` 仍逐个自己标
 // （不是 tablist——这里每次只挂载一个页面，用 tab 语义会要求 aria-controls 指向不存在的面板）。
 
-import { CONNECTION_STATE } from '@attestkern/app-contracts';
-import type { ConnectionState } from '@attestkern/app-contracts';
-
+import { CONNECTION_STATE, PANEL_SCOPE } from '@attestkern/app-contracts';
+import type { ConnectionState, PanelScope } from '@attestkern/app-contracts';
 import * as React from 'react';
 // Menu 走子路径（不走 'antd' 桶文件）：本组件是 lazy 块，barrel 导入会把 menu 族钉死在
 // 首屏 vendor（见 vite.config.ts「分块改造」注释）；MenuProps 是纯类型导入，不进产物。
@@ -61,13 +60,13 @@ import { BrandMark } from '../BrandMark.tsx';
 const ESC = 'Escape';
 
 /** 设置页的数据范围标签（面板走 PanelScope）。 */
-const SETTING_SCOPE: Readonly<Record<string, 'server' | 'global' | 'session'>> = {
-  general: 'global',
-  model: 'server',
-  runtime: 'server',
-  permission: 'server',
-  desktop: 'global',
-  shortcuts: 'global',
+const SETTING_SCOPE: Readonly<Record<string, PanelScope>> = {
+  general: PANEL_SCOPE.global,
+  model: PANEL_SCOPE.server,
+  runtime: PANEL_SCOPE.server,
+  permission: PANEL_SCOPE.server,
+  desktop: PANEL_SCOPE.global,
+  shortcuts: PANEL_SCOPE.global,
 };
 
 /** ConsoleView 的入参。 */
@@ -121,7 +120,7 @@ function scopeTextOf(entry: ConsoleEntry, hasSession: boolean): string {
  * @param entry 条目
  * @returns scope 名
  */
-function scopeClassOf(entry: ConsoleEntry): 'session' | 'workspace' | 'global' | 'server' {
+function scopeClassOf(entry: ConsoleEntry): PanelScope {
   return entry.kind === 'setting'
     ? (SETTING_SCOPE[entry.key] ?? 'global')
     : panelScopeOf(entry.key).scope;
@@ -504,7 +503,7 @@ function consoleMobileBar(props: {
  */
 function consolePageHead(props: {
   entry: ConsoleEntry;
-  scope: 'session' | 'workspace' | 'global' | 'server';
+  scope: PanelScope;
   scopeText: string;
   hasSession: boolean;
   sessionTick: number;
@@ -547,7 +546,7 @@ interface ConsoleShellProps {
   onClose: () => void;
   workspacePath: string;
   connState: ConnectionState;
-  scope: 'session' | 'workspace' | 'global' | 'server';
+  scope: PanelScope;
   scopeText: string;
   hasSession: boolean;
   sessionTick: number;

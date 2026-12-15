@@ -9,6 +9,7 @@ import { CodexSessionParser } from './CodexSessionParser.ts';
 import { AttestSessionParser } from './AttestSessionParser.ts';
 import type { AuditLoadedSource, AuditParseResult, AuditSourceFormat } from './AuditTypes.ts';
 import { AUDIT_SOURCE_MAX_BYTES, AUDIT_SOURCE_MAX_FILES } from '../../apps/server/services/appLimits.ts';
+import { DIGEST_ALGORITHM, DIGEST_ENCODING } from '../server/services/DigestAlgorithm.ts';
 
 /**
  * 审计来源加载器：读文件 → 识别格式 → 交给对应解析器。
@@ -97,7 +98,7 @@ export class AuditSourceLoader {
       );
     }
     const result = this.parse(resolved, text);
-    const sha256 = createHash('sha256').update(buffer).digest('hex');
+    const sha256 = createHash(DIGEST_ALGORITHM.sha256).update(buffer).digest(DIGEST_ENCODING.hex);
     return { path, sha256, result };
   }
 

@@ -5,7 +5,8 @@
 // CollabModal 提供；字段统一走 FormField + TextInput/TextArea/SelectInput/CheckRow。
 // 这样字段边界、可选标记与帮助文案不会在 18 个弹窗里各长一套。
 
-import { STATUS } from '@attestkern/app-contracts';
+import { COLLAB_ROLE, STATUS } from '@attestkern/app-contracts';
+import type { CollaborationRole } from '@attestkern/app-contracts';
 import * as React from 'react';
 import Button from 'antd/es/button';
 import { t } from '../../i18n/i18n.ts';
@@ -21,6 +22,20 @@ import {
   TextArea,
   TextInput,
 } from './CollabFormKit.tsx';
+
+/**
+ * 邀请下拉的角色顺序（owner 不在其中：所有者只能由转移产生）。
+ *
+ * 顺序刻意把 `admin` 放最后——邀请管理员是治理动作，不该是下拉第一项（误点即授权）。
+ * 词表本身在 contracts `COLLAB_ROLE`，这里只定**展示顺序**。
+ */
+const INVITABLE_ROLE_OPTIONS: readonly CollaborationRole[] = [
+  COLLAB_ROLE.developer,
+  COLLAB_ROLE.reviewer,
+  COLLAB_ROLE.observer,
+  COLLAB_ROLE.budget,
+  COLLAB_ROLE.admin,
+];
 
 interface Props {
   controller: CollaborationController;
@@ -659,7 +674,7 @@ export function CollaborationForms({ controller: c, state: s }: Props): React.Re
             </FormField>
             <FormField label={t('角色')}>
               <SelectInput value={str('role')} onChange={set('role')}>
-                {['developer', 'reviewer', 'observer', 'budget', 'admin'].map((role) => (
+                {INVITABLE_ROLE_OPTIONS.map((role) => (
                   <option key={role} value={role}>
                     {role}
                   </option>
@@ -797,7 +812,7 @@ export function CollaborationForms({ controller: c, state: s }: Props): React.Re
               <SelectInput value={str('newOwnerId')} onChange={set('newOwnerId')}>
                 <option value="">{t('请选择成员')}</option>
                 {data?.members
-                  .filter((item) => item.active && item.role !== 'owner')
+                  .filter((item) => item.active && item.role !== COLLAB_ROLE.owner)
                   .map((item) => (
                     <option key={item.id} value={item.id}>
                       {item.name}

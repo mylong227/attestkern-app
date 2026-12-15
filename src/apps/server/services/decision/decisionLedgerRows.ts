@@ -8,6 +8,12 @@ import type {
   AuditDecisionRecord,
 } from '../../../../host/kernel/util.ts';
 import type { TurnSlice } from '../proof/ProofTurnSlicer.ts';
+import {
+  APPROVAL_RESULT,
+  DECISION_BASIS,
+  DECISION_DISPOSITION,
+  DECISION_RESULT,
+} from '@attestkern/app-contracts';
 import type { DecisionBasis, DecisionDisposition, DecisionRow } from './decisionTypes.ts';
 import { turnOf } from './decisionLedgerAccess.ts';
 
@@ -65,24 +71,28 @@ function dispositionOf(
   executed: boolean,
 ): DecisionDisposition {
   const conformal = record.conformal !== undefined;
-  const approved = approvals.some((item) => item.result === 'approved' || item.result === 'override');
-  const rejected = approvals.some((item) => item.result === 'rejected' || item.result === 'expired');
+  const approved = approvals.some((item) => item.result === APPROVAL_RESULT.approved || item.result === APPROVAL_RESULT.override);
+  const rejected = approvals.some((item) => item.result === APPROVAL_RESULT.rejected || item.result === APPROVAL_RESULT.expired);
   switch (record.result) {
-    case 'deny':
-      return conformal ? 'denied_after_conformal' : 'denied';
-    case 'unavailable':
-      return 'unavailable';
-    case 'require_approval':
-      if (rejected) return conformal ? 'denied_after_conformal' : 'denied';
-      if (!approved) return 'escalated_pending';
-      return executed ? 'allowed_by_approval' : 'approved_not_executed';
-    case 'no_rule':
-      return record.defaultApplied === 'deny' ? 'denied' : executed ? 'allowed' : 'escalated_pending';
-    case 'allow':
-      if (conformal) return 'allowed_by_conformal';
-      return approved ? 'allowed_by_approval' : 'allowed';
+    case DECISION_RESULT.deny:
+      return conformal ? DECISION_DISPOSITION.deniedAfterConformal : DECISION_DISPOSITION.denied;
+    case DECISION_RESULT.unavailable:
+      return DECISION_DISPOSITION.unavailable;
+    case DECISION_RESULT.requireApproval:
+      if (rejected) return conformal ? DECISION_DISPOSITION.deniedAfterConformal : DECISION_DISPOSITION.denied;
+      if (!approved) return DECISION_DISPOSITION.escalatedPending;
+      return executed ? DECISION_DISPOSITION.allowedByApproval : DECISION_DISPOSITION.approvedNotExecuted;
+    case DECISION_RESULT.noRule:
+      return record.defaultApplied === 'deny'
+        ? DECISION_DISPOSITION.denied
+        : executed
+          ? DECISION_DISPOSITION.allowed
+          : DECISION_DISPOSITION.escalatedPending;
+    case DECISION_RESULT.allow:
+      if (conformal) return DECISION_DISPOSITION.allowedByConformal;
+      return approved ? DECISION_DISPOSITION.allowedByApproval : DECISION_DISPOSITION.allowed;
     default:
-      return 'unavailable';
+      return DECISION_DISPOSITION.unavailable;
   }
 }
 
@@ -96,17 +106,19 @@ function basisOf(
   record: AuditDecisionRecord,
   approvals: readonly AuditApprovalRecord[],
 ): DecisionBasis {
-  if (record.conformal !== undefined) return 'conformal';
+  if (record.conformal !== undefined) return DECISION_BASIS.conformal;
   if (
     approvals.some(
       (item) =>
-        item.result === 'approved' || item.result === 'rejected' || item.result === 'override',
+        item.result === APPROVAL_RESULT.approved ||
+        item.result === APPROVAL_RESULT.rejected ||
+        item.result === APPROVAL_RESULT.override,
     )
   ) {
-    return 'human';
+    return DECISION_BASIS.human;
   }
-  if (record.result === 'unavailable') return 'unavailable';
-  if (record.result === 'no_rule') return 'default';
-  if (record.result === 'deny' && /rule/iu.test(record.evaluatorId)) return 'rule';
-  return 'unknown';
+  if (record.result === 'unavailable') return DECISION_BASIS.unavailable;
+  if (record.result === DECISION_RESULT.noRule) return DECISION_BASIS.default;
+  if (record.result === 'deny' && /rule/iu.test(record.evaluatorId)) return DECISION_BASIS.rule;
+  return DECISION_BASIS.unknown;
 }

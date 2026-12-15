@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, realpathSync } from 'node:fs';
 import { dirname, isAbsolute, relative, resolve } from 'node:path';
 import type { DeliveryOrder } from '../../../../types/delivery/DeliveryOrder.ts';
 import { DeliveryGit } from './DeliveryGit.ts';
+import { GIT } from '../GitCommand.ts';
 
 /** Owns durable worktrees and validates both path and repository before any cleanup. */
 export class TaskWorkspaceManager {
@@ -20,9 +21,9 @@ export class TaskWorkspaceManager {
     // TEMP 含 8.3 短名时（如 CODEXD~1/RUNNER~1），git 输出长名而 JS realpath 保留输入形式；
     // 比较前必须统一经 native realpath 解析到最终长路径，否则合法工作树被误判。
     if (!this.same(await this.git.root(workspace), this.canon(workspace))) throw new Error(AppText.t('任务目录不是独立工作树'));
-    const common = await this.git.run(workspace, ['rev-parse', '--git-common-dir']);
-    const expected = await this.git.run(order.repo, ['rev-parse', '--git-common-dir']);
-    if (!this.same(this.canon(resolve(workspace, common)), this.canon(resolve(order.repo, expected))) || await this.git.run(workspace, ['symbolic-ref', '--short', 'HEAD']) !== branch) throw new Error(AppText.t('工作树仓库或分支已被更换'));
+    const common = await this.git.run(workspace, [GIT.revParse, '--git-common-dir']);
+    const expected = await this.git.run(order.repo, [GIT.revParse, '--git-common-dir']);
+    if (!this.same(this.canon(resolve(workspace, common)), this.canon(resolve(order.repo, expected))) || await this.git.run(workspace, [GIT.symbolicRef, '--short', 'HEAD']) !== branch) throw new Error(AppText.t('工作树仓库或分支已被更换'));
   }
 
   public async ensure(order: DeliveryOrder, taskId: string, signal?: AbortSignal): Promise<{ workspace: string; branch: string }> {
@@ -32,7 +33,7 @@ export class TaskWorkspaceManager {
       signal?.throwIfAborted();
       if (!existsSync(workspace)) {
         mkdirSync(dirname(workspace), { recursive: true });
-        await this.git.run(order.repo, ['worktree', 'add', '-b', branch, workspace, order.base], signal);
+        await this.git.run(order.repo, [GIT.worktree, 'add', '-b', branch, workspace, order.base], signal);
       }
       await this.validate(order, taskId, workspace, branch);
       return { workspace, branch };
@@ -46,7 +47,7 @@ export class TaskWorkspaceManager {
           const workspace = this.path(order.id, id, plan.version);
           if (!existsSync(workspace)) continue;
           await this.validate(order, id, workspace, this.branch(order.id, id, plan.version), plan.version);
-          await this.git.run(order.repo, ['worktree', 'remove', '--force', '--', workspace]);
+          await this.git.run(order.repo, [GIT.worktree, 'remove', '--force', '--', workspace]);
         }
       }
     });

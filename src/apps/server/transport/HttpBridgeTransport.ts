@@ -7,7 +7,7 @@ import { SseFanout } from './SseFanout.ts';
 import { EnterpriseAuth } from '../../enterprise/index.ts';
 import { PendingRequests } from '../../../host/kernel/util.ts';
 import { rpcErrorCodeFor } from '../core/rpcErrorCodes.ts';
-import { ENV } from '@attestkern/app-contracts';
+import { ENV, RPC } from '@attestkern/app-contracts';
 
 /**
  * 「全部客户端断开」宽限期解析：显式入参 > env `ATTESTKERN_CLIENTS_GONE_GRACE_MS` > 缺省 10s；
@@ -69,19 +69,19 @@ export class HttpBridgeTransport implements Transport {
   public static readonly LONG_REQUEST_TIMEOUT_MS = RuntimeConfig.server.httpLongRequestTimeoutMs;
 
   /** 走**长预算**的 RPC 方法（同步等待 agent / 编排跑完的那些）。 */
-  private static readonly LONG_RUNNING_METHODS: ReadonlySet<string> = new Set([
-    'turns.run',
-    'threads.create',
-    'threads.continue',
+  private static readonly LONG_RUNNING_METHODS: ReadonlySet<string> = new Set<string>([
+    RPC.turns.run,
+    RPC.threads.create,
+    RPC.threads.continue,
     // fork 会复制历史并跑完整回合（`agent.fork()`）；60s 假超时会让客户端丢掉新会话 id，
     // 用户重试即产生重复回合/孤儿会话。
-    'threads.fork',
-    'graph.run',
+    RPC.threads.fork,
+    RPC.graph.run,
     // 自动化「立即运行」走 `turns.createThread()`，同样是完整回合。
-    'automations.run',
-    'delivery.propose',
-    'delivery.criteria',
-    'delivery.integrate',
+    RPC.automations.run,
+    RPC.delivery.propose,
+    RPC.delivery.criteria,
+    RPC.delivery.integrate,
   ]);
 
   /**

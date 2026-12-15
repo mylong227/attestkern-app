@@ -1,3 +1,5 @@
+import type { TaskDependencyKind } from '@attestkern/app-contracts';
+
 export interface CollaborationTaskDraft {
   id: string;
   repositoryId: string;
@@ -6,5 +8,5 @@ export interface CollaborationTaskDraft {
   acceptance: string;
   contract: string;
   budget: string;
-  dependencies: { taskId: string; kind: 'commit' | 'contract' | 'order' }[];
+  dependencies: { taskId: string; kind: TaskDependencyKind }[];
 }

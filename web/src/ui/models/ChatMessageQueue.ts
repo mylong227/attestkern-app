@@ -18,6 +18,7 @@ import type { FileAttachment } from '../../types/models.ts';
 import { extractUrls } from '../textUtils.ts';
 import { t } from '../i18n/i18n.ts';
 import type { ChatMode } from './ChatModePreference.ts';
+import type { ChatAttachmentKind } from '@attestkern/app-contracts';
 
 /** 图像内容（与 turns.run 的 images 同构）。 */
 export interface ImageAttachment {
@@ -74,7 +75,7 @@ export interface QueueAttachmentView {
   /** MIME。 */
   readonly mediaType: string;
   /** 预览种类：图片/视频走缩略图，其余走文件图标。 */
-  readonly kind: 'image' | 'video' | 'file';
+  readonly kind: ChatAttachmentKind;
   /** 缩略图地址（图片/视频且拿得到数据时）。 */
   readonly previewUrl?: string;
 }

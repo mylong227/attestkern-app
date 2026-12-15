@@ -1,4 +1,4 @@
-import { STATUS } from '@attestkern/app-contracts';
+import { COLLAB_AUDIT_OP, STATUS } from '@attestkern/app-contracts';
 import { randomUUID } from 'node:crypto';
 import type { ModelOutput, ModelRequest } from '../../../../host/kernel/contracts.ts';
 import type { CollaborationState } from '../../../../types/delivery/CollaborationState.ts';
@@ -33,7 +33,7 @@ export class CollaborationBudget {
         const account = state.accounts.find((item) => item.organizationId === organization.id && item.scope === 'order' && item.ownerId === (order.parentId ?? order.id)); if (!account) throw new Error('Delivery account missing');
         const before = account.limitMicros;
         account.limitMicros = CollaborationInput.integer(input['orderLimitMicros'], 'delivery budget limit', 1);
-        this.access.audit(state, actor, 'budget.delivery', order.id, JSON.stringify({ before, after: account.limitMicros, reason: input['reason'] }));
+        this.access.audit(state, actor, COLLAB_AUDIT_OP.budgetDelivery, order.id, JSON.stringify({ before, after: account.limitMicros, reason: input['reason'] }));
       }
       if (input['model'] !== undefined) this.addPrice(state, organization, input, actor);
       for (const account of state.accounts.filter((item) => item.organizationId === organization.id)) {
@@ -42,7 +42,7 @@ export class CollaborationBudget {
         if (account.scope === 'project' && account.ownerId === this.projectId) account.limitMicros = projectLimit;
       }
       CollaborationOrganizations.mirrorLegacySettings(state, organization);
-      this.access.audit(state, actor, 'budget.configure', 'project', CollaborationInput.text(input['reason'] ?? 'Initial budget configuration', 'reason', 500));
+      this.access.audit(state, actor, COLLAB_AUDIT_OP.budgetConfigure, 'project', CollaborationInput.text(input['reason'] ?? 'Initial budget configuration', 'reason', 500));
     }, version);
   }
   public reserve(actor: string, orderId: string, model: string, request: ModelRequest, phase: string): string {
@@ -113,7 +113,7 @@ export class CollaborationBudget {
     CollaborationInput.integer(amount, 'confirmed charge');
     const charge = this.store.read().charges.find((item) => item.id === id);
     if (!charge || !this.store.read().orders.some((item) => item.id === charge.orderId && item.projectId === this.projectId && item.organizationId === this.access.organization().id)) throw new Error('Charge is outside this project');
-    this.store.change((state) => { this.settle(state, id, amount, actor, CollaborationInput.text(receipt, 'billing evidence', 1000)); this.access.audit(state, actor, 'budget.reconcile', id, receipt); }, version);
+    this.store.change((state) => { this.settle(state, id, amount, actor, CollaborationInput.text(receipt, 'billing evidence', 1000)); this.access.audit(state, actor, COLLAB_AUDIT_OP.budgetReconcile, id, receipt); }, version);
   }
   public addOrder(state: CollaborationState, orderId: string, limitMicros: number): void {
     const organization = this.organization(state);

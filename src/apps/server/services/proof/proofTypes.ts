@@ -1,4 +1,10 @@
-import type { VerdictStatus } from '@attestkern/app-contracts';
+import type {
+  ProofCheckCode,
+  ProofFailureCode,
+  ProofState,
+  SignatureAlgorithm,
+  VerdictStatus,
+} from '@attestkern/app-contracts';
 import type { ExecutionCertificate } from '../../../../host/kernel/util.ts';
 
 /**
@@ -36,7 +42,7 @@ export interface ProofTurnSummary {
 /** 单项复核结论。 */
 export interface ProofCheck {
   /** 检查项代码（六项矩阵）。 */
-  readonly code: 'EVENT_COUNT' | 'EVENT_ROOT' | 'SESSION' | 'TOOL_SURFACE' | 'AUDIT_CHAIN' | 'SIGNATURE';
+  readonly code: ProofCheckCode;
   /** 结论：pass（通过）/ warn（如实标注的未证明）/ fail（复核失败）。 */
   readonly status: VerdictStatus;
   /** 一句话说明（可读，含具体数字）。 */
@@ -56,11 +62,11 @@ export interface ProofBundleView {
   /** 执行证书（未签名；`signature` 非空时表示本机签名）。 */
   readonly certificate?: ExecutionCertificate;
   /** 本机签名标识（不含签名字节；仅用于 UI 展示 kid/alg）。 */
-  readonly signature?: { readonly kid: string; readonly alg: 'EdDSA' | 'ES256' };
+  readonly signature?: { readonly kid: string; readonly alg: SignatureAlgorithm };
   /** 六项复核结论（与 certificate 同次构造，无需二次请求）。 */
   readonly checks: readonly ProofCheck[];
   /** 总体状态：structural（结构自洽，未签名）/ signed / failed / unverified。 */
-  readonly state: 'unverified' | 'structural' | 'signed' | 'failed';
+  readonly state: ProofState;
   /** 事件条数（与证书 eventCount 一致）。 */
   readonly eventCount: number;
   /** 本地审计链覆盖该回合的记录条数（未接线为 0）。 */
@@ -82,6 +88,6 @@ export interface ProofExportResult {
 /** 凭证 RPC 的判别失败（设计 §7.5 错误码）。 */
 export interface ProofFailure {
   readonly ok: false;
-  readonly code: 'proof_empty' | 'proof_invalid' | 'export_too_large' | 'no_session';
+  readonly code: ProofFailureCode;
   readonly message: string;
 }

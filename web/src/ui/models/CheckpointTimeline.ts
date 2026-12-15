@@ -7,6 +7,7 @@
 import { TimestampFormatter } from './CheckpointNamer.ts';
 import type { CheckpointMeta } from './CheckpointNamer.ts';
 import { t } from '../i18n/i18n.ts';
+import { DESKTOP_LOCALE } from '@attestkern/app-contracts';
 
 /** 天毫秒数（分组与「N 天前」共用同一常量，避免两处各写一遍）。 */
 const DAY_MS = 86400000;
@@ -49,7 +50,7 @@ export class CheckpointTimeline {
   public static build(
     items: readonly CheckpointMeta[],
     now: Date,
-    locale = 'zh-CN',
+    locale = DESKTOP_LOCALE.zh,
   ): TimelineDay[] {
     const sorted = CheckpointTimeline.sortDesc(items);
     if (sorted.length === 0) return [];
@@ -100,7 +101,7 @@ export class CheckpointTimeline {
    * @param locale 绝对时间本地化（超过 7 天时回退到绝对时间）
    * @returns 「刚刚」/「N 分钟前」/「N 小时前」/「N 天前」/ 绝对时间
    */
-  public static relative(ts: string, now: Date, locale = 'zh-CN'): string {
+  public static relative(ts: string, now: Date, locale = DESKTOP_LOCALE.zh): string {
     const tsMs = CheckpointTimeline.parse(ts);
     if (tsMs === null) return ts;
     const diffSeconds = Math.floor((now.getTime() - tsMs) / 1000);

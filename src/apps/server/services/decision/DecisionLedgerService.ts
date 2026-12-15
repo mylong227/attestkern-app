@@ -1,4 +1,4 @@
-import { VERDICT_STATUS } from '@attestkern/app-contracts';
+import { DECISION_FAILURE, VERDICT_STATUS } from '@attestkern/app-contracts';
 import { AppText } from '../../../i18n/AppText.ts';
 import { RuntimeConfig } from '../../../config/RuntimeConfig.ts';
 import type { SessionEvent } from '../../../../host/kernel/contracts.ts';
@@ -122,12 +122,12 @@ export class DecisionLedgerService {
    */
   public async detailOf(threadId: string, recordId: string): Promise<DecisionResult<DecisionDetailView>> {
     if (recordId === '') {
-      return DecisionLedgerService.failure('record_not_found', AppText.t('缺少决策记录 id。'));
+      return DecisionLedgerService.failure(DECISION_FAILURE.recordNotFound, AppText.t('缺少决策记录 id。'));
     }
     const loaded = await this.eventsOf(threadId);
     if ('ok' in loaded) return loaded;
     if (!loaded.some((event) => event.type === 'audit')) {
-      return DecisionLedgerService.failure('record_not_found', AppText.t('这个会话还没有决策记录。'));
+      return DecisionLedgerService.failure(DECISION_FAILURE.recordNotFound, AppText.t('这个会话还没有决策记录。'));
     }
     const inspected = this.inspectOf(loaded);
     if ('ok' in inspected) return inspected;
@@ -136,7 +136,7 @@ export class DecisionLedgerService {
     const aat = index.aatByRecordId.get(recordId);
     const raw = index.rawByAatId.get(recordId);
     if (row === undefined || aat === undefined || raw === undefined) {
-      return DecisionLedgerService.failure('record_not_found', AppText.t('这条决策已不在当前事件流里；刷新后再试。'));
+      return DecisionLedgerService.failure(DECISION_FAILURE.recordNotFound, AppText.t('这条决策已不在当前事件流里；刷新后再试。'));
     }
     const policy = policyOf(raw, index);
     const approvals = approvalsOf(raw, index);
@@ -189,24 +189,24 @@ export class DecisionLedgerService {
     const loaded = await this.eventsOf(threadId);
     if ('ok' in loaded) return loaded;
     if (!loaded.some((event) => event.type === 'audit')) {
-      return DecisionLedgerService.failure('export_blocked', AppText.t('这个会话还没有决策记录；没有可导出的 AAT。'));
+      return DecisionLedgerService.failure(DECISION_FAILURE.exportBlocked, AppText.t('这个会话还没有决策记录；没有可导出的 AAT。'));
     }
     const inspected = this.inspectOf(loaded);
     if ('ok' in inspected) return inspected;
     const { snapshot } = inspected;
     const structural = structuralOf(snapshot);
     if (structural.status !== VERDICT_STATUS.pass) {
-      return DecisionLedgerService.failure('export_blocked', AppText.t('结构复核未通过；先处理断链/字段问题，再导出。'));
+      return DecisionLedgerService.failure(DECISION_FAILURE.exportBlocked, AppText.t('结构复核未通过；先处理断链/字段问题，再导出。'));
     }
     const conformal = conformalOf(snapshot);
     if (conformal.status === VERDICT_STATUS.fail) {
-      return DecisionLedgerService.failure('export_blocked', AppText.t('共形复核未通过；先处理证据问题，再导出。'));
+      return DecisionLedgerService.failure(DECISION_FAILURE.exportBlocked, AppText.t('共形复核未通过；先处理证据问题，再导出。'));
     }
     const content = JSON.stringify(snapshot.records, null, 2);
     const size = Buffer.byteLength(content, 'utf8');
     if (size > EXPORT_MAX_BYTES) {
       return DecisionLedgerService.failure(
-        'export_too_large',
+        DECISION_FAILURE.exportTooLarge,
         `AAT 约 ${String(Math.ceil(size / 1024))} KB，超过 ${String(EXPORT_MAX_BYTES / 1024 / 1024)} MB 上限；v1 暂不支持整包导出。`,
       );
     }
@@ -227,13 +227,13 @@ export class DecisionLedgerService {
    */
   private async eventsOf(threadId: string): Promise<readonly SessionEvent[] | DecisionFailure> {
     if (threadId === '') {
-      return DecisionLedgerService.failure('no_session', AppText.t('先选择一个会话，再打开决策账本。'));
+      return DecisionLedgerService.failure(DECISION_FAILURE.noSession, AppText.t('先选择一个会话，再打开决策账本。'));
     }
     try {
       return await this.deps.events(threadId);
     } catch (error) {
       return DecisionLedgerService.failure(
-        'aat_unavailable',
+        DECISION_FAILURE.aatUnavailable,
         `决策账本读取失败：${error instanceof Error ? error.message : String(error)}`,
       );
     }
@@ -252,7 +252,7 @@ export class DecisionLedgerService {
       snapshot = DecisionAat.build(events);
     } catch (error) {
       return DecisionLedgerService.failure(
-        'aat_unavailable',
+        DECISION_FAILURE.aatUnavailable,
         `AAT 构建失败：${error instanceof Error ? error.message : String(error)}`,
       );
     }

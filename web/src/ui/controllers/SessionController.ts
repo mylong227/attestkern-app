@@ -4,10 +4,10 @@ import { UI_TUNABLES } from '../../config/RuntimeConfig.ts';
 // 一律经 AppHost.patch 驱动 App 状态，行为逐字节等价。
 
 import type { AppHost, AppServices } from './AppController.ts';
-import type { StreamPhase } from '@attestkern/app-contracts';
+import { SESSION_FAILURE, STREAM_PHASE } from '@attestkern/app-contracts';
+import type { ApplyOutcome, StreamPhase } from '@attestkern/app-contracts';
 import type { ThreadEvent } from '../../types/models.ts';
 import type { SessionEntry, ToolItem } from '../shared.ts';
-import { STREAM_PHASE } from '@attestkern/app-contracts';
 import { TurnStreamBuffer } from '../models/TurnStreamBuffer.ts';
 import { SessionsScope } from '../models/SessionsScope.ts';
 import { DeferredModes } from '../models/DeferredModes.ts';
@@ -313,7 +313,7 @@ export class SessionController {
    * @param patch 模式补丁。
    * @returns `'applied'` 已落盘；`'deferred'` 已暂存（等会话创建）。
    */
-  public async applyModes(patch: SessionModePatch): Promise<'applied' | 'deferred'> {
+  public async applyModes(patch: SessionModePatch): Promise<ApplyOutcome> {
     return this.modes.apply(this.host.getState().currentThreadId, patch);
   }
   /**
@@ -545,13 +545,13 @@ export class SessionController {
   public async deleteSession(id: string): Promise<void> {
     try {
       const r = await this.services.api.sessions.deleteSession(id);
-      if (!r.ok && r.error !== 'session_not_found') {
+      if (!r.ok && r.error !== SESSION_FAILURE.notFound) {
         // 「运行中拒绝删除」是服务端的有意设计（避免删掉正在写盘的会话）——把**下一步动作**一并说清，
         // 否则用户只看到一句「无法删除」不知道该怎么办。
         this.services.toast(
           t('删除失败：{msg}', {
             msg:
-              r.error === 'session_running'
+              r.error === SESSION_FAILURE.running
                 ? t('会话正在运行，无法删除（先点「停止」结束本回合再删）')
                 : r.error ?? '',
           }),

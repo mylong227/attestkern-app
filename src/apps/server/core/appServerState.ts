@@ -7,6 +7,7 @@ import type { SkillRegistry } from '../../../host/kernel/platform.ts';
 import type { ServerAutomations } from '../services/ServerAutomations.ts';
 import type { PluginRegistry } from '../../../host/kernel/plugin.ts';
 import type { Transport } from '../../../host/kernel/runtime.ts';
+import type { AppLocale } from '@attestkern/app-contracts';
 import type { Metrics } from '../services/Metrics.ts';
 import type { AuditSink } from '../services/AuditSink.ts';
 import type { DoctorOptions, DoctorReport } from '../../../host/extensions/contracts/ports/observability/doctorReport.ts';
@@ -19,7 +20,7 @@ import type { ServerEventBridge } from './ServerEventBridge.ts';
 export interface AppServerOptions {
   readonly config: ResolvedConfig;
   /** 界面语言（服务端用户可见文案的语言；缺省 zh）。 */
-  readonly locale?: 'zh' | 'en' | undefined;
+  readonly locale?: AppLocale | undefined;
   readonly transport: Transport;
   readonly skills?: SkillRegistry | undefined;
   /** 自动化任务存储（缺省不启用调度；CLI serve 注入用户级文件）。 */

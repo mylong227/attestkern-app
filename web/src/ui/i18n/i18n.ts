@@ -10,9 +10,11 @@
 
 import { EN } from './en/index.ts';
 import * as StorageKeys from '../models/StorageKeys.ts';
+import { DESKTOP_LOCALE } from '@attestkern/app-contracts';
+import type { AppLocale } from '@attestkern/app-contracts';
 
-/** 支持的语言。 */
-export type Locale = 'zh' | 'en';
+/** 支持的语言（值表见 contracts `LOCALE_VALUES`；`Locale` 这个名字保留给既有调用点）。 */
+export type Locale = AppLocale;
 
 /** localStorage 持久化键（与 attestkern-theme 同族）。 */
 const STORAGE_KEY = StorageKeys.LOCALE;
@@ -32,7 +34,7 @@ export function currentLocale(): Locale {
 
 /** 把 <html lang> 对齐当前语言（读屏发音跟随 UI 语言；中文用 zh-CN，与 index.html 静态初值一致）。 */
 function syncDocumentLang(l: Locale): void {
-  document.documentElement.lang = l === 'en' ? 'en' : 'zh-CN';
+  document.documentElement.lang = l === 'en' ? 'en' : DESKTOP_LOCALE.zh;
 }
 
 /**

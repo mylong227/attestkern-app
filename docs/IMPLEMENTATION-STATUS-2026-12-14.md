@@ -79,6 +79,17 @@
 | 分组哨兵收敛 | `SessionGrouper.EARLY_KEY` 导出，`SessionViews` 里两处 `'__early__'` 字面量改为引用（此前改名会表现为分组标题显示原始哨兵值） |
 | 门禁 | 新增 `tests/statusParity.test.ts`（值表↔常量↔DTO 三方 + 生产代码裸字面量拦截 + **直接读内核 `.d.ts`** 对照工作流步骤终态镜像）；新增 `tests/hardcodedLiterals.test.ts`（路由 / env / 存储键 / 事件通道名四类只允许出现在各自注册表，存储键只锚定真实读写形态以免误伤 DOM id/临时目录前缀） |
 
+### 2026-12-15 硬编码集中管理批次（第三批：领域词表 / 后端工具链词表）
+
+| 项 | 结果 |
+| --- | --- |
+| 领域词表单源 | `packages/contracts/src/Vocabulary.ts` 从 10 族扩到 **45 族** `*_VALUES` 值表 + `typeof` 派生类型 + 常量三件套。新增：审批回答与参数级规则裁决、审批风险等级、依赖策略、任务依赖类型、评审处置结论、行内评论侧别、差异行类别、签名算法、编队隔离/验证态/补丁失败码（读与应用分别收窄）、凭证状态/检查项/失败码、证据包复核失败码、压缩与决策账本失败码、决策复核检查项、会话拒因、技能来源与编辑模式、智能体类别、检索命中类别、附件类别（读取结果 vs 上传入口分两族）、交接来源、文件树节点类别、模式补丁结局、面板范围、明暗主题与偏好、轻提示与徽标语义、检索供给档位/增强器/两态开关、厂商探测来源。`Statuses.ts` 补 3 族：集成候选状态、子进程结束原因、桌面壳语言设置常量 |
+| DTO 与判定点 codemod | `ui/models.ts` 16 个字段、交付/协作 4 个 DTO 字段由手抄联合改为派生类型；服务端（编队补丁读/应用、凭证三个服务、压缩、决策账本与模块、会话归档/编排/模块、检索、技能编辑器、厂商探测、交付存储校验、交付项目、协作执行/PR 状态校验、CLI 沙箱剖面与就绪探针、审计 HTML 语言）与前端（决策面板与模型、编队/上下文/凭证面板、交付详情与证据、协作检视、行内评论、提示与设置）共 160 余处比较/赋值改为常量引用 |
+| schema 生成器 | `generateRpcParams.ts` 的 `OVERRIDES` 键改为 `[RPC.delivery.create]` 形式（139 个方法名不再手抄一遍）；新增 `vocabularyEnum` 让 schema 枚举值表可来自 `Vocabulary.ts`（`delivery.create.dependencyPolicy`、`delivery.resolveFinding.resolution` 不再展开字面量）；`generateRpcClient.ts` 同步按模块分组 import、方法清单去重 |
+| 后端工具链词表 | 新增 `src/apps/server/services/GitCommand.ts`（30 个 git 子命令，82 处数组首元素替换）、`src/apps/server/services/DigestAlgorithm.ts`（摘要算法 2 + 编码 3，60 处替换）。两者刻意留在后端包内——前端/壳层不调用，进共享包会污染契约面 |
+| knip 配置修正 | `knip.json` 的 entry 仍是 `src/apps/cli/auditBin.ts`（大小写与磁盘 `AuditBin.ts` 不一致），导致 23 个模块被误判为「未被引用」；改名后未用文件 73 → 50。本批次新增的四个类型默认不导出（无第二消费者），未用导出类型 42 → 30 |
+| 门禁扩展 | `tests/statusParity.test.ts` 的 `FAMILIES` 改为**从 contracts 运行时汇总全部 `*_VALUES`**（83 族；摊平派生表 `COLLAB_OP_VALUES` 与语义需清空的 `ConfigEnums` 单独排除），新增值表自动纳入；`tests/hardcodedLiterals.test.ts` 新增判据 ⑧：`side`/`disposition`/`basis`/`effectClass`/`verificationState`/`isolation`/`severity`/`resolution`/`op` 九类字段的比较/赋值/字面量不得写裸字符串，白名单同样从运行时值表汇总 |
+
 ### P4/P3 已完成
 
 - CJK 排版：`text-wrap: pretty/balance`、表格/代码等宽数字。
@@ -135,6 +146,13 @@
 | `npm run kernel:check` / `docs:check`（本批次） | ✅ 363 源文件 / 52 包导入；33 个 Markdown 链接与计数一致 |
 | `npm run typecheck`（5 份；本批次） | ✅ 0 error |
 | `npm run web:test`（全量；本批次） | ✅ 269 文件 / 1256 用例（fast 230/1130 + delivery 3/42 + Chrome 36/84） |
+| `npx vitest run --project fast`（第三批） | ✅ 230 文件 / 1133 用例（statusParity 4 条覆盖 83 个值表族；hardcodedLiterals 8 条） |
+| `npx vitest run --project delivery` / `--project chrome`（第三批） | ✅ 3 文件 / 42 用例；36 文件 / 84 用例 |
+| `npm run typecheck`（5 份；第三批） | ✅ 0 error |
+| `npm run build` / `build:web` / `smoke`（第三批） | ✅ 原子换入 + 冒烟 8/8 + 原生 ping |
+| `npm run kernel:check` / `docs:check`（第三批） | ✅ 365 源文件 / 52 包导入；33 个 Markdown 链接与计数一致 |
+| `npm run check:exports`（第三批） | ⚠ exit 1（knip 仍报 50 个未用文件 / 3 个未用依赖 / 61 个未用导出 / 30 个未用类型，均为存量债务；本批次新增 4 个类型已改为不导出，未新增回归；另外修正了 entry 大小写笔误，未用文件 73 → 50） |
+| `npm run desktop:build` / `desktop:test`（第三批） | ✅ 57/57 |
 
 > 旧的 `startAll` 开发进程已停止；默认 `dist` 构建与冒烟均通过。
 >

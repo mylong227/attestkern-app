@@ -1,4 +1,5 @@
 import { STATUS } from '@attestkern/app-contracts';
+import type { DependencyPolicy } from '@attestkern/app-contracts';
 import { SecretRedactor } from '../../../../host/kernel/util.ts';
 import { AppText } from '../../../i18n/AppText.ts';
 import { createServer } from 'node:net';
@@ -14,7 +15,7 @@ export class DeliveryEnvironmentManager {
   private static readonly ports = new Set<number>();
   public constructor(private readonly directory: string, private readonly runner = new DeliveryProcess()) {}
 
-  public async create(attemptId: string, policy: 'manual' | 'lockfile', signal: AbortSignal): Promise<DeliveryExecutionEnvironment> {
+  public async create(attemptId: string, policy: DependencyPolicy, signal: AbortSignal): Promise<DeliveryExecutionEnvironment> {
     signal.throwIfAborted();
     const temporaryDirectory = join(this.directory, 'tmp', attemptId); mkdirSync(temporaryDirectory, { recursive: true });
     const port = await this.allocatePort(signal);

@@ -37,6 +37,7 @@ import { HashChainPromotionLedger } from '../../host/kernel/evolution.ts';
 import type { AssetPackPort } from '../../host/kernel/contracts.ts';
 import type { CapabilityStack } from '../../host/kernel/contracts.ts';
 import { ENV } from '@attestkern/app-contracts';
+import { GIT } from '../server/services/GitCommand.ts';
 
 /** 可报告体检的进化控制器（Kernel 与 RLVR 控制器都实现 `report()`；`EvolutionController` 端口未声明它）。 */
 interface ReportableController {
@@ -350,16 +351,16 @@ export class ExecCli extends CliAgentCmds {
    */
   private async maybeAutoCommit(finalText: string): Promise<void> {
     try {
-      await AsyncChildProcess.execFileAsync('git', ['rev-parse', '--is-inside-work-tree'], {
+      await AsyncChildProcess.execFileAsync('git', [GIT.revParse, '--is-inside-work-tree'], {
         stdio: 'ignore',
       });
     } catch {
       return;
     }
     try {
-      await AsyncChildProcess.execFileAsync('git', ['add', '-A'], { stdio: 'ignore' });
+      await AsyncChildProcess.execFileAsync('git', [GIT.add, '-A'], { stdio: 'ignore' });
       const message = `AttestKernel: ${finalText.slice(0, 72).replace(/\s+/g, ' ').trim() || 'auto-commit'}`;
-      await AsyncChildProcess.execFileAsync('git', ['commit', '-m', message], { stdio: 'ignore' });
+      await AsyncChildProcess.execFileAsync('git', [GIT.commit, '-m', message], { stdio: 'ignore' });
       process.stderr.write(AppText.t('已自动提交变更（--auto-commit）\n'));
     } catch {
       // 无变更可提交或提交被钩子拒绝：忽略

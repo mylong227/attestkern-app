@@ -20,6 +20,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { JSONRPC_VERSION, RPC } from '@attestkern/app-contracts';
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const ENTRY = join(ROOT, 'dist', 'src', 'apps', 'cli', 'exec.js');
@@ -113,7 +114,7 @@ try {
   const rpc = await fetch(`${origin}/rpc`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${uiUrl.token}` },
-    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'config.get', params: {} }),
+    body: JSON.stringify({ jsonrpc: JSONRPC_VERSION, id: 1, method: RPC.config.get, params: {} }),
     signal: deadline,
   });
   const rpcBody = (await rpc.json().catch(() => ({}))) as unknown;
@@ -135,7 +136,7 @@ try {
   const sessionsRpc = await fetch(`${origin}/rpc`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${uiUrl.token}` },
-    body: JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'sessions.list', params: {} }),
+    body: JSON.stringify({ jsonrpc: JSONRPC_VERSION, id: 2, method: RPC.sessions.list, params: {} }),
     signal: deadline,
   });
   const sessionsBody = (await sessionsRpc.json().catch(() => ({}))) as RpcShape | null;
@@ -149,7 +150,7 @@ try {
   const healthRpc = await fetch(`${origin}/rpc`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${uiUrl.token}` },
-    body: JSON.stringify({ jsonrpc: '2.0', id: 3, method: 'kernel.health', params: {} }),
+    body: JSON.stringify({ jsonrpc: JSONRPC_VERSION, id: 3, method: RPC.kernel.health, params: {} }),
     signal: deadline,
   });
   const healthBodyJson = (await healthRpc.json().catch(() => ({}))) as RpcShape | null;

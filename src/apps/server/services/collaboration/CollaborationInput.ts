@@ -1,6 +1,7 @@
 import { ORDER_STATUS } from '@attestkern/app-contracts';
 import { createHash } from 'node:crypto';
 import type { CollaborationOrder } from '../../../../types/delivery/CollaborationOrder.ts';
+import { DIGEST_ALGORITHM, DIGEST_ENCODING } from '../DigestAlgorithm.ts';
 
 /** Validation at the new protocol and durable-state boundaries. */
 export class CollaborationInput {
@@ -21,7 +22,7 @@ export class CollaborationInput {
     if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < min || value > max) throw new Error('Invalid ' + label);
     return value;
   }
-  public static hash(value: unknown): string { return createHash('sha256').update(JSON.stringify(value)).digest('hex'); }
+  public static hash(value: unknown): string { return createHash(DIGEST_ALGORITHM.sha256).update(JSON.stringify(value)).digest(DIGEST_ENCODING.hex); }
   public static snapshot(order: CollaborationOrder): string { return this.hash([order.id, order.goal, order.acceptance, order.tasks.map((item) => [item.id, this.hash([item.repositoryId, item.prompt, item.acceptance, item.dependencies]), item.contract]), order.references, order.baseCandidates, order.repositories.map((item) => [item.id, item.target, item.checks]), order.jointChecks, order.candidates.map((item) => [item.repositoryId, item.commit])]); }
   public static mutable(status: string): void { if (status === ORDER_STATUS.accepted || status === ORDER_STATUS.archived) throw new Error('Accepted or archived delivery is immutable'); }
 }

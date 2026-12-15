@@ -10,8 +10,9 @@
  * 本表回答「数据范围与实时性」，两者职责不同，改动频率也不同。
  */
 
-/** 面板数据范围。 */
-type PanelScope = 'session' | 'workspace' | 'global' | 'server';
+import type { PanelScope } from '@attestkern/app-contracts';
+
+/** 面板数据范围（值表见 contracts `PANEL_SCOPE`；消费方直接从 contracts 取类型，本文件只提供元数据表）。 */
 
 /** 单个面板的范围元数据。 */
 export interface PanelScopeMeta {

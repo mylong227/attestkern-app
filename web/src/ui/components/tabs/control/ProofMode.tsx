@@ -10,8 +10,7 @@
 // 资源选择统一口径，判据 pickerUniformity 钉死）；结论用 `StatusTag` 与 `Alert`；
 // 两栏布局用 `Row/Col`。
 
-import { VERDICT_STATUS } from '@attestkern/app-contracts';
-
+import { PROOF_STATE, VERDICT_STATUS } from '@attestkern/app-contracts';
 import { errorMessageOf } from '../../../../core/errorText.ts';
 import * as React from 'react';
 import type { ReactElement } from 'react';
@@ -489,11 +488,11 @@ function downloadOf(result: ProofExportResultLike): void {
  */
 function stateKind(state: ProofBundleViewLike['state']): StatusKind {
   switch (state) {
-    case 'signed':
+    case PROOF_STATE.signed:
       return 'ok';
     case 'failed':
       return 'err';
-    case 'structural':
+    case PROOF_STATE.structural:
       return 'warn';
     default:
       return 'neutral';
@@ -507,11 +506,11 @@ function stateKind(state: ProofBundleViewLike['state']): StatusKind {
  */
 function stateText(state: ProofBundleViewLike['state']): string {
   switch (state) {
-    case 'signed':
+    case PROOF_STATE.signed:
       return t('已签名（本机信任根）');
     case 'failed':
       return t('复核失败');
-    case 'structural':
+    case PROOF_STATE.structural:
       return t('结构自洽（未签名）');
     default:
       return t('未复核');

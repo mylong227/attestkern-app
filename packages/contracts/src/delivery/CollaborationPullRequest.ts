@@ -1,4 +1,4 @@
-import type { PullRequestStatus } from '../Statuses.ts';
+import type { PullRequestCheckStatus, PullRequestReviewStatus, PullRequestStatus } from '../Statuses.ts';
 export interface CollaborationPullRequest {
   id: string;
   orderId: string;
@@ -15,8 +15,8 @@ export interface CollaborationPullRequest {
   number?: number;
   url?: string;
   status: PullRequestStatus;
-  checks: 'unknown' | 'pending' | 'passed' | 'failed';
-  review: 'unknown' | 'pending' | 'approved' | 'changes_requested';
+  checks: PullRequestCheckStatus;
+  review: PullRequestReviewStatus;
   error?: string;
   syncedAt?: string;
 }

@@ -8,6 +8,7 @@ import { SearchHitGrouper } from '../models/SearchHitGrouper.ts';
 import type { SearchGroup } from '../models/SearchHitGrouper.ts';
 import type { SearchHit } from '../../types/models.ts';
 import { t } from '../i18n/i18n.ts';
+import { SEARCH_HIT_KIND } from '@attestkern/app-contracts';
 
 /** SearchResults 组件的入参。 */
 export interface SearchResultsProps {
@@ -78,7 +79,7 @@ export function SearchResults(props: SearchResultsProps): ReactElement | null {
             <div className="sr-group-title">
               {g.title}
               <span className="sr-count">{g.items.length}</span>
-              {g.kind === 'chat-text' && messagesTruncated === true ? (
+              {g.kind === SEARCH_HIT_KIND.chatText && messagesTruncated === true ? (
                 <span className="sr-truncated">{t('结果已截断（按最近会话优先扫描）')}</span>
               ) : null}
               {g.kind === 'content' && contentsTruncated === true ? (
@@ -102,7 +103,7 @@ export function SearchResults(props: SearchResultsProps): ReactElement | null {
                   }}
                 >
                   <span className="sr-label">{highlight(hit.label, query)}</span>
-                  {hit.kind === 'chat-text' || hit.kind === 'content' ? (
+                  {hit.kind === SEARCH_HIT_KIND.chatText || hit.kind === 'content' ? (
                     <span className="sr-hint">
                       {highlight(hit.hint, query)}
                       {hit.matchCount !== undefined && hit.matchCount > 1 ? (

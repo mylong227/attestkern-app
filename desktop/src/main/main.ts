@@ -1,6 +1,7 @@
 /** AttestKernel 桌面主进程（Electron；按 Codex 官方 App 的 Electron + React/TS 形态）。 */
 import { app, BrowserWindow, globalShortcut, Notification, session, shell } from 'electron';
-import { UPDATE_STATE } from '@attestkern/app-contracts';
+import { DESKTOP_LOCALE, ENV, UPDATE_STATE } from '@attestkern/app-contracts';
+import type { DesktopLocale } from '@attestkern/app-contracts';
 import { existsSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { AutoStartService } from './autoStart.ts';
@@ -31,7 +32,6 @@ import { installGlobalGuards } from './security.ts';
 import { TrayService } from './tray.ts';
 import { UpdateService } from './updateService.ts';
 import { createMainWindow, loadHarness } from './window.ts';
-import { ENV } from '@attestkern/app-contracts';
 import { IPC } from '../shared/IpcChannels.ts';
 
 app.setName('AttestKernel');
@@ -362,7 +362,7 @@ async function bootstrap(): Promise<void> {
     quit: () => app.quit(),
     // B3 语言收敛（2026-11-21）：web 设置改语言 → IPC → 持久化 + i18n 运行时切换 +
     // 菜单重建 + 托盘重建（标签随新语言再生）。desktopState.locale 让下次启动也跟随。
-    setLocale: (locale: 'zh-CN' | 'en-US') => {
+    setLocale: (locale: DesktopLocale) => {
       if (context === null) return;
       state.setLocale(locale);
       i18n.setLocale(locale);
@@ -557,7 +557,7 @@ async function chooseWorkspace(): Promise<void> {
   const ctx = context;
   try {
     // context 未就绪时（理论不可达，防御性兜底）用缺省中文——正常路径 i18n 恒在位。
-    const picked = await pickWorkspace(ctx?.i18n ?? new DesktopI18n('zh-CN'));
+    const picked = await pickWorkspace(ctx?.i18n ?? new DesktopI18n(DESKTOP_LOCALE.zh));
     if (picked !== null) await switchWorkspace(picked);
   } catch (error) {
     ctx?.logger.write('main', `choose workspace failed: ${String(error)}`);

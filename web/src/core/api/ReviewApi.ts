@@ -1,6 +1,7 @@
 // review 域 API（W4 域拆分，2026-11-21）：方法自 ApiClient 原样迁移，宿主从 ApiClient 换成 transport 注入。
 // this.rpc 字面量形态保留（apiClientParity 判据按字面量提取，提取源已同步改为 core/api/ 目录）。
 import { RPC } from '@attestkern/app-contracts';
+import type { DiffSide } from '@attestkern/app-contracts';
 import type { ApiTransport } from './rpcTransport.ts';
 
 /** review 域的 RPC 面。 */
@@ -39,17 +40,17 @@ export class ReviewApi {
   }
   /** 全部行内评论（工作区级持久化）。 */
   public listDiffComments(): Promise<{
-    comments: { id: string; path: string; side: 'old' | 'new'; line: number; text: string; ts: string }[];
+    comments: { id: string; path: string; side: DiffSide; line: number; text: string; ts: string }[];
   }> {
     return this.rpc(RPC.changes.comments.list, {});
   }
   /** 添加行内评论（锚定 文件 + 行号 + 侧别）。 */
   public addDiffComment(
     path: string,
-    side: 'old' | 'new',
+    side: DiffSide,
     line: number,
     text: string,
-  ): Promise<{ ok: boolean; comment: { id: string; path: string; side: 'old' | 'new'; line: number; text: string; ts: string } }> {
+  ): Promise<{ ok: boolean; comment: { id: string; path: string; side: DiffSide; line: number; text: string; ts: string } }> {
     return this.rpc(RPC.changes.comments.add, { path, side, line, text });
   }
   /** 删除一条行内评论。 */

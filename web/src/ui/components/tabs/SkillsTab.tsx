@@ -22,6 +22,7 @@ import Button from 'antd/es/button';
 import Alert from 'antd/es/alert';
 import Flex from 'antd/es/flex';
 import type { SkillDiffLine, SkillListRow } from '../../../types/models.ts';
+import type { SkillEditMode } from '@attestkern/app-contracts';
 
 /** 技能目录列定义（2026-10-30 W4：act-list → antd Table；2026-11-20 增来源与编辑/删除列）。 */
 function skillColumns(onEdit: (row: SkillListRow) => void, onDelete: (row: SkillListRow) => void): ColumnsType<SkillListRow> {
@@ -86,7 +87,7 @@ function skillColumns(onEdit: (row: SkillListRow) => void, onDelete: (row: Skill
 
 /** 编辑器状态（create = 新建，name 可输；edit = 覆盖既有 config 条目，name 锁定）。 */
 interface EditorState {
-  mode: 'create' | 'edit';
+  mode: SkillEditMode;
   name: string;
   description: string;
   instructions: string;

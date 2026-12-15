@@ -1,6 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { WorkspaceIdentity } from '../../../../host/kernel/util.ts';
+import { SESSION_FAILURE } from '@attestkern/app-contracts';
 
 /**
  * 会话**归入项目**的存档改写器（用户显式指认「未归属」会话的入口，2026-10-07 用户口径
@@ -41,7 +42,7 @@ export class SessionWorkspaceAssigner {
     try {
       content = readFileSync(file, 'utf8');
     } catch {
-      return { ok: false, error: 'session_not_found' };
+      return { ok: false, error: SESSION_FAILURE.notFound };
     }
     const lines = content.split('\n');
     let patched = false;

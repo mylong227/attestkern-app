@@ -1,7 +1,10 @@
 // 面向对象的服务层：轻提示（toast）的发布者。组件通过 React 状态订阅，
 // 这里仅做"消息 → 订阅槽"的解耦，便于在任意位置触发反馈而不污染组件树。
 
-export type ToastKind = 'ok' | 'err' | 'info';
+import type { ToastKind } from '@attestkern/app-contracts';
+
+/** 轻提示语义（值表见 contracts `TOAST_KIND`；此处只为既有 import 路径再导出）。 */
+export type { ToastKind };
 
 type ToastSink = (message: string, kind: ToastKind) => void;
 

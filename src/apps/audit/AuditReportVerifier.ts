@@ -4,6 +4,7 @@ import { AuditChain } from './AuditChain.ts';
 import { AuditRedactor } from './AuditRedactor.ts';
 import { AuditReportStore } from './AuditReportStore.ts';
 import type { AuditChainVerification, AuditOutputFormat, AuditReport } from './AuditTypes.ts';
+import { DIGEST_ALGORITHM, DIGEST_ENCODING } from '../server/services/DigestAlgorithm.ts';
 
 /**
  * 报告复核器：重算哈希链 + 核对摘要字段 + 文件级自指纹 + 脱敏对账。
@@ -33,7 +34,7 @@ export class AuditReportVerifier {
     if (report.schema !== 'attestkern.audit.report/v1') {
       return { ok: false, brokenAt: null, reason: 'schema' };
     }
-    if (report.integrity.algorithm !== 'sha256') {
+    if (report.integrity.algorithm !== DIGEST_ALGORITHM.sha256) {
       return { ok: false, brokenAt: null, reason: 'algorithm' };
     }
     if (report.integrity.genesis !== AuditChain.GENESIS) {
@@ -115,7 +116,7 @@ export class AuditReportVerifier {
       return { ok: false, brokenAt: null, reason: 'artifact' };
     }
     const restored = `${parts[0] ?? ''}${AuditReportStore.ARTIFACT_TOKEN}${parts[1] ?? ''}`;
-    const expected = createHash('sha256').update(restored, 'utf8').digest('hex');
+    const expected = createHash(DIGEST_ALGORITHM.sha256).update(restored, 'utf8').digest(DIGEST_ENCODING.hex);
     return expected === artifact.sha256
       ? { ok: true, brokenAt: null, reason: null }
       : { ok: false, brokenAt: null, reason: 'artifact' };

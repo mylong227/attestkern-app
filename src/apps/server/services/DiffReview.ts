@@ -1,6 +1,7 @@
 import { AppText } from '../../i18n/AppText.ts';
 import type { RepoPathGuard } from './RepoPathGuard.ts';
 import { AsyncChildProcess } from '../../../host/kernel/util.ts';
+import { GIT } from './GitCommand.ts';
 
 /** DiffReview 构造选项。 */
 export interface DiffReviewOptions {
@@ -32,7 +33,7 @@ export class DiffReview {
     const ws = this.options.workspaceRoot();
     const inside = await AsyncChildProcess.spawnSyncAsync(
       'git',
-      ['rev-parse', '--is-inside-work-tree'],
+      [GIT.revParse, '--is-inside-work-tree'],
       {
         cwd: ws,
         encoding: 'utf8',
@@ -55,7 +56,7 @@ export class DiffReview {
     if (typeof raw !== 'string') throw new Error(AppText.t('changes.stageFile 需要 path'));
     const ws = await this.gitRootOrFail();
     const rel = this.options.guard.resolve(raw);
-    const add = await AsyncChildProcess.spawnSyncAsync('git', ['add', '--', rel], {
+    const add = await AsyncChildProcess.spawnSyncAsync('git', [GIT.add, '--', rel], {
       cwd: ws,
       encoding: 'utf8',
     });
@@ -79,7 +80,7 @@ export class DiffReview {
     if ((await this.fileStatus(ws, rel)) === '??') {
       throw new Error(AppText.t('未跟踪文件不做服务端丢弃（防误删），请手动删除或先 stage'));
     }
-    const co = await AsyncChildProcess.spawnSyncAsync('git', ['checkout', '--', rel], {
+    const co = await AsyncChildProcess.spawnSyncAsync('git', [GIT.checkout, '--', rel], {
       cwd: ws,
       encoding: 'utf8',
     });
@@ -106,7 +107,7 @@ export class DiffReview {
     const rel = this.options.guard.resolve(raw);
     if (params['isNew'] === true) {
       // 未跟踪文件先进 index 意向区（intent-to-add），否则 --cached apply 无目标。
-      const addN = await AsyncChildProcess.spawnSyncAsync('git', ['add', '-N', '--', rel], {
+      const addN = await AsyncChildProcess.spawnSyncAsync('git', [GIT.add, '-N', '--', rel], {
         cwd: ws,
         encoding: 'utf8',
       });
@@ -116,7 +117,7 @@ export class DiffReview {
     }
     const apply = await AsyncChildProcess.spawnSyncAsync(
       'git',
-      ['apply', '--cached', '--recount', '--whitespace=nofix', '-'],
+      [GIT.apply, '--cached', '--recount', '--whitespace=nofix', '-'],
       {
         cwd: ws,
         encoding: 'utf8',
@@ -146,7 +147,7 @@ export class DiffReview {
     const rel = this.options.guard.resolve(raw);
     const apply = await AsyncChildProcess.spawnSyncAsync(
       'git',
-      ['apply', '-R', '--recount', '--whitespace=nofix', '-'],
+      [GIT.apply, '-R', '--recount', '--whitespace=nofix', '-'],
       {
         cwd: ws,
         encoding: 'utf8',
@@ -194,7 +195,7 @@ export class DiffReview {
    * @returns 两字符状态，仓库异常时返回空串。
    */
   private async fileStatus(ws: string, rel: string): Promise<string> {
-    const st = await AsyncChildProcess.spawnSyncAsync('git', ['status', '--porcelain', '--', rel], {
+    const st = await AsyncChildProcess.spawnSyncAsync('git', [GIT.status, '--porcelain', '--', rel], {
       cwd: ws,
       encoding: 'utf8',
     });

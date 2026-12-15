@@ -1,5 +1,6 @@
 import type { DeliveryOrder } from '@attestkern/app-contracts/delivery/DeliveryOrder.ts';
 import type { DeliverySnapshot } from '@attestkern/app-contracts/delivery/DeliverySnapshot.ts';
+import type { DependencyPolicy } from '@attestkern/app-contracts';
 
 export interface DeliveryCenterState {
   readonly snapshot: DeliverySnapshot | null;
@@ -14,7 +15,7 @@ export interface DeliveryCenterState {
   readonly commands: string;
   readonly acceptance: string;
   readonly concurrency: number;
-  readonly dependencyPolicy: 'manual' | 'lockfile';
+  readonly dependencyPolicy: DependencyPolicy;
   readonly criteriaDraft: string;
   readonly inspection: { workspace: string; patch: string; revision: string } | null;
   readonly report: string | null;

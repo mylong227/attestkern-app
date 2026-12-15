@@ -7,9 +7,11 @@
  * - 纯逻辑、不 import electron，可在 `node --test` 里直接跑。
  */
 import { DESKTOP_MESSAGES, type DesktopMessageKey } from './messages.ts';
+import { DESKTOP_LOCALE } from '@attestkern/app-contracts';
+import type { DesktopLocale } from '@attestkern/app-contracts';
 
 /** 支持的桌面语言。 */
-export type DesktopLocale = 'zh-CN' | 'en-US';
+export type { DesktopLocale };
 
 /** 配置里的语言取值。 */
 export type DesktopLanguageSetting = 'system' | DesktopLocale;
@@ -50,8 +52,8 @@ export class DesktopI18n {
     setting: DesktopLanguageSetting | undefined,
     systemLocale: string,
   ): DesktopLocale {
-    if (setting === 'zh-CN' || setting === 'en-US') return setting;
-    return systemLocale.toLowerCase().startsWith('en') ? 'en-US' : 'zh-CN';
+    if (setting === DESKTOP_LOCALE.zh || setting === DESKTOP_LOCALE.en) return setting;
+    return systemLocale.toLowerCase().startsWith('en') ? DESKTOP_LOCALE.en : DESKTOP_LOCALE.zh;
   }
 
   /**

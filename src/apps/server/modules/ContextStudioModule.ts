@@ -1,4 +1,4 @@
-import { RPC } from '@attestkern/app-contracts';
+import { COMPACTION_FAILURE, RPC } from '@attestkern/app-contracts';
 import { AppText } from '../../i18n/AppText.ts';
 import type { ServerModule, ServerModuleContext } from '../core/serverModule.ts';
 import { stringOf, tagsOf } from './rpcParams.ts';
@@ -35,7 +35,7 @@ export class ContextStudioModule implements ServerModule {
       if (params['confirm'] !== true) {
         return {
           ok: false,
-          code: 'confirm_required',
+          code: COMPACTION_FAILURE.confirmRequired,
           message: AppText.t('手动压缩会改写历史游标；必须显式确认。'),
         };
       }

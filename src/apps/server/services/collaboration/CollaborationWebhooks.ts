@@ -1,4 +1,12 @@
-import { PR_CHECK_STATUS, PR_REVIEW_STATUS, PULL_REQUEST_STATUS, SOURCE_TOOL_STATUS } from '@attestkern/app-contracts';
+import {
+  COLLAB_AUDIT_OP,
+  PR_CHECK_STATUS,
+  PR_REVIEW_STATUS,
+  PULL_REQUEST_STATUS,
+  REPAIR_SOURCE,
+  SOURCE_TOOL_STATUS,
+} from '@attestkern/app-contracts';
+import type { RepairSource } from '@attestkern/app-contracts';
 import { createHash, createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import type { CollaborationWebhook } from '../../../../types/delivery/CollaborationWebhook.ts';
 import type { CollaborationPullRequest } from '../../../../types/delivery/CollaborationPullRequest.ts';
@@ -10,6 +18,7 @@ import { CollaborationExecution } from './CollaborationExecution.ts';
 import { CollaborationRepairs } from './CollaborationRepairs.ts';
 import { CollaborationInput } from './CollaborationInput.ts';
 import { CollaborationSecretVault } from './CollaborationSecretVault.ts';
+import { DIGEST_ALGORITHM, DIGEST_ENCODING } from '../DigestAlgorithm.ts';
 
 /** Signed GitHub events are evidence, not authority. The original delivery grants each repair source. */
 export class CollaborationWebhooks {
@@ -28,14 +37,14 @@ export class CollaborationWebhooks {
     const rawSources = input['repairSources'] === undefined ? ['checks', 'review'] : CollaborationInput.strings(input['repairSources'], 'webhook repair sources', 2);
     if (rawSources.some((source) => !['checks', 'review'].includes(source))) throw new Error('Invalid webhook repair source');
     const repairSources = [...new Set(rawSources)] as CollaborationWebhook['repairSources'];
-    const tokenHash = createHash('sha256').update(secret).digest('hex');
+    const tokenHash = createHash(DIGEST_ALGORITHM.sha256).update(secret).digest(DIGEST_ENCODING.hex);
     return this.store.change((state) => {
       const current = state.webhooks.find((item) => item.repositoryId === repositoryId);
       const row: CollaborationWebhook = current ?? { id: randomUUID(), repositoryId, actorId: actor, secretHash: tokenHash, enabled: true, autoRepair: input['autoRepair'] === true, repairSources, createdAt: new Date().toISOString() };
       row.actorId = actor; row.secretHash = tokenHash; row.enabled = input['enabled'] !== false; row.autoRepair = input['autoRepair'] === true; row.repairSources = repairSources;
       if (!current) state.webhooks.push(row);
       this.secrets.set(row.id, secret);
-      this.access.audit(state, actor, 'webhook.configure', repositoryId, JSON.stringify({ enabled: row.enabled, autoRepair: row.autoRepair, repairSources: row.repairSources }));
+      this.access.audit(state, actor, COLLAB_AUDIT_OP.webhookConfigure, repositoryId, JSON.stringify({ enabled: row.enabled, autoRepair: row.autoRepair, repairSources: row.repairSources }));
       return { ...structuredClone(row), secretHash: '' };
     }, version);
   }
@@ -45,7 +54,7 @@ export class CollaborationWebhooks {
       const row = state.webhooks.find((item) => item.repositoryId === repositoryId);
       if (row) row.enabled = false;
       this.secrets.delete(row?.id ?? '');
-      this.access.audit(state, actor, 'webhook.disable', repositoryId, 'signed event intake disabled');
+      this.access.audit(state, actor, COLLAB_AUDIT_OP.webhookDisable, repositoryId, 'signed event intake disabled');
     }, version);
   }
   public async receive(event: string, deliveryId: string, signature: string, body: Buffer): Promise<CollaborationWebhookResult> {
@@ -61,7 +70,7 @@ export class CollaborationWebhooks {
     });
     if (!config) throw new Error('Webhook repository is not configured');
     const secret = this.secrets.get(config.id); if (!secret) throw new Error('Reconnect the webhook secret for this host session');
-    const expected = 'sha256=' + createHmac('sha256', secret).update(body).digest('hex');
+    const expected = 'sha256=' + createHmac(DIGEST_ALGORITHM.sha256, secret).update(body).digest(DIGEST_ENCODING.hex);
     if (sig.length !== expected.length || !timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) throw new Error('Webhook signature rejected');
     this.access.assert(config.actorId, 'webhooks', [config.repositoryId]);
     const duplicate = state.operations.find((item) => item.key === 'webhook:' + delivery);
@@ -69,10 +78,10 @@ export class CollaborationWebhooks {
     const interpretation = this.interpret(normalizedEvent, payload, config.repositoryId);
     if (!interpretation.row) throw new Error('Webhook event does not match a tracked pull request');
     if (interpretation.stale) {
-      this.store.change((state) => { this.access.audit(state, config.actorId, 'webhook.stale', delivery, interpretation.result); state.operations.push({ key: 'webhook:' + delivery, result: 'stale' }); });
+      this.store.change((state) => { this.access.audit(state, config.actorId, COLLAB_AUDIT_OP.webhookStale, delivery, interpretation.result); state.operations.push({ key: 'webhook:' + delivery, result: 'stale' }); });
       return { accepted: true, duplicate: false, repairQueued: false, result: 'stale' };
     }
-    const repairSource = interpretation.checks === 'failed' ? 'webhook-checks' : interpretation.review === 'changes_requested' ? 'webhook-review' : null;
+    const repairSource = interpretation.checks === 'failed' ? REPAIR_SOURCE.checks : interpretation.review === PR_REVIEW_STATUS.changesRequested ? REPAIR_SOURCE.review : null;
     const root = this.execution.order(interpretation.row.rootOrderId);
     const authorized = config.autoRepair && Boolean(repairSource) && root.repair.enabled && repairSource !== null && root.repair.sources.includes(repairSource);
     this.store.change((state) => {
@@ -84,17 +93,17 @@ export class CollaborationWebhooks {
       const record = state.webhooks.find((item) => item.id === config.id)!;
       record.lastDeliveryId = delivery; record.lastDeliveryAt = new Date().toISOString(); record.lastResult = authorized ? 'repair queued' : 'tracked only';
       state.operations.push({ key: 'webhook:' + delivery, result: authorized ? 'repair queued' : 'tracked' });
-      this.access.audit(state, config.actorId, 'webhook.receive', interpretation.row!.id, normalizedEvent + ' ' + delivery);
+      this.access.audit(state, config.actorId, COLLAB_AUDIT_OP.webhookReceive, interpretation.row!.id, normalizedEvent + ' ' + delivery);
     });
     if (authorized && repairSource) this.queueRepair(config, interpretation.row, interpretation.evidence, repairSource, delivery);
     return { accepted: true, duplicate: false, repairQueued: authorized, result: authorized ? 'repair queued' : 'tracked' };
   }
   public async close(): Promise<void> { await Promise.allSettled(this.pending); this.secrets.clearMemory(); }
-  private queueRepair(config: CollaborationWebhook, row: CollaborationPullRequest, evidence: string, source: 'webhook-checks' | 'webhook-review', deliveryId: string): void {
+  private queueRepair(config: CollaborationWebhook, row: CollaborationPullRequest, evidence: string, source: RepairSource, deliveryId: string): void {
     const work = Promise.resolve().then(async () => {
       try {
         const child = await this.repairs.trigger(config.actorId, row.orderId, evidence, true, source);
-        this.store.change((state) => { const record = state.webhooks.find((item) => item.id === config.id); if (record) record.lastResult = 'repair ' + child.id; this.access.audit(state, config.actorId, 'webhook.repair', child.id, deliveryId); });
+        this.store.change((state) => { const record = state.webhooks.find((item) => item.id === config.id); if (record) record.lastResult = 'repair ' + child.id; this.access.audit(state, config.actorId, COLLAB_AUDIT_OP.webhookRepair, child.id, deliveryId); });
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
         this.store.change((state) => { const record = state.webhooks.find((item) => item.id === config.id); if (record) record.lastResult = 'repair failed'; this.access.audit(state, config.actorId, 'webhook.repair_failed', row.id, message); });

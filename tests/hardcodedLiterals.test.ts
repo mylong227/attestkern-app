@@ -16,7 +16,22 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import * as contracts from '@attestkern/app-contracts';
 import { ENV, MIME, ROUTE } from '@attestkern/app-contracts';
+
+/**
+ * 全部值表取值的并集（判据 ⑧ 的词表白名单）。
+ *
+ * 从 contracts 的 `*_VALUES` 运行时汇总而不是手抄：新增一档词表时判据自动跟随，
+ * 不需要回来改测试（手抄清单会先腐化成「判据自己漏了一档」）。
+ */
+const FAMILY_VALUES: readonly string[] = [
+  ...new Set(
+    Object.entries(contracts)
+      .filter(([name, value]) => name.endsWith('_VALUES') && Array.isArray(value))
+      .flatMap(([, value]) => (value as readonly unknown[]).filter((item): item is string => typeof item === 'string')),
+  ),
+];
 
 /** 递归收集 .ts/.tsx/.mts（跳过 node_modules/dist）。 */
 function collect(dir: string, out: string[] = []): string[] {
@@ -145,6 +160,71 @@ test('④ attestkern:* 自定义事件名与 Electron IPC 通道名只允许在�
     [],
     '事件/通道名必须引用 DOM_EVENT 或 IPC（生产点与订阅点名字不一致 = 静默不触发）',
   );
+});
+
+test('⑥ 协作通道操作名只允许出现在 contracts/Vocabulary.ts', () => {
+  // 网关 op 是跨进程协议：服务端 dispatch、成员网关、前端按钮三处必须同源。
+  // 只锚定点分形态（`delivery.create` 这类），裸 `snapshot` 太通用不纳入。
+  const offenders = scan(
+    /'((?:delivery|repository|budget|organization|member|team|github|pr|repair|webhook)\.[a-z-]+)'/gu,
+    ['contracts/src/Vocabulary.ts'],
+    ['ui/i18n/'],
+  );
+  assert.deepEqual(offenders, [], '协作 op 必须引用 COLLAB_OP / COLLAB_AUDIT_OP（拼错 = 按钮点了没反应）');
+  // 正对照：本地白名单必须覆盖网关 dispatch 的全部分支。
+  const dispatch = readFileSync(join('src', 'apps', 'server', 'services', 'collaboration', 'CollaborationService.ts'), 'utf8');
+  const branches = [...dispatch.matchAll(/case COLLAB_OP\.([a-zA-Z.]+):/gu)].map((m) => m[1]!);
+  assert.ok(branches.length >= 30, `dispatch 分支数异常：${String(branches.length)}`);
+});
+
+test('⑦ 修复来源与评审优先级只允许走值表', () => {
+  for (const [pattern, label] of [
+    [/'webhook-(?:checks|review)'/gu, 'REPAIR_SOURCE'],
+    [/'P[0-3]'(?=\s*[,)\]])/gu, 'FINDING_SEVERITY'],
+  ] as const) {
+    const offenders = scan(pattern, ['contracts/src/Vocabulary.ts'], ['ui/i18n/']);
+    assert.deepEqual(offenders, [], `${label} 必须引用 contracts 值表（手写字符串与 DTO 脱钩）`);
+  }
+});
+
+test('⑧ 关系到值表取值的字段不得写裸字符串（必须引用派生常量）', () => {
+  // 与 `statusParity` ④ 的分工：那边只钉**状态机**字段（`status`/`state`/`phase`/`verdict`），
+  // 这里钉「分类词表」字段——取值来自 contracts `*_VALUES`，但字段名不是状态机那四个。
+  // 这些点写裸字符串不会报错：类型收窄成字面量后仍能编译（同一拼写），
+  // 只有改名/新增取值时才暴露，表现为「新取值落到 default 分支」的静默缺陷。
+  const fields = [
+    'side',
+    'disposition',
+    'basis',
+    'effectClass',
+    'verificationState',
+    'isolation',
+    'severity',
+    'resolution',
+    'op',
+  ];
+  const FIELD = `(?:${fields.join('|')})`;
+  const patterns: readonly RegExp[] = [
+    new RegExp(`\\.${FIELD}\\s*(?:===|!==)\\s*'([a-zA-Z][\\w-]*)'`, 'gu'),
+    new RegExp(`(?:^|[^.\\w$])${FIELD}\\s*(?:===|!==)\\s*'([a-zA-Z][\\w-]*)'`, 'gu'),
+    new RegExp(`${FIELD}\\s*:\\s*'([a-zA-Z][\\w-]*)'`, 'gu'),
+    new RegExp(`\\.${FIELD}\\s*=\\s*'([a-zA-Z][\\w-]*)'`, 'gu'),
+  ];
+  const allowed = new Set<string>(FAMILY_VALUES);
+  const offenders = new Set<string>();
+  for (const file of productionFiles()) {
+    const normalized = file.split('\\').join('/');
+    if (normalized.endsWith('contracts/src/Vocabulary.ts') || normalized.endsWith('contracts/src/Statuses.ts')) continue;
+    if (normalized.includes('ui/i18n/') || normalized.includes('apps/i18n/')) continue;
+    if (/\.test\.|[/\\]test[/\\]/u.test(normalized)) continue;
+    const code = stripComments(readFileSync(file, 'utf8'));
+    for (const pattern of patterns) {
+      for (const match of code.matchAll(pattern)) {
+        if (allowed.has(match[1]!)) offenders.add(`${normalized} → ${match[0].trim()}`);
+      }
+    }
+  }
+  assert.deepEqual([...offenders].sort(), [], '词表字段取值必须引用 contracts 常量（写裸字符串只在改词表时才暴露）');
 });
 
 test('⑤ 传输层 MIME 常量确实是本产品写法（判据自检）', () => {

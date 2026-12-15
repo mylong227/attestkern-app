@@ -2,6 +2,8 @@
 // 零 React 依赖（可直接在 node 中单测），供回滚面板等 UI 复用。
 
 /** 检查点元信息（与后端 checkpoint.list 返回结构对齐）。 */
+import { DESKTOP_LOCALE } from '@attestkern/app-contracts';
+
 export interface CheckpointMeta {
   label: string;
   ts: string;
@@ -25,7 +27,7 @@ export class CheckpointNamer {
 
 /** 时间展示格式化：非法时间原样返回（fail-closed 到可见原文，而不是抛错）。 */
 export class TimestampFormatter {
-  public static format(ts: string, locale = 'zh-CN'): string {
+  public static format(ts: string, locale = DESKTOP_LOCALE.zh): string {
     const d = new Date(ts);
     if (Number.isNaN(d.getTime())) return ts;
     return d.toLocaleString(locale, { hour12: false });

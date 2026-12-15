@@ -3,7 +3,7 @@
 // 口径：检查栏只读——不放会改变状态的主按钮（那些按钮留在交付详情正文），避免在窄栏里
 // 误触启动/验收。
 
-import { STATUS } from '@attestkern/app-contracts';
+import { ORDER_STATUS, STATUS } from '@attestkern/app-contracts';
 import * as React from 'react';
 import type { CollaborationAccount } from '@attestkern/app-contracts/delivery/CollaborationAccount.ts';
 import type { CollaborationOrder } from '@attestkern/app-contracts/delivery/CollaborationOrder.ts';
@@ -25,13 +25,13 @@ export interface CollabInspectorProps {
 /** 交付单当前该做什么（与概览表同源口径）。 */
 function nextAction(order: CollaborationOrder): string {
   switch (order.status) {
-    case 'awaiting_acceptance':
+    case ORDER_STATUS.awaitingAcceptance:
       return t('核对当前候选，再进行人工验收。');
-    case 'accepted':
+    case ORDER_STATUS.accepted:
       return t('远端 PR 与合并继续单独跟踪。');
-    case 'needs_attention':
+    case ORDER_STATUS.needsAttention:
       return t('查看失败证据，核对是否返修。');
-    case 'running':
+    case ORDER_STATUS.running:
       return t('按计划执行，保留实际证据。');
     default:
       return t('确认范围、预算和计划后开始。');

@@ -5,6 +5,8 @@
  */
 
 /** 窗口与外观。 */
+import type { DesktopLocaleSetting } from '@attestkern/app-contracts';
+
 export interface DesktopWindowConfig {
   /** 首次启动默认宽（px）。 */
   readonly width: number;
@@ -171,7 +173,7 @@ export interface DesktopAppConfig {
   /** 「帮助」菜单打开的仓库地址（http/https）。 */
   readonly repositoryUrl: string;
   /** 桌面壳语言：`system` 跟随系统，或固定 `zh-CN`/`en-US`。 */
-  readonly language: 'system' | 'zh-CN' | 'en-US';
+  readonly language: DesktopLocaleSetting;
   /** 全局「快速提问」快捷键（Electron accelerator 形态；至少一个修饰键 + 主键）。 */
   readonly quickCaptureShortcut: string;
 }

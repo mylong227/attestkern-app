@@ -1,5 +1,4 @@
-import { NOTIFY } from '@attestkern/app-contracts';
-import { RPC } from '@attestkern/app-contracts';
+import { NOTIFY, RPC } from '@attestkern/app-contracts';
 import { AppText } from '../../i18n/AppText.ts';
 import type { LongTermMemoryPort, MemoryFact, MemoryFactPatch } from '../../../host/kernel/contracts.ts';
 import { Id } from '../../../host/kernel/util.ts';
@@ -74,7 +73,7 @@ export class MemoryModule implements ServerModule {
       return { ok: true, id: fact.id };
     });
     ctx.rpc(RPC.memory.update, async (params) => {
-      const id = memoryId(params, 'memory.update');
+      const id = memoryId(params, RPC.memory.update);
       const patch: MemoryFactPatch = {};
       if (typeof params['text'] === 'string') patch.text = params['text'];
       if (typeof params['topic'] === 'string') patch.topic = params['topic'];
@@ -87,7 +86,7 @@ export class MemoryModule implements ServerModule {
       return { ok: true };
     });
     ctx.rpc(RPC.memory.delete, async (params) => {
-      const id = memoryId(params, 'memory.delete');
+      const id = memoryId(params, RPC.memory.delete);
       const ok = store().delete(id);
       if (!ok) {
         throw new Error(AppText.t('未找到记忆: ') + id);

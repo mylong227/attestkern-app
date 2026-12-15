@@ -1,4 +1,4 @@
-import { NOTIFY } from '@attestkern/app-contracts';
+import { INTERJECT_ACTION, NOTIFY, SESSION_FAILURE } from '@attestkern/app-contracts';
 import { AppText } from '../../i18n/AppText.ts';
 import { RuntimeConfig } from '../../config/RuntimeConfig.ts';
 import type { ImageContent, FileAttachment } from '../../../host/kernel/contracts.ts';
@@ -43,7 +43,7 @@ export class TurnOrchestration {
     const threadId = String(params['threadId'] ?? '');
     // 与 turns.run 同一把单飞锁：threads.continue 也不能在跑着的会话上再起一回合。
     if (threadId !== '' && !this.s.tryAcquireSession(threadId)) {
-      return { ok: false, error: 'session_running' };
+      return { ok: false, error: SESSION_FAILURE.running };
     }
     try {
       const result = await (await this.s.runtime.agent())
@@ -139,7 +139,7 @@ export class TurnOrchestration {
     // 单飞锁：同一 threadId 的第二个回合直接拒绝。没有它会两个回合各自 hydrate、
     // 各自在回合末全量覆盖写 ⇒ 后写者静默吃掉先写者的事件历史。
     if (!this.s.tryAcquireSession(threadId)) {
-      return { ok: false, error: 'session_running' };
+      return { ok: false, error: SESSION_FAILURE.running };
     }
     try {
       const prompt = String(params['prompt'] ?? '');
@@ -241,7 +241,7 @@ export class TurnOrchestration {
       return {
         ok: true,
         threadId,
-        action: 'interrupted',
+        action: INTERJECT_ACTION.interrupted,
         reason: decision.reason,
         score: decision.score,
       };
@@ -254,7 +254,7 @@ export class TurnOrchestration {
     return {
       ok: true,
       threadId,
-      action: 'steered',
+      action: INTERJECT_ACTION.steered,
       queued,
       reason: decision.reason,
       score: decision.score,

@@ -10,6 +10,7 @@ import type { ScheduleFn } from '../../models/SessionSearch.ts';
 import type { SearchGroup } from '../../models/SearchHitGrouper.ts';
 import type { SearchHit } from '../../../types/models.ts';
 import type { ApiClient } from '../../../core/ApiClient.ts';
+import { SEARCH_HIT_KIND } from '@attestkern/app-contracts';
 
 /** 搜索状态机 + 渲染镜像（跨渲染复用同一个 SessionSearch 实例）。 */
 interface SearchMirror {
@@ -128,7 +129,7 @@ export function useSessionSearch(deps: SessionSearchDeps): SessionSearchApi {
 
   /** 打开一条远端命中：会话跳转 / 文件在右侧面板预览，并清空搜索回到上下文。 */
   const openHit = (hit: SearchHit): void => {
-    if (hit.kind === 'chat' || hit.kind === 'chat-text') deps.onSelect(hit.id);
+    if (hit.kind === SEARCH_HIT_KIND.chat || hit.kind === SEARCH_HIT_KIND.chatText) deps.onSelect(hit.id);
     else deps.onOpenFile(hit.id);
     mirror.setQuery('');
   };

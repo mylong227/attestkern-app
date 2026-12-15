@@ -1,4 +1,4 @@
-import { RPC } from '@attestkern/app-contracts';
+import { DECISION_FAILURE, RPC } from '@attestkern/app-contracts';
 import { AppText } from '../../i18n/AppText.ts';
 import type { ServerModule, ServerModuleContext } from '../core/serverModule.ts';
 
@@ -25,7 +25,7 @@ export class DecisionModule implements ServerModule {
       if (params['confirm'] !== true) {
         return {
           ok: false,
-          code: 'confirm_required',
+          code: DECISION_FAILURE.confirmRequired,
           message: AppText.t('导出 AAT 会生成本地证据文件；必须显式确认。'),
         };
       }
@@ -35,7 +35,7 @@ export class DecisionModule implements ServerModule {
       if (params['confirm'] !== true) {
         return {
           ok: false,
-          code: 'confirm_required',
+          code: DECISION_FAILURE.confirmRequired,
           message: AppText.t('变更决策审计设置需要显式确认。'),
         };
       }
@@ -48,7 +48,7 @@ export class DecisionModule implements ServerModule {
       } catch (error) {
         return {
           ok: false,
-          code: 'config_write_failed',
+          code: DECISION_FAILURE.configWriteFailed,
           message: `保存失败：${error instanceof Error ? error.message : String(error)}`,
         };
       }

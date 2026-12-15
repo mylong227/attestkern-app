@@ -6,6 +6,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { homedir } from 'node:os';
 import { MimeType } from '../../../host/kernel/util.ts';
 import { ATTACH_FILE_MAX_BYTES, ATTACH_TOTAL_MAX_BYTES } from './appLimits.ts';
+import type { AttachmentKind } from '@attestkern/app-contracts';
 
 /** 单文件附加大小上限（20MB）。 */
 const MAX_ATTACH_BYTES = ATTACH_FILE_MAX_BYTES;
@@ -36,7 +37,7 @@ interface AttachedFile {
   readonly mediaType: string;
   readonly data: string;
   readonly size: number;
-  readonly kind: 'image' | 'video' | 'audio' | 'file';
+  readonly kind: AttachmentKind;
 }
 
 /**

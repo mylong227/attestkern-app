@@ -1,4 +1,5 @@
 import type { AuditStatus as ContractsAuditStatus } from '@attestkern/app-contracts';
+import { DIGEST_ALGORITHM } from '../server/services/DigestAlgorithm.ts';
 
 /**
  * 审计出证（audit attestation）的**数据契约**——只放类型，无运行时实现。
@@ -147,7 +148,7 @@ export interface AuditChainedRecord {
 
 /** 链摘要：复核方只要重算到 `head` 即可判定报告未被改动。 */
 interface AuditIntegrity {
-  readonly algorithm: 'sha256';
+  readonly algorithm: typeof DIGEST_ALGORITHM.sha256;
   readonly genesis: string;
   /**
    * 报告头。普通报告 = 末条链哈希；脱敏报告（`redaction.mode ≠ off`）= 链头与

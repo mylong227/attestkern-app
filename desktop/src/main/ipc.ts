@@ -18,6 +18,8 @@ import {
   trustRejection,
 } from './ipcGuards.ts';
 import { IPC } from '../shared/IpcChannels.ts';
+import { DESKTOP_LOCALE } from '@attestkern/app-contracts';
+import type { DesktopLocale } from '@attestkern/app-contracts';
 
 // assertDirectory 的实现移入纯逻辑模块 ipcGuards.ts（可被桌面判据直接打包测试）；此处
 // 再导出保持 main.ts 的既有导入路径不变。
@@ -44,7 +46,7 @@ export interface IpcDeps {
   /** 设置关闭到托盘。 */
   setCloseToTray(enabled: boolean): void;
   /** 壳层语言跟随（B3：持久化 + i18n 运行时切换 + 菜单/托盘重建）。 */
-  setLocale(locale: 'zh-CN' | 'en-US'): void;
+  setLocale(locale: DesktopLocale): void;
   /** 开机启动状态。 */
   openAtLogin(): boolean;
   /** 设置开机启动。 */
@@ -89,7 +91,7 @@ export function registerIpc(deps: IpcDeps): void {
   });
   ipcMain.handle(IPC.setLocale, (event, locale: unknown) => {
     assertTrusted(event, deps);
-    if (locale !== 'zh-CN' && locale !== 'en-US') throw new Error('invalid locale');
+    if (locale !== DESKTOP_LOCALE.zh && locale !== DESKTOP_LOCALE.en) throw new Error('invalid locale');
     deps.setLocale(locale);
     return locale;
   });

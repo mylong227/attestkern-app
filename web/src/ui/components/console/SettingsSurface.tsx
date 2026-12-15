@@ -34,13 +34,14 @@ import { useProviderCatalog, type ProviderCatalogState } from './useProviderCata
 import type { Config } from '../../../types/models.ts';
 import type { SettingsModel } from '../../models/SettingsModel.ts';
 import Button from 'antd/es/button';
+import type { ThemeMode } from '@attestkern/app-contracts';
 
 /** 设置页的入参。 */
 export interface SettingsSurfaceProps {
   /** 当前设置页。 */
   tab: SettingsTabKey;
   /** 当前实际生效的主题（系统模式下会随系统变化）。 */
-  theme: 'dark' | 'light';
+  theme: ThemeMode;
   /** 主题偏好。 */
   themePref: ThemePreference;
   /** 设置主题偏好。 */

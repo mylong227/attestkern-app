@@ -1,9 +1,9 @@
 import { RPC } from '@attestkern/app-contracts';
+import type { FindingResolution, RpcParamsOf } from '@attestkern/app-contracts';
 import type { ApiTransport } from './rpcTransport.ts';
 import type { DeliveryOrder } from '@attestkern/app-contracts/delivery/DeliveryOrder.ts';
 import type { DeliverySnapshot } from '@attestkern/app-contracts/delivery/DeliverySnapshot.ts';
 import type { CollaborationReply } from '@attestkern/app-contracts/delivery/CollaborationReply.ts';
-import type { RpcParamsOf } from '@attestkern/app-contracts';
 
 /** Delivery protocol adapter, including scoped invalidation notifications. */
 export class DeliveryApi {
@@ -14,9 +14,9 @@ export class DeliveryApi {
   public notify(params: Record<string, unknown>): void { if (typeof params['repo'] === 'string') for (const listener of this.listeners) listener(params['repo']); }
   public list(repo?: string): Promise<DeliverySnapshot> { return this.rpc(RPC.delivery.list, repo === undefined ? {} : { repo }) as Promise<DeliverySnapshot>; }
   public get(repo: string, id: string): Promise<DeliveryOrder> { return this.rpc(RPC.delivery.get, { repo, id }) as Promise<DeliveryOrder>; }
-  public create(params: RpcParamsOf['delivery.create']): Promise<DeliveryOrder> { return this.rpc(RPC.delivery.create, params) as Promise<DeliveryOrder>; }
+  public create(params: RpcParamsOf[typeof RPC.delivery.create]): Promise<DeliveryOrder> { return this.rpc(RPC.delivery.create, params) as Promise<DeliveryOrder>; }
   public propose(repo: string, id: string): Promise<DeliveryOrder> { return this.rpc(RPC.delivery.propose, { repo, id }) as Promise<DeliveryOrder>; }
-  public plan(repo: string, id: string, tasks: RpcParamsOf['delivery.plan']['tasks'], planVersion: number, acceptance?: string[]): Promise<DeliveryOrder> { return this.rpc(RPC.delivery.plan, { repo, id, tasks, planVersion, ...(acceptance === undefined ? {} : { acceptance }) }) as Promise<DeliveryOrder>; }
+  public plan(repo: string, id: string, tasks: RpcParamsOf[typeof RPC.delivery.plan]['tasks'], planVersion: number, acceptance?: string[]): Promise<DeliveryOrder> { return this.rpc(RPC.delivery.plan, { repo, id, tasks, planVersion, ...(acceptance === undefined ? {} : { acceptance }) }) as Promise<DeliveryOrder>; }
   public criteria(repo: string, id: string, acceptance?: string[]): Promise<string[]> { return this.rpc(RPC.delivery.criteria, { repo, id, ...(acceptance === undefined ? {} : { acceptance }) }) as Promise<string[]>; }
   public applyDraft(repo: string, id: string): Promise<DeliveryOrder> { return this.rpc(RPC.delivery.applyDraft, { repo, id }) as Promise<DeliveryOrder>; }
   public updateBase(repo: string, id: string): Promise<DeliveryOrder> { return this.rpc(RPC.delivery.updateBase, { repo, id }) as Promise<DeliveryOrder>; }
@@ -26,7 +26,7 @@ export class DeliveryApi {
   public cancelTask(repo: string, id: string, taskId: string): Promise<DeliveryOrder> { return this.rpc(RPC.delivery.cancelTask, { repo, id, taskId }) as Promise<DeliveryOrder>; }
   public integrate(repo: string, id: string): Promise<DeliveryOrder> { return this.rpc(RPC.delivery.integrate, { repo, id }) as Promise<DeliveryOrder>; }
   public accept(repo: string, id: string, commit: string): Promise<DeliveryOrder> { return this.rpc(RPC.delivery.accept, { repo, id, commit }) as Promise<DeliveryOrder>; }
-  public resolveFinding(repo: string, id: string, taskId: string, findingId: string, resolution: 'dismissed' | 'accepted', reason: string): Promise<DeliveryOrder> { return this.rpc(RPC.delivery.resolveFinding, { repo, id, taskId, findingId, resolution, reason }) as Promise<DeliveryOrder>; }
+  public resolveFinding(repo: string, id: string, taskId: string, findingId: string, resolution: FindingResolution, reason: string): Promise<DeliveryOrder> { return this.rpc(RPC.delivery.resolveFinding, { repo, id, taskId, findingId, resolution, reason }) as Promise<DeliveryOrder>; }
   public inspect(repo: string, id: string, taskId: string): Promise<{ workspace: string; patch: string; revision: string }> { return this.rpc(RPC.delivery.inspect, { repo, id, taskId }) as Promise<{ workspace: string; patch: string; revision: string }>; }
   public archive(repo: string, id: string, discard: boolean): Promise<DeliveryOrder> { return this.rpc(RPC.delivery.archive, { repo, id, discard }) as Promise<DeliveryOrder>; }
   public conversation(repo: string, id: string, taskId: string, attemptId: string): Promise<{ sessionId: string; events: import('../../types/models.ts').ThreadEvent[] }> { return this.rpc(RPC.delivery.conversation, { repo, id, taskId, attemptId }) as Promise<{ sessionId: string; events: import('../../types/models.ts').ThreadEvent[] }>; }

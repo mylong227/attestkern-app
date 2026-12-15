@@ -1,4 +1,4 @@
-import { STATUS } from '@attestkern/app-contracts';
+import { COLLAB_AUDIT_OP, DEPENDENCY_POLICY, REPAIR_SOURCE, STATUS } from '@attestkern/app-contracts';
 import { randomUUID } from 'node:crypto';
 import type { CollaborationOrder } from '../../../../types/delivery/CollaborationOrder.ts';
 import type { CollaborationTask } from '../../../../types/delivery/CollaborationTask.ts';
@@ -8,6 +8,7 @@ import { CollaborationAccess } from './CollaborationAccess.ts';
 import { CollaborationBudget } from './CollaborationBudget.ts';
 import { CollaborationInput } from './CollaborationInput.ts';
 import { DeliveryInput } from '../delivery/DeliveryInput.ts';
+import { GIT } from '../GitCommand.ts';
 
 export class CollaborationPlans {
   public constructor(private readonly store: CollaborationStore, private readonly access: CollaborationAccess, private readonly budget: CollaborationBudget, private readonly projectId: string) {}
@@ -27,9 +28,9 @@ export class CollaborationPlans {
       goal: CollaborationInput.text(input['goal'], 'goal'), acceptance: CollaborationInput.strings(input['acceptance'], 'acceptance'),
       readRepositoryIds: reads, references, repositories: [], baseCandidates: [], diagnoses: [], tasks, taskHistory: [],
       jointChecks: input['jointChecks'] === undefined ? [] : DeliveryInput.checks(input['jointChecks']), jointEvidence: [],
-      concurrency: CollaborationInput.integer(input['concurrency'] ?? 2, 'concurrency', 1, 3), dependencyPolicy: input['dependencyPolicy'] === 'lockfile' ? 'lockfile' : 'manual',
+      concurrency: CollaborationInput.integer(input['concurrency'] ?? 2, 'concurrency', 1, 3), dependencyPolicy: input['dependencyPolicy'] === DEPENDENCY_POLICY.lockfile ? DEPENDENCY_POLICY.lockfile : DEPENDENCY_POLICY.manual,
       status: STATUS.draft, candidates: [], candidateHistory: [], approvals: [],
-      repair: { enabled: input['repairEnabled'] === true, maxRounds: CollaborationInput.integer(input['repairRounds'] ?? 2, 'repair rounds', 1, 5), rounds: 0, budgetMicros: CollaborationInput.integer(input['repairBudgetMicros'] ?? 0, 'repair budget'), spentMicros: 0, lastFailure: '', repeated: 0, sources: [...(input['repairWebhookChecks'] === true ? ['webhook-checks'] as const : []), ...(input['repairWebhookReview'] === true ? ['webhook-review'] as const : [])] },
+      repair: { enabled: input['repairEnabled'] === true, maxRounds: CollaborationInput.integer(input['repairRounds'] ?? 2, 'repair rounds', 1, 5), rounds: 0, budgetMicros: CollaborationInput.integer(input['repairBudgetMicros'] ?? 0, 'repair budget'), spentMicros: 0, lastFailure: '', repeated: 0, sources: [...(input['repairWebhookChecks'] === true ? [REPAIR_SOURCE.checks] as const : []), ...(input['repairWebhookReview'] === true ? [REPAIR_SOURCE.review] as const : [])] },
     };
     if (!order.acceptance.length || order.tasks.some((item) => !item.acceptance.length)) throw new Error('Acceptance criteria are required');
     if (order.repair.enabled && order.repair.budgetMicros <= 0) throw new Error('Repair requires an explicit budget');
@@ -43,7 +44,7 @@ export class CollaborationPlans {
       order.repositories = state.repositories.filter((repo) => [...reads, ...tasks.map((task) => task.repositoryId)].includes(repo.id));
       order.diagnoses = [];
       state.orders.push(order); this.budget.addOrder(state, order.id, CollaborationInput.integer(input['budgetMicros'], 'delivery budget', 1));
-      this.access.audit(state, actor, 'delivery.create', order.id, order.goal); return order;
+      this.access.audit(state, actor, COLLAB_AUDIT_OP.deliveryCreate, order.id, order.goal); return order;
     }, version);
   }
   public save(actor: string, id: string, input: Record<string, unknown>, orderVersion: number): CollaborationOrder {
@@ -64,7 +65,7 @@ export class CollaborationPlans {
       }
       if (order.candidates.length) order.candidateHistory.push({ snapshot: CollaborationInput.snapshot(order), commits: order.candidates.map((item) => ({ repositoryId: item.repositoryId, commit: item.commit })), artifacts: structuredClone(order.candidates), jointEvidence: structuredClone(order.jointEvidence), time: new Date().toISOString() });
       order.tasks = tasks; order.candidates = []; order.jointEvidence = []; delete order.jointSnapshot; order.approvals = []; order.status = STATUS.draft; order.version++; order.updatedAt = new Date().toISOString();
-      this.access.audit(state, actor, 'delivery.plan', id, 'version ' + order.version); return order;
+      this.access.audit(state, actor, COLLAB_AUDIT_OP.deliveryPlan, id, 'version ' + order.version); return order;
     });
   }
   public tasks(value: unknown): CollaborationTask[] {
@@ -75,7 +76,7 @@ export class CollaborationPlans {
       if (!/^[A-Za-z][A-Za-z0-9_-]*$/.test(id) || id === 'candidate') throw new Error('Invalid task id');
       const dependencies = row['dependencies'] ?? [];
       if (!Array.isArray(dependencies) || dependencies.length > 5) throw new Error('Invalid dependencies');
-      return { id, repositoryId: CollaborationInput.text(row['repositoryId'], 'repository id', 100), title: CollaborationInput.text(row['title'], 'task title', 120), prompt: CollaborationInput.text(row['prompt'], 'task prompt'), acceptance: CollaborationInput.strings(row['acceptance'], 'task acceptance'), contract: typeof row['contract'] === 'string' ? row['contract'].slice(0, 16000) : '', dependencies: dependencies.map((item) => { const edge = CollaborationInput.record(item); if (!['commit', 'contract', 'order'].includes(String(edge['kind']))) throw new Error('Invalid dependency kind'); return { taskId: CollaborationInput.text(edge['taskId'], 'dependency id', 48), kind: edge['kind'] as 'commit' | 'contract' | 'order' }; }), status: STATUS.pending, consumed: {} };
+      return { id, repositoryId: CollaborationInput.text(row['repositoryId'], 'repository id', 100), title: CollaborationInput.text(row['title'], 'task title', 120), prompt: CollaborationInput.text(row['prompt'], 'task prompt'), acceptance: CollaborationInput.strings(row['acceptance'], 'task acceptance'), contract: typeof row['contract'] === 'string' ? row['contract'].slice(0, 16000) : '', dependencies: dependencies.map((item) => { const edge = CollaborationInput.record(item); if (![GIT.commit, 'contract', 'order'].includes(String(edge['kind']))) throw new Error('Invalid dependency kind'); return { taskId: CollaborationInput.text(edge['taskId'], 'dependency id', 48), kind: edge['kind'] as 'commit' | 'contract' | 'order' }; }), status: STATUS.pending, consumed: {} };
     });
     for (let index = 0; index < tasks.length; index++) {
       const amount = CollaborationInput.record(value[index])['budgetMicros'];

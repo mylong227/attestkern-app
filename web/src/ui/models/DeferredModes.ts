@@ -12,6 +12,7 @@
 // 也能在 node 里用桩穷举时序（见 `web/test/pendingModes.test.ts`）。
 
 import { PendingModes, type SessionModePatch } from './PendingModes.ts';
+import type { ApplyOutcome } from '@attestkern/app-contracts';
 
 /** 落盘调用口（与 `ApiClient.modesSet` 同形）。 */
 export type ModesSetter = (threadId: string, patch: SessionModePatch) => Promise<unknown>;
@@ -44,7 +45,7 @@ export class DeferredModes {
   public async apply(
     threadId: string | null | undefined,
     patch: SessionModePatch,
-  ): Promise<'applied' | 'deferred'> {
+  ): Promise<ApplyOutcome> {
     if (threadId === null || threadId === undefined || threadId === '') {
       this.pending = PendingModes.merge(this.pending, patch);
       return 'deferred';

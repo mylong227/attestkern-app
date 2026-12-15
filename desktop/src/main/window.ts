@@ -7,6 +7,7 @@ import { resolveAppIconPath } from './app/AppIcon.ts';
 // 启动页兜底文案引用消息表单一真源：不再复写字面量（改文案只动 messages.ts 一处，
 // 此前这里散落一份中文副本会静默漂移，2026-11-18 硬编码清理批次）。
 import { DESKTOP_MESSAGES } from './i18n/messages.ts';
+import { DESKTOP_LOCALE } from '@attestkern/app-contracts';
 
 /** 启动页（内联 data URL：不依赖 asar 内文件路径，规避 packaged `ERR_FILE_NOT_FOUND`）。 */
 const loadingHtml = (hint: string, lang: string): string =>
@@ -154,8 +155,8 @@ export function createMainWindow(options: MainWindowOptions): BrowserWindow {
   void window.loadURL(
     `data:text/html;charset=utf-8,${encodeURIComponent(
       loadingHtml(
-        options.loadingHint ?? DESKTOP_MESSAGES['zh-CN']['window.starting'],
-        options.loadingLang ?? 'zh-CN',
+        options.loadingHint ?? DESKTOP_MESSAGES[DESKTOP_LOCALE.zh]['window.starting'],
+        options.loadingLang ?? DESKTOP_LOCALE.zh,
       ),
     )}`,
   );

@@ -1,4 +1,4 @@
-import { STATUS } from '@attestkern/app-contracts';
+import { COLLAB_OP, COLLAB_ROLE, STATUS } from '@attestkern/app-contracts';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import type { ModelPort } from '../../../../host/kernel/contracts.ts';
@@ -22,6 +22,7 @@ import { CollaborationReferences } from './CollaborationReferences.ts';
 import { DeliveryCapacity } from '../delivery/DeliveryCapacity.ts';
 import { CollaborationOrganizations } from './CollaborationOrganizations.ts';
 import { CollaborationWebhooks } from './CollaborationWebhooks.ts';
+import { DIGEST_ALGORITHM, DIGEST_ENCODING } from '../DigestAlgorithm.ts';
 
 /** Project facade: the private owner RPC and the member gateway share business rules, not credentials. */
 export class CollaborationService {
@@ -38,7 +39,7 @@ export class CollaborationService {
   private readonly organizations: CollaborationOrganizations;
   private readonly webhooks: CollaborationWebhooks;
   public constructor(private readonly root: string, directory: string, private readonly store: CollaborationStore, private readonly runtime: (model?: ModelPort) => DeliveryRuntimeFactory, project: (repo: string, scope: string, factory: () => DeliveryRuntimeFactory) => Promise<DeliveryProject>, checksCapacity = new DeliveryCapacity(1)) {
-    this.projectId = createHash('sha256').update(process.platform === 'win32' ? root.toLowerCase() : root).digest('hex').slice(0, 24);
+    this.projectId = createHash(DIGEST_ALGORITHM.sha256).update(process.platform === 'win32' ? root.toLowerCase() : root).digest(DIGEST_ENCODING.hex).slice(0, 24);
     const git = new DeliveryGit(join(directory, 'indices'));
     this.access = new CollaborationAccess(store, this.projectId);
     this.repositories = new CollaborationRepositories(store, this.access, git, this.projectId);
@@ -62,44 +63,44 @@ export class CollaborationService {
       const version = (): number => CollaborationInput.integer(input['version'], 'state version', 1);
       const orderVersion = (): number => CollaborationInput.integer(input['orderVersion'], 'delivery version', 1);
       switch (op) {
-        case 'snapshot': break;
-        case 'repository.add': result = await this.repositories.register(actor, input, version()); break;
-        case 'repository.update': result = await this.repositories.update(actor, id(), input, version()); this.pulls.disconnect(actor, id()); if ('remoteOwner' in input || 'remoteRepository' in input) this.webhooks.disable(actor, id(), this.store.read().version); break;
-        case 'repository.deactivate': this.repositories.get(id()); this.repositories.deactivate(actor, id(), version()); this.webhooks.disable(actor, id(), this.store.read().version); break;
-        case 'delivery.create': result = this.plans.create(actor, input, version(), await this.references.capture(actor, input)); break;
-        case 'delivery.plan': result = this.plans.save(actor, id(), input, orderVersion()); break;
-        case 'delivery.start': result = this.execution.start(actor, id(), orderVersion()); break;
-        case 'delivery.pause': this.execution.pause(actor, id()); break;
-        case 'delivery.stop': await this.execution.stop(actor, id()); break;
-        case 'delivery.integrate': result = this.execution.integrate(actor, id(), orderVersion()); break;
-        case 'delivery.accept': await this.execution.accept(actor, id(), CollaborationInput.text(input['snapshot'], 'snapshot', 100)); break;
-        case 'delivery.inspect': result = await this.execution.inspect(actor, id(), CollaborationInput.text(input['taskId'], 'task id', 48)); break;
-        case 'delivery.archive': await this.execution.archive(actor, id(), input['discard'] === true && input['confirmed'] === true); break;
-        case 'repair.trigger': result = await this.repairs.trigger(actor, id(), CollaborationInput.text(input['evidence'], 'failure evidence', 12000), input['authorized'] === true); break;
-        case 'budget.configure': this.budget.configure(actor, input, version()); break;
-        case 'budget.estimate': result = this.budget.estimate(actor, input); break;
-        case 'budget.reconcile': this.budget.reconcile(actor, id(), CollaborationInput.integer(input['amountMicros'], 'actual amount'), CollaborationInput.text(input['receipt'], 'billing receipt', 1000), version()); break;
-        case 'organization.create': result = this.organizations.create(actor, input, version()); break;
-        case 'organization.rename': this.organizations.rename(actor, CollaborationInput.text(input['name'], 'organization name', 120), version()); break;
-        case 'organization.transfer': this.organizations.transfer(actor, CollaborationInput.text(input['newOwnerId'], 'new owner id', 100), version()); break;
-        case 'organization.delete': this.organizations.remove(actor, input['confirmed'] === true, version()); break;
-        case 'member.invite': result = this.access.invite(actor, input, version()); break;
-        case 'member.revoke': this.access.revoke(actor, id(), version()); break;
-        case 'team.start': {
-          if (this.access.role(actor) !== 'owner') throw new Error('Only the workstation owner may start the member listener');
+        case COLLAB_OP.snapshot: break;
+        case COLLAB_OP.repository.add: result = await this.repositories.register(actor, input, version()); break;
+        case COLLAB_OP.repository.update: result = await this.repositories.update(actor, id(), input, version()); this.pulls.disconnect(actor, id()); if ('remoteOwner' in input || 'remoteRepository' in input) this.webhooks.disable(actor, id(), this.store.read().version); break;
+        case COLLAB_OP.repository.deactivate: this.repositories.get(id()); this.repositories.deactivate(actor, id(), version()); this.webhooks.disable(actor, id(), this.store.read().version); break;
+        case COLLAB_OP.delivery.create: result = this.plans.create(actor, input, version(), await this.references.capture(actor, input)); break;
+        case COLLAB_OP.delivery.plan: result = this.plans.save(actor, id(), input, orderVersion()); break;
+        case COLLAB_OP.delivery.start: result = this.execution.start(actor, id(), orderVersion()); break;
+        case COLLAB_OP.delivery.pause: this.execution.pause(actor, id()); break;
+        case COLLAB_OP.delivery.stop: await this.execution.stop(actor, id()); break;
+        case COLLAB_OP.delivery.integrate: result = this.execution.integrate(actor, id(), orderVersion()); break;
+        case COLLAB_OP.delivery.accept: await this.execution.accept(actor, id(), CollaborationInput.text(input['snapshot'], 'snapshot', 100)); break;
+        case COLLAB_OP.delivery.inspect: result = await this.execution.inspect(actor, id(), CollaborationInput.text(input['taskId'], 'task id', 48)); break;
+        case COLLAB_OP.delivery.archive: await this.execution.archive(actor, id(), input['discard'] === true && input['confirmed'] === true); break;
+        case COLLAB_OP.repair.trigger: result = await this.repairs.trigger(actor, id(), CollaborationInput.text(input['evidence'], 'failure evidence', 12000), input['authorized'] === true); break;
+        case COLLAB_OP.budget.configure: this.budget.configure(actor, input, version()); break;
+        case COLLAB_OP.budget.estimate: result = this.budget.estimate(actor, input); break;
+        case COLLAB_OP.budget.reconcile: this.budget.reconcile(actor, id(), CollaborationInput.integer(input['amountMicros'], 'actual amount'), CollaborationInput.text(input['receipt'], 'billing receipt', 1000), version()); break;
+        case COLLAB_OP.organization.create: result = this.organizations.create(actor, input, version()); break;
+        case COLLAB_OP.organization.rename: this.organizations.rename(actor, CollaborationInput.text(input['name'], 'organization name', 120), version()); break;
+        case COLLAB_OP.organization.transfer: this.organizations.transfer(actor, CollaborationInput.text(input['newOwnerId'], 'new owner id', 100), version()); break;
+        case COLLAB_OP.organization.delete: this.organizations.remove(actor, input['confirmed'] === true, version()); break;
+        case COLLAB_OP.member.invite: result = this.access.invite(actor, input, version()); break;
+        case COLLAB_OP.member.revoke: this.access.revoke(actor, id(), version()); break;
+        case COLLAB_OP.team.start: {
+          if (this.access.role(actor) !== COLLAB_ROLE.owner) throw new Error('Only the workstation owner may start the member listener');
           if (this.store.read().settings.team.enabled && this.gateway.url() === null) throw new Error('A member listener is already serving another project on this workstation');
           const url = await this.gateway.start(CollaborationInput.integer(input['port'] ?? 0, 'team port', 0, 65535), typeof input['webRoot'] === 'string' ? input['webRoot'] : undefined);
-          this.store.change((state) => { state.settings.team = { enabled: true, host: '127.0.0.1', port: Number(new URL(url).port) }; this.access.audit(state, actor, 'team.start', this.projectId, url); }); result = { url }; break;
+          this.store.change((state) => { state.settings.team = { enabled: true, host: '127.0.0.1', port: Number(new URL(url).port) }; this.access.audit(state, actor, COLLAB_OP.team.start, this.projectId, url); }); result = { url }; break;
         }
-        case 'team.stop': if (this.access.role(actor) !== 'owner') throw new Error('Only the workstation owner may stop the listener'); await this.gateway.close(); this.store.change((state) => { state.settings.team.enabled = false; }); break;
-        case 'github.connect': await this.pulls.connect(actor, id(), CollaborationInput.text(input['token'], 'GitHub token', 1000)); break;
-        case 'github.disconnect': this.pulls.disconnect(actor, id()); break;
-        case 'webhook.configure': result = this.webhooks.configure(actor, input, version()); break;
-        case 'webhook.disable': this.webhooks.disable(actor, CollaborationInput.text(input['repositoryId'], 'repository id', 100), version()); break;
-        case 'pr.preview': result = await this.pulls.preview(actor, id(), CollaborationInput.text(input['repositoryId'], 'repository id', 100)); break;
-        case 'pr.publish': result = await this.pulls.publish(actor, id(), CollaborationInput.text(input['snapshot'], 'snapshot', 100), { push: input['authorizePush'] === true, create: input['authorizeCreate'] === true, ready: input['ready'] === true }); break;
-        case 'pr.sync': result = await this.pulls.sync(actor, id()); break;
-        case 'pr.merge': result = await this.pulls.merge(actor, id(), CollaborationInput.text(input['head'], 'expected PR head', 100), input['authorized'] === true); break;
+        case COLLAB_OP.team.stop: if (this.access.role(actor) !== COLLAB_ROLE.owner) throw new Error('Only the workstation owner may stop the listener'); await this.gateway.close(); this.store.change((state) => { state.settings.team.enabled = false; }); break;
+        case COLLAB_OP.github.connect: await this.pulls.connect(actor, id(), CollaborationInput.text(input['token'], 'GitHub token', 1000)); break;
+        case COLLAB_OP.github.disconnect: this.pulls.disconnect(actor, id()); break;
+        case COLLAB_OP.webhook.configure: result = this.webhooks.configure(actor, input, version()); break;
+        case COLLAB_OP.webhook.disable: this.webhooks.disable(actor, CollaborationInput.text(input['repositoryId'], 'repository id', 100), version()); break;
+        case COLLAB_OP.pr.preview: result = await this.pulls.preview(actor, id(), CollaborationInput.text(input['repositoryId'], 'repository id', 100)); break;
+        case COLLAB_OP.pr.publish: result = await this.pulls.publish(actor, id(), CollaborationInput.text(input['snapshot'], 'snapshot', 100), { push: input['authorizePush'] === true, create: input['authorizeCreate'] === true, ready: input['ready'] === true }); break;
+        case COLLAB_OP.pr.sync: result = await this.pulls.sync(actor, id()); break;
+        case COLLAB_OP.pr.merge: result = await this.pulls.merge(actor, id(), CollaborationInput.text(input['head'], 'expected PR head', 100), input['authorized'] === true); break;
         default: throw new Error('Unknown collaboration operation');
       }
       return { snapshot: await this.snapshot(actor), ...(result === undefined ? {} : { result }) };
@@ -107,19 +108,19 @@ export class CollaborationService {
   }
   public async snapshot(actor: string): Promise<CollaborationSnapshot> {
     this.access.assert(actor, 'read'); const state = this.store.read(), organization = this.access.organization(state), membership = this.access.membershipFor(actor, state);
-    const allRepositories = membership.role === 'owner' || membership.role === 'admin', organizationOrders = state.orders.filter((item) => item.projectId === this.projectId && item.organizationId === organization.id);
+    const allRepositories = membership.role === COLLAB_ROLE.owner || membership.role === COLLAB_ROLE.admin, organizationOrders = state.orders.filter((item) => item.projectId === this.projectId && item.organizationId === organization.id);
     for (const order of state.orders.filter((item) => item.projectId === this.projectId && item.organizationId === organization.id && (allRepositories || [...item.tasks.map((task) => task.repositoryId), ...item.readRepositoryIds].every((id) => membership.repositoryIds.includes(id))))) await this.execution.refresh(order.id);
     const permitted = state.repositories.filter((item) => item.projectId === this.projectId && item.organizationId === organization.id && (allRepositories || membership.repositoryIds.includes(item.id)));
     const permittedIds = new Set(permitted.map((item) => item.id));
     state.organizations = [organization];
     state.projectOrganizations = { [this.projectId]: organization.id };
     state.repositories = permitted;
-    if (membership.role === 'budget') state.orders = [];
+    if (membership.role === COLLAB_ROLE.budget) state.orders = [];
     else state.orders = state.orders.filter((item) => item.projectId === this.projectId && item.organizationId === organization.id && item.tasks.every((task) => permittedIds.has(task.repositoryId)) && item.readRepositoryIds.every((id) => permittedIds.has(id)) && item.repositories.every((repo) => permittedIds.has(repo.id)));
     const orderIds = new Set(state.orders.map((item) => item.id));
     this.pulls.refresh(actor, orderIds);
-    const money = membership.role === 'owner' || membership.role === 'budget';
-    if (membership.role === 'budget') {
+    const money = membership.role === COLLAB_ROLE.owner || membership.role === COLLAB_ROLE.budget;
+    if (membership.role === COLLAB_ROLE.budget) {
       const ids = new Set(organizationOrders.map((item) => item.id));
       state.charges = state.charges.filter((item) => ids.has(item.orderId));
       state.accounts = state.accounts.filter((item) => item.organizationId === organization.id && (item.scope === 'project' ? item.ownerId === this.projectId : item.scope === 'organization' || ids.has(item.ownerId) || item.scope === 'task' && ids.has(item.ownerId.split(':')[0]!)));

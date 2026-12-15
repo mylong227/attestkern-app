@@ -15,13 +15,15 @@ import type {
   SignedExecutionCertificate,
   TrustStore,
 } from '../../../../host/kernel/util.ts';
+import { DIGEST_ALGORITHM, DIGEST_ENCODING } from '../DigestAlgorithm.ts';
+import { SIGNATURE_ALGORITHM } from '@attestkern/app-contracts';
 
 /** 本机签名器端口（ProofService 只依赖这个窄接口）。 */
 export interface ProofSignerPort {
   /** 密钥标识。 */
   readonly kid: string;
   /** 算法标识。 */
-  readonly alg: 'EdDSA';
+  readonly alg: typeof SIGNATURE_ALGORITHM.edDsa;
   /** 本机信任根（kid → SPKI PEM）。 */
   readonly trustStore: TrustStore;
   /** 签名执行证书。 */
@@ -42,7 +44,7 @@ export class ProofSignerService implements ProofSignerPort {
   /** 密钥标识（SPKI 摘要前 16 hex）。 */
   public readonly kid: string;
   /** 算法。 */
-  public readonly alg = 'EdDSA' as const;
+  public readonly alg = SIGNATURE_ALGORITHM.edDsa;
   /** 本机信任根。 */
   public readonly trustStore: TrustStore;
   /** 私钥。 */
@@ -89,7 +91,7 @@ export class ProofSignerService implements ProofSignerPort {
       this.privateKey = createPrivateKey(pem);
     }
     const spki = createPublicKey(this.privateKey).export({ type: 'spki', format: 'pem' }).toString();
-    this.kid = createHash('sha256').update(spki).digest('hex').slice(0, 16);
+    this.kid = createHash(DIGEST_ALGORITHM.sha256).update(spki).digest(DIGEST_ENCODING.hex).slice(0, 16);
     this.trustStore = { [this.kid]: spki };
   }
 

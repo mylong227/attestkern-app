@@ -1,3 +1,4 @@
+import type { WebhookRepairSource } from '../Vocabulary.ts';
 export interface CollaborationWebhook {
   id: string;
   repositoryId: string;
@@ -5,7 +6,7 @@ export interface CollaborationWebhook {
   secretHash: string;
   enabled: boolean;
   autoRepair: boolean;
-  repairSources: ('checks' | 'review')[];
+  repairSources: WebhookRepairSource[];
   createdAt: string;
   lastDeliveryId?: string;
   lastDeliveryAt?: string;

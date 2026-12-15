@@ -1,5 +1,6 @@
 import type { SessionEvent } from '../../../../host/kernel/contracts.ts';
 import type { DeliveryUsage } from '../../../../types/delivery/DeliveryUsage.ts';
+import { USAGE_STATUS } from '@attestkern/app-contracts';
 
 /** Consumes the same model usage events as the existing metrics owner. */
 export class DeliveryUsageCollector {
@@ -20,7 +21,7 @@ export class DeliveryUsageCollector {
       if (typeof input === 'number' && Number.isFinite(input) && input >= 0) totals[inputKey] = (totals[inputKey] ?? 0) + input;
       if (typeof output === 'number' && Number.isFinite(output) && output >= 0) totals[outputKey] = (totals[outputKey] ?? 0) + output;
     }
-    const status = totals.inputTokens !== undefined || totals.outputTokens !== undefined ? 'reported' : totals.estimatedInputTokens !== undefined || totals.estimatedOutputTokens !== undefined ? 'estimated' : 'not_reported';
+    const status = totals.inputTokens !== undefined || totals.outputTokens !== undefined ? USAGE_STATUS.reported : totals.estimatedInputTokens !== undefined || totals.estimatedOutputTokens !== undefined ? USAGE_STATUS.estimated : USAGE_STATUS.notReported;
     return { status, ...totals };
   }
 }

@@ -4,6 +4,7 @@ import type { DeliveryTaskDraft } from './DeliveryTaskDraft.ts';
 import type { DeliveryApi } from '../../../core/api/DeliveryApi.ts';
 import type { DeliveryOrder } from '@attestkern/app-contracts/delivery/DeliveryOrder.ts';
 import type { DeliveryCenterState } from './DeliveryCenterState.ts';
+import type { FindingResolution } from '@attestkern/app-contracts';
 
 /** One frontend state owner. Detached scopes and stale requests cannot commit. */
 export class TaskCenterController {
@@ -110,7 +111,7 @@ export class TaskCenterController {
   public async inspect(taskId: string): Promise<void> { await this.act('读取改动', async (commit) => { commit({ inspection: await this.api.inspect(this.repo(), this.id(), taskId) }); }); }
   public async report(): Promise<void> { await this.act('导出记录', async (commit) => { commit({ report: await this.api.report(this.repo(), this.id()) }); }); }
   public async archive(discard: boolean): Promise<void> { await this.act('归档', async (commit) => { commit(await this.api.archive(this.repo(), this.id(), discard)); }); }
-  public async resolve(taskId: string, findingId: string, resolution: 'dismissed' | 'accepted', reason: string): Promise<void> { await this.act('处理评审问题', async (commit) => { commit(await this.api.resolveFinding(this.repo(), this.id(), taskId, findingId, resolution, reason)); }); }
+  public async resolve(taskId: string, findingId: string, resolution: FindingResolution, reason: string): Promise<void> { await this.act('处理评审问题', async (commit) => { commit(await this.api.resolveFinding(this.repo(), this.id(), taskId, findingId, resolution, reason)); }); }
 
   private async act(name: string, action: (commit: (value: DeliveryOrder | Partial<DeliveryCenterState>, forcePlan?: boolean) => void) => Promise<void>): Promise<void> {
     if (this.state.operation !== null) return;

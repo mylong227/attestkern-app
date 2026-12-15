@@ -2,9 +2,11 @@
 // 服务端 skills.diff 只做结构差异测试（fail-closed 判据），行级差异由本模型在 UI 侧计算——
 // 单一 diff 实现，避免服务端/前端两份 LCS 漂移。
 
+import type { DiffLineKind } from '@attestkern/app-contracts';
+
 /** 一行差异。 */
 export interface SkillDiffLine {
-  kind: 'same' | 'add' | 'del';
+  kind: DiffLineKind;
   text: string;
 }
 

@@ -1,4 +1,4 @@
-import { RPC } from '@attestkern/app-contracts';
+import { RPC, SESSION_FAILURE } from '@attestkern/app-contracts';
 import { AppText } from '../../i18n/AppText.ts';
 import type { ServerModule, ServerModuleContext } from '../core/serverModule.ts';
 
@@ -39,7 +39,7 @@ export class SessionsModule implements ServerModule {
     );
     ctx.rpc(RPC.sessions.delete, async (params) => {
       const id = String(params['sessionId'] ?? '');
-      if (s.isSessionRunning(id)) return { ok: false, error: 'session_running' };
+      if (s.isSessionRunning(id)) return { ok: false, error: SESSION_FAILURE.running };
       return s.sessionArchive.delete(id);
     });
     ctx.rpc(RPC.sessions.fork, async (params) =>

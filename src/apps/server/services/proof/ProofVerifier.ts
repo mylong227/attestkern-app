@@ -1,6 +1,8 @@
 import { AppText } from '../../../i18n/AppText.ts';
 import { AuditBundles } from '../../../../host/kernel/util.ts';
 import type { AuditBundleVerdict, TrustStore } from '../../../../host/kernel/util.ts';
+import { PROOF_VERIFY_FAILURE } from '@attestkern/app-contracts';
+import type { ProofVerifyFailureCode } from '@attestkern/app-contracts';
 
 /** 导入包大小上限（2 MB；与导出上限一致）。 */
 const BUNDLE_MAX_BYTES = 2 * 1024 * 1024;
@@ -31,7 +33,7 @@ interface ProofVerifyView {
 /** 复核失败（包无法解析 / 超过上限 / 复核器抛错）。 */
 export interface ProofVerifyFailure {
   readonly ok: false;
-  readonly code: 'bundle_invalid' | 'bundle_too_large';
+  readonly code: ProofVerifyFailureCode;
   readonly message: string;
 }
 
@@ -66,16 +68,16 @@ export class ProofVerifier {
   public verifyOf(bundle: unknown): ProofVerifyResult {
     const size = ProofVerifier.byteSizeOf(bundle);
     if (size === undefined) {
-      return ProofVerifier.fail('bundle_invalid', AppText.t('证据包不是可序列化的 JSON 对象。'));
+      return ProofVerifier.fail(PROOF_VERIFY_FAILURE.bundleInvalid, AppText.t('证据包不是可序列化的 JSON 对象。'));
     }
     if (size > BUNDLE_MAX_BYTES) {
       return ProofVerifier.fail(
-        'bundle_too_large',
+        PROOF_VERIFY_FAILURE.bundleTooLarge,
         `证据包超过 ${String(Math.round(BUNDLE_MAX_BYTES / 1024))} KB（实测 ${String(size)} 字节）。`,
       );
     }
     if (!ProofVerifier.looksLikeBundle(bundle)) {
-      return ProofVerifier.fail('bundle_invalid', AppText.t('证据包缺少 version / sessions 结构。'));
+      return ProofVerifier.fail(PROOF_VERIFY_FAILURE.bundleInvalid, AppText.t('证据包缺少 version / sessions 结构。'));
     }
     let verdict: AuditBundleVerdict;
     const inner = ProofVerifier.innerBundleOf(bundle);
@@ -85,7 +87,7 @@ export class ProofVerifier {
       });
     } catch (error) {
       return ProofVerifier.fail(
-        'bundle_invalid',
+        PROOF_VERIFY_FAILURE.bundleInvalid,
         `证据包无法复核：${error instanceof Error ? error.message : String(error)}。`,
       );
     }

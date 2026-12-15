@@ -3,6 +3,7 @@ import { readFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { SessionEvent } from '../../../host/kernel/contracts.ts';
 import { AsyncChildProcess } from '../../../host/kernel/util.ts';
+import { GIT } from './GitCommand.ts';
 
 /**
  * 未跟踪文件预览/统计上限（2 MiB）。
@@ -88,7 +89,7 @@ export class WorkspaceChanges {
   private async gitFilePatch(ws: string, fileParam: string): Promise<unknown> {
     const status = await AsyncChildProcess.spawnSyncAsync(
       'git',
-      ['status', '--porcelain', '--', fileParam],
+      [GIT.status, '--porcelain', '--', fileParam],
       {
         cwd: ws,
         encoding: 'utf8',
@@ -120,7 +121,7 @@ export class WorkspaceChanges {
         .join('\n');
       return { source: 'git', patch: `--- /dev/null\n+++ ${fileParam}\n${body}` };
     }
-    const diff = await AsyncChildProcess.spawnSyncAsync('git', ['diff', 'HEAD', '--', fileParam], {
+    const diff = await AsyncChildProcess.spawnSyncAsync('git', [GIT.diff, 'HEAD', '--', fileParam], {
       cwd: ws,
       encoding: 'utf8',
     });
@@ -133,17 +134,17 @@ export class WorkspaceChanges {
    * @returns `{ source:'git', branch, files }` — 分支名与变更文件数组。
    */
   private async gitFileList(ws: string): Promise<unknown> {
-    const branch = await WorkspaceChanges.gitLine(ws, ['rev-parse', '--abbrev-ref', 'HEAD']);
+    const branch = await WorkspaceChanges.gitLine(ws, [GIT.revParse, '--abbrev-ref', 'HEAD']);
     const status = await AsyncChildProcess.spawnSyncAsync(
       'git',
-      ['status', '--porcelain', '-uall'],
+      [GIT.status, '--porcelain', '-uall'],
       {
         cwd: ws,
         encoding: 'utf8',
       },
     );
     if (status.status !== 0) return { source: 'git', branch, files: [] };
-    const numstat = await AsyncChildProcess.spawnSyncAsync('git', ['diff', '--numstat', 'HEAD'], {
+    const numstat = await AsyncChildProcess.spawnSyncAsync('git', [GIT.diff, '--numstat', 'HEAD'], {
       cwd: ws,
       encoding: 'utf8',
     });
@@ -204,7 +205,7 @@ export class WorkspaceChanges {
   private static async isGitWorkTree(ws: string): Promise<boolean> {
     const inside = await AsyncChildProcess.spawnSyncAsync(
       'git',
-      ['rev-parse', '--is-inside-work-tree'],
+      [GIT.revParse, '--is-inside-work-tree'],
       {
         cwd: ws,
         encoding: 'utf8',

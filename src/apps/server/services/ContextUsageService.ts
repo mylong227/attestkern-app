@@ -14,6 +14,8 @@ import {
   type CacheMissAttribution,
   type CacheMissCause,
 } from '../../../host/kernel/adapters-misc.ts';
+import { CONTEXT_SOURCE } from '@attestkern/app-contracts';
+import type { ContextUsageSource } from '@attestkern/app-contracts';
 
 /** 单条**上报了缓存字段**的调用样本（`cacheStat` 内部备料用；不进公共 API 面）。 */
 interface CacheCallSample {
@@ -91,7 +93,7 @@ export interface ContextUsageReport {
    *  - `estimated`：由事件日志重新投影估算（老会话没有快照，或尚无模型调用）；
    *  - `empty`：会话不存在或没有任何事件。
    */
-  readonly source: 'measured' | 'estimated' | 'empty';
+  readonly source: ContextUsageSource;
   /** 提示缓存命中统计。 */
   readonly cache: ContextCacheStat;
   /** 报告生成时间（ISO 8601）。 */
@@ -174,7 +176,7 @@ export class ContextUsageService {
     const snapshot = this.latestSnapshot(events);
     if (snapshot !== undefined) {
       const breakdown = this.breakdown.breakdownOf(snapshot);
-      return this.reportOf(threadId, breakdown, 'measured', cache);
+      return this.reportOf(threadId, breakdown, CONTEXT_SOURCE.measured, cache);
     }
     if (events.length === 0) {
       return this.emptyReport(threadId, windowTokens, cache);
@@ -412,7 +414,7 @@ export class ContextUsageService {
   private reportOf(
     threadId: string,
     breakdown: ContextBreakdown,
-    source: 'measured' | 'estimated' | 'empty',
+    source: ContextUsageSource,
     cache: ContextCacheStat,
   ): ContextUsageReport {
     return {
