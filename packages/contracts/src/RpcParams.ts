@@ -365,6 +365,29 @@ export const RPC_PARAM_SCHEMAS: Readonly<
   'graph.status': {
     "runId": {"type":"string","format":"id","required":true},
   },
+  'impact.analyze': {
+    "repo": {"type":"string","required":false},
+    "requestId": {"type":"string","format":"id","required":true},
+    "base": {"type":"string","required":true},
+    "head": {"type":"string","required":false},
+    "orderId": {"type":"string","format":"id","required":false},
+    "planVersion": {"type":"number","required":false},
+  },
+  'impact.dismiss': {
+    "repo": {"type":"string","required":false},
+    "id": {"type":"string","format":"id","required":true},
+    "findingId": {"type":"string","format":"id","required":true},
+    "reason": {"type":"string","required":true},
+    "reportHash": {"type":"string","required":true},
+  },
+  'impact.get': {
+    "repo": {"type":"string","required":false},
+    "id": {"type":"string","format":"id","required":true},
+  },
+  'impact.list': {
+    "repo": {"type":"string","required":false},
+    "limit": {"type":"number","required":false},
+  },
   'kernel.health': {
 
   },

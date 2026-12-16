@@ -571,6 +571,16 @@ export const STREAM_PHASE = {
   reset: 'reset',
 } as const satisfies Record<string, StreamPhase>;
 
+/** 影响报告的生成状态（完整/含告警部分完成）。 */
+export const IMPACT_REPORT_STATUS_VALUES = ['complete', 'partial'] as const;
+/** 影响报告状态。 */
+export type ImpactReportStatus = (typeof IMPACT_REPORT_STATUS_VALUES)[number];
+/** 影响报告状态常量。 */
+export const IMPACT_REPORT_STATUS = {
+  complete: 'complete',
+  partial: 'partial',
+} as const satisfies Record<string, ImpactReportStatus>;
+
 /**
  * 全部状态值的**扁平索引**（跨族去重）：`STATUS.running` / `STATUS.ready` / `STATUS.passed`。
  *
@@ -676,6 +686,9 @@ export const STATUS = {
   downloaded: 'downloaded',
   flush: 'flush',
   reset: 'reset',
+  // —— 影响报告状态 ——
+  complete: 'complete',
+  partial: 'partial',
 } as const;
 
 /** 扁平索引的值类型（= 上面所有族值表的并集）。 */
@@ -721,7 +734,8 @@ type FamilyValue =
   | SessionDurationState
   | SourceToolStatus
   | WorkflowStepStatus
-  | StreamPhase;
+  | StreamPhase
+  | ImpactReportStatus;
 type MissingInFlat = Exclude<FamilyValue, StatusValue>;
 type ExtraInFlat = Exclude<StatusValue, FamilyValue>;
 const STATUS_COVERAGE: readonly [MissingInFlat?, ExtraInFlat?] = [];

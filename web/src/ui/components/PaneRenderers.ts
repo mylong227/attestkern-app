@@ -28,6 +28,7 @@ import type { PaneKey } from '../models/PanelRegistry.ts';
 import type { AppController, AppState } from '../controllers/AppController.ts';
 
 const DeliveryTab = React.lazy(() => import('../features/delivery/DeliveryTab.tsx').then((m) => ({ default: m.DeliveryTab })));
+const ImpactTab = React.lazy(() => import('../features/impact/ImpactTab.tsx').then((m) => ({ default: m.ImpactTab })));
 const ConsoleView = React.lazy(() =>
   import('./console/ConsoleView.tsx').then((m) => ({ default: m.ConsoleView })),
 );
@@ -155,6 +156,7 @@ const PANE_RENDERERS: Readonly<Record<PaneKey, PaneRenderer>> = {
   // 若这里还出现 settings 键，说明有人把设置又塞回了面板列表——那会与控制台形成两个真相。
   plugins: () => React.createElement(PluginsTab, null),
   delivery: () => React.createElement(DeliveryTab, null),
+  impact: () => React.createElement(ImpactTab, null),
   graph: (ctrl, s) =>
     React.createElement(GraphTab, {
       graphRuns: s.graphRuns,
@@ -204,6 +206,7 @@ export function prefetchLazyPanes(): void {
     () => import('./tabs/PermissionTab.tsx'),
     () => import('./tabs/TraceTab.tsx'),
     () => import('./tabs/DetailTab.tsx'),
+    () => import('../features/impact/ImpactTab.tsx'),
   ];
   for (const load of loaders) {
     // 失败静默：真正打开时 Suspense 会再试一次，且 fallback 可读。

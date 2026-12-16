@@ -17,3 +17,4 @@ export { ContextApi } from './ContextApi.ts';
 export { FleetApi } from './FleetApi.ts';
 export { ProofApi } from './ProofApi.ts';
 export { DecisionApi } from './DecisionApi.ts';
+export { ImpactApi } from './ImpactApi.ts';

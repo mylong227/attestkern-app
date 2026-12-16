@@ -5,6 +5,7 @@ import { EN_CONSOLE } from './Console.ts';
 import { EN_DECISION } from './Decision.ts';
 import { EN_COMPOSER } from './Composer.ts';
 import { EN_FILES } from './Files.ts';
+import { EN_IMPACT } from './Impact.ts';
 import { EN_MISC } from './Misc.ts';
 import { EN_MODELS_MISC } from './ModelsMisc.ts';
 import { EN_SESSIONS } from './Sessions.ts';
@@ -23,6 +24,7 @@ export const EN: Record<string, string> = {
   ...EN_DECISION,
   ...EN_COMPOSER,
   ...EN_FILES,
+  ...EN_IMPACT,
   ...EN_MISC,
   ...EN_MODELS_MISC,
   ...EN_SESSIONS,

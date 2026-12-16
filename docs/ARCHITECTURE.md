@@ -33,7 +33,7 @@ apps/server（src/）               应用编排：交付、协作、插件、�
 
 - 方法清单由 `scripts/generateContracts.ts` 从 `coreModules()` 生成到
   `packages/contracts/src/rpc-manifest.json` 与 `RpcMethods.ts`。
-- `RpcMethod` 联合覆盖全部方法；`web/src/core/ApiClient.ts` 与 22 个域 API 的方法名都受它约束。
+- `RpcMethod` 联合覆盖全部方法（当前 143 方法 / 23 个域模块）；`web/src/core/ApiClient.ts` 与 23 个域 API 的方法名都受它约束。
 - **方法名与事件名只有一处声明**：`RPC.<domain>.<method>`（`RpcMethods.ts` 生成物）与
   `NOTIFY.<domain>.<event>`（`NotifyEvents.ts`）——服务端 `ctx.rpc(...)`/`ctx.notify(...)`
   与前端 `this.rpc(...)`/`case ...` 都引用常量，禁止再写裸字符串（`tests/notifyParity.test.ts` 机检）；
@@ -68,7 +68,7 @@ apps/server（src/）               应用编排：交付、协作、插件、�
   `isolation`/`verificationState`/…）不得写裸字符串」——取值集合从 contracts 的 `*_VALUES`
   运行时汇总，新增一族判据自动跟随。
 - 变更流程：改模块 → `npm run contracts:generate` → `tests/contractsParity.test.ts` → typecheck。
-- 参数 schema：`RpcParams.ts` 已覆盖 139/139 方法（270 个已推断字段、146 个必填）；schema 数据源
+- 参数 schema：`RpcParams.ts` 已覆盖 143/143 方法（含 impact 域 4 个方法）；schema 数据源
   是 `generateRpcParams.ts` 的 OVERRIDES 表——按**服务端 handler 消费点**声明（客户端没有字面量
   调用的方法也由此获得约束）；26 个无入参方法登记白名单机检。`validateRpcParams` 在 `AppServer`
   边界递归校验必填/枚举/数组/对象/格式（旧 `protocolSchema` 仍保留 8 条强 schema 用于 SDK 生成）。
@@ -98,6 +98,7 @@ apps/server（src/）               应用编排：交付、协作、插件、�
 | 安全 FS/工作区守卫 | 目标 kernel `fs`（当前 `SafeFs` + `WorkspaceGuard`） |
 | 调度器核心 | 目标 kernel `schedule`（当前 `routineScheduler`） |
 | 交付/协作/预算/PR | `src/apps/server/services/{delivery,collaboration}` |
+| 交付影响分析 | `src/apps/server/services/impact`（只读 Git/交付/协作视图 + 不可变报告） |
 | 插件市场/技能编辑 | `src/apps/server/services/{pluginHost,skillEditor}` |
 | UI/流式/上下文面板 | `web/src/ui/*` |
 | 窗口/托盘/更新/侧车 | `desktop/src/main/*` |

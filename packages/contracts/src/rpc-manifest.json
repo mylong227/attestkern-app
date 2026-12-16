@@ -302,6 +302,22 @@
       "owner": "graphs"
     },
     {
+      "name": "impact.analyze",
+      "owner": "impact"
+    },
+    {
+      "name": "impact.dismiss",
+      "owner": "impact"
+    },
+    {
+      "name": "impact.get",
+      "owner": "impact"
+    },
+    {
+      "name": "impact.list",
+      "owner": "impact"
+    },
+    {
       "name": "kernel.health",
       "owner": "observability"
     },

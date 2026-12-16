@@ -48,6 +48,7 @@ export interface PanelEntry {
  */
 export const PANELS = [
   { key: 'delivery', label: '任务交付', icon: 'columns', description: '规划、独立执行、验证评审与交付' },
+  { key: 'impact', label: '影响', icon: 'search', description: '只读分析提交范围的影响文件、风险与跨仓库依赖' },
   // 控制室（2026-11-10）：一个入口三模式（编队/上下文/凭证），内部 tab 切换——
   // 设计上刻意只占 1 个导航位（设计 §2.3），不与编排/记忆/审计重复。
   { key: 'control', label: '控制室', icon: 'gauge', description: '编队 / 上下文 / 凭证：一屏掌控当前运行' },

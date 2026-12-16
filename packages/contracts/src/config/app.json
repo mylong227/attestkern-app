@@ -47,6 +47,11 @@
     "probeCacheMax": 64,
     "threadMaxLimit": 1000,
     "graphMaxRuns": 50,
-    "enterpriseTimeoutMs": 5000
+    "enterpriseTimeoutMs": 5000,
+    "impactMaxChangedFiles": 2000,
+    "impactLargeChangeThreshold": 50,
+    "impactDefaultListLimit": 20,
+    "impactListMaxLimit": 100,
+    "impactMaxAffected": 500
   }
 }

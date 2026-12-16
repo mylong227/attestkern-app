@@ -87,6 +87,20 @@ export {
   FS_NODE_KIND_VALUES,
   HANDOFF_SOURCE,
   HANDOFF_SOURCE_VALUES,
+  IMPACT_AFFECTED_MATCH,
+  IMPACT_AFFECTED_MATCH_VALUES,
+  IMPACT_AFFECTED_SOURCE,
+  IMPACT_AFFECTED_SOURCE_VALUES,
+  IMPACT_CATEGORY,
+  IMPACT_CATEGORY_VALUES,
+  IMPACT_FILE_CHANGE,
+  IMPACT_FILE_CHANGE_VALUES,
+  IMPACT_FINDING_CODE,
+  IMPACT_FINDING_CODE_VALUES,
+  IMPACT_STALE_REASON,
+  IMPACT_STALE_REASON_VALUES,
+  IMPACT_WARNING_CODE,
+  IMPACT_WARNING_CODE_VALUES,
   INTERJECT_ACTION,
   INTERJECT_ACTION_VALUES,
   PANEL_SCOPE,
@@ -165,6 +179,13 @@ export type {
   FleetVerificationState,
   FsNodeKind,
   HandoffSource,
+  ImpactAffectedMatch,
+  ImpactAffectedSource,
+  ImpactCategory,
+  ImpactFileChange,
+  ImpactFindingCode,
+  ImpactStaleReason,
+  ImpactWarningCode,
   InterjectAction,
   PanelScope,
   PermissionRuleDecision,
@@ -263,6 +284,8 @@ export {
   KERNEL_HEALTH_VALUES,
   LOAD_STATE,
   LOAD_STATE_VALUES,
+  IMPACT_REPORT_STATUS,
+  IMPACT_REPORT_STATUS_VALUES,
   ORDER_STATUS,
   ORDER_STATUS_VALUES,
   PR_CHECK_STATUS,
@@ -314,6 +337,7 @@ export type {
   EvidenceStatus,
   FindingStatus,
   FleetStatus,
+  ImpactReportStatus,
   GraphNodeStatus,
   HarnessState,
   HealthStatus,
@@ -337,3 +361,20 @@ export type {
   VerdictStatus,
   WorkflowStepStatus,
 } from './Statuses.ts';
+
+export type { ImpactFile } from './impact/ImpactFile.ts';
+export type { ImpactFinding } from './impact/ImpactFinding.ts';
+export type { ImpactAffected } from './impact/ImpactAffected.ts';
+export type { ImpactWarning } from './impact/ImpactWarning.ts';
+export type { ImpactDismissal } from './impact/ImpactDismissal.ts';
+export type { ImpactReport } from './impact/ImpactReport.ts';
+export type { ImpactCollaborationRepository } from './impact/ImpactCollaborationRepository.ts';
+export type { ImpactCollaborationTask } from './impact/ImpactCollaborationTask.ts';
+export type { ImpactCollaborationOrder } from './impact/ImpactCollaborationOrder.ts';
+export type { ImpactCollaborationView } from './impact/ImpactCollaborationView.ts';
+export type { ImpactReportSummary } from './impact/ImpactReportSummary.ts';
+export type { ImpactReportView } from './impact/ImpactReportView.ts';
+export type { ImpactAnalyzeResult } from './impact/ImpactAnalyzeResult.ts';
+export type { ImpactListResult } from './impact/ImpactListResult.ts';
+export type { ImpactDismissResult } from './impact/ImpactDismissResult.ts';
+export { IMPACT_POLICY_VERSION } from './impact/ImpactPolicy.ts';

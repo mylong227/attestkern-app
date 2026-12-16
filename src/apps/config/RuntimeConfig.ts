@@ -78,6 +78,11 @@ export interface ServerTunables {
   readonly threadMaxLimit: number;
   readonly graphMaxRuns: number;
   readonly enterpriseTimeoutMs: number;
+  readonly impactMaxChangedFiles: number;
+  readonly impactLargeChangeThreshold: number;
+  readonly impactDefaultListLimit: number;
+  readonly impactListMaxLimit: number;
+  readonly impactMaxAffected: number;
 }
 
 /** 配置文件整体形状。 */

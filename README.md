@@ -13,7 +13,7 @@
 
 | 目录 | 内容 | 规模 |
 | ---- | ---- | ---- |
-| `src/` | **后端宿主**：HTTP/SSE、JSON-RPC（139 方法，22 个域模块声明式注册）、会话存储、审批/沙箱、插件宿主、CLI、MCP/ACP/AG-UI | `src/apps` + `src/host/kernel/`（20 域对接面）+ `src/host/extensions/`（app 自有扩展层） |
+| `src/` | **后端宿主**：HTTP/SSE、JSON-RPC（143 方法，23 个域模块声明式注册）、会话存储、审批/沙箱、插件宿主、CLI、MCP/ACP/AG-UI | `src/apps` + `src/host/kernel/`（20 域对接面）+ `src/host/extensions/`（app 自有扩展层） |
 | `web/` | **前端**：React 19 工作台（会话/工具/计划/变更/设置/审计/插件…） | React 工作台与 en 词条分片；前后端判据数量以本次原生命令收据为准 |
 | `desktop/` | **桌面端**：Electron 主进程 + preload（窗口/托盘/菜单/更新/侧车监督） | 38 个源文件，57 条纯逻辑判据 |
 
@@ -24,7 +24,7 @@ Electron main（受信） ──spawn──▶ node dist/src/apps/cli/exec.js se
         │                              │  HTTP+SSE 127.0.0.1:<port>（Bearer + HttpOnly Cookie）
         └── BrowserWindow ──load──▶ http://127.0.0.1:<port>/?token=…
                                        ├─ GET  /            → web/dist（Vite 产物）
-                                       ├─ POST /rpc         → JSON-RPC 2.0（139 个方法）
+                                       ├─ POST /rpc         → JSON-RPC 2.0（143 个方法）
                                        ├─ GET  /events      → SSE 事件流
                                        ├─ GET  /files       → 工作区文件
                                        └─ GET  /healthz     → 运行时自述（含 previewPort）
@@ -168,7 +168,7 @@ package.json 钉定 vendor/attestkern-kernel-0.1.0-alpha.65.tgz
 src/host/kernel/<域>.ts —— 20 个自动生成的分域 re-export，无实现
       │  （kernel:surface 生成，第 8 条拒绝漂移、第 9 条拒绝已承诺能力的同名副本；
       │   分域而非单文件桶，避免 CLI 冷启动 ~700ms 税）
-      ├─▶ src/apps/**             宿主：22 个 RPC 域模块（139 方法）+ CLI + 嵌入 API
+      ├─▶ src/apps/**             宿主：23 个 RPC 域模块（143 方法）+ CLI + 嵌入 API
       └─▶ src/host/extensions/**  app 自有扩展层：Laya 决策引擎 / CLI worker / doctor /
                                  图存储 / web 广播…（同样禁止直接 import 内核包名）
 ```
@@ -184,7 +184,7 @@ src/host/kernel/<域>.ts —— 20 个自动生成的分域 re-export，无实�
   共 5 件迁回对接面后，内核**已承诺**能力的同名副本为 **0**（门禁第 9 条把守）。
   归属契约见[其 README](src/host/extensions/README.md)：
   app 自有、随 app 演进、不得反向要求内核兼容。
-- **139 个 RPC 方法**由 `src/apps/server/modules/` 的 22 个域模块声明式注册
+- **143 个 RPC 方法**由 `src/apps/server/modules/` 的 23 个域模块声明式注册
   （parity 快照 `tests/serverModulesParity.test.ts` 钉住全表）；stdio 与 serve 两条组合根
   共用 `composedServerCore()` 不变量核心（历史「serve 漏接 doctor」缺陷类已结构性消灭）。
 - **原生内核随包**：内核 tarball 包含 `native/<platform>-<arch>/attestkern_napi.node`（从 kernel 仓内 Rust 构建），
@@ -219,7 +219,7 @@ src/host/kernel/<域>.ts —— 20 个自动生成的分域 re-export，无实�
 | 端到端 `npm run smoke` | ✅ 9/9（banner token、`/healthz`、`/readyz`、`/` HTML、`/rpc config.get`、`sessions.list`、原生内核实载） |
 | 桌面 `desktop:build` + `desktop:test` | ✅ 55/55（含 ipcGuards 三组 + CSP 哈希门禁 + 配置告警码↔文案键 parity + 签名配置解析） |
 | 嵌入 API 实测 | ✅ `createAttestKernel` 启动 / healthz 200 / RPC 往返 / 优雅关闭（另有自动判据 tests/embedApi.test.ts） |
-| `rpc.list` 自描述 | ✅ 一次调用返回 139 个内置方法 → 归属模块/插件（打包/嵌入形态少 5 个市场方法属正常） |
+| `rpc.list` 自描述 | ✅ 一次调用返回 143 个内置方法 → 归属模块/插件（打包/嵌入形态少 5 个市场方法属正常） |
 
 ## 8. 与上游 / 内核仓的关系
 
@@ -240,3 +240,5 @@ Apache-2.0。见 [LICENSE](LICENSE) 与 [NOTICE](NOTICE)。
 工作台「任务交付」面板支持目标、可编辑依赖计划、1–3 个并行任务、独立 Git 工作树、验证和独立评审、候选集成及人工验收。每单最多 5 项任务；验证命令由用户明确配置。详见[使用与验收说明](docs/task-delivery-center.md)。
 
 后续功能的需求、实现步骤、CR与回归测试设计统一维护在[需求管理目录](docs/requirements/README.md)。
+
+新增交付影响分析台（`impact.analyze/get/list/dismiss` 4 个只读方法 + 工作台「影响」面板），用于分析提交范围的变更文件分类、契约/RPC/敏感路径风险、同仓库交付任务与跨仓库协作依赖影响；报告不可变并按提交与策略版本判定过期。

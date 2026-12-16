@@ -1,10 +1,11 @@
 import { jsonRpc } from '../../../host/kernel/runtime.ts';
+import { AttestHome } from '../../../host/kernel/util.ts';
 import { DeliveryService } from '../services/delivery/DeliveryService.ts';
 import { DeliveryModel } from '../services/delivery/DeliveryModel.ts';
 import { DeliveryToolEnvironment } from '../services/delivery/DeliveryToolEnvironment.ts';
 import type { DeliveryRuntimeFactory } from '../services/delivery/DeliveryRuntimeFactory.ts';
 import { AppText } from '../../i18n/AppText.ts';
-import { resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import { ContextWindowCatalog } from '../../../host/kernel/context.ts';
 import { SubagentTree } from '../../../host/kernel/core.ts';
 import type { ResolvedConfig, SubagentTreePort, SessionEvent } from '../../../host/kernel/contracts.ts';
@@ -27,6 +28,7 @@ import { WorkspaceChanges } from '../services/WorkspaceChanges.ts';
 import { ModelCatalogService } from '../services/ModelCatalogService.ts';
 import { PluginHost } from '../services/PluginHost.ts';
 import { ServerEventBridge } from './ServerEventBridge.ts';
+import { ImpactService } from '../services/impact/ImpactService.ts';
 import { AgentRuntimeHost } from './AgentRuntimeHost.ts';
 import { KernelHealthBridge } from '../services/KernelHealthBridge.ts';
 import { KernelContextViewBuilder } from '../services/context/KernelContextViewBuilder.ts';
@@ -83,6 +85,7 @@ export class ServerServices {
   }
 
   public async closeDeliveries(): Promise<void> { await this.deliveryCache?.close(); }
+  public async closeImpact(): Promise<void> { await this.impact.close(); }
 
   private deliveryFactory(override?: import('../../../host/kernel/contracts.ts').ModelPort): DeliveryRuntimeFactory {
     const config = this.liveRuntimeConfig();
@@ -204,6 +207,9 @@ export class ServerServices {
 
   /** 内核健康桥（`kernel.health` 的后端：只读聚合，见 services/kernelHealthBridge）。 */
   readonly kernelHealth: KernelHealthBridge;
+
+  /** 影响分析服务（`impact.*` RPC 的后端）：只读 Git/交付/协作视图 + 不可变报告。 */
+  readonly impact: ImpactService;
 
   /**
    * 内置 RPC 台账（方法 → 域模块名）。AppServer 注册完模块后赋值（模块构造期不可见，
@@ -471,6 +477,11 @@ export class ServerServices {
     });
     // ── 编排（必须最后：以完整装配好的门面注入） ──
     this.turns = new TurnOrchestration(this);
+    this.impact = new ImpactService({
+      workspaceRoot: () => this.configStore.workspace(),
+      directory: join(AttestHome.dir(), 'impact'),
+      deliveriesDirectory: join(AttestHome.dir(), 'deliveries'),
+    });
   }
 
   /**

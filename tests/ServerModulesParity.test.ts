@@ -46,8 +46,8 @@ describe('RPC parity 快照（coreModules）', () => {
   const entries = collectMethods(coreModules());
   const methods = entries.map((e) => e.method).sort();
 
-  it('方法总数 == 139（118 + delivery 21 方法；有意识地增减并同步 Web 客户端）', () => {
-    expect(methods.length).toBe(139);
+  it('方法总数 == 143（含 impact 域 4 方法；有意识地增减并同步 Web 客户端）', () => {
+    expect(methods.length).toBe(143);
   });
 
   it('全量方法清单（按域前缀分组快照）', () => {
@@ -128,6 +128,10 @@ describe('RPC parity 快照（coreModules）', () => {
         "graph.run",
         "graph.save",
         "graph.status",
+        "impact.analyze",
+        "impact.dismiss",
+        "impact.get",
+        "impact.list",
         "kernel.health",
         "memory.add",
         "memory.delete",
@@ -240,6 +244,10 @@ describe('RPC parity 快照（coreModules）', () => {
     expect(byOwner.get('governance.history')).toBe('governance');
     expect(byOwner.get('kernel.health')).toBe('observability');
     expect(byOwner.get('rpc.list')).toBe('introspect');
+    expect(byOwner.get('impact.analyze')).toBe('impact');
+    expect(byOwner.get('impact.get')).toBe('impact');
+    expect(byOwner.get('impact.list')).toBe('impact');
+    expect(byOwner.get('impact.dismiss')).toBe('impact');
   });
 });
 

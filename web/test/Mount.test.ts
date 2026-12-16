@@ -163,7 +163,7 @@ test('FileTree：目录/文件按树渲染，点目录展开、点文件回调�
   assert.deepStrictEqual(opened, ['src/a.ts'], '点击文件必须回传绝对路径');
 });
 
-test('面板注册表：22 项齐全、key 唯一（「全部面板」菜单据此渲染，IA 缺口的机械判据）', async () => {
+test('面板注册表：23 项齐全、key 唯一（「全部面板」菜单据此渲染，IA 缺口的机械判据）', async () => {
   // 2026-10-07 壳层重构后，注册表是面板清单的唯一事实源：控制台导航与面板入口都渲染 PANELS 全集，
   // Router 的合法 pane 集合与它对齐 ⇒ "任何面板都必须有入口"由本用例机械核对。
   // 2026-10-11：新增 `diagnostics`（Web 交付项：daemon 运行态 + doctor 报告）⇒ 12 → 13，
@@ -176,6 +176,7 @@ test('面板注册表：22 项齐全、key 唯一（「全部面板」菜单据�
     PANELS.map((p) => p.key),
     [
       'delivery',
+      'impact',
       'control',
       'activity',
       'skills',
@@ -198,7 +199,7 @@ test('面板注册表：22 项齐全、key 唯一（「全部面板」菜单据�
       'permission',
       'vault',
     ],
-    '注册表必须恰好是这 22 个面板（顺序即菜单渲染顺序；2026-11-11 增加决策账本）',
+    '注册表必须恰好是这 23 个面板（顺序即菜单渲染顺序；新增 impact 影响分析面板）',
   );
   assert.ok(
     panelOf('settings') === undefined,

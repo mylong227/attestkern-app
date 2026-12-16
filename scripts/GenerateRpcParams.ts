@@ -392,6 +392,18 @@ const OVERRIDES: Readonly<Record<string, Readonly<Record<string, FieldOverride>>
   },
   [RPC.usage.stats]: {},
   [RPC.vault.list]: {},
+  // ---- 影响分析域（REQ-20261216-001）----
+  [RPC.impact.analyze]: {
+    repo: text(false),
+    requestId: id(),
+    base: text(),
+    head: text(false),
+    orderId: id(false),
+    planVersion: number(false),
+  },
+  [RPC.impact.get]: { repo: text(false), id: id() },
+  [RPC.impact.list]: { repo: text(false), limit: number(false) },
+  [RPC.impact.dismiss]: { repo: text(false), id: id(), findingId: id(), reason: text(), reportHash: text() },
   [RPC.workspace.list]: {},
 };
 

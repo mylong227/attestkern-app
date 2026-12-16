@@ -22,6 +22,7 @@ import {
   DecisionApi,
   FleetApi,
   GovernanceApi,
+  ImpactApi,
   GraphApi,
   MemoryApi,
   ObservabilityApi,
@@ -165,6 +166,8 @@ export class ApiClient {
   public readonly decision = new DecisionApi(
     (method, params) => this.rpc(method, params),
   );
+  /** impact 域 RPC 面（影响分析）。 */
+  public readonly impact = new ImpactApi((method, params) => this.rpc(method, params));
 
 
   /**

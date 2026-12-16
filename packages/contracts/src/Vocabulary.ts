@@ -885,3 +885,120 @@ export const SESSION_FAILURE = {
   running: 'session_running',
   notFound: 'session_not_found',
 } as const satisfies Record<string, SessionFailureCode>;
+
+// ── 影响分析（REQ-20261216-001 交付影响分析台）──────────────────────────────
+
+/** 影响分析的文件功能域分类。 */
+export const IMPACT_CATEGORY_VALUES = [
+  'contract',
+  'api',
+  'server',
+  'web',
+  'desktop',
+  'test',
+  'docs',
+  'config',
+  'other',
+] as const;
+/** 影响分析文件分类。 */
+export type ImpactCategory = (typeof IMPACT_CATEGORY_VALUES)[number];
+/** 影响分析文件分类常量。 */
+export const IMPACT_CATEGORY = {
+  contract: 'contract',
+  api: 'api',
+  server: 'server',
+  web: 'web',
+  desktop: 'desktop',
+  test: 'test',
+  docs: 'docs',
+  config: 'config',
+  other: 'other',
+} as const satisfies Record<string, ImpactCategory>;
+
+/** 文件在提交范围中的变更类型。 */
+export const IMPACT_FILE_CHANGE_VALUES = ['added', 'modified', 'deleted', 'renamed'] as const;
+/** 影响文件变更类型。 */
+export type ImpactFileChange = (typeof IMPACT_FILE_CHANGE_VALUES)[number];
+/** 影响文件变更类型常量。 */
+export const IMPACT_FILE_CHANGE = {
+  added: 'added',
+  modified: 'modified',
+  deleted: 'deleted',
+  renamed: 'renamed',
+} as const satisfies Record<string, ImpactFileChange>;
+
+/** 影响分析发现项代码。 */
+export const IMPACT_FINDING_CODE_VALUES = [
+  'contract-change',
+  'public-rpc-change',
+  'cross-repo-dependency',
+  'sensitive-path',
+  'large-change',
+] as const;
+/** 影响分析发现项代码。 */
+export type ImpactFindingCode = (typeof IMPACT_FINDING_CODE_VALUES)[number];
+/** 影响分析发现项代码常量。 */
+export const IMPACT_FINDING_CODE = {
+  contractChange: 'contract-change',
+  publicRpcChange: 'public-rpc-change',
+  crossRepoDependency: 'cross-repo-dependency',
+  sensitivePath: 'sensitive-path',
+  largeChange: 'large-change',
+} as const satisfies Record<string, ImpactFindingCode>;
+
+/** 影响分析告警代码。 */
+export const IMPACT_WARNING_CODE_VALUES = [
+  'uncommitted-changes',
+  'non-ancestor',
+  'missing-repository',
+  'missing-order',
+  'corrupt-report',
+] as const;
+/** 影响分析告警代码。 */
+export type ImpactWarningCode = (typeof IMPACT_WARNING_CODE_VALUES)[number];
+/** 影响分析告警代码常量。 */
+export const IMPACT_WARNING_CODE = {
+  uncommittedChanges: 'uncommitted-changes',
+  nonAncestor: 'non-ancestor',
+  missingRepository: 'missing-repository',
+  missingOrder: 'missing-order',
+  corruptReport: 'corrupt-report',
+} as const satisfies Record<string, ImpactWarningCode>;
+
+/** 影响报告读取时的过期原因。 */
+export const IMPACT_STALE_REASON_VALUES = [
+  'head-moved',
+  'order-changed',
+  'order-missing',
+  'repository-missing',
+] as const;
+/** 影响报告过期原因。 */
+export type ImpactStaleReason = (typeof IMPACT_STALE_REASON_VALUES)[number];
+/** 影响报告过期原因常量。 */
+export const IMPACT_STALE_REASON = {
+  headMoved: 'head-moved',
+  orderChanged: 'order-changed',
+  orderMissing: 'order-missing',
+  repositoryMissing: 'repository-missing',
+} as const satisfies Record<string, ImpactStaleReason>;
+
+/** 影响分析受影响对象的来源。 */
+export const IMPACT_AFFECTED_SOURCE_VALUES = ['delivery', 'collaboration'] as const;
+/** 受影响对象来源。 */
+export type ImpactAffectedSource = (typeof IMPACT_AFFECTED_SOURCE_VALUES)[number];
+/** 受影响对象来源常量。 */
+export const IMPACT_AFFECTED_SOURCE = {
+  delivery: 'delivery',
+  collaboration: 'collaboration',
+} as const satisfies Record<string, ImpactAffectedSource>;
+
+/** 影响分析受影响对象的命中方式。 */
+export const IMPACT_AFFECTED_MATCH_VALUES = ['changed-file', 'commit-range', 'upstream-dependency'] as const;
+/** 受影响对象命中方式。 */
+export type ImpactAffectedMatch = (typeof IMPACT_AFFECTED_MATCH_VALUES)[number];
+/** 受影响对象命中方式常量。 */
+export const IMPACT_AFFECTED_MATCH = {
+  changedFile: 'changed-file',
+  commitRange: 'commit-range',
+  upstreamDependency: 'upstream-dependency',
+} as const satisfies Record<string, ImpactAffectedMatch>;

@@ -332,6 +332,29 @@ export interface RpcParamsOf {
   'graph.status': {
     runId: string;
   };
+  'impact.analyze': {
+    repo?: string;
+    requestId: string;
+    base: string;
+    head?: string;
+    orderId?: string;
+    planVersion?: number;
+  };
+  'impact.dismiss': {
+    repo?: string;
+    id: string;
+    findingId: string;
+    reason: string;
+    reportHash: string;
+  };
+  'impact.get': {
+    repo?: string;
+    id: string;
+  };
+  'impact.list': {
+    repo?: string;
+    limit?: number;
+  };
   'kernel.health': Record<string, never>;
   'memory.add': {
     text: string;

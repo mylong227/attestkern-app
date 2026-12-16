@@ -94,6 +94,7 @@ const DATA_PANEL_ORDER: readonly string[] = [
   'metrics',
   'activity',
   'changes',
+  'impact',
   'governance',
   'rollback',
   'audit',

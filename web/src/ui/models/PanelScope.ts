@@ -27,6 +27,7 @@ const PANEL_SCOPE: Readonly<Record<string, PanelScopeMeta>> = {
   control: { scope: 'session', hint: '编队 / 上下文 / 凭证三模式都跟随当前会话；切换会话整页跟随。' },
   tools: { scope: 'session', hint: '本次会话已触发的工具调用；随回合实时追加。' },
   changes: { scope: 'workspace', hint: '当前工作区的文件变更（非 git 工作区按本会话事件聚合）。' },
+  impact: { scope: 'workspace', hint: '当前工作区的提交范围影响分析（只读 Git/交付/协作视图）。' },
   file: { scope: 'workspace', hint: '工作区文件的只读预览。' },
   metrics: { scope: 'session', hint: '本会话的 token 消耗 + 进程级指标；随回合实时刷新。' },
   graph: { scope: 'workspace', hint: '工作区的编排图与运行态；运行进度实时推送。' },
