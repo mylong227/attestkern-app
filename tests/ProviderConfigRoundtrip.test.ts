@@ -121,6 +121,38 @@ test('删除配置：实例与凭据同时消失，落盘结果不会复活（�
     assert.deepEqual(group['providerKeysDpapi'] ?? {}, {}, 'DPAPI 封存的凭据也必须删除');
     const live = store.get() as Record<string, unknown>;
     assert.deepEqual(live['providerPresets'] ?? [], []);
+    // 运行时视图也必须删干净：providerKeys 是普通对象，mergeConfigs 深合并会让已删 Key
+    // 从旧 overrides 里复活（落盘文件被 persistSecrets 整段覆盖，但 get 面此前仍回传）。
+    assert.deepEqual(live['providerKeys'] ?? {}, {}, 'config.get 不得回传已删实例凭据');
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test('删除带 Key 的实例：config.get 视图不得回传已删凭据（深合并复活回归）', async () => {
+  const { store, home } = storeOf();
+  try {
+    await store.update({
+      addProviderConfig: {
+        id: 'pc-keyed-1',
+        label: '带 Key 实例',
+        templateId: 'openai-compatible',
+        adapter: 'openai',
+        baseUrl: 'https://keyed.example/v1',
+        needsKey: true,
+        key: 'sk-delete-me',
+      },
+    });
+    assert.ok(
+      Object.keys((store.get() as Record<string, unknown>)['providerKeys'] ?? {}).includes(
+        'pc-keyed-1',
+      ),
+      '删除前应能看到该实例凭据',
+    );
+    await store.update({ deleteProviderConfig: 'pc-keyed-1' });
+    const live = store.get() as Record<string, unknown>;
+    assert.deepEqual(live['providerKeys'] ?? {}, {}, '已删实例凭据必须从 get 面消失');
+    assert.deepEqual(live['providerPresets'] ?? [], [], '已删实例必须从 get 面消失');
   } finally {
     rmSync(home, { recursive: true, force: true });
   }

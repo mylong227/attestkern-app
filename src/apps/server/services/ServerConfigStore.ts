@@ -9,6 +9,16 @@ import { ProviderPresets, type ProviderPreset } from './ProviderPresets.ts';
 import { ProviderConfigService } from './ProviderConfigService.ts';
 import { UserLevelConfigStore } from './UserLevelConfigStore.ts';
 
+/**
+ * 由 config.update 特殊动作**整段构造**的凭据/实例段：按段替换而非深合并。
+ *
+ * `providerKeys` 是普通对象，`mergeConfigs` 会递归合并 ⇒ 删除实例时 patch 里删掉的 Key
+ * 会从旧 overrides 里复活（`config.get` 仍回传、probe/enable 仍可用已删凭据）。这两个段
+ * 的 patch 恒由 applyProviderKeyPatch / applyProviderConfigPatch 基于完整现状构造，
+ * 整段覆盖是它们的本意。注：落盘侧 providerKeys 走 persistSecrets 整段写，无需改。
+ */
+const SERVICE_KEY_SEGMENTS: readonly string[] = ['providerKeys', 'providerPresets'];
+
 /** 配置存储依赖。 */
 export interface ServerConfigStoreDeps {
   /** 启动时传入的可读配置摘要（字符串标识）。 */
@@ -245,7 +255,7 @@ export class ServerConfigStore {
       }
     }
     this.applyProviderKeyPatch(params, patch);
-    this.applyProviderConfigPatch(params, patch);
+    this.applyProviderConfigPatch(params, patch, cleared);
     await this.applyEnableProvider(params, patch);
     // 模型身份（adapter/model/baseUrl/凭据）是否在本次更新里变化：只在**落盘成功**后置脏，
     // 落盘失败回滚时不能让运行时误以为模型已变（否则会切到裸适配器、绕过装饰链）。
@@ -265,6 +275,14 @@ export class ServerConfigStore {
       // 结构化段按段替换（见 SECTION_REPLACE_KEYS）：深合并会保留旧嵌套键，
       // 使「清空 cacheGuard.hitRateFloor」这类操作静默失效。
       this.replaceSections(next, patch as Partial<FileConfig>);
+      // 接入配置的凭据段由特殊动作（setProviderKey / add/delete ProviderConfig）整段构造：
+      // providerKeys 是普通对象，mergeConfigs 会递归深合并 ⇒ 删除的实例 Key 在旧 overrides
+      // 里残留，config.get 仍回传（打码）、probe/enable 仍可能用已删凭据。这里按整段覆盖。
+      if (SERVICE_KEY_SEGMENTS.some((key) => key in patch)) {
+        for (const key of SERVICE_KEY_SEGMENTS) {
+          if (key in patch) (next as Record<string, unknown>)[key] = patch[key];
+        }
+      }
       this.overrides = next;
       this.clearedKeys = cleared;
       try {
@@ -493,13 +511,17 @@ export class ServerConfigStore {
    *
    * 两个动作互斥（一次 update 只处理一个）；实例本体写入 providerPresets 覆盖段，
    * Key 合并进 providerKeys，随后 persist() 经内核 normalizeConfig 逐条校验（fail-closed）。
+   * 删除「当前生效实例」时还要显式清除 enableProvider 提升到顶层的身份字段，
+   * 否则删完后运行时仍用已删实例的 Key / 端点发请求（幽灵配置）。
    * @param params RPC 原始参数（读取 addProviderConfig / deleteProviderConfig）。
    * @param patch 待应用的覆盖补丁（原地写入两段）。
+   * @param cleared 本次显式清除的键（删除生效实例时追加顶层身份字段）。
    * @returns 无返回值。
    */
   private applyProviderConfigPatch(
     params: Record<string, unknown>,
     patch: Record<string, unknown>,
+    cleared: string[],
   ): void {
     const add = params['addProviderConfig'];
     const del = params['deleteProviderConfig'];
@@ -523,6 +545,32 @@ export class ServerConfigStore {
       const result = this.providerConfigs.remove(file, del);
       patch.providerPresets = result.presets;
       patch.providerKeys = result.keys;
+      // 删除的是当前生效实例时，必须一并清掉 enableProvider 提升到顶层的身份字段：
+      // 不清的话 ModelCatalogService.resolveOverride() 会用已删实例的 Key / 端点建裸适配器，
+      // catalog().active 也会继续指向那个已删端点（幽灵配置 + 凭据残留）。
+      // 判定与 activePreset 同口径：baseUrl 精确匹配 + adapter 一致；需要 Key 的实例
+      // 再要求顶层 apiKey 就是该实例保存的 Key，避免误清手配的顶层凭据。
+      // 两道护栏：同批参数带 enableProvider 时不清（后者会重新写这些字段）；
+      // 已被显式写进 patch 的字段不清（调用方明确要保留本次写入）。
+      const enabling = typeof params['enableProvider'] === 'string';
+      const preset = ProviderPresets.providerPresetOf(del, file.providerPresets);
+      if (
+        !enabling &&
+        preset !== undefined &&
+        file.baseUrl === preset.baseUrl &&
+        file.modelAdapter === preset.adapter
+      ) {
+        const keyMatches =
+          !preset.needsKey ||
+          (typeof file.apiKey === 'string' &&
+            file.apiKey !== '' &&
+            file.apiKey === file.providerKeys?.[del]);
+        if (keyMatches) {
+          for (const key of ['apiKey', 'baseUrl', 'modelAdapter', 'model']) {
+            if (!(key in patch) && !cleared.includes(key)) cleared.push(key);
+          }
+        }
+      }
     }
   }
 

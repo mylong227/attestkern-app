@@ -55,25 +55,16 @@ const RULES: Readonly<Record<string, readonly EffortRule[]>> = {
  * 根本不接收的“极简/极强”等无用档位。模型能接收哪些 effort 由**模型身份**决定，不由
  * 端点名称决定，故这里按模型名匹配，跨厂商共用。
  *
- * 登记口径仍与 `RULES` 一致：只写“已确证”的档位集合。DeepSeek V4 七档是现场实测
- * （见内核预设 providers.json 的 notes）；o 系列 low–high、GPT-4o/4.1 不接收 effort
- * 是公开 API 口径；Claude 走 thinking.budget_tokens，不接收 effort。
+ * 复用 `RULES` 中已确证的模型族条目（单点真源，不抄第二份），只补跨厂商新增项：
+ * DeepSeek V4 七档是现场实测（见内核预设 providers.json 的 notes）；早期 reasoner
+ * 只收 none/max；GPT-5 五档；Claude 走 thinking.budget_tokens，不接收 effort。
  */
 const MODEL_RULES: readonly EffortRule[] = [
-  // DeepSeek V4（含 flash / pro / vision）：2026-09-07 现场实测七个合法值。
+  ...(RULES.openai ?? []),
+  ...(RULES.deepseek ?? []),
   { match: 'deepseek-v4', efforts: ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'] },
-  // 早期 reasoner 只收 none / max。
   { match: 'deepseek-reasoner', efforts: ['none', 'max'] },
-  { match: 'deepseek-chat', exact: true, efforts: [] },
-  // OpenAI o 系列只收 low–high；GPT-5 五档；旧非推理模型不收 effort。
-  { match: 'o1', efforts: ['low', 'medium', 'high'] },
-  { match: 'o3', efforts: ['low', 'medium', 'high'] },
-  { match: 'o4-mini', efforts: ['low', 'medium', 'high'] },
   { match: 'gpt-5', efforts: ['minimal', 'low', 'medium', 'high', 'xhigh'] },
-  { match: 'gpt-4o', efforts: [] },
-  { match: 'gpt-4.1', efforts: [] },
-  { match: 'chatgpt', efforts: [] },
-  // Anthropic 用 thinking budget，不吃 reasoning_effort。
   { match: 'claude-', efforts: [] },
 ];
 
