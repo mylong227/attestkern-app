@@ -267,7 +267,8 @@ export class ClaudeCodeParser {
     if (patch !== null) {
       found.push(...AuditToolPaths.fromPatch(patch));
     }
-    return found.filter((path) => path !== '');
+    // 真去重：filePath/path/file_path 可能指向同一文件；内联 Set 不新增方法（守 <25 方法判据）。
+    return [...new Set(found.filter((path) => path !== ''))];
   }
 
   /**

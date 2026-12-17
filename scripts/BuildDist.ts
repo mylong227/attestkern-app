@@ -111,7 +111,7 @@ if (existsSync(binEntry) && !readFileSync(binEntry, 'utf8').startsWith('#!')) {
   writeFileSync(binEntry, '#!/usr/bin/env node\n' + body);
 }
 
-// ---- 2. 换入（优先原子换名，失败回滚后退化为覆盖同步） ----
+// ---- 2. 换入（原子换名；失败即回滚并退出，不退化覆盖） ----
 const hadTarget = existsSync(TARGET);
 let swapped = false;
 try {

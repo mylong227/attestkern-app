@@ -705,11 +705,6 @@ function renderBlock(b: MdBlock, idx: number): ReactElement {
 }
 
 /**
- * 把 Markdown 源码渲染为结构化元素（无第三方依赖解析器，不使用 innerHTML）。
- * @param src Markdown 源码，空串或空内容时返回 `md-empty` 占位。
- * @returns Markdown 渲染结果元素。
- */
-/**
  * 手写无第三方依赖 Markdown 渲染器（回落实现）。
  * 仅在成熟依赖（markdown-it / KaTeX / highlight.js）未就绪时使用，保证无回归与离线可用。
  * @param src Markdown 源码。

@@ -42,7 +42,7 @@ export interface DesktopHarnessConfig {
   readonly readyzRetryIntervalMs: number;
   /** 优雅停止等待（stdin shutdown）时长（ms）。 */
   readonly stopGraceMs: number;
-  /** 强杀后等待退出时长（ms），超时才树杀。 */
+  /** 树杀后等待退出时长（ms），超时再强杀根进程。 */
   readonly killGraceMs: number;
   /** 崩溃后是否自动重启 Harness。 */
   readonly autoRestart: boolean;

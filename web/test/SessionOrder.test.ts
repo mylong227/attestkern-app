@@ -6,7 +6,7 @@
 // ② `SessionGrouper.groupByTime` 的**已归档**分组：归档会话不再混进今天/昨天，单独成组垫底；
 // ③ 接线守卫：左栏必须把拖拽与归档接到控制器（`onArchive` / `onReorder` / `SessionOrder.move`）。
 //
-// 直跑：node --test web/test/sessionOrder.test.mjs（需先 npm run web:build）。
+// 运行方式：npm run web:test（vitest）。
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 

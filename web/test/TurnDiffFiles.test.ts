@@ -1,6 +1,6 @@
 // 回合变更文件清单解析器契约测试。
 //
-// 运行方式：web:build 编译出 web/dist 后，node --test web/test/turnDiffFiles.test.mjs 直跑。
+// 运行方式：npm run web:test（vitest）。
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 

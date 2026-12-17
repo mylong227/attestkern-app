@@ -13,6 +13,7 @@ export class ObservabilityApi {
     this.rpc = rpc;
   }
 
+  /** Token 消耗统计：按模型 / 按会话聚合调用次数与 token 用量。 */
   public usageStats(): Promise<{
     source: 'disk' | 'live';
     dir: string;
@@ -22,7 +23,11 @@ export class ObservabilityApi {
   }> {
     return this.rpc(RPC.usage.stats, {});
   }
-  /** 厂商连通探测：真实请求 /models，返回实测状态与模型清单。 */
+  /**
+   * daemon 运行态（只读，2026-10-11 Web 交付）：与 `attestkern daemon status` **同一事实源**
+   * （服务端用同一个 `DaemonController`、同一默认 pid 文件 `~/.attestkern/daemon.pid`）。
+   * @returns `{running, pid?}`；未运行时 `running:false` 且无 pid。
+   */
   public daemonStatus(): Promise<{ running: boolean; pid?: number }> {
     return this.rpc(RPC.daemon.status, {});
   }
@@ -71,8 +76,9 @@ export class ObservabilityApi {
   }
 
   /**
-   * 保险库凭据名列表（只读名字，**不含值**；2026-10-11 Web 交付）。
-   * @returns `{ok:true, names}` 或 `{ok:false, reason}`（未接线）
+   * 只读 trace 自省（T4.5，2026-10-11 Web 交付）：取某会话的冻结条目快照。
+   * @param params 会话 id + 可选条数上限 / 类别过滤
+   * @returns `{session, entries, count, error?}`
    */
   public traceRead(params: {
     session: string;
@@ -81,11 +87,7 @@ export class ObservabilityApi {
   }): Promise<import('../../types/Models.ts').TraceReadResultLike> {
     return this.rpc(RPC.trace.read, { sessionId: params.session, ...(params.kind === undefined ? {} : { kind: params.kind }), ...(params.limit === undefined ? {} : { limit: params.limit }) });
   }
-  /**
-   * 全部会话存档列表（含工作区标记），供按项目收纳。running = 服务端真实运行态。
-   * @param opts `includeArchived=false` 时服务端**跳过归档文件的逐个扫描**（快速路径）
-   * @returns 存档目录与有序会话列表
-   */
+  /** 今日余额（本地日内预算）× 各模型配额。 */
   public quotaGet(): Promise<import('../../types/Models.ts').QuotaStatus> {
     return this.rpc(RPC.quota.get, {});
   }
@@ -96,5 +98,4 @@ export class ObservabilityApi {
   }): Promise<import('../../types/Models.ts').QuotaStatus> {
     return this.rpc(RPC.quota.set, patch);
   }
-  /** 读当前会话的模式（目标 / 计划 / 绘图）。 */
 }

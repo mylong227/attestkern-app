@@ -288,11 +288,6 @@ function FolderPickerBody(props: {
   );
 }
 
-/**
- * 目录选择器：工作区树 + 「文件系统…」懒加载子树，单选目录后显式确认。
- * @param props 组件入参
- * @returns 目录选择弹窗节点
- */
 /** 展开/选中/新建三态（FolderPicker 的逻辑段抽出）：懒加载展开、就近取消、建目录即返回。 */
 function useFolderPickerSelection(
   api: FolderPickerProps['api'],

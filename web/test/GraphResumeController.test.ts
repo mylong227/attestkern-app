@@ -24,7 +24,7 @@ const { AppReducers } = await import('../src/ui/controllers/AppReducers.ts');
  * @param opts.streamOpen SSE 是否连通
  * @returns 控制器与记录容器
  */
-function makeController(opts: { resumeError?: string; streamOpen?: boolean } = {}) {
+function makeController(opts: { resumeError?: string; streamOpen?: boolean; statusDone?: boolean } = {}) {
   const calls = {
     resume: [] as string[],
     status: [] as string[],
@@ -62,7 +62,8 @@ function makeController(opts: { resumeError?: string; streamOpen?: boolean } = {
       },
       graphStatus: async (runId: string) => {
         calls.status.push(runId);
-        return { runId, defName: 'sample-research', done: true, ok: true, nodes: [] };
+        const done = opts.statusDone !== false;
+        return { runId, defName: 'sample-research', done, ok: done, nodes: [] };
       },
     }),
     stream: { isOpen: opts.streamOpen !== false },
@@ -137,4 +138,52 @@ test('applyGraphDone：失败时主动提示「可续跑」（不必先学会导
   const ok = makeController();
   ok.ctrl.applyGraphDone({ runId: 'run_x_1', ok: true });
   assert.deepEqual(ok.calls.toasts, []);
+});
+
+test('pollRun：同一 runId 同步重复启动只起一条轮询链', async () => {
+  const { ctrl, calls } = makeController({ streamOpen: false, statusDone: false });
+  try {
+    ctrl.onRunStart('run_x_1', 'sample-research');
+    ctrl.onRunStart('run_x_1', 'sample-research');
+    await tick();
+    // 旧实现用 sleep 句柄判重：首次 graphStatus 还未 resolve 时句柄未建立，会起两条链。
+    assert.deepEqual(calls.status, ['run_x_1']);
+  } finally {
+    ctrl.dispose();
+  }
+});
+
+test('pollRun：轮询中重复启动不叠加、不重置计时', async () => {
+  const { ctrl, calls } = makeController({ streamOpen: false, statusDone: false });
+  try {
+    ctrl.onRunStart('run_x_1', 'sample-research');
+    await tick();
+    const before = calls.status.length;
+
+    // 同 runId 已有在飞轮询时，第二次启动应直接 no-op：既不产生立即请求，也不重置 500ms 节奏。
+    ctrl.onRunStart('run_x_1', 'sample-research');
+    await tick();
+    assert.strictEqual(calls.status.length, before);
+
+    await new Promise((resolve) => setTimeout(resolve, 650));
+    assert.strictEqual(before, 1);
+    assert.strictEqual(calls.status.length, 2, '只允许原链到点后再请求一次');
+  } finally {
+    ctrl.dispose();
+  }
+});
+
+test('pollRun：dispose 后停止轮询且不再 patch 状态', async () => {
+  const { ctrl, calls } = makeController({ streamOpen: false, statusDone: false });
+  ctrl.onRunStart('run_x_1', 'sample-research');
+  await tick();
+  const statusBefore = calls.status.length;
+  const patchesBefore = calls.patches.length;
+
+  ctrl.dispose();
+  await new Promise((resolve) => setTimeout(resolve, 650));
+
+  assert.strictEqual(statusBefore, 1);
+  assert.strictEqual(calls.status.length, statusBefore, '卸载后不得继续轮询');
+  assert.strictEqual(calls.patches.length, patchesBefore, '卸载后不得再 patch 状态');
 });

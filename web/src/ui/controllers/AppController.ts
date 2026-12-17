@@ -263,6 +263,12 @@ export class AppController {
   private desktopUnsubscribes: Array<() => void> = [];
   /** 上一次「未处理 rejection」toast 的时刻（节流用）。 */
   private lastRejectionToastAt = 0;
+  /** toast 控制器内自增序号（不读尚未提交的 React 状态，避免同 tick 撞号）。 */
+  private toastSeq = 0;
+  /** 已弹出的 toast 定时器（卸载时统一清理）。 */
+  private readonly toastTimers = new Set<number>();
+  /** 启动归档补扫定时器（卸载时清理）。 */
+  private startupRefreshTimer: number | null = null;
   /**
    * 「断开」宽限期（毫秒）：SSE 抖动先显示「重连中」，超过该时长仍未重连上才判「断开」。
    *
@@ -335,6 +341,8 @@ export class AppController {
    */
   public constructor(host: AppHost) {
     this.host = host;
+    // 从既有状态续号：重挂后不回退到 1，避免与尚未被替换的历史 toast 序号撞号。
+    this.toastSeq = host.getState().toastState.seq;
     this.services = {
       api: new ApiClient(),
       stream: new EventStream(),
@@ -395,11 +403,14 @@ export class AppController {
       window.removeEventListener(DOM_EVENT.unhandledRejection, onUnhandledRejection),
     );
     // F8：路由绑定在组合根装配（需 children.sessions 作为打开会话回调）。
+    // 四个状态字段必须是**实时 getter**：对象字面量里的 `this` 指向注入对象本身（没有 host），
+    // 且在构造期取值会被快照成空数组 / null，导致导出永远拿不到当前会话。
+    const stateHost = this.host;
     this.exporter = new SessionExportController({
-      get events() { return this.host.getState().events; },
-      sessions: this.host.getState().sessions,
-      currentThreadId: this.host.getState().currentThreadId,
-      historyHasMore: this.host.getState().historyHasMore,
+      get events() { return stateHost.getState().events; },
+      get sessions() { return stateHost.getState().sessions; },
+      get currentThreadId() { return stateHost.getState().currentThreadId; },
+      get historyHasMore() { return stateHost.getState().historyHasMore; },
       toast: (message, kind) => this.showToast(message, kind),
     });
     this.routeBinding = new RouteBinding(this.host, (id: string) => void this.children.sessions.loadThread(id));
@@ -449,7 +460,8 @@ export class AppController {
     // 出列表）；归档补扫延后一拍——此后日常刷新走快速路径，而归档行已在内存 ⇒ `mergeSessions`
     // 会一直保留它们（「已归档」组不会因为快速刷新而消失）。
     void this.children.sessions.refreshSessions(false);
-    setTimeout(() => {
+    this.startupRefreshTimer = window.setTimeout(() => {
+      this.startupRefreshTimer = null;
       void this.children.sessions.refreshSessions(true);
     }, 1000);
     // F8：应用初始深链（面板 + 会话）并订阅浏览器前进 / 后退。
@@ -491,6 +503,13 @@ export class AppController {
   public unmount(): void {
     this.services.stream.close();
     this.clearStreamGrace();
+    if (this.startupRefreshTimer !== null) {
+      window.clearTimeout(this.startupRefreshTimer);
+      this.startupRefreshTimer = null;
+    }
+    for (const timer of this.toastTimers) window.clearTimeout(timer);
+    this.toastTimers.clear();
+    this.children.graph.dispose();
     if (this.memoryReloadTimer !== null) {
       clearTimeout(this.memoryReloadTimer);
       this.memoryReloadTimer = null;
@@ -510,11 +529,10 @@ export class AppController {
   }
 
   /**
-   * 路由一条 SSE 消息到对应子控制器。
+   * 路由一条 SSE 消息到对应子控制器（纯分发表已抽至 StreamEventRouter）。
    * @param msg SSE 信封。
    * @returns 无
    */
-  /** SSE 分流（2026-11-20 批次六抽出纯分发表 StreamEventRouter；业务处理器在下方）。 */
   private routeStreamMessage(msg: SseEnvelope): void {
     routeStreamMessage(msg, {
       deliveryChanged: (params) => this.services.api.delivery.notify(params),
@@ -862,7 +880,6 @@ export class AppController {
   }
 
   /**
-  /**
    * 响应审批（允许 / 拒绝），可选「总是允许」时写回 autoApprove。
    * @param decision 决策
    * @param always 是否记忆为始终允许
@@ -951,14 +968,17 @@ export class AppController {
    * @returns 无
    */
   public showToast(message: string, kind: ToastKind = 'info'): void {
-    // 用自增序号而不是文案比对：同一句话连弹两次时，第一条的定时器会把第二条提前熄灭
-    // （文案相等不代表是同一个 toast）。序号从状态里读，不额外占字段（本类已到成员数上限）。
-    const seq = this.host.getState().toastState.seq + 1;
+    // 用控制器内自增序号而不是文案比对 / 读尚未提交的 React 状态：同一 tick 连发两条时，
+    // 读状态会让两条拿到同一个 seq，先到的定时器就会提前熄灭后一条。
+    const seq = ++this.toastSeq;
     this.host.patch({ toastState: { seq, message, kind, visible: true } });
-    window.setTimeout(
-      () => this.host.patch((s) => (s.toastState.seq === seq ? { ...s, toastState: { ...s.toastState, visible: false } } : {})),
-      2200,
-    );
+    const timer = window.setTimeout(() => {
+      this.toastTimers.delete(timer);
+      this.host.patch((s) =>
+        s.toastState.seq === seq ? { ...s, toastState: { ...s.toastState, visible: false } } : {},
+      );
+    }, 2200);
+    this.toastTimers.add(timer);
   }
 
   /**

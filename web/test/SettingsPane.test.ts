@@ -5,7 +5,7 @@
 // 两个字段抢同一个配置键、下拉没有取值域），而这种错在界面上表现为"某一项消失"或
 // "改了这个却动到那个"，肉眼很难定位。这里把性质钉死。
 //
-// 直跑 web/dist，node --test web/test/*.test.mjs。
+// 运行方式：npm run web:test（vitest）。
 
 import assert from 'node:assert/strict';
 import { test } from 'vitest';

@@ -283,7 +283,7 @@ export class HarnessSupervisor extends EventEmitter {
         HarnessSupervisor.killTree(child.pid);
         if (!(await waitForExit(child, config.killGraceMs))) child.kill();
       } else {
-        // POSIX 由 killTree 发 SIGKILL（进程组由 detached 语义覆盖）。
+        // POSIX spawn 未 detached，没有独立进程组；killTree 只 SIGKILL 根进程。
         HarnessSupervisor.killTree(child.pid);
         if (!(await waitForExit(child, config.killGraceMs))) child.kill();
       }

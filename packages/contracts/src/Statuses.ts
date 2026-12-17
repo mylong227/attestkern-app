@@ -293,6 +293,20 @@ export const AUDIT_STATUS = {
   pending: 'pending',
 } as const satisfies Record<string, AuditStatus>;
 
+/**
+ * 模型接入配置实例的连通状态（探测过且成功 / 未探测 / 探测失败）。
+ * 与 LOAD_STATE 分开：这里描述的是**实例健康度**，不是列表装载进度。
+ */
+export const PROVIDER_CONFIG_STATUS_VALUES = ['ok', 'warn', 'err'] as const;
+/** 模型接入配置状态。 */
+export type ProviderConfigStatus = (typeof PROVIDER_CONFIG_STATUS_VALUES)[number];
+/** 模型接入配置状态常量。 */
+export const PROVIDER_CONFIG_STATUS = {
+  ok: 'ok',
+  warn: 'warn',
+  err: 'err',
+} as const satisfies Record<string, ProviderConfigStatus>;
+
 /** 前端资源装载态（厂商目录等按需拉取的列表）。 */
 export const LOAD_STATE_VALUES = ['idle', 'loading', 'ready', 'error'] as const;
 /** 资源装载态。 */
@@ -702,6 +716,7 @@ export type StatusValue = (typeof STATUS)[keyof typeof STATUS];
  */
 type FamilyValue =
   | OrderStatus
+  | ProviderConfigStatus
   | TaskStatus
   | CollaborationTaskStatus
   | AttemptStatus

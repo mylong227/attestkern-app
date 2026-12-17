@@ -1,5 +1,6 @@
-// 厂商页重设计真机观感判据（2026-11-14 方案 A）：明暗两主题的总览网格与编辑抽屉截图存档。
-// 行为判据见 providerTiles.test.tsx（jsdom）。node 环境（openStubSession 需要 Node WebSocket）。
+// 模型接入页真机观感判据（2026-12「标准模板 + 配置实例」重设计，替换旧厂商网格截图）。
+// 明暗两主题各存两张：配置列表 + 添加配置面板。行为判据见 ProviderTiles.test.tsx（jsdom）。
+// node 环境（openStubSession 需要 Node WebSocket）。
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { writeFileSync } from 'node:fs';
@@ -8,22 +9,26 @@ import { openStubSession, archiveDir, stubHtmlCdp, type CdpSession } from './Bro
 
 const ARCHIVE = archiveDir();
 
-
-/** 多厂商目录 stub（stub 默认 providers 空 ⇒ 网格 0 卡）：覆盖为 3 家形状完整的厂商。 */
+/** 目录 stub： templates（模板选项卡）+ configs（配置列表）+ active（当前生效实例）。 */
 const CATALOG = {
-  providers: [
-    { id: 'deepseek', label: 'DeepSeek', adapter: 'openai', baseUrl: 'https://api.deepseek.com', defaultModel: 'deepseek-chat', needsKey: true, models: ['deepseek-chat'], reasoningEffort: ['high'] },
-    { id: 'moonshot', label: 'Moonshot Kimi', adapter: 'openai', baseUrl: 'https://api.moonshot.cn/v1', defaultModel: 'kimi-latest', needsKey: true, models: [], reasoningEffort: ['high'] },
-    { id: 'openai', label: 'OpenAI', adapter: 'openai', baseUrl: 'https://api.openai.com/v1', defaultModel: 'gpt-5', needsKey: true, models: [], reasoningEffort: ['minimal', 'high'] },
+  providers: [],
+  templates: [
+    { id: 'openai-compatible', label: 'OpenAI 兼容', adapter: 'openai', defaultBaseUrl: 'https://api.deepseek.com/v1', needsKey: true, hint: 'Chat Completions · DeepSeek / Kimi / 自建' },
+    { id: 'anthropic', label: 'Anthropic', adapter: 'anthropic', defaultBaseUrl: 'https://api.anthropic.com/v1', needsKey: true, hint: 'Messages 协议 · Claude 系列' },
+    { id: 'local', label: '本地模型', adapter: 'openai', defaultBaseUrl: 'http://localhost:11434/v1', needsKey: false, hint: '免 Key · Ollama / llama.cpp' },
+    { id: 'custom', label: '自定义端点', adapter: 'openai', defaultBaseUrl: '', needsKey: true, hint: '完整 URL + 适配器 · 自建网关' },
+  ],
+  configs: [
+    { id: 'pc-openai-compatible-1', label: '我的 DeepSeek', templateId: 'openai-compatible', adapter: 'openai', baseUrl: 'https://api.deepseek.com/v1', needsKey: true, maskedKey: 'sk-****5137', status: 'ok', models: ['deepseek-chat'] },
+    { id: 'pc-anthropic-1', label: 'Claude 网关', templateId: 'anthropic', adapter: 'anthropic', baseUrl: 'https://api.anthropic.com/v1', needsKey: true, maskedKey: 'sk-****9f2a', status: 'warn', models: [] },
+    { id: 'pc-local-1', label: '本地 Ollama', templateId: 'local', adapter: 'openai', baseUrl: 'http://localhost:11434/v1', needsKey: false, status: 'ok', models: ['qwen2.5'] },
   ],
   active: {
-    id: 'deepseek',
-    label: 'DeepSeek',
-    defaultModel: 'deepseek-chat',
+    id: 'pc-openai-compatible-1',
+    label: '我的 DeepSeek',
+    defaultModel: 'auto',
     model: 'deepseek-chat',
     models: ['deepseek-chat'],
-    reasoningEffort: ['high'],
-    effortsByModel: { 'deepseek-chat': ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'] },
   },
 };
 
@@ -34,9 +39,8 @@ function stubWithCatalog(): string {
   return base.replace(marker, `<script>window.__RPC_OVERRIDES__ = { 'model.catalog': ${JSON.stringify(CATALOG)} };</script><script>`);
 }
 
-/** 真机：打开设置「模型与厂商」页（stub 的 mock 厂商已够渲染网格）。 */
+/** 真机：打开设置「模型接入」列表。 */
 async function openModelPane(cdp: CdpSession): Promise<void> {
-  // 侧栏页脚可能比 composer 晚挂载（CI 并发构建时 40 次自旋会踩空）：先等入口出现再点。
   assert.ok(
     await cdp.waitFor("!!document.querySelector('.side-foot button[aria-label=\"打开设置\"]')", 4000),
     '设置入口未出现',
@@ -58,11 +62,11 @@ async function openModelPane(cdp: CdpSession): Promise<void> {
     return true;
   })()`);
   assert.strictEqual(nav, true, '找不到「模型与厂商」导航项');
-  assert.ok(await cdp.waitFor("!!document.querySelector('.sp-grid .sp-tile')", 4000), '网格未渲染');
+  assert.ok(await cdp.waitFor("document.querySelectorAll('.pcl-row').length >= 3", 4000), '配置列表未渲染');
 }
 
 for (const theme of ['light', 'dark'] as const) {
-  test(`真机观感：${theme} 主题下厂商网格与编辑抽屉截图存档`, { timeout: 120_000 }, async (t) => {
+  test(`真机观感：${theme} 主题下配置列表与添加面板截图存档`, { timeout: 120_000 }, async (t) => {
     const page = await openStubSession(t, { width: 1440, height: 900, stub: '_prov-stub.html', html: stubWithCatalog() });
     if (page === null) return;
     try {
@@ -75,17 +79,22 @@ for (const theme of ['light', 'dark'] as const) {
       await cdp.waitFor("!!document.querySelector('.composer-input textarea')", 4000);
       await openModelPane(cdp);
       const shot = (await cdp.send('Page.captureScreenshot', { format: 'png' })) as { data: string };
-      writeFileSync(join(ARCHIVE, 'provider-grid-' + theme + '.png'), Buffer.from(shot.data, 'base64'));
-      const openDrawer = await cdp.evaluate(`(function(){
-        var t = document.querySelector('.sp-tile');
-        if (t === null) return false;
-        t.click();
+      writeFileSync(join(ARCHIVE, 'provider-config-list-' + theme + '.png'), Buffer.from(shot.data, 'base64'));
+
+      const opened = await cdp.evaluate(`(function(){
+        var b = [].slice.call(document.querySelectorAll('button')).filter(function(x){
+          return (x.textContent || '').replace(/\\s/g, '').indexOf('添加配置') >= 0;
+        })[0];
+        if (b === undefined) return false;
+        b.dispatchEvent(new MouseEvent('click', { bubbles: true }));
         return true;
       })()`);
-      assert.strictEqual(openDrawer, true, '点卡失败');
-      assert.ok(await cdp.waitFor("!!document.querySelector('.ant-drawer-content-wrapper')", 4000), '抽屉未出现');
-      const shot2 = (await cdp.send('Page.captureScreenshot', { format: 'png' })) as { data: string };
-      writeFileSync(join(ARCHIVE, 'provider-drawer-' + theme + '.png'), Buffer.from(shot2.data, 'base64'));
+      assert.strictEqual(opened, true, '找不到「添加配置」按钮');
+      assert.ok(await cdp.waitFor("!!document.querySelector('.pcm-tpls')", 6000), '添加面板未弹出');
+      // antd Modal 有入场动画：内容挂载后立刻截图会拿到半透明帧，等动画走完再拍。
+      await cdp.evaluate('new Promise(function(r){ setTimeout(function(){ r(true); }, 500); })');
+      const modalShot = (await cdp.send('Page.captureScreenshot', { format: 'png' })) as { data: string };
+      writeFileSync(join(ARCHIVE, 'provider-config-modal-' + theme + '.png'), Buffer.from(modalShot.data, 'base64'));
     } finally {
       await page.close();
     }

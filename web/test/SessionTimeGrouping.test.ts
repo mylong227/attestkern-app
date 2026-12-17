@@ -3,7 +3,7 @@
 // 口径：按**本地日历日**分桶；`updatedAt` 缺失或解析失败一律进「更早」（fail-closed 到可见分组，
 // 不丢行）；组内保持输入顺序；空桶不产出。
 //
-// 直跑：node --test web/test/sessionTimeGrouping.test.mjs（需先 npm run web:build）。
+// 运行方式：npm run web:test（vitest）。
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 

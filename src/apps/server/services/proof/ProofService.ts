@@ -24,6 +24,12 @@ export interface ProofServiceDeps {
 /** 导出包大小上限（2 MB；超过报 `export_too_large`，见设计 §7.1 导出边界）。 */
 const EXPORT_MAX_BYTES = 2 * 1024 * 1024;
 
+/** 一次成功加载的事件流与回合区间（build / export 共享同一份快照，避免二次加载不同源）。 */
+interface LoadedTurn {
+  readonly events: readonly SessionEvent[];
+  readonly slice: TurnSlice;
+}
+
 /** unified diff 的文件头行模式（统计回合变更文件数用，去重保序）。 */
 const DIFF_FILE_PATTERN = /^diff --git a\/(.+?) b\/(.+)$/gm;
 
@@ -80,6 +86,20 @@ export class ProofService {
   public async buildOf(threadId: string, turnIndex: number): Promise<ProofBundleView | ProofFailure> {
     const loaded = await this.loadTurn(threadId, turnIndex);
     if ('ok' in loaded) return loaded;
+    return this.assembleOf(threadId, turnIndex, loaded);
+  }
+
+  /**
+   * 基于已加载的事件快照组装凭证视图与证书。
+   * 抽出的目的是让 `buildOf` 与 `exportOf` 共享同一次 `loadTurn` 结果——证书与导出包
+   * 必须来自同一份事件快照，否则两次加载之间若有并发回合改写，会出现「证书基于旧事件、
+   * bundle 基于新事件」的不同源证据。
+   */
+  private async assembleOf(
+    threadId: string,
+    turnIndex: number,
+    loaded: LoadedTurn,
+  ): Promise<ProofBundleView | ProofFailure> {
     const { events, slice } = loaded;
     const turnEvents = ProofTurnSlicer.eventsOf(events, slice);
     let certificate: ExecutionCertificate;
@@ -117,10 +137,11 @@ export class ProofService {
    * @returns 导出结果；超过 2 MB 时判别失败（设计 §7.1 导出边界）。
    */
   public async exportOf(threadId: string, turnIndex: number): Promise<ProofExportResult | ProofFailure> {
-    const built = await this.buildOf(threadId, turnIndex);
-    if ('ok' in built) return built;
+    // 只加载一次事件流：证书与 bundle 共享同一份快照，避免并发回合改写造成不同源证据。
     const loaded = await this.loadTurn(threadId, turnIndex);
     if ('ok' in loaded) return loaded;
+    const built = await this.assembleOf(threadId, turnIndex, loaded);
+    if ('ok' in built) return built;
     const bundle = AuditBundles.build({
       runs: [
         {

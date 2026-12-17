@@ -13,6 +13,7 @@ export class DecisionApi {
     this.rpc = rpc;
   }
 
+  /** 决策账本会话视图（列表 + 摘要 + 结构/共形复核）。 */
   public decisionSession(
     threadId: string,
   ): Promise<import('../../types/Models.ts').DecisionResultLike<import('../../types/Models.ts').DecisionSessionViewLike>> {

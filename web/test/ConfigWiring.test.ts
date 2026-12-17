@@ -10,7 +10,7 @@
 // 判据条目保持四条：① 适配器落盘 + 重拉 + 刷目录 ② 审批落盘 + 重拉 + 不刷目录
 // ③ 模型名与 base-url 落盘（含 trim 与"留空＝清除覆盖"）④ 保存失败只提示、不重拉。
 //
-// 直跑 web/dist（web:build 编译后），node --test web/test/*.test.mjs。
+// 运行方式：npm run web:test（vitest）。
 
 import assert from 'node:assert/strict';
 import { test, vi } from 'vitest';

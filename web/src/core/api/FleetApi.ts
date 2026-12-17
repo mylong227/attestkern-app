@@ -13,6 +13,7 @@ export class FleetApi {
     this.rpc = rpc;
   }
 
+  /** 编队快照：当前父会话的子代理车道（运行中 + 已回传；无派生为空数组）。 */
   public fleetList(threadId: string): Promise<import('../../types/Models.ts').FleetSnapshotLike> {
     return this.rpc(RPC.fleet.list, { threadId });
   }
@@ -30,5 +31,4 @@ export class FleetApi {
   ): Promise<import('../../types/Models.ts').FleetPatchApplyResultLike> {
     return this.rpc(RPC.fleet.applyPatch, { path, confirm: true });
   }
-  /** 上下文工作室快照：六类构成 + 压缩记录 + 便签（v1 便签未接线如实标注）。 */
 }

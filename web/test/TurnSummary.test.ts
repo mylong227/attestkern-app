@@ -1,6 +1,6 @@
 // 回合结果汇总模型（纯函数）契约测试：turn_diff 与写类工具回执的合并、去重、分组与排序。
 //
-// 直跑：node --test web/test/turnSummary.test.ts（无需浏览器）。
+// 运行方式：npm run web:test（vitest，无需浏览器）。
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import type { ThreadEvent } from '../src/types/Models.ts';

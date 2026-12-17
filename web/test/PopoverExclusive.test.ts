@@ -11,7 +11,7 @@
 // 这里直接测 `PopoverStack`（零 React，可单测）；组件侧只需保证"打开前 claim、
 // 关闭/卸载 release"（已在三个组件里接入，见各自注释）。
 //
-// 直跑 web/dist（npm run web:build），node --test web/test/*.test.mjs。
+// 运行方式：npm run web:test（vitest）。
 
 import assert from 'node:assert/strict';
 import { test } from 'vitest';

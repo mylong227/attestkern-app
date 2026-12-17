@@ -32,6 +32,8 @@ export class ImpactService {
   private readonly reader: ImpactGitReader;
   private readonly projects = new Map<string, ProjectEntry>();
   private readonly pending = new Map<string, Promise<ProjectEntry>>();
+  /** workspace 路径 → git 仓库根 key 的映射，供仓库瞬时失效时按 workspace 反查缓存。 */
+  private readonly workspaceRootKeys = new Map<string, string>();
   private closed = false;
 
   public constructor(private readonly deps: ImpactServiceDeps) {
@@ -72,6 +74,7 @@ export class ImpactService {
     await Promise.allSettled([...this.pending.values()]);
     for (const entry of this.projects.values()) entry.project.close();
     this.projects.clear();
+    this.workspaceRootKeys.clear();
   }
 
   private keyOf(root: string): string {
@@ -90,16 +93,22 @@ export class ImpactService {
   private async project(allowMissingRepository = true): Promise<ProjectEntry> {
     if (this.closed) throw new Error(AppText.t('影响分析服务正在关闭'));
     const workspace = this.deps.workspaceRoot();
+    const workspaceKey = this.keyOf(resolve(workspace));
     let root: string;
     try {
       root = await this.reader.root(workspace, undefined);
     } catch (error) {
       if (!allowMissingRepository) throw error;
-      const cached = this.projects.get(this.keyOf(resolve(workspace)));
+      // workspace 可能是仓库子目录，直接按 workspaceKey 查 projects 必然 miss。
+      // 正常路径始终以 git 根为 key 写入；此处经映射反查同一个 key，保证降级路径命中同一份缓存。
+      const rootKey = this.workspaceRootKeys.get(workspaceKey);
+      const cached = rootKey === undefined ? undefined : this.projects.get(rootKey);
       if (cached !== undefined) return cached;
       throw error;
     }
     const key = this.keyOf(root);
+    // 记录映射：同一 workspace 若指向仓库子目录，rootKey 与 workspaceKey 不同。
+    this.workspaceRootKeys.set(workspaceKey, key);
     const existing = this.projects.get(key);
     if (existing !== undefined) return existing;
     const pending = this.pending.get(key);

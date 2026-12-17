@@ -50,8 +50,6 @@ export interface TokenSet {
   readonly scope?: string | undefined;
 }
 
-/** discovery / 授权 URL / 换码共用的请求参数（发现由 config 携带 issuer）。 */
-
 /**
  * @beta
  * OIDC 授权码流端口：discovery / PKCE / 授权 URL / 换码。

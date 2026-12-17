@@ -62,17 +62,8 @@ export class ProofSignerService implements ProofSignerPort {
     mkdirSync(dirname(path), { recursive: true });
     if (!existsSync(path)) {
       const pair = generateKeyPairSync('ed25519');
-      const pem = pair.privateKey.export({ type: 'pkcs8', format: 'pem' });
-      // 原子写：直接 writeFileSync 崩溃会留下半截 PEM，之后每次启动都解析失败、回执签名永久不可用。
-      const temp = `${path}.${String(process.pid)}.tmp`;
-      writeFileSync(temp, pem, { mode: 0o600 });
-      const fd = openSync(temp, 'r+');
-      try {
-        fsyncSync(fd);
-      } finally {
-        closeSync(fd);
-      }
-      renameSync(temp, path);
+      const pem = pair.privateKey.export({ type: 'pkcs8', format: 'pem' }).toString();
+      ProofSignerService.writeKeyAtomically(path, pem);
     }
     let pem = readFileSync(path, 'utf8');
     try {
@@ -87,12 +78,30 @@ export class ProofSignerService implements ProofSignerPort {
       }
       const pair = generateKeyPairSync('ed25519');
       pem = pair.privateKey.export({ type: 'pkcs8', format: 'pem' }).toString();
-      writeFileSync(path, pem, { mode: 0o600 });
+      // 重建与首次生成走同一条原子写路径：崩溃窗口不留半截 PEM（下次启动可正常自愈）。
+      ProofSignerService.writeKeyAtomically(path, pem);
       this.privateKey = createPrivateKey(pem);
     }
     const spki = createPublicKey(this.privateKey).export({ type: 'spki', format: 'pem' }).toString();
     this.kid = createHash(DIGEST_ALGORITHM.sha256).update(spki).digest(DIGEST_ENCODING.hex).slice(0, 16);
     this.trustStore = { [this.kid]: spki };
+  }
+
+  /**
+   * 原子写 PEM 私钥：临时文件 + fsync + rename，避免崩溃窗口留下半截密钥文件。
+   * 首次生成与损坏重建共用此路径，保证两条写入路径的持久性语义一致。
+   */
+  private static writeKeyAtomically(path: string, pem: string): void {
+    // 临时文件名带 pid + 随机后缀，避免同机多进程并发重建时相互覆盖。
+    const temp = `${path}.${String(process.pid)}.${String(Date.now())}.tmp`;
+    writeFileSync(temp, pem, { mode: 0o600 });
+    const fd = openSync(temp, 'r+');
+    try {
+      fsyncSync(fd);
+    } finally {
+      closeSync(fd);
+    }
+    renameSync(temp, path);
   }
 
   /** @inheritdoc */

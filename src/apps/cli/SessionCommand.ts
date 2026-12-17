@@ -166,16 +166,27 @@ export class SessionCommand {
    * 输出单个会话文件的摘要行（会话 id / 事件数 / 修改时间）。
    * @param file 会话文件绝对路径。
    * @param name 文件名（会话 id 兜底用）。
-   
    * @returns 无返回值。
    */
   private async describe(file: string, name: string): Promise<void> {
     const content = await readFile(file, 'utf8');
     const lines = content.split('\n').filter((line) => line.trim() !== '');
-    const first =
-      lines[0] === undefined ? undefined : (JSON.parse(lines[0]) as { sessionId?: string });
+    // 单个坏文件（首行半截写入 / 手工损坏）不应拖垮整批 session list：
+    // 与 SessionFileScanner 的坏行跳过策略一致，解析失败时退回文件名并标注。
+    let first: { sessionId?: string } | undefined;
+    let unreadable = false;
+    if (lines[0] !== undefined) {
+      try {
+        first = JSON.parse(lines[0]) as { sessionId?: string };
+      } catch {
+        unreadable = true;
+      }
+    }
     const sessionId = first?.sessionId ?? name.replace('.jsonl', '');
     const info = await stat(file);
-    process.stdout.write(`${sessionId}\t${lines.length} 事件\t${info.mtime.toISOString()}\n`);
+    const mark = unreadable ? AppText.t('(首行无法解析)') : '';
+    process.stdout.write(
+      `${sessionId}\t${lines.length} 事件\t${info.mtime.toISOString()}${mark ? `\t${mark}` : ''}\n`,
+    );
   }
 }

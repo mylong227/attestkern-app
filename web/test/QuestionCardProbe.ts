@@ -1,14 +1,13 @@
 ﻿// 提问卡的**真实浏览器**验收（2026-10-08 用户报障）：在真 Chrome 里「推一条 question.request → 点选项 → 点提交」，
 // 断言 RPC 真的发出去了、载荷就是用户点的那一项。
 //
-// 为什么除了零 DOM 单测还要这一层：`questionCard.test.mjs` 判的是 vnode 结构与回调，判不了
+// 为什么除了零 DOM 单测还要这一层：`questionCard.test.ts` 判的是 vnode 结构与回调，判不了
 // 「真浏览器里这张卡是否可见、真的能点、点完真的发 RPC」——而用户报障的原话正是「选择无法提交」。
 //
-// **为什么是 probe 而不是 `*.test.mjs`**：本仓的 `web:test` 用 `web/test/**/*.test.mjs` 一次并行起全部用例，
-// 而 `chromeCleanup.test.mjs` 会**数全机 Chrome 进程**来判「收尾是否终止整棵树」——再来一个并发起浏览器的
-// 用例会让它误判（本机实测：单独跑全绿，并行跑必红）。故与 `responsiveProbe.mjs` / `visualProbe.mjs` /
-// `virtualProbe.mjs` 同一形态：**独立探针**，按需显式运行：
-//     node --test web/test/questionCardProbe.mjs
+// **为什么是 probe 而不是 `*.test.ts`**：本仓的 `web:test` 用 vitest 跑 `web/test/**/*.test.ts` 一次并行起全部用例，
+// 而 `ChromeCleanup.test.ts` 会**数全机 Chrome 进程**来判「收尾是否终止整棵树」——再来一个并发起浏览器的
+// 用例会让它误判（本机实测：单独跑全绿，并行跑必红）。故与 `ResponsiveProbe.ts` / `VisualProbe.ts` /
+// `VirtualProbe.ts` 同一形态：**独立探针**，按需由浏览器判据显式调用（不进默认并行集）。
 // 无浏览器时显式 skip（不伪装通过）；可用 ATTESTKERN_CHROME_PATH 指定浏览器。
 // 需要留图复核时设 ATTESTKERN_QASK_SHOT=<路径>，本探针会把提问卡截图写到该路径。
 

@@ -61,7 +61,9 @@ export class AuditSourceDetector {
    */
   private envelopeOf(text: string): Record<string, unknown> | null {
     const trimmed = text.trim();
-    if (!trimmed.startsWith('{')) {
+    // 预筛信封标记：普通 JSONL 以 `{` 开头但不含此串，避免全量 JSON.parse 注定失败
+    // （与 AttestSessionParser.envelopeEvents 同策略）。
+    if (!trimmed.startsWith('{') || !trimmed.includes('attestkern.session.v1')) {
       return null;
     }
     try {

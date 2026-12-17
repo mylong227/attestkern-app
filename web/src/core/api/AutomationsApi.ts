@@ -13,6 +13,10 @@ export class AutomationsApi {
     this.rpc = rpc;
   }
 
+  /**
+   * 自动化任务列表。
+   * @returns 任务列表
+   */
   public listAutomations(): Promise<
     {
       id: string;

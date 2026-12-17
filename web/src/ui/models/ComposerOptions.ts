@@ -12,16 +12,6 @@ import { t } from '../i18n/I18n.ts';
 export interface OptionItem {
   value: string;
   label: string;
-  /**
-   * 该档位**不在服务端下发的合法集合**里（仅出现在序数阶梯 `ladder()` 的返回值上）。
-   *
-   * 为什么需要这个标记：换厂商/换模型后，用户已保存的档位可能不属于新厂商的字典
-   * （实测：夹具与真实配置里都有 `reasoning:'medium'` 而 `reasoningEffort:['low','high']`）。
-   * 此时阶梯会把它追加在末尾——它是"当前值"，但不是"这一档强度"。
-   * 进度条若照常把它当普通档位填满，读数会**虚高**（3/3 段看起来比 2/3 强），
-   * 所以调用方要按本标记把它画成"不属于当前模型"的样子。
-   */
-  unsupported?: boolean;
 }
 
 // 推理强度兜底档位：model.catalog 未下发 reasoningEffort 时使用。
@@ -118,14 +108,16 @@ export class ComposerOptions {
    *      结果与厂商下发顺序一致；不一致时以"强度语义"为准而不是以"数组顺序"为准。
    *   2. 清单里的**未知档位**（未来新增）排在已知项之后、保持彼此相对顺序（稳定排序，
    *      不猜它的强度）。
-   *   3. 当前值缺失时追加到末尾（同上，强度未知）。
+   *   3. 不再追加“当前值但模型不支持”的额外档位（2026-12-17 用户要求）：那是模型
+   *      用不了的无用强度，留在刻度里只会多出一段假读数；越界值由调用方钳到合法集合。
+   *      空数组是“该模型无档位”的确证（不是回落兜底的开关），返回空阶梯让 UI 隐藏强度。
    *
-   * @param levels 服务端下发的档位（可为空）
-   * @param current 当前选中值（缺失时补进阶梯，因其强度未知故追加在末尾）
+   * @param levels 服务端下发的档位（空数组 = 无档位；undefined = 旧服务端走兜底）
+   * @param _current 兼容旧签名；当前值不再参与阶梯构建
    * @returns 由弱到强的档位清单
    */
-  public static ladder(levels?: readonly string[], current?: string): OptionItem[] {
-    const source = levels !== undefined && levels.length > 0 ? Array.from(levels) : Array.from(REASONING_LEVELS);
+  public static ladder(levels?: readonly string[], _current?: string): OptionItem[] {
+    const source = levels !== undefined ? Array.from(levels) : Array.from(REASONING_LEVELS);
     // 1) 稳定排序：已知档位按强度序，未知档位整体排后并保持下发顺序。
     const ordered = source
       .map((v, i) => ({ v, i }))
@@ -146,16 +138,7 @@ export class ComposerOptions {
       seen.add(v);
       unique.push(v);
     }
-    // 3) 当前值不在阶梯里时追加到末尾：它的强度未知，猜一个位置会让进度条读数错误。
-    //    同时打上 unsupported 标记——调用方要据此把它画成"当前值但不属于该模型"，
-    //    否则进度条会把它当成最高档填满，读数虚高。
-    const unsupported = current !== undefined && current !== '' && !seen.has(current);
-    if (unsupported && current !== undefined) unique.push(current);
-    return unique.map((v) => {
-      const item: OptionItem = { value: v, label: tierLabelOf(v) };
-      if (unsupported && v === current) item.unsupported = true;
-      return item;
-    });
+    return unique.map((v) => ({ value: v, label: tierLabelOf(v) }));
   }
 
   /**

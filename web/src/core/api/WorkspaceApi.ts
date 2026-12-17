@@ -18,14 +18,11 @@ export class WorkspaceApi {
     this.rpc = rpc;
   }
 
+  /** 工作区列表（当前 + 已添加项目）。 */
   public listWorkspaces(): Promise<{ current: string; workspaces: string[] }> {
     return this.rpc(RPC.workspace.list, {});
   }
-  /**
-   * daemon 运行态（只读，2026-10-11 Web 交付）：与 `attestkern daemon status` **同一事实源**
-   * （服务端用同一个 `DaemonController`、同一默认 pid 文件 `~/.attestkern/daemon.pid`）。
-   * @returns `{running, pid?}`；未运行时 `running:false` 且无 pid。
-   */
+  /** 添加项目文件夹（服务端校验目录存在后持久化）。 */
   public addWorkspace(path: string): Promise<{ current: string; workspaces: string[] }> {
     return this.rpc(RPC.workspace.add, { path });
   }
@@ -79,13 +76,7 @@ export class WorkspaceApi {
   public switchWorkspace(path: string): Promise<{ ok: boolean; workspace: string }> {
     return this.rpc(RPC.workspace.switch, { path });
   }
-  /**
-   * 把一条会话**归入指定项目**（侧栏右键「归入当前项目」）：服务端只改存档首行
-   * `session_meta.payload.workspace`（归一值），历史事件逐字不动。
-   * @param sessionId 会话 id
-   * @param workspace 目标项目路径（服务端会校验目录存在）
-   * @returns `{ ok, workspace }`：生效后的归一工作区路径
-   */
+  /** 列出工作区文件树（depth 控制递归深度）。 */
   public listFs(depth = 3): Promise<{ tree: FsNode[] }> {
     return this.rpc(RPC.fs.list, { depth });
   }
@@ -104,6 +95,4 @@ export class WorkspaceApi {
     const r = (await this.rpc(RPC.fs.exists, { path })) as { exists?: boolean };
     return r.exists === true;
   }
-
-  // ---- 插件 / 技能 ----
 }

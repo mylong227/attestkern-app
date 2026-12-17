@@ -4,6 +4,8 @@ import { RPC } from '@attestkern/app-contracts';
 import type { RpcParamsOf } from '@attestkern/app-contracts';
 import type {
   Config,
+  ProviderTemplate,
+  ProviderConfig,
 } from '../../types/Models.ts';
 import type { ApiTransport } from './RpcTransport.ts';
 
@@ -34,6 +36,10 @@ export class ConfigApi {
   /** 厂商目录（#模型接入页）：服务端单一下发，含当前厂商与其可用模型 + 该厂商合法 reasoning_effort 档位。 */
   public modelCatalog(): Promise<{
     providers: import('../../types/Models.ts').ProviderPreset[];
+    /** 标准接入模板（只读），供「添加配置」面板渲染模板选项卡。 */
+    templates?: readonly ProviderTemplate[];
+    /** 用户已添加的接入配置（打码 Key + 实测状态），供配置列表渲染。 */
+    configs?: readonly ProviderConfig[];
     active?: {
       id: string;
       label: string;
@@ -56,11 +62,11 @@ export class ConfigApi {
   public modelAdapters(): Promise<{ adapters: import('../../types/Models.ts').AdapterCredentialInfo[] }> {
     return this.rpc(RPC.model.adapters, {});
   }
-  /** Token 消耗统计：按模型 / 按会话聚合调用次数与 token 用量。 */
+  /** 厂商连通探测：真实请求 /models，返回实测状态与模型清单。 */
   public probeModels(provider?: string): Promise<{ providers: import('../../types/Models.ts').ProviderProbeResult[] }> {
     return this.rpc(RPC.model.probe, provider === undefined ? undefined : { provider });
   }
-  /** 工作区列表（当前 + 已添加项目）。 */
+  /** 一条查询同时搜工作区文件与历史会话。 */
   public searchAll(
     query: string,
     limit?: number,
@@ -73,8 +79,4 @@ export class ConfigApi {
   }> {
     return this.rpc(RPC.search.all, limit === undefined ? { query } : { query, limit });
   }
-
-  // ---- 控制室（2026-11-10，v1 全部只读：编队 / 上下文 / 凭证） ----
-
-  /** 编队快照：当前父会话的子代理车道（运行中 + 已回传；无派生为空数组）。 */
 }

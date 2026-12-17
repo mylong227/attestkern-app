@@ -4,7 +4,7 @@
 // 覆盖：事件累加、工具结果/增量合并、graph 进度/完成/轮询、会话合并、
 // 工具项聚合、finalText 兜底去重、命令面板构造。
 //
-// 运行方式：web:build 编译出 web/dist 后，node --test web/test/*.test.mjs 直跑。
+// 运行方式：npm run web:test（vitest）。
 
 import assert from 'node:assert/strict';
 import { test } from 'vitest';

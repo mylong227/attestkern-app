@@ -93,21 +93,28 @@ export function useProof(threadId: string | null, active: boolean): UseProofResu
   React.useEffect(() => {
     if (threadId === null || threadId === '') {
       lastThreadRef.current = null;
+      // 两条异步流一起作废：旧会话的 turns / proofBuild 回包不得落到空态或下一个会话上。
+      seqRef.current += 1;
+      buildSeqRef.current += 1;
       setTurns(null);
       setBundle(null);
       setSelectedTurn(null);
       setTurnsError(null);
       setBuildError(null);
       setLoadingTurns(false);
+      setBuilding(false);
       return;
     }
     if (lastThreadRef.current !== threadId) {
       lastThreadRef.current = threadId;
+      seqRef.current += 1;
+      buildSeqRef.current += 1;
       setTurns(null);
       setBundle(null);
       setSelectedTurn(null);
       setTurnsError(null);
       setBuildError(null);
+      setBuilding(false);
     }
     if (!active) return;
     loadTurns();

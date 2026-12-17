@@ -311,6 +311,12 @@ export class FsExplorer {
     if (name === '' || name === '.' || name === '..') {
       return '';
     }
+    // Windows 保留设备名（含带扩展名形式，如 CON.txt）在 mkdir 时会失败；
+    // 提前拒绝，给出一致的错误而非依赖平台相关的 mkdir 报错。
+    const stem = name.split('.')[0]?.toUpperCase() ?? '';
+    if (/^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$/u.test(stem)) {
+      return '';
+    }
     return name;
   }
 

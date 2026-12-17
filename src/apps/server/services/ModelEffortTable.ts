@@ -47,6 +47,37 @@ const RULES: Readonly<Record<string, readonly EffortRule[]>> = {
 };
 
 /**
+ * 跨厂商的**模型身份**档位表（模板化配置后成为主判据，2026-12-17）。
+ *
+ * 为什么需要它：`RULES` 按 preset id 分组，而用户新加的接入实例 preset id 是生成的
+ * `pc-*`；同一批模型（deepseek-v4 / o3 / claude …）挂在自定义实例下就再也命不中厂商
+ * 规则，前端只能拿厂商级 `reasoningEffort`（新实例为空）回落内置 5 档——于是出现模型
+ * 根本不接收的“极简/极强”等无用档位。模型能接收哪些 effort 由**模型身份**决定，不由
+ * 端点名称决定，故这里按模型名匹配，跨厂商共用。
+ *
+ * 登记口径仍与 `RULES` 一致：只写“已确证”的档位集合。DeepSeek V4 七档是现场实测
+ * （见内核预设 providers.json 的 notes）；o 系列 low–high、GPT-4o/4.1 不接收 effort
+ * 是公开 API 口径；Claude 走 thinking.budget_tokens，不接收 effort。
+ */
+const MODEL_RULES: readonly EffortRule[] = [
+  // DeepSeek V4（含 flash / pro / vision）：2026-09-07 现场实测七个合法值。
+  { match: 'deepseek-v4', efforts: ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'] },
+  // 早期 reasoner 只收 none / max。
+  { match: 'deepseek-reasoner', efforts: ['none', 'max'] },
+  { match: 'deepseek-chat', exact: true, efforts: [] },
+  // OpenAI o 系列只收 low–high；GPT-5 五档；旧非推理模型不收 effort。
+  { match: 'o1', efforts: ['low', 'medium', 'high'] },
+  { match: 'o3', efforts: ['low', 'medium', 'high'] },
+  { match: 'o4-mini', efforts: ['low', 'medium', 'high'] },
+  { match: 'gpt-5', efforts: ['minimal', 'low', 'medium', 'high', 'xhigh'] },
+  { match: 'gpt-4o', efforts: [] },
+  { match: 'gpt-4.1', efforts: [] },
+  { match: 'chatgpt', efforts: [] },
+  // Anthropic 用 thinking budget，不吃 reasoning_effort。
+  { match: 'claude-', efforts: [] },
+];
+
+/**
  * 每模型档位解析（纯静态、零 IO，node 直测）。
  */
 export class ModelEffortTable {
@@ -91,14 +122,47 @@ export class ModelEffortTable {
   }
 
   /**
+   * 按**模型身份**批量合成 effortsByModel（模板化接入实例的主路径）。
+   *
+   * 与 `mapFor` 的关键差异：
+   *   - 先查跨厂商 `MODEL_RULES`（新实例的 pc-* id 也能命中真实模型族）；
+   *   - 厂商档为空时，未命中的模型也显式写 `[]` ⇒ UI 隐藏强度，不再用内置 5 档兜底
+   *     （“档次不能多出无用的强度”）；厂商档非空时省略条目让 UI 回落厂商档（保守）。
+   * @param models 模型清单（调用方已去重去空）
+   * @param providerId 当前厂商 preset id（旧厂商规则的补充判据）
+   * @param providerEffort 当前厂商档位（undefined = 旧服务端，保持回落兜底）
+   * @returns 模型 id → 档位
+   */
+  public static mapForModels(
+    models: readonly string[],
+    providerId?: string,
+    providerEffort?: readonly string[],
+  ): Record<string, readonly string[]> {
+    const out: Record<string, readonly string[]> = {};
+    for (const model of models) {
+      const rule = ModelEffortTable.bestOf(MODEL_RULES, model);
+      const vendor = providerId === undefined ? undefined : ModelEffortTable.hitFor(providerId, model);
+      if (rule !== undefined || vendor !== undefined) {
+        out[model] = (rule ?? vendor)?.efforts ?? [];
+      } else if (providerEffort !== undefined && providerEffort.length === 0) {
+        out[model] = [];
+      }
+    }
+    return out;
+  }
+
+  /**
    * 命中规则：精确匹配优先，其次**最长前缀**（避免 `o1` 抢走本应更精确的条目）。
    * @param providerId 厂商 id
    * @param model 模型 id
    * @returns 命中的规则；无命中为 undefined
    */
   private static hitFor(providerId: string, model: string): EffortRule | undefined {
-    const rules = RULES[providerId];
-    if (rules === undefined) return undefined;
+    return ModelEffortTable.bestOf(RULES[providerId] ?? [], model);
+  }
+
+  /** 在一组规则里取最优命中（精确优先、最长前缀）。 */
+  private static bestOf(rules: readonly EffortRule[], model: string): EffortRule | undefined {
     const id = model.toLowerCase();
     let best: EffortRule | undefined;
     for (const rule of rules) {

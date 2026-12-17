@@ -16,7 +16,7 @@
 // 约定 + code review；② title/desc/combo/subject 等键当前没有任何 CJK 值、也没有 t(var.X)
 // 消费者，不纳入——将来出现消费者时再扩键集（避免对非 UI 数据字段误报）。
 //
-// 直跑：node --test web/test/i18nCoverage.test.mjs（无需构建）。
+// 运行方式：npm run web:test（vitest，无需构建）。
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { readdirSync, readFileSync, statSync } from 'node:fs';

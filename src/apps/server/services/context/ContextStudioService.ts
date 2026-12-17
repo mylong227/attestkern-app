@@ -36,8 +36,8 @@ export interface ContextStudioDeps {
  *  - 压缩证据（alpha.21）：内核把 `stateAudit` / `signals` 随游标持久化（header `evidence=`），
  *    本服务解码后原样上抛；旧游标没有证据时 `auditRecorded` 为 false（不伪造通过）；
  *  - `turnIndex`：压缩事件之前的 user 事件数（第几轮之后发生的压缩，与凭证回合切分同口径）；
- *  - 交接便签：serve 路径未注入 `ScratchpadPort` ⇒ 快照恒为空态 + `handoffAvailable:false`，
- *    绝不伪造便签（设计 §1.6 诚实边界）。
+ *  - 交接便签：仅当 serve 装配注入 `ScratchpadPort` 时才有数据，`handoffAvailable` 如实反映
+ *    是否注入；未注入则快照为空态 + `handoffAvailable:false`，绝不伪造便签（设计 §1.6 诚实边界）。
  *
  * 纯读：不写事件、不触发压缩，任何解析失败只丢该条记录。
  */

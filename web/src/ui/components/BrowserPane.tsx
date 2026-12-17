@@ -44,11 +44,6 @@ function openExternal(url: string): void {
 }
 
 /**
- * 右栏网页面板：地址栏 + iframe（无地址时给空态引导）。
- * @param props 组件入参
- * @returns 网页面板节点
- */
-/**
  * 地址栏工具条：重载 / 输入 / 打开 / 新窗口打开。
  * @param props 地址草稿、就绪态与各回调。
  * @returns 工具条节点。

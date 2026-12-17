@@ -6,6 +6,7 @@ import { ConfigError } from '../../../host/kernel/config.ts';
 import { PortablePath } from '../../../host/kernel/util.ts';
 import { PERSISTABLE_KEYS, SECTION_REPLACE_KEYS, MODEL_IDENTITY_KEYS } from './ConfigPersistKeys.ts';
 import { ProviderPresets, type ProviderPreset } from './ProviderPresets.ts';
+import { ProviderConfigService } from './ProviderConfigService.ts';
 import { UserLevelConfigStore } from './UserLevelConfigStore.ts';
 
 /** 配置存储依赖。 */
@@ -49,6 +50,8 @@ export class ServerConfigStore {
   private readonly deps: ServerConfigStoreDeps;
   /** 用户级配置通道（本机运行态 + 私密凭据的读写，见 {@link UserLevelConfigStore}）。 */
   private readonly userLevel: UserLevelConfigStore;
+  /** 模板化接入配置服务（模板清单 + 实例 patch 计算，无状态）。 */
+  private readonly providerConfigs = new ProviderConfigService();
   /** UI 经 config.update 写入的字段覆盖（落盘 + 实时合并进 fileConfig）。 */
   private overrides: Partial<FileConfig> = {};
 
@@ -83,6 +86,11 @@ export class ServerConfigStore {
   /** 当前 autoApprove 开关（UI「工具全部自动放行」）。 */
   public get autoApprove(): boolean {
     return this.auto;
+  }
+
+  /** 模板化接入配置服务（模板清单 / 实例投影的单一入口）。 */
+  public get providerConfigService(): ProviderConfigService {
+    return this.providerConfigs;
   }
 
   /**
@@ -237,6 +245,7 @@ export class ServerConfigStore {
       }
     }
     this.applyProviderKeyPatch(params, patch);
+    this.applyProviderConfigPatch(params, patch);
     await this.applyEnableProvider(params, patch);
     // 模型身份（adapter/model/baseUrl/凭据）是否在本次更新里变化：只在**落盘成功**后置脏，
     // 落盘失败回滚时不能让运行时误以为模型已变（否则会切到裸适配器、绕过装饰链）。
@@ -477,6 +486,44 @@ export class ServerConfigStore {
       delete merged[vendor]; // 空 Key = 清除该厂商凭据
     }
     patch.providerKeys = merged;
+  }
+
+  /**
+   * 合并模板化接入配置的增删动作进 patch：整段写 providerPresets + providerKeys。
+   *
+   * 两个动作互斥（一次 update 只处理一个）；实例本体写入 providerPresets 覆盖段，
+   * Key 合并进 providerKeys，随后 persist() 经内核 normalizeConfig 逐条校验（fail-closed）。
+   * @param params RPC 原始参数（读取 addProviderConfig / deleteProviderConfig）。
+   * @param patch 待应用的覆盖补丁（原地写入两段）。
+   * @returns 无返回值。
+   */
+  private applyProviderConfigPatch(
+    params: Record<string, unknown>,
+    patch: Record<string, unknown>,
+  ): void {
+    const add = params['addProviderConfig'];
+    const del = params['deleteProviderConfig'];
+    const file = this.fileConfig();
+    if (add !== undefined && typeof add === 'object' && add !== null) {
+      const a = add as Record<string, unknown>;
+      const result = this.providerConfigs.add(file, {
+        id: typeof a['id'] === 'string' ? a['id'] : '',
+        label: typeof a['label'] === 'string' ? a['label'] : '',
+        templateId: typeof a['templateId'] === 'string' ? a['templateId'] : '',
+        adapter: typeof a['adapter'] === 'string' ? a['adapter'] : '',
+        baseUrl: typeof a['baseUrl'] === 'string' ? a['baseUrl'] : '',
+        needsKey: a['needsKey'] === true,
+        ...(typeof a['key'] === 'string' ? { key: a['key'] } : {}),
+      });
+      patch.providerPresets = result.presets;
+      patch.providerKeys = result.keys;
+      return;
+    }
+    if (typeof del === 'string' && del !== '') {
+      const result = this.providerConfigs.remove(file, del);
+      patch.providerPresets = result.presets;
+      patch.providerKeys = result.keys;
+    }
   }
 
   /**

@@ -1,9 +1,10 @@
 import { RuntimeConfig } from '../../config/RuntimeConfig.ts';
 import type { FileConfig } from '../../../host/kernel/config.ts';
 import type { ModelPort } from '../../../host/kernel/contracts.ts';
-import { providerPresets, type ProviderPreset } from './ProviderPresets.ts';
+import { ProviderPresets, providerPresets, type ProviderPreset } from './ProviderPresets.ts';
 import { ModelEffortTable } from './ModelEffortTable.ts';
 import { ProviderProbe } from './ProviderProbe.ts';
+import { ProviderConfigService, projectConfigs } from './ProviderConfigService.ts';
 import { SsrfPolicy } from '../../../host/kernel/security.ts';
 
 /** 单厂商实测缓存项。 */
@@ -51,6 +52,8 @@ export class ModelCatalogService {
    * 换成当前厂商真实可用的模型（而非预设兜底清单）。
    */
   private readonly probeCache = new Map<string, ProviderProbeCacheEntry>();
+  /** 模板化接入配置服务（模板清单 + 实例投影，无状态）。 */
+  private readonly providerConfigs = new ProviderConfigService();
 
   /**
    * 探测缓存条目上限（2026-10-02 补齐：原实现**无上限**）。
@@ -132,14 +135,23 @@ export class ModelCatalogService {
     const adapter = this.adapterOverride() ?? file.modelAdapter;
     const providers = this.effectivePresets();
     const active = this.activePreset(file.baseUrl, adapter, providers);
+    // 模板化接入配置：模板清单（只读）+ 用户已添加实例（打码 Key + 实测状态）。
+    // 与旧 `providers` 网格并存——旧视图/判据仍读 providers，新配置列表读 configList。
+    const templates = this.providerConfigs.templates();
+    const configList = this.configList(file);
     if (active === undefined) {
-      return { providers, active: undefined };
+      return { providers, templates, configs: configList, active: undefined };
     }
     const probed = this.probeCache.get(active.id);
-    const realModels = probed?.ok === true ? probed.models : [];
+    // 模型清单的单一真源：已保存且实测连通的**配置实例**（用户加一条就多一组模型，
+    // 删掉即从下拉消失）。没有已连接实例时回落当前预设的探测缓存，兼容旧的 Key 直配模式。
+    const connected = configList.flatMap((c) => c.models);
+    const realModels = connected.length > 0 ? connected : probed?.ok === true ? probed.models : [];
     const models = Array.from(new Set([file.model ?? '', ...realModels].filter(Boolean)));
     return {
       providers,
+      templates,
+      configs: configList,
       active: {
         id: active.id,
         label: active.label,
@@ -150,13 +162,31 @@ export class ModelCatalogService {
         // 推理强度档位（#B6 扩展，2026-09-08）：仅当下拉动态档位可用时下发；
         // undefined 时 UI 退回内置兜底列表（向后兼容）。空数组表示该厂商无 effort 档位。
         reasoningEffort: active.reasoningEffort,
-        // 每模型档位（adaptive-reasoning，2026-11-14）：对下发清单逐模型查表收窄——
-        // 同厂商不同模型接受的档位范围不同（deepseek-chat 不收 effort、o3 只有 low–high）。
-        // 只写命中规则的条目：厂商档兜底（含厂商级 []）不进 map，UI 据缺字段回落厂商档，
-        // 两级空数组语义不相通（见 modelEffortTable）。
-        effortsByModel: ModelEffortTable.mapFor(active.id, models),
+        // 每模型档位：按**模型身份**逐条收窄（2026-12-17，模板化配置后为主判据）。
+        // 同一批模型挂在用户新建的 pc-* 实例下也能命中真实档位；厂商档为空时未命中模型
+        // 显式写 []，UI 隐藏强度而不是回落内置 5 档（不多出模型用不了的无用强度）。
+        effortsByModel: ModelEffortTable.mapForModels(models, active.id, active.reasoningEffort),
       },
     };
+  }
+
+  /**
+   * 模板化接入配置列表：打码 Key + probeCache 实测状态/模型投影成 UI 配置行。
+   * @param file 生效文件配置（providerKeys 原文在服务端打码后下发）
+   * @returns 配置实例列表（仅用户添加、带模板标记的实例）
+   */
+  private configList(file: FileConfig) {
+    const masked: Record<string, string> = {};
+    for (const [id, key] of Object.entries(file.providerKeys ?? {})) {
+      if (typeof key === 'string' && key !== '') {
+        masked[id] = ProviderPresets.maskKey(key);
+      }
+    }
+    const probeState: Record<string, { ok: boolean; models: string[]; error?: string }> = {};
+    for (const [id, entry] of this.probeCache) {
+      probeState[id] = { ok: entry.ok, models: [...entry.models] };
+    }
+    return projectConfigs(file, masked, probeState, this.providerConfigs);
   }
 
   /**

@@ -117,11 +117,6 @@ function keysOf(hint: string): React.ReactNode {
     ));
 }
 
-/**
- * 命令面板：键盘可达的命令搜索与执行中心（↑↓ 选择、Enter 执行、Esc 关闭）。
- * @param props 组件入参
- * @returns 面板节点；`open` 为 false 时返回 null
- */
 /** 分组结果（与 CommandPaletteModel.grouped 同形）。 */
 interface PaletteGroup {
   readonly group: string;

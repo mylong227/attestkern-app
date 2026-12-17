@@ -68,6 +68,7 @@ export const CLI: Readonly<Record<string, string>> = {
     'TuiAgentBridge received send before a task surface was attached',
   '（未知工具）': '(unknown tool)',
   '（无输出）': '(no output)',
+  '(首行无法解析)': '(unparseable first line)',
   '失败': 'failed',
   '  attestkern audit <FILE|DIR...>            # report 的简写\n':
     '  attestkern audit <FILE|DIR...>            # shorthand for report\n',

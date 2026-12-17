@@ -63,6 +63,69 @@ test('mapFor：厂商级 [] 不得升格为模型级 []（review P0-1，anthropi
   assert.deepStrictEqual(ModelEffortTable.mapFor('anthropic', ['claude-sonnet-4']), {});
 });
 
+test('mapForModels：模板化实例（pc-* id）仍按模型身份命中真实档位', () => {
+  const out = ModelEffortTable.mapForModels(
+    ['deepseek-v4-flash', 'deepseek-chat', 'o3', 'gpt-5', 'claude-sonnet-4'],
+    'pc-openai-compatible-1',
+    [], // 新实例预设的 reasoningEffort 为空——旧实现会让 UI 回落内置 5 档
+  );
+  assert.deepStrictEqual(out['deepseek-v4-flash'], [
+    'none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max',
+  ]);
+  assert.deepStrictEqual(out['deepseek-chat'], []);
+  assert.deepStrictEqual(out['o3'], ['low', 'medium', 'high']);
+  assert.deepStrictEqual(out['gpt-5'], ['minimal', 'low', 'medium', 'high', 'xhigh']);
+  assert.deepStrictEqual(out['claude-sonnet-4'], []);
+});
+
+test('mapForModels：厂商档为空时未知模型显式 []，不留内置兜底的无用强度', () => {
+  const out = ModelEffortTable.mapForModels(['my-private-llm'], 'pc-custom-1', []);
+  assert.deepStrictEqual(out, { 'my-private-llm': [] });
+});
+
+test('mapForModels：厂商档非空时未知模型缺字段（回落厂商档，保守原则）', () => {
+  const out = ModelEffortTable.mapForModels(['kimi-k2.6'], 'moonshot', ['low', 'medium', 'high']);
+  assert.strictEqual('kimi-k2.6' in out, false);
+});
+
+test('catalog()：模板化新实例按模型身份下发真实档位（不再回落内置 5 档）', () => {
+  const preset = {
+    id: 'pc-openai-compatible-1',
+    label: '我的 DeepSeek',
+    adapter: 'openai',
+    baseUrl: 'https://gateway.example/v1',
+    defaultModel: 'deepseek-v4-flash',
+    needsKey: true,
+    models: [],
+    reasoningEffort: [],
+    notes: 'attestkern-provider-config:openai-compatible',
+  };
+  const service = new ModelCatalogService({
+    fileConfig: () =>
+      ({
+        modelAdapter: 'openai',
+        baseUrl: preset.baseUrl,
+        model: 'deepseek-v4-flash',
+        providerPresets: [preset],
+        providerKeys: { [preset.id]: 'sk-test' },
+      }) as never,
+    adapterOverride: () => undefined,
+  });
+  const cat = service.catalog() as {
+    active?: {
+      id: string;
+      models: string[];
+      reasoningEffort?: string[];
+      effortsByModel?: Record<string, string[]>;
+    };
+  };
+  assert.strictEqual(cat.active?.id, preset.id);
+  assert.deepStrictEqual(cat.active?.reasoningEffort, [], '新实例的厂商档为空');
+  assert.deepStrictEqual(cat.active?.effortsByModel?.['deepseek-v4-flash'], [
+    'none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max',
+  ]);
+});
+
 test('resolveOverride：模型身份未改时返回 undefined（保留启动装配的重试/熔断/预算装饰链）', () => {
   const service = new ModelCatalogService({
     fileConfig: () =>

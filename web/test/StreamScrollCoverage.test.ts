@@ -33,7 +33,7 @@
 // 真会话复核（`sess_mujefco0_1`，152 事件 / 35 条 model）：修复前最低 **42%**（最多 32 个 0 高块），
 // 修复后 13 档全 100%。
 //
-// 直跑：node --test web/test/streamScrollCoverage.test.mjs（需先 npm run web:build）。
+// 运行方式：npm run web:test（vitest）。
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { openConversationStubSession, CdpSession } from './BrowserHarness.ts';

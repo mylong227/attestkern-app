@@ -1,5 +1,5 @@
 // F4 中断 / 重生成 / 编辑重发：前端接线契约测试。
-// 直跑 web/dist（web:build 编译后），node --test web/test/*.test.mjs。
+// 运行方式：npm run web:test（vitest）。
 
 import assert from 'node:assert/strict';
 import { test } from 'vitest';

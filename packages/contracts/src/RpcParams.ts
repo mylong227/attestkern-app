@@ -159,6 +159,8 @@ export const RPC_PARAM_SCHEMAS: Readonly<
     "autoApprove": {"type":"boolean","required":false},
     "setProviderKey": {"type":"object","required":false,"additionalProperties":false,"properties":{"vendor":{"type":"string","required":true},"key":{"type":"string","required":false}}},
     "enableProvider": {"type":"string","required":false},
+    "addProviderConfig": {"type":"object","required":false,"additionalProperties":false,"properties":{"id":{"type":"string","required":true},"label":{"type":"string","required":true},"templateId":{"type":"string","required":true},"adapter":{"type":"string","required":true},"baseUrl":{"type":"string","required":true},"needsKey":{"type":"boolean","required":true},"key":{"type":"string","required":false}}},
+    "deleteProviderConfig": {"type":"string","required":false},
   },
   'context.compact': {
     "threadId": {"type":"string","format":"id","required":true},

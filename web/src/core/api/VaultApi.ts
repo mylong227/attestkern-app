@@ -13,6 +13,10 @@ export class VaultApi {
     this.rpc = rpc;
   }
 
+  /**
+   * 保险库凭据名列表（只读名字，**不含值**；2026-10-11 Web 交付）。
+   * @returns `{ok:true, names}` 或 `{ok:false, reason}`（未接线）
+   */
   public vaultList(): Promise<import('../../types/Models.ts').VaultListResult> {
     return this.rpc(RPC.vault.list, {});
   }
@@ -38,10 +42,4 @@ export class VaultApi {
   public vaultDelete(name: string): Promise<import('../../types/Models.ts').VaultWriteResult> {
     return this.rpc(RPC.vault.delete, { name });
   }
-
-  /**
-   * 只读 trace 自省（T4.5，2026-10-11 Web 交付）：取某会话的冻结条目快照。
-   * @param params 会话 id + 可选条数上限 / 类别过滤
-   * @returns `{session, entries, count, error?}`
-   */
 }

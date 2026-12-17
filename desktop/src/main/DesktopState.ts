@@ -128,11 +128,6 @@ export class DesktopStateStore {
   }
 
   /**
-   * 设置“关闭到托盘”。
-   * @param enabled 是否启用。
-   * @returns 无返回值。
-   */
-  /**
    * 壳层语言（B3 跟随 web 设置）。
    * @returns 当前语言或 undefined（未跟随过）。
    */
@@ -150,6 +145,11 @@ export class DesktopStateStore {
     this.save();
   }
 
+  /**
+   * 设置“关闭到托盘”。
+   * @param enabled 是否启用。
+   * @returns 无返回值。
+   */
   public setCloseToTray(enabled: boolean): void {
     this.state = { ...this.state, closeToTray: enabled };
     this.save();

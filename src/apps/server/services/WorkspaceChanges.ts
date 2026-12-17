@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import type { SessionEvent } from '../../../host/kernel/contracts.ts';
 import { AsyncChildProcess } from '../../../host/kernel/util.ts';
 import { GIT } from './GitCommand.ts';
+import { RepoPathGuard } from './RepoPathGuard.ts';
 
 /**
  * 未跟踪文件预览/统计上限（2 MiB）。
@@ -87,16 +88,26 @@ export class WorkspaceChanges {
    * @returns `{ source:'git', patch }` — patch 文本（空串表示无差异）。
    */
   private async gitFilePatch(ws: string, fileParam: string): Promise<unknown> {
+    // 与 DiffReview / DiffCommentStore 复用同一路径守卫：拒绝空串、绝对/盘符路径、
+    // `..` 穿越与控制字符。git 自身 pathspec 虽已挡越界，但 fileParam 会拼进下方
+    // 补丁头文本（`+++ ${path}`），显式守卫同时挡住换行注入补丁头这一层。
+    const guard = new RepoPathGuard(() => ws);
+    let path: string;
+    try {
+      path = guard.resolve(fileParam);
+    } catch {
+      return { source: 'git', patch: '' };
+    }
     const status = await AsyncChildProcess.spawnSyncAsync(
       'git',
-      [GIT.status, '--porcelain', '--', fileParam],
+      [GIT.status, '--porcelain', '--', path],
       {
         cwd: ws,
         encoding: 'utf8',
       },
     );
     if (status.stdout.startsWith('??')) {
-      const target = resolve(ws, fileParam);
+      const target = resolve(ws, path);
       let size = 0;
       try {
         size = statSync(target).size;
@@ -106,7 +117,7 @@ export class WorkspaceChanges {
       if (size > MAX_UNTRACKED_BYTES) {
         return {
           source: 'git',
-          patch: `--- /dev/null\n+++ ${fileParam}\n+[文件过大（${String(size)} 字节），已跳过预览]`,
+          patch: `--- /dev/null\n+++ ${path}\n+[文件过大（${String(size)} 字节），已跳过预览]`,
         };
       }
       let content = '';
@@ -119,9 +130,9 @@ export class WorkspaceChanges {
         .split('\n')
         .map((l) => '+' + l)
         .join('\n');
-      return { source: 'git', patch: `--- /dev/null\n+++ ${fileParam}\n${body}` };
+      return { source: 'git', patch: `--- /dev/null\n+++ ${path}\n${body}` };
     }
-    const diff = await AsyncChildProcess.spawnSyncAsync('git', [GIT.diff, 'HEAD', '--', fileParam], {
+    const diff = await AsyncChildProcess.spawnSyncAsync('git', [GIT.diff, 'HEAD', '--', path], {
       cwd: ws,
       encoding: 'utf8',
     });

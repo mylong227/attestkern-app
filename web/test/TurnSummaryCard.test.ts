@@ -1,7 +1,7 @@
 // 回合结果卡（TurnSummaryCard）真浏览器验证：注入 user / 写类工具 / assistant / turn_diff 事件流，
 // 断言「生成的文件」「修改的文件」两组、增删统计、图片产物补位、点击展开差异与整体收起，并截图留档。
 //
-// 直跑：node --test web/test/turnSummaryCard.test.ts（需先 npm run web:build）。
+// 运行方式：npm run web:test（vitest）。
 // 截图落盘路径可用 env ATTESTKERN_TURN_SUMMARY_SHOT 覆盖（默认写到 .workbuddy/ 下，不入库）。
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';

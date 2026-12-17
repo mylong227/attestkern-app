@@ -22,11 +22,6 @@ export interface DialogHostProps {
 const HIDDEN: Record<string, string> = { display: 'none' };
 
 /**
- * 对话框宿主：渲染待决的确认 / 输入请求，并把焦点与键盘收束在框内。
- * @param props 组件入参
- * @returns 对话框节点（无请求时为隐藏遮罩）
- */
-/**
  * 请求变化 → 同步输入初值并把焦点交给默认控件（prompt 落输入框全选；
  * 危险确认落「取消」安全默认，其余落「确认」；元素未挂载时静默跳过）。
  * @param request 当前弹窗请求（可 null）。

@@ -60,11 +60,10 @@ function ModelPickerLadder(props: {
   readonly ladder: ReturnType<typeof ComposerOptions.ladder>;
   readonly step: number;
   readonly currentLabel: string;
-  readonly currentUnsupported: boolean;
-  readonly reasoning: string;
+  readonly current: string;
   readonly onReasoningChange: (value: string) => void;
 }): ReactElement {
-  const { ladder, step, currentLabel, currentUnsupported, reasoning, onReasoningChange } = props;
+  const { ladder, step, currentLabel, current, onReasoningChange } = props;
   /**
    * 方向键切档位：进度条是有序量，用户预期左右键能连续调（而不是必须 Tab 到某一段）。
    * @param e 键盘事件
@@ -78,46 +77,28 @@ function ModelPickerLadder(props: {
     e.stopPropagation();
     const next = Math.min(ladder.length - 1, Math.max(0, step + (forward ? 1 : -1)));
     const item = ladder[next];
-    if (item !== undefined && item.value !== reasoning) onReasoningChange(item.value);
+    if (item !== undefined && item.value !== current) onReasoningChange(item.value);
   };
   return (
     <>
       <div className="mp-sep" />
       <div className="mp-head">
         <span className="mp-head-title">{t('推理强度')}</span>
-        <span className="mp-head-value">
-          {currentLabel}
-          {currentUnsupported ? <span className="mp-warn">{t(' · 该模型不支持')}</span> : null}
-        </span>
+        <span className="mp-head-value">{currentLabel}</span>
       </div>
       <div className="mp-ladder" role="radiogroup" aria-label={t('推理强度')} onKeyDown={onLadderKey} tabIndex={0}>
         {ladder.map((o, i) => {
-          const isCurrent = o.value === reasoning;
-          // 不支持的档位不参与"填充比例"：它只表示"当前值在这"，不代表强度到顶。
-          const on = o.unsupported !== true && i <= step;
+          const isCurrent = o.value === current;
           return (
             <button
               key={o.value}
               type="button"
-              className={
-                'mp-step' +
-                (on ? ' on' : '') +
-                (isCurrent ? ' current' : '') +
-                (o.unsupported === true ? ' unsupported' : '')
-              }
+              className={'mp-step' + (i <= step ? ' on' : '') + (isCurrent ? ' current' : '')}
               role="radio"
               aria-checked={isCurrent ? 'true' : 'false'}
               // 每段都可单独点选：进度条同时是"刻度"与"目标"
-              aria-label={
-                o.unsupported === true
-                  ? t('推理强度 {name}（当前值，该模型不支持）', { name: o.label })
-                  : t('推理强度 {name}', { name: o.label })
-              }
-              title={
-                o.unsupported === true
-                  ? t('{name} · 该模型不支持这一档，点选其它档位即可切换', { name: o.label })
-                  : o.label
-              }
+              aria-label={t('推理强度 {name}', { name: o.label })}
+              title={o.label}
               onClick={() => onReasoningChange(o.value)}
             >
               <span className="mp-step-fill" />
@@ -247,23 +228,22 @@ export function ModelPicker(props: ModelPickerProps): ReactElement {
   // （夹具 2 个、真实厂商 3–10 个），而筛选框让"打开弹窗"多出一次"要么忽略它、要么先输字"的
   // 决策成本，还占掉列表上方一整行高度。清单长到需要筛选时再加回来（那时它才有存在理由）。
   const models = ComposerOptions.models(model, modelOptions);
-  // 档位源按**当前模型**解析（adaptive-reasoning，2026-11-14）：同一厂商不同模型支持的
-  // min→max 不同（deepseek-chat 不收 effort、o3 只有 low–high）。"确证不支持"的判定必须
-  // 看**模型级命中**（effortsByModel 里有这条且为空），不能看 effortsFor 的回落结果——
-  // 厂商级 []（anthropic/dashscope 预设）的旧语义是回落内置兜底 5 档，两级语义不相通，
-  // 把回落 [] 当确证不支持会把整个厂商的进度条藏掉（review P0-1）。
-  const modelEfforts = effortsByModel?.[model];
-  const noEfforts = modelEfforts !== undefined && modelEfforts.length === 0;
+  // 档位源按**当前模型**解析（2026-12-17 起以模型身份为真源）：服务端下发的空数组一律
+  // 表示“该模型没有可选强度”，进度条整条隐藏；未下发（旧服务端）才回落内置兜底。
+  // 模型只显示它实际能设置的档位——越界的旧值不占一段，而是钳到最近合法档显示。
   const efforts = ComposerOptions.effortsFor(model, effortsByModel, reasoningOptions);
-  const ladder = noEfforts ? [] : ComposerOptions.ladder(efforts, reasoning);
-  const step = Math.max(0, ladder.findIndex((o) => o.value === reasoning));
-  const currentLabel = ComposerOptions.reasoningLabel(reasoning);
+  const ladder = efforts !== undefined && efforts.length === 0 ? [] : ComposerOptions.ladder(efforts);
+  const allowed = ladder.map((o) => o.value);
+  const shown =
+    allowed.length === 0 || reasoning === ''
+      ? ''
+      : allowed.includes(reasoning)
+        ? reasoning
+        : ComposerOptions.closestLevel(allowed, reasoning);
+  const step = Math.max(0, allowed.indexOf(shown));
+  const currentLabel = shown !== '' ? ComposerOptions.reasoningLabel(shown) : '';
   const hasLadder = ladder.length > 0;
-  const { label, reasoningLabel } = triggerTexts(model, reasoning, hasLadder);
-  // 当前档位不属于该厂商的合法集合（换模型后常见）：此时它是"当前值"但不是"这一档强度"，
-  // 进度条不能照常填满——否则读数虚高。见 OptionItem.unsupported 的注释。
-  const currentUnsupported =
-    reasoning !== '' && ladder.some((o) => o.value === reasoning && o.unsupported === true);
+  const { label, reasoningLabel } = triggerTexts(model, shown, hasLadder);
 
   return (
     <ModelTrigger
@@ -306,8 +286,7 @@ export function ModelPicker(props: ModelPickerProps): ReactElement {
               ladder={ladder}
               step={step}
               currentLabel={currentLabel}
-              currentUnsupported={currentUnsupported}
-              reasoning={reasoning}
+              current={shown}
               onReasoningChange={onReasoningChange}
             />
           ) : null}

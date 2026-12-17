@@ -121,7 +121,8 @@ export class SettingsModel {
    * 当前快照（`useSyncExternalStore` 的取值源）。
    *
    * **引用必须稳定**：每次 `set()` 生成新对象、未变化时沿用旧引用——`useSyncExternalStore`
-   * 用 `Object.is` 比较，若每次都造新对象会触发无限重渲染（`EMPTY_SNAPSHOT` 常量即为此保留）。
+   * 用 `Object.is` 比较，若每次都造新对象会触发无限重渲染（视图侧未就绪时的空快照见
+   * `UseSettingsSurfaceModel.ts` 的 `EMPTY_SNAPSHOT`，同为稳定引用）。
    */
   private snapshot: SettingsSnapshot = {
     cfg: null,

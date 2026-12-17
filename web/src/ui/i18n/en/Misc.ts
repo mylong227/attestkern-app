@@ -47,11 +47,7 @@ export const EN_MISC: Record<string, string> = {
   选择模型: 'Select a model',
   '当前': 'Current',
   '推理强度': 'Reasoning effort',
-  ' · 该模型不支持': ' · not supported by this model',
   '推理强度 {name}': 'Reasoning effort {name}',
-  '推理强度 {name}（当前值，该模型不支持）': 'Reasoning effort {name} (current value, not supported by this model)',
-  '{name} · 该模型不支持这一档，点选其它档位即可切换':
-    '{name} · not supported by this model; pick another level to switch',
   // PermissionPicker.tsx（档位文案同 PermissionTierModel 兜底表 / 后端 ApprovalTierCatalog）
   'AI 权限等级': 'AI permission level',
   '{title}｜{label}：{desc}': '{title} | {label}: {desc}',

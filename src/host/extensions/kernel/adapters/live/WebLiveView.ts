@@ -5,8 +5,8 @@ import type { ToolInputSink } from '../../../../kernel/contracts.ts';
 /**
  * @beta
  * 实时广播通道最小接口（由 HttpBridgeTransport 提供；解耦 web 适配器与具体传输实现）。
-  * @beta 归属裁决（2026-11-03）：本组适配器保留内核、按 @beta 暴露；分组处置与迁移路径见 docs/BOUNDARY.md「适配器归属裁决」。
-*/
+   * @beta 归属裁决（2026-11-03）：本组适配器保留内核、按 @beta 暴露；分组处置与迁移路径见 docs/BOUNDARY.md「适配器归属裁决」。
+ */
 export interface LiveBroadcaster {
   /** 向全部已连接客户端广播一条通知（SSE / WS）。 */
   notify(method: string, params: Record<string, unknown>): void;
@@ -30,7 +30,7 @@ export class WebLiveView implements ToolInputSink {
    * 工具参数增量经广播通道推给 Web UI（`thread.tool_input` 通知）。
    *
    * @param delta 工具输入增量事件
-   
+   *
    * @returns 无返回值。
    */
   public onToolInput(delta: ToolInputDelta): void {

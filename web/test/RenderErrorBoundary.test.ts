@@ -17,7 +17,7 @@
 // 「两服务器 + 两 Chrome」的写法在并行档里被挤过 30s 预算）。故这里**只起一个服务器、一次 Chrome**，
 // 用两次导航分别验证对照组与注入组；两个页面用不同路由共存于同一服务器（补丁路由只被注入页加载）。
 //
-// 直跑：node --test web/test/renderErrorBoundary.test.mjs（需先 npm run web:build）。
+// 运行方式：npm run web:test（vitest）。
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';

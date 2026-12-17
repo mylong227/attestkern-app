@@ -13,7 +13,7 @@
 //   2) 短旁白仍是一行 sysnote；长注记（plain）仍是可展开卡（不在本 fixture，单测覆盖）；
 //   3) 窄窗 390 不横向溢出。
 //
-// 直跑（先 npm run web:build）：node --test web/test/systemNoteCard.test.ts
+// 运行方式：npm run web:test（vitest）。
 // 截图默认落 `.workbuddy/`（不入库），可用 ATTESTKERN_SYSTEM_NOTE_SHOT 覆盖。
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';

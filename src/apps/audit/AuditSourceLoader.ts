@@ -82,7 +82,16 @@ export class AuditSourceLoader {
    * @throws Error 读入失败、超限或格式认不出时抛出。
    */
   public load(path: string, format?: AuditSourceFormat): AuditLoadedSource {
+    // 先在读入前用 stat 预检，避免把 GB 级文件读进内存再拒绝（注释"拒绝读入"名副其实）。
+    const stats = statSync(path, { throwIfNoEntry: false });
+    if (stats !== undefined && stats.size > AuditSourceLoader.MAX_BYTES) {
+      throw new Error(
+        `文件 ${path} 为 ${String(stats.size)} 字节，超过 ${String(AuditSourceLoader.MAX_BYTES)} 字节上限；` +
+          AppText.t('审计出证只面向单次会话文件。'),
+      );
+    }
     const buffer = readFileSync(path);
+    // 双保险：stat 与 read 之间文件被替换/增大时仍以实际读入字节为准 fail-closed。
     if (buffer.byteLength > AuditSourceLoader.MAX_BYTES) {
       throw new Error(
         `文件 ${path} 为 ${String(buffer.byteLength)} 字节，超过 ${String(AuditSourceLoader.MAX_BYTES)} 字节上限；` +

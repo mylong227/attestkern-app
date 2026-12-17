@@ -1,5 +1,5 @@
 ﻿// 产物解析器单测（D5）：覆盖「产物画廊 ≥5 工具」的解析规则 + fail-closed 安全边界。
-// 零 React 依赖，直跑 web/dist。
+// 零 React 依赖，由 vitest 直接运行。
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { ArtifactResolver } from '../src/ui/models/ArtifactResolver.ts';

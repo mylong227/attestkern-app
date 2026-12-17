@@ -107,7 +107,7 @@ export interface CliArgs {
    */
   guardPromptInjectionMode?: 'off' | 'shadow' | 'enforce' | undefined;
   /**
-   * 推理强度（#B6，来自配置文件 `reasoning` 或环境变量 `ATTESTKERN_REASONING`；无 CLI 旗标）。
+   * 推理强度（#B6，三路来源：CLI 旗标 `--reasoning`、配置文件 `reasoning`、环境变量 `ATTESTKERN_REASONING`）。
    * 7 档与 `ENUM_VALUES.reasoning` 一致；此前该字段在 CLI 侧**完全缺失** ⇒ 文件/env 写入被静默丢弃。
    */
   reasoning?: 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max' | undefined;

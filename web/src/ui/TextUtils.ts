@@ -729,7 +729,6 @@ export function parseHunks(patch: string): DiffHunk[] {
   return hunks;
 }
 
-/** 相对时间（ISO 时间戳 → 「刚刚 / N 分钟前 / …」；无效输入返回空串）。 */
 /**
  * 相对时间（「刚刚」/「3 分钟前」/「2 小时前」/「5 天前」）。
  *

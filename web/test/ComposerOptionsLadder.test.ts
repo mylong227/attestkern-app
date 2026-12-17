@@ -4,7 +4,7 @@
 // 进度条把档位画成填充比例，顺序即读数，顺序错了整条进度就是错的。
 // 而它依赖服务端下发的 `reasoningEffort`（各厂商字典不同），所以必须把
 // 「厂商给了顺序」「厂商没给顺序」「出现未知档位」三种情况都钉住。
-// 全部为纯逻辑，node 直跑 web/dist 编译产物。
+// 全部为纯逻辑，由 vitest 直接运行。
 
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
@@ -48,11 +48,10 @@ test('ladder：未下发时用内置兜底阶梯', () => {
   );
 });
 
-test('ladder：空数组不下发 ≠ 无档位（按未下发处理，避免进度条消失）', () => {
-  // 契约与 reasoning() 一致：空数组语义是"没有档位可挑"，此处用于进度条，
-  // 故按兜底阶梯渲染，而不是渲染出 0 段（0 段的进度条是坏 UI）。
-  const out = ComposerOptions.ladder([]);
-  assert.ok(out.length > 0, '空数组不应产出 0 段进度条');
+test('ladder：空数组 = 该模型确证无档位（返回空阶梯，UI 隐藏强度）', () => {
+  // 2026-12-17 用户口径：档次不能多出模型用不到的强度。服务端已按模型身份下发真实
+  // 档位集合，空集合就是"没有可选强度"，不能再回落内置 5 档冒充模型能力。
+  assert.deepStrictEqual(ComposerOptions.ladder([]), []);
 });
 
 test('ladder：未知档位排到已知档位之后，且保持彼此相对顺序', () => {
@@ -62,33 +61,17 @@ test('ladder：未知档位排到已知档位之后，且保持彼此相对顺�
   assert.deepStrictEqual(values.slice(2), ['turbo', 'hyper'], '未知档位按下发顺序排后');
 });
 
-test('ladder：当前值不在阶梯里时追加到末尾（不猜它的强度）', () => {
-  const out = ComposerOptions.ladder(['low', 'medium'], 'weird');
-  assert.deepStrictEqual(
-    out.map((o) => o.value),
-    ['low', 'medium', 'weird'],
-  );
-});
-
-test('ladder：不属于该厂商的当前值被标记 unsupported（防进度条读数虚高）', () => {
-  // 真实场景：换模型后 config.get 仍是 reasoning:'medium'，而新厂商只给 ['low','high']。
-  // 进度条若不标记，会把 medium 当第 3 段填满 ⇒ 看起来比 high 还强（读数虚高）。
+test('ladder：当前值越界不追加额外档位（无用强度不得占刻度）', () => {
+  // 真实场景：换模型后 config.get 仍是 reasoning:'medium'，而新模型只给 ['low','high']。
+  // 旧实现把 medium 追到末尾画成第 3 段，既虚高又多一段模型根本收不到的强度。
+  // 现在由调用方钳到合法集合，阶梯本身只含模型真实支持的档位。
   const out = ComposerOptions.ladder(['low', 'high'], 'medium');
-  assert.deepStrictEqual(
-    out.map((o) => o.value),
-    ['low', 'high', 'medium'],
-  );
-  assert.strictEqual(out[0].unsupported, undefined, '厂商支持的档位不得带标记');
-  assert.strictEqual(out[1].unsupported, undefined);
-  assert.strictEqual(out[2].unsupported, true, '不在合法集合里的当前值必须带标记');
+  assert.deepStrictEqual(out.map((o) => o.value), ['low', 'high']);
 });
 
-test('ladder：当前值属于该厂商时不带 unsupported 标记', () => {
-  const out = ComposerOptions.ladder(['low', 'medium', 'high'], 'medium');
-  assert.ok(
-    out.every((o) => o.unsupported === undefined),
-    '全部档位都合法时不应出现任何 unsupported 标记',
-  );
+test('ladder：未知档位值同样不追加（只按服务端集合出档）', () => {
+  const out = ComposerOptions.ladder(['low', 'medium'], 'weird');
+  assert.deepStrictEqual(out.map((o) => o.value), ['low', 'medium']);
 });
 
 test('ladder：当前值已在阶梯里时不重复追加', () => {

@@ -12,7 +12,7 @@
 //   · 徽标 `connected` 原先在 `EventSource.onerror` 一触发就翻成红色「断开」；而 EventSource 本就
 //     自动重连（服务端 `retry: 1000`），任何瞬时抖动都会闪一下红 ⇒ 假故障。改为三态 + 4s 宽限。
 //
-// 直跑：node --test web/test/streamStability.test.mjs（需先 npm run web:build）。
+// 运行方式：npm run web:test（vitest）。
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';

@@ -9,7 +9,7 @@
 // 失败：整页都是占位符，却没有任何报错。
 //
 // 本判据钉死两条恢复路径：
-//   A. `model.catalog` 失败 ⇒ 显示服务端原因 + 「重试」；重试成功 ⇒ 厂商卡片出现、错误条消失。
+//   A. `model.catalog` 失败 ⇒ 显示服务端原因 + 「重试」；重试成功 ⇒ 配置列表出现、错误条消失。
 //   B. 首次 `config.get` 失败 ⇒ 顶部显示「读取配置失败：…」+「重试」；重试成功 ⇒ 错误条消失、
 //      默认模型回填。
 import assert from 'node:assert/strict';
@@ -18,7 +18,7 @@ import { fireEvent, renderFacadeAsync, waitFor } from './RtlHarness.ts';
 
 const { ConsoleView } = await import('../src/ui/components/console/ConsoleView.tsx');
 
-/** 一个最小但形状完整的厂商预设（ProviderCard 会读 label/baseUrl/models 等）。 */
+/** 一个最小但形状完整的厂商预设（保留：旧视图/服务端目录仍需 providers）。 */
 const PROVIDER = {
   id: 'deepseek',
   label: 'DeepSeek',
@@ -29,6 +29,30 @@ const PROVIDER = {
   models: ['deepseek-v4-flash'],
   reasoningEffort: ['high'],
 };
+
+/** 一条已保存的配置实例（新「模型接入」列表渲染的就是它，不再是厂商卡）。 */
+const CONFIG = {
+  id: 'pc-openai-compatible-1',
+  label: '我的 DeepSeek',
+  templateId: 'openai-compatible',
+  adapter: 'openai' as const,
+  baseUrl: 'https://api.deepseek.com/v1',
+  needsKey: true,
+  status: 'ok' as const,
+  models: ['deepseek-v4-flash'],
+};
+
+/** 目录的模板清单（列表的「协议」列按 templateId 查这里）。 */
+const TEMPLATES = [
+  {
+    id: 'openai-compatible',
+    label: 'OpenAI 兼容',
+    adapter: 'openai' as const,
+    defaultBaseUrl: 'https://api.deepseek.com/v1',
+    needsKey: true,
+    hint: 'Chat Completions',
+  },
+];
 
 /** 打开控制台「模型与厂商」页所需的最小 props。 */
 const PROPS = {
@@ -87,13 +111,13 @@ function retryButton(root: HTMLElement): HTMLButtonElement | null {
   return null;
 }
 
-test('厂商目录读取失败：显示原因与重试，重试成功后卡片出现', async () => {
+test('厂商目录读取失败：显示原因与重试，重试成功后配置列表出现', async () => {
   let fail = true;
   const ui = await renderSettings({
     getConfig: () => Promise.resolve({}),
     modelCatalog: () => {
       if (fail) return Promise.reject(new Error('未知配置项 providerKeysDpapi'));
-      return Promise.resolve({ providers: [PROVIDER] });
+      return Promise.resolve({ providers: [PROVIDER], templates: TEMPLATES, configs: [CONFIG] });
     },
   });
   try {
@@ -113,9 +137,9 @@ test('厂商目录读取失败：显示原因与重试，重试成功后卡片�
     fail = false;
     fireEvent.click(retry);
     await waitFor(() => {
-      // 厂商折叠条已迁 antd Collapse（不再有 .sp-card-wrap 外壳）：以厂商名出现为准。
-      if (!(ui.container.textContent ?? '').includes('DeepSeek')) {
-        throw new Error('重试后厂商卡片未出现');
+      // 2026-12 起模型页渲染「配置实例」列表（不再有厂商卡）：以配置名出现为准。
+      if (!(ui.container.textContent ?? '').includes('我的 DeepSeek')) {
+        throw new Error('重试后配置列表未出现');
       }
     });
     assert.strictEqual(
@@ -136,7 +160,7 @@ test('首次配置读取失败：顶部显示原因与重试，重试成功后�
       if (fail) return Promise.reject(new Error('未知配置项 providerKeysDpapi'));
       return Promise.resolve({ model: 'deepseek-v4-flash' });
     },
-    modelCatalog: () => Promise.resolve({ providers: [PROVIDER] }),
+    modelCatalog: () => Promise.resolve({ providers: [PROVIDER], templates: TEMPLATES, configs: [CONFIG] }),
   });
   try {
     await waitFor(() => {

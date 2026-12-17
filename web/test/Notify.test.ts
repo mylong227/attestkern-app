@@ -1,7 +1,7 @@
 ﻿// 通知纯函数契约测试：为 formatProfilePluginToast 上护栏。
 // 纯函数、无副作用、无 DOM 依赖，直接 import 编译产物即可运行。
 //
-// 运行方式：web:build 编译出 web/dist 后，node --test web/test/*.test.mjs 直跑。
+// 运行方式：npm run web:test（vitest）。
 
 import assert from 'node:assert/strict';
 import { test } from 'vitest';

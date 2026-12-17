@@ -1,18 +1,15 @@
-// 厂商页重设计判据（2026-11-14，docs/design/provider-settings-redesign 方案 A）：
-// ① 首字徽标切词；② 总览网格 + 单一状态档 + 「当前」单命中（activeId 真源）；
-// ③ 点卡开抽屉 → 「保存并检测」链路（setProviderKey + probeModels 都被调）→ Esc 关。
+// 模型接入配置列表判据（2026-12「标准模板 + 配置实例」重设计，替换旧厂商网格判据）。
+// ① 列表只显示厂商 / 协议 / 端点 / 状态 / 操作，不显示可选模型（用户明确要求）；
+// ② 点「＋ 添加配置」才弹面板，保存走 config.update(addProviderConfig) + 立即 probe；
+// ③ 删除走行内二次确认，确认后才发 config.update(deleteProviderConfig)。
 // @vitest-environment jsdom
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { fireEvent, renderFacadeAsync, waitFor } from './RtlHarness.ts';
-import { allText, facadeOf, type Facade, type FacadeNode } from './DomFacade.ts';
 
-const { providerBadgeOf } = await import(
-  '../src/ui/components/settings/ProviderTile.tsx'
-);
 const { ConsoleView } = await import('../src/ui/components/console/ConsoleView.tsx');
 
-/** 打开控制台「模型与厂商」页所需的最小 props（与 settingsLoadFailure 同口径）。 */
+/** 打开控制台「模型与厂商」页所需的最小 props。 */
 const PROPS = {
   open: true,
   active: 'model' as const,
@@ -36,134 +33,182 @@ const PROPS = {
   connected: true,
 };
 
-/** 两家厂商：deepseek（当前 + 已配 Key + 已实测）、moonshot（未配置）。 */
-const PROVIDERS = [
+/** 两个模板（面板按此顺序渲染选项卡）。 */
+const TEMPLATES = [
   {
-    id: 'deepseek',
-    label: 'DeepSeek',
-    adapter: 'openai' as const,
-    baseUrl: 'https://api.deepseek.com',
-    defaultModel: 'deepseek-v4-flash',
+    id: 'openai-compatible',
+    label: 'OpenAI 兼容',
+    adapter: 'openai',
+    defaultBaseUrl: 'https://api.deepseek.com/v1',
     needsKey: true,
-    models: ['deepseek-v4-flash'],
-    reasoningEffort: ['high'],
+    hint: 'Chat Completions · DeepSeek / Kimi / 自建',
   },
   {
-    id: 'moonshot',
-    label: 'Moonshot Kimi',
-    adapter: 'openai' as const,
-    baseUrl: 'https://api.moonshot.cn/v1',
-    defaultModel: 'kimi-latest',
-    needsKey: true,
-    models: [],
-    reasoningEffort: ['high'],
+    id: 'local',
+    label: '本地模型',
+    adapter: 'openai',
+    defaultBaseUrl: 'http://localhost:11434/v1',
+    needsKey: false,
+    hint: '免 Key · Ollama / llama.cpp',
   },
 ];
 
-test('providerBadgeOf：驼峰/分词切段取前两段首字符（中文逐字）', () => {
-  assert.strictEqual(providerBadgeOf('DeepSeek'), 'DS');
-  assert.strictEqual(providerBadgeOf('Moonshot Kimi'), 'MK');
-  assert.strictEqual(providerBadgeOf('OpenAI'), 'OA');
-  assert.strictEqual(providerBadgeOf('智谱 GLM'), '智谱', '中文逐字成段：两段取两段首字符');
-  assert.strictEqual(providerBadgeOf('Ollama'), 'Ol');
-});
+/** 两条配置实例：一条已实测连通，一条待检测。 */
+const CONFIGS = [
+  {
+    id: 'pc-openai-compatible-1',
+    label: '我的 DeepSeek',
+    templateId: 'openai-compatible',
+    adapter: 'openai',
+    baseUrl: 'https://api.deepseek.com/v1',
+    needsKey: true,
+    maskedKey: 'sk-****5137',
+    status: 'ok',
+    models: ['deepseek-chat', 'deepseek-reasoner'],
+  },
+  {
+    id: 'pc-local-1',
+    label: '本地 Ollama',
+    templateId: 'local',
+    adapter: 'openai',
+    baseUrl: 'http://localhost:11434/v1',
+    needsKey: false,
+    status: 'warn',
+    models: [],
+  },
+];
 
-test('总览网格：单一状态档 + 「当前」单命中 + 点卡开抽屉 + 保存并检测链路 + Esc 关', async () => {
-  /** api 调用记录（方法名 → 次数与参数）。 */
+/**
+ * 按文本找按钮（antd 在中文两个字之间插空格，去空白再比）。
+ * @param root 查找根
+ * @param text 目标文案
+ * @returns 命中的按钮
+ */
+function buttonOf(root: ParentNode, text: string): HTMLElement | null {
+  const hit = Array.from(root.querySelectorAll('button')).find((b) =>
+    (b.textContent ?? '').replace(/\s/g, '').includes(text.replace(/\s/g, '')),
+  );
+  return hit instanceof HTMLElement ? hit : null;
+}
+
+test('配置列表：五列渲染、不泄漏模型名；添加配置落盘并立即探测；删除走二次确认', async () => {
+  /** api 调用记录。 */
   const calls: Record<string, unknown[]> = {};
-  const record = (method: string, args: unknown[]): unknown => {
-    calls[method] = [...(calls[method] ?? []), args];
-    return undefined;
+  const record = (method: string, arg: unknown): void => {
+    calls[method] = [...(calls[method] ?? []), arg];
   };
-  const bundleJson = JSON.stringify({});
   const ui = await renderFacadeAsync(ConsoleView, {
     props: PROPS,
     responses: {
       listProfiles: () => Promise.resolve([]),
       getActiveProfile: () => Promise.resolve({}),
-      getConfig: () => Promise.resolve({ providerKeys: { deepseek: 'sk-****5137' }, model: 'deepseek-v4-flash' }),
+      getConfig: () => Promise.resolve({ model: 'deepseek-chat' }),
       modelCatalog: () =>
         Promise.resolve({
-          providers: PROVIDERS,
+          providers: [],
+          templates: TEMPLATES,
+          configs: CONFIGS,
           active: {
-            id: 'deepseek',
-            label: 'DeepSeek',
-            defaultModel: 'deepseek-v4-flash',
-            model: 'deepseek-v4-flash',
-            models: ['deepseek-v4-flash'],
-            reasoningEffort: ['high'],
-            effortsByModel: { 'deepseek-v4-flash': ['high'] },
+            id: 'pc-openai-compatible-1',
+            label: '我的 DeepSeek',
+            defaultModel: 'auto',
+            model: 'deepseek-chat',
+            models: ['deepseek-chat', 'deepseek-reasoner'],
           },
         }),
       probeModels: (id: string) => {
-        record('probeModels', [id]);
+        record('probeModels', id);
         return Promise.resolve({
-          providers: [{ id, label: '', configured: true, ok: true, models: ['deepseek-v4-flash', 'deepseek-r2'], source: 'models-endpoint' }],
+          providers: [{ id, ok: true, models: ['deepseek-chat', 'deepseek-reasoner'], source: 'models-endpoint' }],
         });
       },
       updateConfig: (patch: Record<string, unknown>) => {
-        record('updateConfig', [patch]);
-        void bundleJson;
-        return Promise.resolve({ ok: true });
+        record('updateConfig', patch);
+        return Promise.resolve({ ok: true, autoApprove: false });
       },
     },
   });
-  const tree = (): Facade => facadeOf(ui.container.firstElementChild);
 
-  // 总览网格：两张 tile；「当前使用」只出现一次（activeId 真源）。
+  // ① 列表结构：两行，五列表头，模型名不出现在列表里。
   await waitFor(() => {
-    if (ui.container.querySelectorAll('.sp-tile').length < 2) throw new Error('网格未渲染');
+    if (ui.container.querySelectorAll('.pcl-row').length < 2) throw new Error('配置列表未渲染');
   });
-  assert.strictEqual(ui.container.querySelectorAll('.sp-tile').length, 2);
-  const tileText = allText(tree() as FacadeNode);
-  assert.match(tileText, /当前使用/u);
-  assert.strictEqual(
-    (tileText.match(/当前使用/g) ?? []).length,
-    1,
-    '「当前使用」必须单命中（旧行为是 adapter 宽松匹配多行同亮）',
-  );
-  assert.match(tileText, /未配置/u);
-  assert.match(tileText, /已配置/u, 'deepseek 有打码 Key → ✓ 已配置档');
-  // 首字徽标。
-  assert.match(tileText, /DS/u);
-  assert.match(tileText, /MK/u);
+  assert.strictEqual(ui.container.querySelectorAll('.pcl-row').length, 2);
+  const head = ui.container.querySelector('.pcl-head');
+  assert.ok(head !== null, '表头缺失');
+  for (const col of ['厂商', '协议', '端点', '状态', '操作']) {
+    assert.ok((head.textContent ?? '').includes(col), `表头缺列：${col}`);
+  }
+  const listText = ui.container.querySelector('.pcl')?.textContent ?? '';
+  assert.match(listText, /我的 DeepSeek/u);
+  assert.match(listText, /OpenAI 兼容/u);
+  assert.match(listText, /已连接/u);
+  assert.match(listText, /待检测/u);
+  assert.doesNotMatch(listText, /deepseek-chat/u, '配置列表不得显示可选模型');
 
-  // 点 deepseek 卡 → 抽屉出现（编辑内容：保存并检测 / 启用等）。Drawer portal 到 body。
-  const tile = ui.container.querySelector('.sp-tile[data-provider="deepseek"]');
-  assert.ok(tile instanceof HTMLElement, '找不到 deepseek 总览卡');
-  fireEvent.click(tile);
+  // ② 点「＋ 添加配置」才弹面板（打开前不应存在）。
+  assert.strictEqual(document.querySelector('.ant-modal'), null, '面板不应默认打开');
+  const addBtn = buttonOf(ui.container, '添加配置');
+  assert.ok(addBtn !== null, '找不到「＋ 添加配置」');
+  fireEvent.click(addBtn);
   await waitFor(() => {
-    if (document.querySelector('.ant-drawer-content-wrapper') === null) throw new Error('抽屉未出现');
+    if (document.querySelector('.ant-modal') === null) throw new Error('添加面板未弹出');
   });
-  await waitFor(() => {
-    if (document.querySelector('input[aria-label="DeepSeek API Key"]') === null) throw new Error('抽屉内容未渲染');
-  });
-  const keyInput = document.querySelector('input[aria-label="DeepSeek API Key"]');
-  assert.ok(keyInput instanceof HTMLInputElement, '抽屉里没有 Key 输入框');
-  fireEvent.change(keyInput, { target: { value: 'sk-new-key' } });
-  const saveBtn = Array.from(document.querySelectorAll('.ant-drawer button')).find((b) =>
-    (b.textContent ?? '').replace(/\s/g, '').includes('保存并检测'),
-  );
-  assert.ok(saveBtn instanceof HTMLElement, '找不到「保存并检测」主按钮');
+  const modal = document.querySelector('.ant-modal');
+  assert.ok(modal instanceof HTMLElement);
+  assert.match(modal.textContent ?? '', /协议模板/u);
+  assert.match(modal.textContent ?? '', /保存后自动从厂商拉取固定可选清单/u);
+
+  // 填名称 / 端点 / Key（模板默认选中第一张 OpenAI 兼容）。
+  const nameInput = modal.querySelector('input[aria-label="配置名称"]');
+  const urlInput = modal.querySelector('input[aria-label="端点"]');
+  const keyInput = modal.querySelector('input[aria-label="API Key"]');
+  assert.ok(nameInput instanceof HTMLInputElement, '缺配置名称输入');
+  assert.ok(urlInput instanceof HTMLInputElement, '缺端点输入');
+  assert.ok(keyInput instanceof HTMLInputElement, '缺 API Key 输入');
+  fireEvent.change(nameInput, { target: { value: '公司网关' } });
+  fireEvent.change(urlInput, { target: { value: 'https://gw.example.com/v1' } });
+  fireEvent.change(keyInput, { target: { value: 'sk-new' } });
+  const saveBtn = buttonOf(modal, '保存并测试');
+  assert.ok(saveBtn !== null, '找不到「保存并测试」');
   fireEvent.click(saveBtn);
   await waitFor(() => {
-    if ((calls['probeModels']?.length ?? 0) < 1) throw new Error('检测未触发');
+    if ((calls['updateConfig'] ?? []).length === 0) throw new Error('添加未写配置');
+  });
+  const addPatch = (calls['updateConfig'] ?? [])[0] as Record<string, unknown>;
+  const added = addPatch['addProviderConfig'] as Record<string, unknown>;
+  assert.strictEqual(added['label'], '公司网关');
+  assert.strictEqual(added['baseUrl'], 'https://gw.example.com/v1');
+  assert.strictEqual(added['templateId'], 'openai-compatible');
+  assert.strictEqual(added['key'], 'sk-new');
+  await waitFor(() => {
+    if ((calls['probeModels'] ?? []).length === 0) throw new Error('保存后未立即探测');
+  });
+
+  // ③ 删除：第一次点只进入行内确认，不发 RPC；确认后才发 deleteProviderConfig。
+  const row = ui.container.querySelector('.pcl-row');
+  assert.ok(row instanceof HTMLElement);
+  const delBtn = row.querySelector('.pcl-del');
+  assert.ok(delBtn instanceof HTMLElement, '找不到删除按钮');
+  fireEvent.click(delBtn);
+  await waitFor(() => {
+    if (!(row.textContent ?? '').includes('删除此配置？')) throw new Error('未进入二次确认');
   });
   assert.ok(
-    (calls['updateConfig'] ?? []).some((a) =>
-      JSON.stringify(a).includes('setProviderKey'),
-    ),
-    '保存 Key 必须先落盘（setProviderKey）',
+    !(calls['updateConfig'] ?? []).some((a) => 'deleteProviderConfig' in (a as Record<string, unknown>)),
+    '仅点删除图标不得直接删除',
   );
-  assert.deepStrictEqual(calls['probeModels']?.[0], ['deepseek'], '检测必须针对该厂商');
-
-  // Esc 关抽屉（PickerModal 纪律一致：焦点归还由 antd Drawer 承担，这里验开合）。
-  fireEvent.keyDown(window, { key: 'Escape' });
+  const confirmBtn = buttonOf(row, '删除');
+  assert.ok(confirmBtn !== null, '找不到确认删除按钮');
+  fireEvent.click(confirmBtn);
   await waitFor(() => {
-    const drawer = ui.container.querySelector('.ant-drawer-content');
-    if (drawer !== null && drawer.getAttribute('class')?.includes('ant-drawer-open') === true) {
-      throw new Error('抽屉未关闭');
-    }
+    if (
+      !(calls['updateConfig'] ?? []).some((a) =>
+        'deleteProviderConfig' in (a as Record<string, unknown>),
+      )
+    )
+      throw new Error('确认后未发删除 RPC');
   });
-});
 
+  ui.unmount();
+});

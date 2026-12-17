@@ -54,9 +54,4 @@ export class GraphApi {
   public resumeGraph(runId: string): Promise<GraphRunResult> {
     return this.rpc(RPC.graph.resume, { runId });
   }
-
-  // ---- 工作台界面能力（上下文容量 / 配额 / 会话模式 / 权限档位 / 检索） ----
-  // 一组 RPC 支撑三块 UI：上下文容量面板、输入区「+」添加菜单、权限档位面板。
-
-  /** 上下文容量报告：六类 token 分解 + 窗口占比 + 提示缓存命中率。 */
 }

@@ -13,7 +13,7 @@ import { flatApiStub } from './RtlHarness.ts';
 // `onWorkspaceSwitched()` 之后：内存列表 = 新工作区响应（旧项目会话消失、已归档保留）；
 // currentThreadId 为 null、事件流清空、hash 去掉 threadId。
 //
-// 直跑：node --test web/test/workspaceSwitch.test.mjs（需先 npm run web:build）。
+// 运行方式：npm run web:test（vitest）。
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 

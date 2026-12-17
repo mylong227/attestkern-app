@@ -10,7 +10,7 @@
 //   ① HTTP 500 + 非 JSON-RPC 形状的 error ⇒ 报出 HTTP 状态，而不是「RPC 错误」；
 //   ② JSON-RPC error 对象 ⇒ 原样报出服务端 message（含超时毫秒数）；
 //   ③ 建议语按原因分流：超时给「回合可能仍在后台」而不是「换模型查 Key」。
-// 直跑 web/dist（web:build 编译后），node --test web/test/*.test.mjs。
+// 运行方式：npm run web:test（vitest）。
 
 // [互链] 同一契约的服务端：tests/rpcErrorCodes.test.ts（-32002/-32602 码位真源）。
 import assert from 'node:assert/strict';

@@ -133,6 +133,8 @@ export interface RpcParamsOf {
     autoApprove?: boolean;
     setProviderKey?: Record<string, unknown>;
     enableProvider?: string;
+    addProviderConfig?: Record<string, unknown>;
+    deleteProviderConfig?: string;
   };
   'context.compact': {
     threadId: string;

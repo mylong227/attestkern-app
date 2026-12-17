@@ -6,6 +6,7 @@ import type {
   ApprovalResult,
   ConformalStatus,
   DecisionResult,
+  ProviderConfigStatus,
   StructuralStatus,
   VerdictStatus,
 } from '../Statuses.ts';
@@ -344,6 +345,55 @@ export interface ProviderPreset {
    * 不回落兜底。缺字段（旧服务端）时 UI 回落厂商级 `reasoningEffort`。
    */
   effortsByModel?: Record<string, string[]>;
+}
+
+/**
+ * 标准接入模板（只读）：决定协议适配器与默认端点，不含凭据。
+ *
+ * 模板是「配方」而非厂商模块——同一模板可生成多条 {@link ProviderConfig} 实例
+ * （改名、改端点、改 Key 互不影响）。服务端目录由 `defaults/providers.json` 提供，
+ * 模板只描述「用哪种协议连、默认连到哪里」，具体厂商身份由实例自己携带。
+ */
+export interface ProviderTemplate {
+  /** 模板标识（稳定 id，如 `openai-compatible` / `anthropic` / `local` / `custom`）。 */
+  readonly id: string;
+  /** 展示名（如「OpenAI 兼容」）。 */
+  readonly label: string;
+  /** 协议适配器（对 `MODEL_ADAPTER_VALUES`）。 */
+  readonly adapter: string;
+  /** 默认端点（选中模板时自动带出；可空表示由用户填写）。 */
+  readonly defaultBaseUrl: string;
+  /** 是否需要 API Key。 */
+  readonly needsKey: boolean;
+  /** 一句话说明（协议 / 典型厂商）。 */
+  readonly hint: string;
+}
+
+/**
+ * 接入配置实例：由标准模板生成的一条可编辑配置。
+ *
+ * 实例落在内核 `providerPresets` 覆盖段（按 id 整条追加/替换），Key 落 `providerKeys`，
+ * 二者均由服务端打码与校验。模型清单由连通检测后从厂商实测拉取，不由用户手填。
+ */
+export interface ProviderConfig {
+  /** 实例 id（稳定，作为 providerKeys 的键）。 */
+  readonly id: string;
+  /** 实例名（用户可改；留空回落模板名）。 */
+  readonly label: string;
+  /** 来源模板 id。 */
+  readonly templateId: string;
+  /** 协议适配器。 */
+  readonly adapter: string;
+  /** 服务端点。 */
+  readonly baseUrl: string;
+  /** 是否需要 Key。 */
+  readonly needsKey: boolean;
+  /** 已保存（打码）的 Key；未配置为 undefined。 */
+  readonly maskedKey?: string | undefined;
+  /** 连通状态：ok=实测通过 / warn=待检测 / err=检测失败。 */
+  readonly status: ProviderConfigStatus;
+  /** 实测可用模型（仅连通成功时非空）。 */
+  readonly models: string[];
 }
 
 /** 单厂商探测结果（凭据已打码，仅状态）。 */

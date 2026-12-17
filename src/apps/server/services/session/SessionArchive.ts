@@ -473,9 +473,6 @@ export class SessionArchive {
   }
 
   /**
-  }
-
-  /**
    * 判断某会话是否正在运行（由外部运行态派生；默认 false，子类/宿主可覆盖）。
    * 基类无运行态感知，由 `AppServer` 通过 {@link setRunningChecker} 注入真实判定。
    * @param _sessionId 会话 id（基类忽略）

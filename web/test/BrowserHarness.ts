@@ -154,9 +154,8 @@ function injectedBody() {
     '  var json = function(o){ return { ok:true, status:200, json:function(){ return Promise.resolve(o); }, text:function(){ return Promise.resolve(JSON.stringify(o)); } }; };',
     '  var results = {',
     "    'model.catalog': { providers: [], active: { id:'mock', label:'Mock 厂商', defaultModel:'mock-e2e', model:'mock-e2e', models:['mock-e2e'], reasoningEffort:['low','medium','high'], effortsByModel:{'mock-e2e':['low','medium','high']} } },",
-    // 夹具自洽性（2026-10-17 修）：`reasoning` 必须**属于**上面的 reasoningEffort，
-    // 否则模型弹窗的进度条会把"当前值"当一个不属于该模型的档位追加在末尾，
-    // 截图里读起来就是"弱 / 强 / 中"这种乱序（不是渲染 bug，是夹具自相矛盾）。
+    // 夹具口径（2026-12-17 更新）：reasoning 属于档位集合是常态；越界值现在会钳到
+    // 最近合法档显示，不再追加“当前值”段，故不靠夹具自洽来规避刻度乱序。
     // reasoningEffort 的真实形状见 ApiClient.ModelCatalog.reasoningEffort。
     "    'config.get': { modelAdapter:'mock', model:'mock-e2e', reasoning:'medium', approval:'ask' },",
     "    'sessions.list': { dir:'', sessions: [] },",
@@ -807,7 +806,7 @@ export const WEB_ROOT_PATH = WEB_ROOT;
 /**
  * 供 skip 用的最小测试上下文（vitest 的 test 上下文结构兼容：本函数只用到 skip）。
  * 导出给「把 t 转发给 openStubSession 的局部 helper」复用——判据要求 skip 字面量只住在
- * 本豁免文件里（tests/unit/requireSwitches 的 SKIP_PATTERN 按 `{ skip:` 抓 skip 点）。
+ * 本文件里（tests/unit/RequireSwitches 的 SKIP_PATTERN 同时抓调用式 skip 与对象式 skip）。
  */
 export interface SkipCapableTestContext {
   skip: (reason?: string) => void;

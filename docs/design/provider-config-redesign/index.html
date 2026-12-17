@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>模型接入 · 配置项重设计（纸与墨）</title>
+<style>
+:root,[data-theme='dark']{
+  color-scheme:dark;
+  --bg:#17191c;--bg-elev:#121417;--panel:#1e2126;--panel-2:#282c32;--panel-sel:#343a43;
+  --hairline:#262b31;--border-soft:#353b43;--border:#6b7480;--border-strong:#8b95a3;
+  --text:#eceef2;--dim:#aab2bd;--faint:#8d96a2;
+  --accent:#a8b4e8;--accent-2:#c2cbf1;--ink-fg:#14161c;
+  --accent-soft:color-mix(in srgb,var(--accent) 13%,transparent);
+  --accent-line:color-mix(in srgb,var(--accent) 38%,transparent);
+  --ok:#8fbf9f;--err:#e89a92;--warn:#d4b06a;--info:#9fb3d9;
+  --hover:rgba(236,238,242,0.055);--hover-strong:rgba(236,238,242,0.1);
+  --shadow-1:0 1px 2px rgba(0,0,0,0.34),0 6px 16px rgba(0,0,0,0.3);
+  --shadow-2:0 2px 6px rgba(0,0,0,0.4),0 24px 56px rgba(0,0,0,0.55);
+  --r:12px;--r-sm:10px;--r-lg:14px;
+  --mono:'JetBrains Mono','Cascadia Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+[data-theme='light']{
+  color-scheme:light;
+  --bg:#f8f7f4;--bg-elev:#f1f0ec;--panel:#fdfcf9;--panel-2:#e9e8e3;--panel-sel:#dde2e7;
+  --hairline:#e4e4e0;--border-soft:#d5d6d1;--border:#7d838c;--border-strong:#5d646d;
+  --text:#1a1d21;--dim:#565d66;--faint:#5f666f;
+  --accent:#3d4a86;--accent-2:#2f3a6e;--ink-fg:#fdfcf9;
+  --accent-soft:color-mix(in srgb,var(--accent) 9%,transparent);
+  --accent-line:color-mix(in srgb,var(--accent) 30%,transparent);
+  --ok:#3a7150;--err:#a6362f;--warn:#7d5a1c;--info:#3f5680;
+  --hover:rgba(26,29,33,0.045);--hover-strong:rgba(26,29,33,0.085);
+  --shadow-1:0 1px 2px rgba(38,40,46,0.06),0 6px 16px rgba(38,40,46,0.08);
+  --shadow-2:0 2px 6px rgba(38,40,46,0.08),0 24px 56px rgba(38,40,46,0.14);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,'Segoe UI',-apple-system,'PingFang SC','Microsoft YaHei',sans-serif;background:var(--bg-elev);color:var(--text);line-height:1.6;padding:24px;display:flex;justify-content:center}
+.wrap{width:min(1080px,100%)}
+.bar{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+.bar .ttl{font-size:12px;color:var(--faint)}
+.bar .seg{display:inline-flex;border:1px solid var(--border-soft);border-radius:var(--r-sm);overflow:hidden;background:var(--bg)}
+.bar .seg button{border:0;background:transparent;color:var(--dim);font-size:12px;padding:6px 14px;cursor:pointer}
+.bar .seg button.on{background:var(--accent-soft);color:var(--accent)}
+.shell{display:grid;grid-template-columns:230px minmax(0,1fr);background:var(--bg);border:1px solid var(--border-soft);border-radius:var(--r-lg);overflow:hidden;box-shadow:var(--shadow-2)}
+.rail{background:var(--bg-elev);border-right:1px solid var(--hairline);padding:18px 12px}
+.brand{display:flex;align-items:center;gap:9px;padding:0 8px 16px;border-bottom:1px solid var(--hairline);margin-bottom:10px}
+.brand .mk{width:26px;height:26px;display:grid;place-items:center;background:#fff;border:1px solid #c9d0ea;border-radius:7px;color:#3d4a86;font-size:14px;font-weight:650}
+.brand b{font-size:13px;font-weight:600}
+.grp{color:var(--faint);font-size:10.5px;letter-spacing:.06em;padding:12px 9px 6px}
+.nav{display:flex;align-items:center;gap:9px;height:34px;padding:0 9px;border:1px solid transparent;border-radius:var(--r-sm);color:var(--dim);font-size:13px}
+.nav.on{background:var(--accent-soft);border-color:var(--accent-line);color:var(--text);font-weight:550}
+.nav .ic{width:15px;height:15px;flex:none;color:var(--faint)}
+.nav.on .ic{color:var(--accent)}
+.main{min-width:0;padding:44px 46px 60px}
+.page-h{margin-bottom:26px}
+.page-h h1{font-size:28px;font-weight:650;letter-spacing:-.02em;line-height:1.15}
+.page-h p{margin-top:8px;color:var(--dim);font-size:12.5px}
+.card{background:var(--panel);border:1px solid var(--border-soft);border-radius:var(--r-lg);padding:18px 22px;margin-bottom:14px}
+.card-h{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:4px}
+.card-h h2{font-size:13.5px;font-weight:600;letter-spacing:-.01em}
+.card-h .meta{font-family:var(--mono);font-size:11px;color:var(--faint)}
+.card-h .act{margin-left:auto}
+.desc{color:var(--faint);font-size:12px;line-height:1.6;margin-top:4px}
+.btn{font:inherit;font-size:12px;padding:6px 12px;border:1px solid var(--border-soft);border-radius:var(--r-sm);background:var(--bg);color:var(--text);cursor:pointer;white-space:nowrap}
+.btn:hover{background:var(--hover);border-color:var(--border)}
+.btn.pri{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+.btn.mini{font-size:11px;padding:3px 9px;border-radius:999px}
+.btn.del{color:var(--faint);padding:3px 8px}
+.btn.del:hover{color:var(--err);background:color-mix(in srgb,var(--err) 10%,transparent);border-color:color-mix(in srgb,var(--err) 30%,transparent)}
+.btn.danger{color:var(--err)}
+.btn.danger:hover{background:color-mix(in srgb,var(--err) 12%,transparent)}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px 24px;padding:15px 4px}
+.row+.row{border-top:1px solid var(--hairline)}
+.row-main{display:flex;flex-direction:column;gap:5px;min-width:0}
+.name{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.name .t{font-size:13.5px;font-weight:500}
+.tag{font-size:11px;color:var(--faint);border:1px solid var(--border-soft);border-radius:999px;padding:0 8px;line-height:18px}
+.dot{width:7px;height:7px;border-radius:50%;flex:none}
+.dot.ok{background:var(--ok)}.dot.warn{background:var(--warn)}
+.hint{font-family:var(--mono);font-size:11.5px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ctrl{display:flex;align-items:center;justify-content:flex-end;gap:8px}
+.state{font-size:12px;white-space:nowrap}
+.state.ok{color:var(--ok)}.state.warn{color:var(--warn)}
+.radio{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;color:var(--dim);cursor:pointer;padding:2px 9px;border:1px solid var(--border-soft);border-radius:999px}
+.radio.on{background:var(--accent-soft);border-color:var(--accent-line);color:var(--accent)}
+.radio i{width:9px;height:9px;border-radius:50%;border:1px solid var(--border);display:inline-block}
+.radio.on i{border:2.5px solid var(--accent)}
+.confirm{display:flex;align-items:center;gap:8px;color:var(--dim);font-size:11.5px}
+.below{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;padding-left:0;margin-top:2px}
+.chip{font-size:11px;padding:3px 10px;border-radius:999px;background:var(--panel-2);border:1px solid var(--hairline);color:var(--dim)}
+.chip.cur{background:var(--accent-soft);border-color:var(--accent-line);color:var(--accent)}
+.empty{padding:34px 8px;text-align:center;color:var(--faint);font-size:12.5px;border:1px dashed var(--border-soft);border-radius:var(--r-sm)}
+/* 圆角列表项：表头 + grid 列对齐，每项独立圆角卡片 */
+.lst{font-size:12.5px}
+.lh,.li{display:grid;grid-template-columns:132px 104px minmax(150px,1fr) 116px auto;gap:18px;align-items:center}
+.lh{padding:0 18px 10px;color:var(--faint);font-size:10.5px;font-weight:500;letter-spacing:.05em}
+.lh>span:last-child{text-align:right}
+.li{padding:14px 18px;margin-top:10px;background:var(--panel);border:1px solid var(--border-soft);border-radius:var(--r);transition:border-color .15s,background .15s}
+.li:hover{border-color:var(--accent-line);background:var(--panel)}
+.li .nm{display:flex;align-items:center;gap:7px;font-weight:500;font-size:13px}
+.li .sub{font-family:var(--mono);font-size:10.5px;color:var(--faint);margin-top:3px}
+.li .ep{font-family:var(--mono);font-size:11.5px;color:var(--dim);max-width:215px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.li .mods{display:flex;flex-wrap:nowrap;gap:5px;overflow:hidden;min-width:0}
+.li .mods .chip{flex:none;white-space:nowrap}
+.auto-field{height:34px;padding:0 11px;background:var(--bg-elev);border:1px dashed var(--border-soft);border-radius:var(--r-sm);color:var(--faint);font-size:11.5px;display:flex;align-items:center}
+.auto-field .spin{font-size:13px;line-height:1;color:var(--accent)}
+.li .ops{display:flex;align-items:center;gap:5px;justify-content:flex-end;white-space:nowrap}
+.form-row{display:grid;grid-template-columns:150px minmax(0,1fr);align-items:start;gap:18px;padding:11px 0}
+.form-row+.form-row{border-top:1px solid var(--hairline)}
+.lab{color:var(--text);font-size:12.5px;padding-top:8px}
+.lab small{display:block;color:var(--faint);font-size:11px;margin-top:3px;line-height:1.5}
+.field{min-width:0}
+.field input{width:100%;height:32px;padding:0 11px;background:var(--bg);border:1px solid var(--border-soft);border-radius:var(--r-sm);color:var(--text);font:inherit;font-size:12px}
+.field input.mono{font-family:var(--mono);font-size:11.5px}
+.field input:focus{outline:none;border-color:var(--accent-line);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 22%,transparent)}
+.seg-tpl{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:2px 0 6px}
+.tpl{border:1px solid var(--border-soft);border-radius:var(--r-sm);padding:10px 11px;cursor:pointer;background:var(--bg)}
+.tpl.on{border:2px solid var(--accent);background:var(--accent-soft)}
+.tpl b{font-size:12px;font-weight:550;display:block}
+.tpl span{font-size:10.5px;color:var(--faint);display:block;margin-top:3px;line-height:1.45}
+/* 弹出配置面板 */
+.mask{position:fixed;inset:0;background:rgba(0,0,0,.42);display:none;align-items:center;justify-content:center;z-index:50;padding:20px;backdrop-filter:blur(2px)}
+.mask.on{display:flex}
+.modal{width:min(580px,100%);max-height:90vh;overflow:auto;background:var(--panel);border:1px solid var(--border-soft);border-radius:var(--r-lg);box-shadow:var(--shadow-2)}
+.modal-h{display:flex;align-items:center;justify-content:space-between;padding:16px 22px;border-bottom:1px solid var(--hairline)}
+.modal-h h2{font-size:14px;font-weight:600}
+.modal-h .sub{font-size:11px;color:var(--faint);margin-left:10px;font-weight:400}
+.modal-h .x{border:0;background:transparent;color:var(--faint);font-size:20px;line-height:1;cursor:pointer;padding:2px 8px;border-radius:6px}
+.modal-h .x:hover{background:var(--hover);color:var(--text)}
+.modal-b{padding:18px 22px}
+.modal-b>.desc{margin-bottom:10px}
+.modal .seg-tpl{grid-template-columns:repeat(2,1fr)}
+.modal-f{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 22px;border-top:1px solid var(--hairline);background:var(--bg-elev)}
+.modal-f .note{font-size:11px;color:var(--faint)}
+.fl{display:flex;gap:10px}
+.toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%) translateY(10px);background:var(--panel-2);border:1px solid var(--border-soft);border-radius:999px;padding:8px 16px;font-size:12px;color:var(--text);box-shadow:var(--shadow-1);opacity:0;pointer-events:none;transition:.2s;z-index:80}
+.toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+.kbd{font-family:var(--mono);font-size:10.5px;color:var(--dim);border:1px solid var(--border-soft);border-bottom-width:2px;border-radius:6px;padding:1px 6px;background:var(--bg)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="bar">
+    <span class="ttl">模型接入 · 配置项重设计　/　按项目「纸与墨」token 绘制，可切换明暗</span>
+    <div class="seg">
+      <button id="bLight" class="on" onclick="setTheme('light')">浅色</button>
+      <button id="bDark" onclick="setTheme('dark')">深色</button>
+    </div>
+  </div>
+
+  <div class="shell" id="shell" data-theme="light">
+    <aside class="rail">
+      <div class="brand"><span class="mk">Ω</span><b>AttestKernel</b></div>
+      <div class="grp">工作区</div>
+      <div class="nav"><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M2 4h12M2 8h12M2 12h8"/></svg>会话</div>
+      <div class="nav"><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M8 2v12M2 8h12"/></svg>知识</div>
+      <div class="grp">设置</div>
+      <div class="nav"><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><circle cx="8" cy="8" r="2.2"/><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M12.6 3.4l-1.4 1.4M4.8 11.2l-1.4 1.4"/></svg>常规</div>
+      <div class="nav on"><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="2" y="3" width="12" height="10" rx="2"/><path d="M5 8h6"/></svg>模型接入</div>
+      <div class="nav"><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M3 6l5-3 5 3v4l-5 3-5-3z"/></svg>权限</div>
+    </aside>
+
+    <main class="main">
+      <div class="page-h">
+        <h1>模型接入</h1>
+        <p>点击「添加配置」选择标准模板；配置成功后自动拉取厂商可选模型，列表新增一条，并出现在聊天框的模型选择里。</p>
+      </div>
+
+      <!-- 配置列表：由添加操作生成，可删除 -->
+      <section class="card">
+        <div class="card-h">
+          <h2>已接入的模型</h2>
+          <span class="meta" id="cnt">3 个配置</span>
+          <span class="act"><button class="btn pri" onclick="openAdd()">＋ 添加配置</button></span>
+        </div>
+        <p class="desc">列表由已添加的配置生成；每行可测试、设默认或删除，删除后聊天菜单同步移除。凭据由服务端打码，界面不回显原文。</p>
+        <div id="list"></div>
+      </section>
+
+      <p style="color:var(--faint);font-size:11px;margin-top:6px">
+        结构说明：沿用 <span class="kbd">csl-row</span> 左标签右控件、发丝线分隔、<span class="kbd">accent-soft</span> 选中态、<span class="kbd">mono</span> 端点字与 <span class="kbd">ConsoleCard</span> 卡片壳；未引入新色相、未加卡片投影。
+      </p>
+    </main>
+
+    <!-- 点击「添加配置」才弹出的面板 -->
+    <div class="mask" id="mask" onclick="if(event.target===this)closeModal()">
+      <div class="modal" role="dialog" aria-modal="true">
+        <div class="modal-h">
+          <div><h2 id="mTitle">添加配置</h2><span class="sub" id="mSub">从标准模板接入一个厂商</span></div>
+          <button class="x" onclick="closeModal()" title="关闭">×</button>
+        </div>
+        <div class="modal-b">
+          <p class="desc">选中模板即带出默认端点；同一模板可添加多次，用名称区分不同端点。</p>
+
+          <div class="form-row">
+            <div class="lab">协议模板</div>
+            <div class="field">
+              <div class="seg-tpl">
+                <div class="tpl on" data-key="oa" onclick="pick(this)"><b>OpenAI 兼容</b><span>Chat Completions<br>DeepSeek / Kimi</span></div>
+                <div class="tpl" data-key="anthropic" onclick="pick(this)"><b>Anthropic</b><span>Messages 协议<br>Claude 系列</span></div>
+                <div class="tpl" data-key="local" onclick="pick(this)"><b>本地模型</b><span>免 Key<br>Ollama / llama.cpp</span></div>
+                <div class="tpl" data-key="custom" onclick="pick(this)"><b>自定义端点</b><span>完整 URL + Header<br>自建网关</span></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="lab">名称<small>留空则用模板名</small></div>
+            <div class="field"><input id="mName" type="text" placeholder="如 DeepSeek，可留空"></div>
+          </div>
+          <div class="form-row">
+            <div class="lab">端点</div>
+            <div class="field"><input id="mEp" class="mono" type="text" value="https://api.deepseek.com/v1"></div>
+          </div>
+          <div class="form-row">
+            <div class="lab">API Key<small>服务端打码存储</small></div>
+            <div class="field"><input id="mKey" class="mono" type="text" placeholder="本地模型可留空"></div>
+          </div>
+          <div class="form-row">
+            <div class="lab">可选模型<small>无需填写</small></div>
+            <div class="field"><div class="auto-field"><span class="spin">⟳</span>　保存并测试后，自动从厂商拉取固定可选清单</div></div>
+          </div>
+        </div>
+        <div class="modal-f">
+          <span class="note">模型由厂商自动提供，配置成功即写入列表</span>
+          <div class="fl">
+            <button class="btn" onclick="closeModal()">取消</button>
+            <button class="btn pri" onclick="saveConfig()">保存并测试</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+  </div>
+</div>
+<script>
+const TPL={
+  oa:{name:'OpenAI 兼容',ep:'https://api.deepseek.com/v1',tag:'OpenAI 兼容',models:['deepseek-chat','deepseek-reasoner']},
+  anthropic:{name:'Anthropic',ep:'https://api.anthropic.com/v1',tag:'Anthropic',models:['claude-sonnet-4','claude-opus-4']},
+  local:{name:'本地模型',ep:'http://localhost:11434/v1',tag:'本地模型 · 免 Key',models:['qwen2.5','llama3.1']},
+  custom:{name:'自定义端点',ep:'',tag:'自定义端点',models:[]}
+};
+let configs=[
+  {id:1,name:'DeepSeek',tpl:'oa',tag:'OpenAI 兼容',ep:'api.deepseek.com/v1',key:'sk-****9f2a',status:'ok',models:['deepseek-chat','deepseek-reasoner','deepseek-coder'],isDefault:true},
+  {id:2,name:'OpenAI',tpl:'oa',tag:'OpenAI 兼容',ep:'api.openai.com/v1',key:'sk-****31c7',status:'ok',models:['gpt-4o','gpt-4o-mini','o3-mini','o1'],isDefault:false},
+  {id:3,name:'Ollama 本地',tpl:'local',tag:'本地模型 · 免 Key',ep:'localhost:11434/v1',key:'免 Key',status:'warn',models:[],isDefault:false}
+];
+let nextId=4, selectedTpl='oa', editingId=null, pendingDel=null;
+
+function setTheme(t){
+  document.getElementById('shell').setAttribute('data-theme',t);
+  document.getElementById('bLight').classList.toggle('on',t==='light');
+  document.getElementById('bDark').classList.toggle('on',t==='dark');
+}
+function maskKey(k){
+  k=(k||'').trim();
+  if(!k) return '免 Key / 未填写';
+  if(k.length<=8) return k.slice(0,2)+'****';
+  return k.slice(0,3)+'****'+k.slice(-4);
+}
+function rowHTML(c){
+  const ok=c.status==='ok';
+  const ctrl = pendingDel===c.id
+    ? '<div class="ops"><span>删除?</span><button class="btn mini" onclick="cancelDel()">取消</button><button class="btn mini danger" onclick="doDel('+c.id+')">删除</button></div>'
+    : '<div class="ops">'+
+        '<button class="btn mini" onclick="testCfg('+c.id+')">测试</button>'+
+        '<button class="btn mini" onclick="openEdit('+c.id+')">编辑</button>'+
+        '<span class="radio '+(c.isDefault?'on':'')+'" onclick="setDefault('+c.id+')"><i></i>默认</span>'+
+        '<button class="btn mini del" title="删除" onclick="askDel('+c.id+')">✕</button>'+
+      '</div>';
+  return '<div class="li">'+
+    '<div><div class="nm"><span class="dot '+(ok?'ok':'warn')+'"></span>'+c.name+'</div><div class="sub">'+c.key+'</div></div>'+
+    '<div><span class="tag">'+c.tag+'</span></div>'+
+    '<div><div class="ep" title="'+c.ep+'">'+c.ep+'</div></div>'+
+    '<div><span class="state '+(ok?'ok':'warn')+'">'+(ok?'● 已连接 · '+c.models.length:'○ 待测试')+'</span></div>'+
+    '<div>'+ctrl+'</div>'+
+  '</div>';
+}
+function renderList(){
+  const head='<div class="lh"><span>厂商</span><span>协议</span><span>端点</span><span>状态</span><span>操作</span></div>';
+  const body = configs.length ? configs.map(rowHTML).join('')
+    : '<div class="empty">还没有任何配置。点击右上角「＋ 添加配置」接入第一个厂商。</div>';
+  document.getElementById('list').innerHTML=head+body;
+  document.getElementById('cnt').textContent=configs.length+' 个配置';
+}
+function pick(el){
+  document.querySelectorAll('.tpl').forEach(function(n){n.classList.remove('on')});
+  el.classList.add('on');
+  selectedTpl=el.dataset.key;
+  document.getElementById('mEp').value=TPL[selectedTpl].ep;
+}
+function openAdd(){
+  editingId=null; pendingDel=null;
+  document.getElementById('mTitle').textContent='添加配置';
+  document.getElementById('mSub').textContent='从标准模板接入一个厂商';
+  document.getElementById('mName').value='';
+  document.getElementById('mKey').value='';
+  selectedTpl='oa';
+  document.querySelectorAll('.tpl').forEach(function(n){n.classList.toggle('on',n.dataset.key==='oa')});
+  document.getElementById('mEp').value=TPL.oa.ep;
+  document.getElementById('mask').classList.add('on');
+}
+function openEdit(id){
+  const c=configs.find(function(x){return x.id===id}); if(!c) return;
+  editingId=id; pendingDel=null;
+  document.getElementById('mTitle').textContent='编辑配置';
+  document.getElementById('mSub').textContent=c.name;
+  document.getElementById('mName').value=c.name;
+  document.getElementById('mKey').value='';
+  selectedTpl=c.tpl;
+  document.querySelectorAll('.tpl').forEach(function(n){n.classList.toggle('on',n.dataset.key===c.tpl)});
+  document.getElementById('mEp').value=TPL[c.tpl].ep;
+  document.getElementById('mask').classList.add('on');
+}
+function closeModal(){document.getElementById('mask').classList.remove('on')}
+function saveConfig(){
+  const name=(document.getElementById('mName').value||'').trim()||TPL[selectedTpl].name;
+  const ep=(document.getElementById('mEp').value||'').trim()||TPL[selectedTpl].ep;
+  const key=document.getElementById('mKey').value;
+  const t=TPL[selectedTpl];
+  const models=t.models.slice();
+  const status=models.length?'ok':'warn';
+  if(editingId!=null){
+    const c=configs.find(function(x){return x.id===editingId});
+    Object.assign(c,{name:name,tpl:selectedTpl,tag:t.tag,ep:ep.replace(/^https?:\/\//,''),key:maskKey(key)||c.key,status:status,models:models});
+  }else{
+    configs.push({id:nextId++,name:name,tpl:selectedTpl,tag:t.tag,ep:ep.replace(/^https?:\/\//,''),key:maskKey(key),status:status,models:models,isDefault:configs.length===0});
+  }
+  closeModal(); renderList();
+  toast(status==='ok'?'● 连接成功，已拉取 '+models.length+' 个模型':'○ 已保存，待测试');
+}
+function setDefault(id){configs.forEach(function(c){c.isDefault=(c.id===id)});renderList()}
+function testCfg(id){
+  const c=configs.find(function(x){return x.id===id}); if(!c) return;
+  if(!c.models.length){c.models=TPL[c.tpl].models.slice();c.status=c.models.length?'ok':'warn';renderList()}
+  toast(c.status==='ok'?'● '+c.name+' 连接正常 · '+c.models.length+' 个模型':'○ '+c.name+' 尚未连通');
+}
+function askDel(id){pendingDel=id;renderList()}
+function cancelDel(){pendingDel=null;renderList()}
+function doDel(id){
+  const wasDefault=configs.find(function(c){return c.id===id}).isDefault;
+  configs=configs.filter(function(c){return c.id!==id});
+  if(wasDefault&&configs.length)configs[0].isDefault=true;
+  pendingDel=null;renderList();toast('已删除配置');
+}
+function toast(msg){
+  const t=document.getElementById('toast');t.textContent=msg;t.classList.add('on');
+  clearTimeout(window._tt);window._tt=setTimeout(function(){t.classList.remove('on')},1800);
+}
+renderList();
+</script>
+</body>
+</html>

@@ -244,11 +244,6 @@ function deriveTabs(
   return { activeIdx, activeFile, tabCount: openFiles.length + (browserOpen ? 1 : 0) };
 }
 
-/**
- * 右栏容器：文件标签 / 网页标签 + 路径栏 + 内容区。
- * @param props 组件入参
- * @returns 右栏节点
- */
   /**
    * 标签键盘行为：←/→ 移动并切换（保留迁移前行为——rc-tabs 默认只移焦点、要 Enter 才切）；
    * Delete/Backspace 关闭**事件所在**的标签（按 items 顺序定位：文件在前、网页在末）。

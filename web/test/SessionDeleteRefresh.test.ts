@@ -15,7 +15,7 @@ import { flatApiStub } from './RtlHarness.ts';
 // 也要把本地行摘掉（磁盘上本来就没有），且不得弹「删除失败」；③ `session_running` 必须**保留**该行
 // 并给出可执行的下一步。
 //
-// 直跑：node --test web/test/sessionDeleteRefresh.test.mjs（需先 npm run web:build）。
+// 运行方式：npm run web:test（vitest）。
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import type { AppHost, AppServices } from '../src/ui/controllers/AppController.ts';

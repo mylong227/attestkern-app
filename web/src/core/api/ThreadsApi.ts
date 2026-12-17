@@ -112,6 +112,7 @@ export class ThreadsApi {
   }
 
   // ---- 配置 / 审批 ----
+  /** 读当前会话的模式（目标 / 计划 / 绘图）。 */
   public modesGet(threadId: string): Promise<import('../../types/Models.ts').SessionModes> {
     return this.rpc(RPC.modes.get, { threadId });
   }
@@ -122,5 +123,4 @@ export class ThreadsApi {
   ): Promise<import('../../types/Models.ts').SessionModes> {
     return this.rpc(RPC.modes.set, { threadId, ...patch });
   }
-  /** 审批档位表（后端单一来源，含描述与风险级别）。 */
 }

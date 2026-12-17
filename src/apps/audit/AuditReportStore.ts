@@ -1,5 +1,13 @@
 import { createHash } from 'node:crypto';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  closeSync,
+  fsyncSync,
+  mkdirSync,
+  openSync,
+  readFileSync,
+  renameSync,
+  writeFileSync,
+} from 'node:fs';
 import { dirname } from 'node:path';
 import { AuditHtmlRenderer } from './AuditHtmlRenderer.ts';
 import { AuditMarkdownRenderer } from './AuditMarkdownRenderer.ts';
@@ -56,7 +64,18 @@ export class AuditReportStore {
    */
   public write(report: AuditReport, format: AuditOutputFormat, path: string): void {
     mkdirSync(dirname(path), { recursive: true });
-    writeFileSync(path, this.render(report, format), 'utf8');
+    // 出证报告必须原子落盘：直接 writeFileSync 崩溃会留半截文件，
+    // 虽能被 verify 的自指纹判坏，但先写 temp + fsync + rename 从源头杜绝。
+    const temp = `${path}.${String(process.pid)}.tmp`;
+    // 不设 mode：报告是交付第三方的出证文件，沿用默认权限（如凭据账本那样设 0600 反碍分发）。
+    writeFileSync(temp, this.render(report, format), 'utf8');
+    const fd = openSync(temp, 'r+');
+    try {
+      fsyncSync(fd);
+    } finally {
+      closeSync(fd);
+    }
+    renameSync(temp, path);
   }
 
   /**

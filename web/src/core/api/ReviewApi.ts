@@ -14,6 +14,7 @@ export class ReviewApi {
     this.rpc = rpc;
   }
 
+  /** 工作区变更记录（git 式）；传 path 时返回该文件 patch。 */
   public listChanges(path?: string): Promise<{
     source: string;
     branch?: string;
@@ -22,7 +23,7 @@ export class ReviewApi {
   }> {
     return this.rpc(RPC.changes.list, path === undefined ? undefined : { path });
   }
-  /** 添加项目文件夹（服务端校验目录存在后持久化）。 */
+  /** stage 整个文件（git add）。 */
   public stageFile(path: string): Promise<{ ok: boolean }> {
     return this.rpc(RPC.changes.stageFile, { path });
   }
@@ -57,6 +58,4 @@ export class ReviewApi {
   public deleteDiffComment(id: string): Promise<{ ok: boolean }> {
     return this.rpc(RPC.changes.comments.delete, { id });
   }
-
-  // ---- 文件树 ----
 }

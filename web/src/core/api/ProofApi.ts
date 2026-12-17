@@ -13,6 +13,7 @@ export class ProofApi {
     this.rpc = rpc;
   }
 
+  /** 凭证回合列表：按 user 事件切分的回合摘要（系统回合单独标注）。 */
   public proofTurns(threadId: string): Promise<import('../../types/Models.ts').ProofResult<readonly import('../../types/Models.ts').ProofTurnSummaryLike[]>> {
     return this.rpc(RPC.proof.turns, { threadId });
   }
@@ -36,6 +37,4 @@ export class ProofApi {
   ): Promise<import('../../types/Models.ts').ProofVerifyResultLike> {
     return this.rpc(RPC.proof.verify, { bundle: bundle as Record<string, unknown> });
   }
-
-  /** 决策账本会话视图（列表 + 摘要 + 结构/共形复核）。 */
 }

@@ -32,10 +32,6 @@ function statusText(status: DesktopUpdateStatus | null): string {
   }
 }
 
-/**
- * 桌面设置页。
- * @returns 页面节点
- */
 /** 桌面桥类型（非空）。 */
 type DesktopBridge = NonNullable<ReturnType<typeof desktopBridge>>;
 

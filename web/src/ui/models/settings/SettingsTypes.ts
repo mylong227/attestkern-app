@@ -29,12 +29,6 @@ export interface SettingsTabDef {
   icon: IconName;
 }
 
-/**
- * 分栏清单：顺序即设置类页面的默认顺序。
- *
- * 2026-10-26 控制台重构后，设置不再是独立模态的六个分栏，而是「工作台控制台」里的
- * 基础设置组；配置集（profiles）移出设置，回到它自己的完整管理面板（避免"设置里只能
- * 应用、面板里才能增删"的两套入口）。
 /** 字段类型。 */
 type SettingsFieldKind = 'select' | 'text' | 'switch' | 'number';
 
@@ -128,11 +122,6 @@ export const NUMBER_RANGES: Readonly<Record<string, { desc: string; check: (n: n
 export function fieldId(field: SettingsField): string {
   return [String(field.key), ...(field.path ?? [])].join('.');
 }
-
-/**
- * 设置表单全部字段（**单一事实源**）。
- *
- * 顺序 = 分栏内渲染顺序。新增设置项时只改这里 + `SettingsModel` 的读写分支；
 
 /**
  * 改动后需要刷新厂商目录（`model.catalog`）的键：

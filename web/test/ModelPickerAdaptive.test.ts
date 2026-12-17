@@ -34,12 +34,13 @@ const CATALOG = {
   },
 };
 
-/** stub 页：默认桩 + 目录覆盖 + config.update 记录 params（钳制断言要读写回的 patch）。 */
-function stubWithCatalog(): string {
+/** stub 页：默认桩 + 目录覆盖 + config.get 强度覆盖（越界用例）+ config.update 记录 params。 */
+function stubWithCatalog(reasoning = 'medium'): string {
   const base = stubHtmlCdp();
+  const config = { modelAdapter: 'mock', model: 'mock-e2e', reasoning, approval: 'ask' };
   return base.replace(
       '<script>',
-      `<script>window.__RPC_OVERRIDES__ = { 'model.catalog': ${JSON.stringify(CATALOG)} };</script><script>`,
+      `<script>window.__RPC_OVERRIDES__ = { 'model.catalog': ${JSON.stringify(CATALOG)}, 'config.get': ${JSON.stringify(config)} };</script><script>`,
   );
 }
 
@@ -102,6 +103,22 @@ test('真机：进度条按当前模型渲染段数，切模型即变', { timeou
     const second = await readLadder(cdp);
     assert.deepStrictEqual(second.values, ['弱', '中', '强', '极强']);
     assert.strictEqual(second.current, '中', '合法档位跨模型保留');
+  } finally {
+    await page.close();
+  }
+});
+
+test('真机：配置里的越界强度不占档位，只按模型实际档位渲染', { timeout: 120_000 }, async (t) => {
+  const page = await openStubSession(t, { width: 1440, height: 900, stub: '_adaptive-stub.html', html: stubWithCatalog('xhigh') });
+  if (page === null) return;
+  try {
+    const { cdp } = page;
+    await openPicker(cdp);
+    const shown = await readLadder(cdp);
+    // 当前模型 mock-e2e 只支持 low/medium/high：配置里残留的 xhigh 不得变成第 4 段。
+    assert.deepStrictEqual(shown.values, ['弱', '中', '强']);
+    assert.strictEqual(shown.current, '强', '越界值显示钳到该模型的最强档');
+    assert.strictEqual(shown.sub, '强', '触发按钮副文案与刻度同源');
   } finally {
     await page.close();
   }

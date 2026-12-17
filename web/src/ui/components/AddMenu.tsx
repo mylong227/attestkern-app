@@ -214,11 +214,6 @@ function AddMenuTrigger(props: AddMenuTriggerProps): ReactElement {
 }
 
 /**
- * 「+」添加菜单：分组列出添加入口、插件、智能体与文件/聊天搜索。
- * @param props 组件入参
- * @returns 菜单节点
- */
-/**
  * 菜单搜索（防抖 + 迟到响应丢弃）。
  * @param api RPC 客户端。
  * @param open 是否展开。

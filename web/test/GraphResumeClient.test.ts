@@ -1,5 +1,5 @@
 // 图运行「续跑」的客户端接线契约测试（2026-10-08）。
-// 直跑 web/dist（先 npm run web:build 编译），node --test web/test/graphResumeClient.test.mjs。
+// 运行方式：npm run web:test（vitest）。
 //
 // 为什么单独钉这条：服务端 2026-10-08 新增 graph.resume RPC（从运行存档读回规格、复用已完成步骤），
 // 而客户端此前只有 runGraph —— 能发起、不能接着跑。判据同时钉住「方法名 + 参数形状」，

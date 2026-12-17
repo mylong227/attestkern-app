@@ -14,7 +14,7 @@
 //
 // 高内容的正确出路是**栏内滚动**（`.col` 本就有 `min-height:0; overflow:auto`），不是把整页撑高。
 //
-// 直跑：node --test web/test/pageScrollLock.test.mjs（需先 npm run web:build）。
+// 运行方式：npm run web:test（vitest）。
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { openStubSession } from './BrowserHarness.ts';

@@ -1,5 +1,5 @@
 ﻿// 领域模型单测（第二组）：验证批次 2–4 抽取出的零 React 业务类。
-// 全部为纯逻辑，node 直跑 web/dist 编译产物。
+// 全部为纯逻辑，由 vitest 直接运行。
 
 import assert from 'node:assert/strict';
 import { test } from 'vitest';

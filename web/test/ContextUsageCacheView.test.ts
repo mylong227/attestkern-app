@@ -6,7 +6,7 @@
 //   2. 有上报但确实 0 命中时 → 显示 `0%`，且必须带调用次数，便于判断样本量。
 // 另外锁死 `source` 的显式呈现（实测 / 估算），避免把估算值当成实测事实。
 //
-// 全部为纯逻辑，node 直跑 web/dist 编译产物。
+// 全部为纯逻辑，由 vitest 直接运行。
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { ContextUsageView } from '../src/ui/models/ContextUsageView.ts';

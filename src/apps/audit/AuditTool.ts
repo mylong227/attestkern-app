@@ -211,7 +211,7 @@ export class AuditTool {
   }
 
   /**
-   * 展开待复核的报告路径：目录 → 其中的 `.html` / `.md` / `.json`（排序、限量）。
+   * 展开待复核的报告路径：目录 → 其中的 `.html` / `.md` / `.json`（排序、去重）。
    * @param paths 用户给的文件或目录。
    * @returns 报告文件列表（去重、保序）。
    * @throws Error 输入里没有任何报告文件时抛出（不静默返回 0）。

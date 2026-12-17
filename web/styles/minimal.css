@@ -3019,14 +3019,6 @@ button:active,
 .mp-step.current .mp-step-fill {
   box-shadow: inset 0 0 0 1px var(--accent);
 }
-.mp-step.unsupported .mp-step-fill {
-  background: transparent;
-  box-shadow: inset 0 0 0 1px var(--warn);
-}
-.mp-step.unsupported .mp-step-name,
-.mp-warn {
-  color: var(--warn);
-}
 .mp-step-name {
   color: var(--faint);
   font-size: var(--fs-micro);

@@ -10,7 +10,7 @@
 // 字母 / 数字 / 中文等普通键在新建态必须返回 null（不退新建）；Esc 新建态退新建、浏览态关弹窗；
 // Enter 仅在新建态确认；输入法组合期（isComposing）一律放行。
 //
-// 直跑：node --test web/test/pickerKeys.test.mjs（模型零依赖，无需构建也可跑，但统一先 web:build）。
+// 运行方式：npm run web:test（vitest，模型零依赖，无需构建）。
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 

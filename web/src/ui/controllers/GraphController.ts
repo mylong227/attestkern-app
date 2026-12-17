@@ -13,6 +13,12 @@ export class GraphController {
   private readonly host: AppHost;
   /** 共享服务。 */
   private readonly services: AppServices;
+  /** runId -> 当前轮询代际（重启动作废旧链）。 */
+  private readonly pollGenerations = new Map<string, number>();
+  /** runId -> 当前 sleep 定时器（卸载/完成/代际切换时清理）。 */
+  private readonly pollTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  /** 是否已卸载（卸载后不再轮询、不再 patch 状态）。 */
+  private disposed = false;
 
   /**
    * 构造并绑定对外回调。
@@ -24,6 +30,17 @@ export class GraphController {
     this.services = services;
     // 一次绑定全部原型方法。见 MethodBinder。
     MethodBinder.bindAll(this);
+  }
+
+  /**
+   * 卸载：取消所有在飞的 graph 轮询，后续异步结果不得再写状态。
+   * @returns 无
+   */
+  public dispose(): void {
+    this.disposed = true;
+    for (const timer of this.pollTimers.values()) clearTimeout(timer);
+    this.pollTimers.clear();
+    this.pollGenerations.clear();
   }
 
   /**
@@ -105,17 +122,43 @@ export class GraphController {
    * @returns 无
    */
   private pollRun(runId: string): void {
+    // 同一 runId 只允许一条轮询链；重开/续跑递增代际作废旧链，卸载后彻底停。
+    if (this.disposed || this.pollGenerations.has(runId)) return;
+    const generation = (this.pollGenerations.get(runId) ?? 0) + 1;
+    this.pollGenerations.set(runId, generation);
+    const active = (): boolean => !this.disposed && this.pollGenerations.get(runId) === generation;
+    const stop = (): void => {
+      if (this.pollGenerations.get(runId) !== generation) return;
+      const timer = this.pollTimers.get(runId);
+      if (timer !== undefined) clearTimeout(timer);
+      this.pollTimers.delete(runId);
+      this.pollGenerations.delete(runId);
+    };
     const tick = async (i: number): Promise<void> => {
-      if (i >= 240) return;
+      if (!active() || i >= 240) {
+        stop();
+        return;
+      }
       try {
         const st = await this.services.api.graph.graphStatus(runId);
-        this.host.patch((s) => ({ graphRuns: this.services.reducers.applyGraphStatus(s.graphRuns, runId, st) }));
-        if (st.done) return;
+        if (!active()) return;
+        this.host.patch((s) => ({
+          graphRuns: this.services.reducers.applyGraphStatus(s.graphRuns, runId, st),
+        }));
+        if (st.done) {
+          stop();
+          return;
+        }
       } catch {
+        if (!active()) return;
         /* 运行态尚未注册，继续 */
       }
-      await new Promise((r) => setTimeout(r, 500));
-      await tick(i + 1);
+      const timer = setTimeout(() => {
+        if (!active()) return;
+        this.pollTimers.delete(runId);
+        void tick(i + 1);
+      }, 500);
+      this.pollTimers.set(runId, timer);
     };
     void tick(0);
   }

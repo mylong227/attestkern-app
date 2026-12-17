@@ -25,7 +25,7 @@
 // 同值 setState bail，且本路径**从不写 scrollTop** ⇒ `render → effect → setState` 循环在结构上
 // 不可自我续期（原 #185 来自已删除的「写回」变体）。下方接线守卫钉死这一契约。
 //
-// 直跑：node --test web/test/streamWindowAnchor.test.mjs（需先 npm run web:build）。
+// 运行方式：npm run web:test（vitest）。
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 

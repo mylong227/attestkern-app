@@ -1,6 +1,6 @@
 import { STATUS } from '@attestkern/app-contracts';
-import { statSync } from 'node:fs';
-import { join } from 'node:path';
+import { realpathSync, statSync } from 'node:fs';
+import { relative, resolve } from 'node:path';
 import type { SessionEvent } from '../../../../host/kernel/contracts.ts';
 import { FleetLaneParser } from './FleetLaneParser.ts';
 import type { FleetNode, FleetSnapshot } from './FleetSnapshot.ts';
@@ -119,7 +119,15 @@ export class FleetRegistry {
     const root = this.deps.workspaceRoot();
     if (root === '') return node;
     try {
-      const stat = statSync(join(root, normalized), { throwIfNoEntry: false });
+      // 与 FleetPatchReader 同一套 realpath 守卫：补丁目录内的符号链接若指向外部，
+      // 不能让 stat 跟随出去（即使这里只读字节数，也要与真正读内容的路径策略一致）。
+      const realRoot = realpathSync(root);
+      const realTarget = realpathSync(resolve(root, normalized));
+      const rel = relative(realRoot, realTarget).replaceAll('\\', '/');
+      if (rel === '' || rel.startsWith('../') || rel === '..' || !rel.startsWith('.attestkern/subagent-patches/')) {
+        return node;
+      }
+      const stat = statSync(realTarget, { throwIfNoEntry: false });
       if (stat === undefined || !stat.isFile()) return node;
       return { ...node, patchBytes: stat.size };
     } catch {

@@ -164,6 +164,48 @@ export const EN_SETTINGS: Record<string, string> = {
   '未配置 Key：保存 → 检测 → 启用后才会显示可用模型': 'No key configured: save → probe → enable to see available models',
   未知原因: 'unknown reason',
 
+  // 「模型接入」配置列表（标准模板 + 配置实例，2026-12 重设计）
+  // 注：`模型接入` 已在 TabsToolsVault 词条里（Model providers），此处不重复定义。
+  '{n} 条配置': '{n} configurations',
+  '点击「添加配置」选择标准模板；保存后自动获取可选模型，聊天框即时可用。':
+    'Click "Add configuration" to pick a standard template. Available models are fetched automatically after saving and appear in the composer.',
+  '＋ 添加配置': '+ Add configuration',
+  添加配置: 'Add configuration',
+  // 模板卡片文案由服务端下发（中文原文作 t() 的键），英文在这里补齐。
+  本地模型: 'Local models',
+  自定义端点: 'Custom endpoint',
+  'Chat Completions · DeepSeek / Kimi / 自建': 'Chat Completions · DeepSeek / Kimi / self-hosted',
+  'Messages 协议 · Claude 系列': 'Messages API · Claude family',
+  '免 Key · Ollama / llama.cpp': 'No key needed · Ollama / llama.cpp',
+  '完整 URL + 适配器 · 自建网关': 'Full URL + adapter · self-hosted gateway',
+  '选中模板即带出默认端点；同一模板可添加多次，用名称区分不同端点。':
+    'Selecting a template fills in its default endpoint. The same template can be added more than once; use names to tell endpoints apart.',
+  协议模板: 'Protocol template',
+  配置名称: 'Configuration name',
+  留空则用模板名: 'Leave empty to use the template name',
+  端点: 'Endpoint',
+  服务端打码存储: 'Stored masked on the server',
+  本地模型可留空: 'Can be empty for local models',
+  可选模型: 'Available models',
+  无需填写: 'No need to fill in',
+  '保存后自动从厂商拉取固定可选清单': 'Fetched from the provider automatically after saving',
+  '模型由厂商自动提供，配置成功即写入列表': 'Models come from the provider; a successful setup adds them to the list',
+  保存并测试: 'Save & probe',
+  协议: 'Protocol',
+  '已连接 · {n}': 'Connected · {n}',
+  待检测: 'Not probed',
+  '还没有任何配置。点击「＋ 添加配置」接入第一个厂商。':
+    'No configurations yet. Click "+ Add configuration" to connect your first provider.',
+  '删除此配置？': 'Delete this configuration?',
+  '删除 {name}': 'Delete {name}',
+  '厂商未返回结果': 'Provider returned no result',
+  '操作失败：{msg}': 'Operation failed: {msg}',
+  '{name} 配置已保存': '{name} configuration saved',
+  '{name} 配置已删除': '{name} configuration deleted',
+  '{name} 连通（{count} 个模型）': '{name} connected ({count} models)',
+  '{name} 已设为默认（模型 {model}），下一条消息即生效':
+    '{name} is now the default (model {model}); takes effect on the next message',
+
   // 保存与提示（SettingsModel / SettingsSurface）
   已保存: 'Saved',
   '请输入 API Key': 'Please enter an API key',

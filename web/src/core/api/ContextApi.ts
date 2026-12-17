@@ -13,14 +13,11 @@ export class ContextApi {
     this.rpc = rpc;
   }
 
+  /** 上下文容量报告：六类 token 分解 + 窗口占比 + 提示缓存命中率。 */
   public contextUsage(threadId: string): Promise<import('../../types/Models.ts').ContextUsageReport> {
     return this.rpc(RPC.context.usage, { threadId });
   }
-  /**
-   * 治理台台账（F2：进化晋升历史 + 回滚锚点视图；组件层统一走本封装，不直发 rpc）。
-   * 返回形状（GovernanceHistory 联合类型）由调用方给出——它依赖组件本地的 GovernanceRow，
-   * 不上提到 models（避免为单个面板污染公共类型面）。
-   */
+  /** 上下文工作室快照：六类构成 + 压缩记录 + 便签（v1 便签未接线如实标注）。 */
   public contextStudio(threadId: string): Promise<import('../../types/Models.ts').ContextStudioSnapshotLike> {
     return this.rpc(RPC.context.studio, { threadId });
   }
@@ -41,5 +38,4 @@ export class ContextApi {
   ): Promise<import('../../types/Models.ts').ContextCompactionResultLike> {
     return this.rpc(RPC.context.compact, { threadId, confirm: true });
   }
-  /** 凭证回合列表：按 user 事件切分的回合摘要（系统回合单独标注）。 */
 }

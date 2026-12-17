@@ -673,3 +673,39 @@ test('report store rejects with a retryable message when lock contention outlive
     project.close();
   }
 });
+
+test('service degrades to cached project when workspace is a git subdirectory and repository becomes unavailable', async () => {
+  const { root, repo, git } = fixture();
+  const subdirectory = join(repo, 'web'); // workspace 指向仓库子目录而非 git 顶层——缓存键不一致 bug 的触发前提
+  const service = new ImpactService({
+    workspaceRoot: () => subdirectory,
+    directory: join(root, 'impact-service'),
+    deliveriesDirectory: join(root, 'deliveries'),
+  });
+  const base = git('rev-parse', 'HEAD~1');
+  const head = git('rev-parse', 'HEAD');
+  try {
+    // 正常路径：以 git 根为缓存键建立 ProjectEntry。
+    const seeded = await service.analyze({ requestId: 'subdir-seed', base, head });
+    assert.equal(seeded.report.repo, realpathSync.native(repo));
+
+    // 让仓库瞬时失效：移走 .git，使 reader.root() 抛错，进入降级分支。
+    const gitDir = join(repo, '.git');
+    const offlineGitDir = join(repo, '.git-offline');
+    renameSync(gitDir, offlineGitDir);
+    try {
+      // 降级路径此前用 resolve(subdirectory) 查缓存必然 miss（写入键是 git 根），抛错；
+      // 修复后经 workspace→root 映射命中同一份缓存，list 以 repositoryAvailable=false 继续服务。
+      const listed = await service.list({});
+      assert.ok(Array.isArray(listed.reports));
+      assert.ok(
+        listed.reports.some((report) => report.id === seeded.report.id),
+        '仓库失效时应仍能从缓存列出此前已生成的报告',
+      );
+    } finally {
+      renameSync(offlineGitDir, gitDir);
+    }
+  } finally {
+    await service.close();
+  }
+});

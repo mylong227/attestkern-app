@@ -1,7 +1,7 @@
 // F8 路由 / 深链：Router 纯函数 + RouteBinding 接线契约测试。
 // 验证 parseHash / toHash 往返、非法面板回落、navigate 写入 hash，
 // 以及 RouteBinding 的「初始深链还原 / 订阅前进后退 / 退订 / 相同路由立即收口」。
-// 直跑 web/dist（web:build 编译后），node --test web/test/*.test.mjs。
+// 运行方式：npm run web:test（vitest）。
 
 import assert from 'node:assert/strict';
 import { test } from 'vitest';

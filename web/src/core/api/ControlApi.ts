@@ -59,7 +59,7 @@ export class ControlApi {
     return this.rpc(RPC.question.pending, {});
   }
 
-  /** 列出某会话的全部检查点（label/时间/事件数/是否含文件快照）。 */
+  /** 审批档位表（后端单一来源，含描述与风险级别）。 */
   public approvalTiers(): Promise<{ tiers: import('../../types/Models.ts').ApprovalTier[] }> {
     return this.rpc(RPC.approval.tiers, {});
   }
@@ -67,5 +67,4 @@ export class ControlApi {
   public agentsList(): Promise<{ agents: import('../../types/Models.ts').AgentCatalogEntry[] }> {
     return this.rpc(RPC.agents.list, {});
   }
-  /** 一条查询同时搜工作区文件与历史会话。 */
 }

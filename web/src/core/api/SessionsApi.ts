@@ -13,6 +13,11 @@ export class SessionsApi {
     this.rpc = rpc;
   }
 
+  /**
+   * 全部会话存档列表（含工作区标记），供按项目收纳。running = 服务端真实运行态。
+   * @param opts `includeArchived=false` 时服务端**跳过归档文件的逐个扫描**（快速路径）
+   * @returns 存档目录与有序会话列表
+   */
   public listSessions(opts?: {
     includeArchived?: boolean;
     /** 是否包含 mock/演示会话（缺省 false：服务端默认过滤，避免淹没真实会话）。 */
@@ -92,13 +97,20 @@ export class SessionsApi {
   public forkSession(sessionId: string): Promise<{ ok: boolean; newSessionId?: string; error?: string }> {
     return this.rpc(RPC.sessions.fork, { sessionId });
   }
-  /** 工作区变更记录（git 式）；传 path 时返回该文件 patch。 */
+  /**
+   * 把一条会话**归入指定项目**（侧栏右键「归入当前项目」）：服务端只改存档首行
+   * `session_meta.payload.workspace`（归一值），历史事件逐字不动。
+   * @param sessionId 会话 id
+   * @param workspace 目标项目路径（服务端会校验目录存在）
+   * @returns `{ ok, workspace }`：生效后的归一工作区路径
+   */
   public setSessionWorkspace(
     sessionId: string,
     workspace: string,
   ): Promise<{ ok: boolean; workspace?: string }> {
     return this.rpc(RPC.sessions.setWorkspace, { sessionId, workspace });
   }
+  /** 列出某会话的全部检查点（label/时间/事件数/是否含文件快照）。 */
   public listCheckpoints(sessionId: string): Promise<{
     sessionId: string;
     checkpoints: { label: string; ts: string; eventCount: number; hasFileSnapshot: boolean }[];
@@ -119,8 +131,4 @@ export class SessionsApi {
   ): Promise<{ ok: boolean; checkpoint: { label: string; ts: string; eventCount: number; hasFileSnapshot: boolean } }> {
     return this.rpc(RPC.checkpoint.rollback, { sessionId, label });
   }
-
-  // ---- 内联 diff 审查----
-
-  /** stage 整个文件（git add）。 */
 }

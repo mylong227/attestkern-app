@@ -32,9 +32,4 @@ export class SkillsApi {
   public deleteSkill(name: string): Promise<import('../../types/Models.ts').SkillEditReport> {
     return this.rpc(RPC.skills.delete, { name });
   }
-
-  /**
-   * 自动化任务列表。
-   * @returns 任务列表
-   */
 }

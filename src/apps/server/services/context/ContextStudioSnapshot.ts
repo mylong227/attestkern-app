@@ -39,8 +39,8 @@ interface CompactionSignalsLike {
  *  - alpha.21 起内核把 `stateAudit` / `signals` 随游标持久化（header `evidence=`）；
  *    有证据的压缩记录 `auditRecorded: true`，旧游标仍为 false（UI 显示「未记录审计」，
  *    绝不把「没证据」显示成「审计通过」）；
- *  - 交接便签：内核 `ScratchpadPort` 在 serve 路径没有注入点 ⇒ v1 无数据，
- *    `handoff` 恒空 + `handoffAvailable: false`（UI 显示「未接线」，不伪造便签）。
+ *  - 交接便签：`handoffAvailable` 如实反映 serve 是否注入内核 `ScratchpadPort`；
+ *    未注入则 `handoff` 为空 + `handoffAvailable: false`（UI 显示「未接线」，不伪造便签）。
  */
 
 /** 一条压缩记录（事件流里的一次压缩游标落盘）。 */
@@ -63,7 +63,7 @@ export interface CompactionMark {
   readonly signals?: CompactionSignalsLike;
 }
 
-/** 一条交接便签（v1 恒无数据：scratchpad 未接线）。 */
+/** 一条交接便签（来自注入的 scratchpad；未接线时列表为空）。 */
 export interface HandoffNote {
   /** 便签 id。 */
   readonly id: string;
@@ -92,9 +92,9 @@ export interface ContextStudioSnapshot {
   readonly report: ContextUsageReport;
   /** 压缩记录（按时间升序）。 */
   readonly compactions: readonly CompactionMark[];
-  /** 交接便签（最新在前；v1 恒空）。 */
+  /** 交接便签（最新在前；未接线时为空）。 */
   readonly handoff: readonly HandoffNote[];
-  /** scratchpad 是否已接线（v1 恒 false）。 */
+  /** scratchpad 是否已接线（决定 UI 显示「未接线」还是便签列表）。 */
   readonly handoffAvailable: boolean;
   /** 事件流不可读等快照级错误；有值时压缩记录为空，UI 必须显示错误而不是「尚未压缩」。 */
   readonly error?: string;

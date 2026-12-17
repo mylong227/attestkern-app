@@ -11,7 +11,7 @@
 //  4) 分节只改结构不改字：围栏代码块内原样保留（那里可能正是 Markdown 语法示例）；
 //  5) 证据坏掉只丢证据、保留游标与摘要，并如实给「无法解码」——不静默失忆、不假装正常。
 //
-// 直跑方式（先 npm run web:build）：node --test web/test/systemNote.test.ts
+// 运行方式：npm run web:test（vitest）。
 
 import assert from 'node:assert/strict';
 import { test } from 'vitest';

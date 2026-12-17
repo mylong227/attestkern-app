@@ -317,4 +317,10 @@ export const SERVER: Readonly<Record<string, string>> = {
   '影响报告豁免记录损坏': 'Impact report dismissal records are corrupt',
   '影响请求索引损坏': 'Impact request index is corrupt',
   'Git 差异输出格式无效': 'Git diff output format is invalid',
+
+  // ── 模板化接入配置 ─────────────────────────────────────────────────────────
+  '未知接入模板：{id}': 'Unknown provider template: {id}',
+  '配置 id 不能为空': 'Configuration id cannot be empty',
+  '端点必须是 http(s) 地址': 'Endpoint must be an http(s) address',
+  '配置 id 已存在：{id}': 'Configuration id already exists: {id}',
 };

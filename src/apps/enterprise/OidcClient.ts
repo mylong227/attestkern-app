@@ -537,11 +537,6 @@ export class EnterpriseAuth {
   ) {}
 
   /**
-   * 校验 Authorization 头中的 Bearer 令牌；任何失败返回 null（未认证）。
-   * @param header 原始 Authorization 头取值（可能缺失或非 Bearer）。
-   * @returns 认证成功时返回主体 sub 与完整声明集；任何一步失败（含签名/声明校验）一律 null。
-   */
-  /**
    * 主体是否允许访问（最小授权面）。
    *
    * 未设置 `ATTESTKERN_ENTERPRISE_SUBJECTS` 时保持历史行为（任一有效 IdP 用户）；
@@ -560,6 +555,11 @@ export class EnterpriseAuth {
       .includes(sub);
   }
 
+  /**
+   * 校验 Authorization 头中的 Bearer 令牌；任何失败返回 null（未认证）。
+   * @param header 原始 Authorization 头取值（可能缺失或非 Bearer）。
+   * @returns 认证成功时返回主体 sub 与完整声明集；任何一步失败（含签名/声明校验）一律 null。
+   */
   public async authenticate(
     header: string | undefined,
   ): Promise<{ readonly sub: string; readonly claims: Record<string, unknown> } | null> {

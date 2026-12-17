@@ -342,6 +342,23 @@ const OVERRIDES: Readonly<Record<string, Readonly<Record<string, FieldOverride>>
       properties: { vendor: text(), key: text(false) },
     },
     enableProvider: text(false),
+    // 模板化接入配置（不新增 RPC：经 config.update 特殊动作消费后即弃）：
+    //  addProviderConfig 用一个对象同时带实例字段与 Key；deleteProviderConfig 按 id 移除实例。
+    addProviderConfig: {
+      type: 'object',
+      required: false,
+      additionalProperties: false,
+      properties: {
+        id: text(),
+        label: text(),
+        templateId: text(),
+        adapter: text(),
+        baseUrl: text(),
+        needsKey: bool(),
+        key: text(false),
+      },
+    },
+    deleteProviderConfig: text(false),
   },
   [RPC.context.handoff.clear]: {},
   [RPC.daemon.status]: {},
