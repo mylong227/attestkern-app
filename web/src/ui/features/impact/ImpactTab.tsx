@@ -7,6 +7,7 @@ import Typography from 'antd/es/typography';
 import { useApp } from '../../Context.ts';
 import { t } from '../../i18n/I18n.ts';
 import { ImpactController } from './ImpactController.ts';
+import { ImpactLabels } from './ImpactLabels.ts';
 import { ImpactReportDetail } from './ImpactReportDetail.tsx';
 import { ImpactReportList } from './ImpactReportList.tsx';
 import './impact.css';
@@ -40,7 +41,7 @@ export function ImpactTab(): React.ReactElement {
           type="warning"
           showIcon
           message={t('报告列表告警')}
-          description={state.warnings.map((warning) => warning.code + (warning.count === undefined ? '' : ' × ' + String(warning.count))).join('；')}
+          description={state.warnings.map((warning) => ImpactLabels.warning(warning.code) + (warning.count === undefined ? '' : ' × ' + String(warning.count))).join('；')}
         />
       ) : null}
       <div className="impact-analyze">
@@ -56,9 +57,10 @@ export function ImpactTab(): React.ReactElement {
       <div className="impact-layout">
         <ImpactReportList reports={state.reports} selectedId={state.selectedId} onSelect={(id) => void controller.select(id)} />
         {state.view === null ? (
-          <Typography.Text type="secondary">{state.loading ? t('读取影响报告…') : t('选择一份影响报告查看详情')}</Typography.Text>
+          <Typography.Text type="secondary">{state.loading ? t('读取影响报告…') : state.error !== null ? t('影响报告详情加载失败') : t('选择一份影响报告查看详情')}</Typography.Text>
         ) : (
           <ImpactReportDetail
+            key={state.view.report.id}
             view={state.view}
             busy={state.busy}
             onDismiss={(findingId, reason) => void controller.dismiss(findingId, reason)}

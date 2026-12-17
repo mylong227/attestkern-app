@@ -953,6 +953,10 @@ export const IMPACT_WARNING_CODE_VALUES = [
   'missing-repository',
   'missing-order',
   'corrupt-report',
+  'missing-delivery',
+  'corrupt-delivery',
+  'missing-collaboration',
+  'corrupt-collaboration',
 ] as const;
 /** 影响分析告警代码。 */
 export type ImpactWarningCode = (typeof IMPACT_WARNING_CODE_VALUES)[number];
@@ -963,6 +967,10 @@ export const IMPACT_WARNING_CODE = {
   missingRepository: 'missing-repository',
   missingOrder: 'missing-order',
   corruptReport: 'corrupt-report',
+  missingDelivery: 'missing-delivery',
+  corruptDelivery: 'corrupt-delivery',
+  missingCollaboration: 'missing-collaboration',
+  corruptCollaboration: 'corrupt-collaboration',
 } as const satisfies Record<string, ImpactWarningCode>;
 
 /** 影响报告读取时的过期原因。 */

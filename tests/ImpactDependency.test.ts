@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { createHash } from 'node:crypto';
 import { test } from 'vitest';
 import { IMPACT_AFFECTED_MATCH, IMPACT_FINDING_CODE, STATUS } from '@attestkern/app-contracts';
-import type { ImpactCollaborationView } from '@attestkern/app-contracts';
+import type { ImpactCollaborationTask, ImpactCollaborationView } from '@attestkern/app-contracts';
 import { CollaborationStore } from '../src/apps/server/services/collaboration/CollaborationStore.ts';
 import { CollaborationAccess } from '../src/apps/server/services/collaboration/CollaborationAccess.ts';
 import { CollaborationBudget } from '../src/apps/server/services/collaboration/CollaborationBudget.ts';
@@ -48,38 +48,85 @@ function fixture() {
 }
 
 test('read-only collaboration reader returns project view without writing or networking', () => {
-  const { store, repoA, dbPath } = fixture();
+  const { root, store, repoA, dbPath } = fixture();
   try {
-    const view = ImpactCollaborationReader.read(dbPath, repoA);
-    assert.ok(view !== undefined);
-    assert.equal(view.repositories.length, 2);
-    assert.equal(view.orders.length, 1);
+    const beforeFiles = readdirSync(root).sort();
+    const read = ImpactCollaborationReader.read(dbPath, repoA);
+    assert.equal(read.kind, 'ok');
+    assert.ok(read.view !== undefined);
+    assert.equal(read.view.repositories.length, 2);
+    assert.equal(read.view.orders.length, 1);
     const before = store.read();
     const again = ImpactCollaborationReader.read(dbPath, repoA);
-    assert.ok(again !== undefined);
+    assert.equal(again.kind, 'ok');
     assert.deepEqual(store.read(), before);
+    assert.deepEqual(readdirSync(root).sort(), beforeFiles, '只读协作读取不得在源目录创建 wal/shm 等文件');
   } finally {
     store.close();
   }
 });
 
-test('collaboration matcher propagates upstream contract change to downstream task', () => {
+test('collaboration reader distinguishes missing and corrupt databases without side effects', () => {
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-impact-dep-bad-'));
+  const missing = ImpactCollaborationReader.read(join(root, 'missing.sqlite'), join(root, 'repo'));
+  assert.equal(missing.kind, 'missing');
+  const bad = join(root, 'bad.sqlite');
+  writeFileSync(bad, 'not-a-sqlite');
+  const corrupt = ImpactCollaborationReader.read(bad, join(root, 'repo'));
+  assert.equal(corrupt.kind, 'corrupt');
+  assert.equal(corrupt.view, undefined);
+  const db = new DatabaseSync(':memory:');
+  db.close();
+});
+
+test('collaboration matcher propagates upstream contract change to downstream task and keeps matched paths only', () => {
   const { store, repoA, dbPath } = fixture();
   try {
-    const view = ImpactCollaborationReader.read(dbPath, repoA);
-    assert.ok(view !== undefined);
-    const result = ImpactCollaborationMatcher.match(view, repoA, ['packages/contracts/src/RpcMethods.ts']);
+    const read = ImpactCollaborationReader.read(dbPath, repoA);
+    assert.ok(read.view !== undefined);
+    const result = ImpactCollaborationMatcher.match(read.view, repoA, ['packages/contracts/src/RpcMethods.ts', 'docs/unrelated.md']);
     assert.equal(result.missingRepository, false);
     const downstream = result.affected.find((item) => item.taskId === 'web');
     assert.ok(downstream !== undefined);
     assert.equal(downstream.match, IMPACT_AFFECTED_MATCH.upstreamDependency);
     assert.equal(downstream.dependencyKind, 'contract');
+    assert.deepEqual(downstream.paths, ['packages/contracts/src/RpcMethods.ts']);
+    const direct = result.affected.find((item) => item.taskId === 'api');
+    assert.ok(direct !== undefined);
+    assert.equal(direct.match, IMPACT_AFFECTED_MATCH.changedFile);
+    assert.deepEqual(direct.paths, ['packages/contracts/src/RpcMethods.ts']);
     const finding = ImpactCollaborationMatcher.finding(result);
     assert.ok(finding !== undefined);
     assert.equal(finding.code, IMPACT_FINDING_CODE.crossRepoDependency);
     assert.deepEqual(finding.taskIds?.sort(), ['api', 'web']);
   } finally {
     store.close();
+  }
+});
+
+test('a downstream task inherits all paths regardless of task order and skips disabled repositories', () => {
+  const task = (id: string, repositoryId: string, ...parents: string[]): ImpactCollaborationTask => ({
+    id, repositoryId, title: id, status: STATUS.ready, contract: 'src/' + id + '.ts',
+    dependencies: parents.map((taskId) => ({ taskId, kind: 'contract' })),
+  });
+  const a = task('a', 'source');
+  const b = task('b', 'source');
+  const c = task('c', 'target', 'b');
+  const d = task('d', 'target', 'a', 'c', 'ignored');
+  const ignored = task('ignored', 'disabled', 'b');
+  for (const tasks of [[a, b, d, c, ignored], [d, c, b, a, ignored], [a, b, c, d, ignored]]) {
+    const view: ImpactCollaborationView = {
+      projectId: 'p', organizationId: 'org',
+      repositories: [
+        { id: 'source', name: 'source', path: '/source', active: true },
+        { id: 'target', name: 'target', path: '/target', active: true },
+        { id: 'disabled', name: 'disabled', path: '/disabled', active: false },
+      ],
+      orders: [{ id: 'order', status: 'ready', tasks }],
+    };
+    const { affected } = ImpactCollaborationMatcher.match(view, '/source', ['src/a.ts', 'src/b.ts', 'src/other.ts']);
+    assert.deepEqual(affected.find((item) => item.taskId === 'd')?.paths, ['src/a.ts', 'src/b.ts']);
+    assert.equal(affected.some((item) => item.taskId === 'ignored'), false);
   }
 });
 
@@ -95,6 +142,15 @@ test('unrelated repository paths produce no cross-repo matches and missing view 
   assert.equal(unmatched.affected.length, 0);
   const empty = ImpactCollaborationMatcher.match(undefined, '/tmp/repo', ['a.ts']);
   assert.equal(empty.affected.length, 0);
+  const inactive: ImpactCollaborationView = {
+    projectId: 'project',
+    organizationId: 'org',
+    repositories: [{ id: 'repo', name: 'repo', path: '/tmp/repo', active: false }],
+    orders: [],
+  };
+  const skipped = ImpactCollaborationMatcher.match(inactive, '/tmp/repo', ['packages/contracts/src/RpcMethods.ts']);
+  assert.equal(skipped.affected.length, 0);
+  assert.equal(skipped.missingRepository, false);
   const db = new DatabaseSync(':memory:');
   db.close();
 });

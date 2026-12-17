@@ -5,21 +5,21 @@ import type {
   ImpactFinding,
   ImpactReport,
   ImpactWarning,
-  ImpactCollaborationView,
 } from '@attestkern/app-contracts';
 import { AppText } from '../../../i18n/AppText.ts';
-import type { DeliveryOrder } from '../../../../types/delivery/DeliveryOrder.ts';
 import { ImpactClassifier } from './ImpactClassifier.ts';
 import { ImpactCollaborationMatcher } from './ImpactCollaborationMatcher.ts';
 import { ImpactDeliveryMatcher } from './ImpactDeliveryMatcher.ts';
 import { ImpactFindings } from './ImpactFindings.ts';
 import { ImpactGitReader } from './ImpactGitReader.ts';
-import { ImpactPathOverlap } from './ImpactPathOverlap.ts';
 import { ImpactPolicy } from './ImpactPolicy.ts';
 import { ImpactReportStore } from './ImpactReportStore.ts';
+import type { ImpactDeliveryRead } from './ImpactDeliveryRead.ts';
+import type { ImpactCollaborationRead } from './ImpactCollaborationRead.ts';
 
 export interface ImpactAnalyzeRequest {
-  readonly repo?: string;
+  readonly repo: string;
+  readonly delivery: ImpactDeliveryRead;
   readonly requestId: string;
   readonly base: string;
   readonly head?: string;
@@ -28,23 +28,20 @@ export interface ImpactAnalyzeRequest {
 }
 
 export interface ImpactAnalyzeDeps {
-  readonly workspaceRoot: string;
   readonly git: ImpactGitReader;
-  readonly ordersOf: (repoRoot: string) => Promise<readonly DeliveryOrder[]>;
-  readonly collaborationViewOf: (repoRoot: string, dbPath: string) => ImpactCollaborationView | undefined;
-  readonly collaborationDbPath: string;
+  readonly collaborationReadOf: (repoRoot: string) => ImpactCollaborationRead;
 }
 
 /**
  * 影响分析编排器：只读 Git 差异 + 路径分类 + 规则发现 + 同仓库/跨仓库依赖匹配 → 不可变报告。
- * 不写用户工作区、不触发任务或 PR 操作、不读取文件正文。
+ * 不写用户工作区、不触发任务或 PR 操作、不读取文件正文；依赖源缺失/损坏时继续并告警。
  */
 export class ImpactAnalyzer {
   public constructor(private readonly deps: ImpactAnalyzeDeps) {}
 
   public async analyze(request: ImpactAnalyzeRequest): Promise<ImpactReport> {
     const started = Date.now();
-    const root = await this.deps.git.root(this.deps.workspaceRoot, request.repo);
+    const root = request.repo;
     const headInput = request.head ?? 'HEAD';
     const diff = await this.deps.git.diff(root, request.base, headInput);
     if (diff.entries.length > ImpactPolicy.MAX_CHANGED_FILES) {
@@ -59,39 +56,23 @@ export class ImpactAnalyzer {
       category: ImpactClassifier.categoryOf(entry.path),
       ...(entry.oldPath === undefined ? {} : { oldPath: entry.oldPath }),
     }));
-    const findingsInput = files.map((file) => ({ path: file.path, change: file.change, category: file.category }));
-    const findings: ImpactFinding[] = ImpactFindings.of(findingsInput, ImpactPolicy.LARGE_CHANGE_THRESHOLD);
+    const changedPaths = [...new Set(files.flatMap((file) => file.oldPath === undefined ? [file.path] : [file.path, file.oldPath]))];
+    const findings: ImpactFinding[] = ImpactFindings.of(files, ImpactPolicy.LARGE_CHANGE_THRESHOLD, changedPaths);
     const warnings: ImpactWarning[] = [...diff.warnings];
-    const storedOrders = await this.deps.ordersOf(root);
-    const orders = storedOrders.filter((order) => typeof order.repo !== 'string' || order.repo === '' || ImpactPathOverlap.same(order.repo, root));
+    const deliveryRead = request.delivery;
+    if (deliveryRead.kind === 'missing') warnings.push({ code: IMPACT_WARNING_CODE.missingDelivery });
+    if (deliveryRead.kind === 'corrupt') warnings.push({ code: IMPACT_WARNING_CODE.corruptDelivery });
+    const orders = deliveryRead.orders;
     const deliveryAffected = await ImpactDeliveryMatcher.match(
       orders,
-      files.map((file) => file.path),
+      changedPaths,
       {
         inRange: (commit) => this.deps.git.isCommitInRange(root, diff.base, diff.head, commit),
       },
     );
-    let collabAffected: ImpactAffected[] = [];
-    try {
-      const view = this.deps.collaborationViewOf(root, this.deps.collaborationDbPath);
-      const matched = ImpactCollaborationMatcher.match(view, root, files.map((file) => file.path));
-      if (matched.missingRepository) warnings.push({ code: IMPACT_WARNING_CODE.missingRepository });
-      collabAffected = matched.affected;
-      const finding = ImpactCollaborationMatcher.finding(matched);
-      if (finding !== undefined) findings.push(finding);
-    } catch {
-      warnings.push({ code: IMPACT_WARNING_CODE.missingRepository });
-    }
-    if (request.orderId !== undefined) {
-      const order = orders.find((item) => item.id === request.orderId);
-      if (order === undefined) {
-        if (storedOrders.some((item) => item.id === request.orderId)) {
-          throw new Error(AppText.t('绑定交付单不属于当前项目'));
-        }
-        warnings.push({ code: IMPACT_WARNING_CODE.missingOrder, value: request.orderId });
-      } else if (request.planVersion !== undefined && order.planVersion !== request.planVersion) {
-        throw new Error(AppText.t('计划版本已变化，请刷新后重试'));
-      }
+    const collabAffected = this.collaborationAffected(root, changedPaths, findings, warnings);
+    if (request.orderId !== undefined && !orders.some((order) => order.id === request.orderId)) {
+      warnings.push({ code: IMPACT_WARNING_CODE.missingOrder, value: request.orderId });
     }
     const affected: ImpactAffected[] = [...deliveryAffected, ...collabAffected];
     if (affected.length > ImpactPolicy.MAX_AFFECTED) {
@@ -100,7 +81,7 @@ export class ImpactAnalyzer {
         limit: String(ImpactPolicy.MAX_AFFECTED),
       }));
     }
-    const riskLevel = ImpactFindings.riskOf(findingsInput, findings, ImpactPolicy.PRODUCTION_CATEGORIES);
+    const riskLevel = ImpactFindings.riskOf(files, findings, ImpactPolicy.PRODUCTION_CATEGORIES);
     const filesByCategory: Partial<Record<ImpactFile['category'], number>> = {};
     for (const file of files) filesByCategory[file.category] = (filesByCategory[file.category] ?? 0) + 1;
     const affectedOrders = new Set(affected.map((item) => item.orderId));
@@ -134,5 +115,28 @@ export class ImpactAnalyzer {
     };
     const withHash: ImpactReport = { ...reportBase, contentHash: '' };
     return { ...withHash, contentHash: ImpactReportStore.hashOf(withHash) };
+  }
+
+  /** 跨仓库协作依赖：缺失/损坏源不阻断基础分析，分别记告警。 */
+  private collaborationAffected(
+    root: string,
+    changedPaths: readonly string[],
+    findings: ImpactFinding[],
+    warnings: ImpactWarning[],
+  ): ImpactAffected[] {
+    const read = this.deps.collaborationReadOf(root);
+    if (read.kind === 'missing') {
+      warnings.push({ code: IMPACT_WARNING_CODE.missingCollaboration });
+      return [];
+    }
+    if (read.kind === 'corrupt' || read.view === undefined) {
+      warnings.push({ code: IMPACT_WARNING_CODE.corruptCollaboration });
+      return [];
+    }
+    const matched = ImpactCollaborationMatcher.match(read.view, root, changedPaths);
+    if (matched.missingRepository) warnings.push({ code: IMPACT_WARNING_CODE.missingRepository });
+    const finding = ImpactCollaborationMatcher.finding(matched);
+    if (finding !== undefined) findings.push(finding);
+    return matched.affected;
   }
 }

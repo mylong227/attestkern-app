@@ -1,5 +1,5 @@
 import { IMPACT_AFFECTED_MATCH, IMPACT_AFFECTED_SOURCE, IMPACT_CATEGORY, IMPACT_FINDING_CODE, RISK_LEVEL } from '@attestkern/app-contracts';
-import type { ImpactAffected, ImpactCollaborationView, ImpactFinding } from '@attestkern/app-contracts';
+import type { ImpactAffected, ImpactCollaborationTask, ImpactCollaborationView, ImpactFinding } from '@attestkern/app-contracts';
 import { ImpactContractPaths } from './ImpactContractPaths.ts';
 import { ImpactPathOverlap } from './ImpactPathOverlap.ts';
 import { ImpactStableHash } from './ImpactStableHash.ts';
@@ -21,11 +21,13 @@ export class ImpactCollaborationMatcher {
   ): CollaborationMatch {
     const empty: CollaborationMatch = { affected: [], repositoryIds: [], taskIds: [], orderIds: [], missingRepository: false };
     if (view === undefined) return empty;
-    const normalizedRoot = ImpactPathOverlap.normalize(repoRoot).toLowerCase();
-    const matchedRepositories = view.repositories.filter((repo) => ImpactPathOverlap.normalize(repo.path).toLowerCase() === normalizedRoot);
+    const activeRepositories = view.repositories.filter((repo) => repo.active);
+    const matchedRepositories = activeRepositories.filter((repo) => ImpactPathOverlap.same(repo.path, repoRoot));
     if (matchedRepositories.length === 0) {
-      return { ...empty, missingRepository: view.repositories.length > 0 };
+      const registered = view.repositories.some((repo) => ImpactPathOverlap.same(repo.path, repoRoot));
+      return { ...empty, missingRepository: !registered && view.repositories.length > 0 };
     }
+    const activeIds = new Set(activeRepositories.map((repo) => repo.id));
     const matchedIds = new Set(matchedRepositories.map((repo) => repo.id));
     const repositoryName = new Map(view.repositories.map((repo) => [repo.id, repo.name]));
     const affected: ImpactAffected[] = [];
@@ -33,39 +35,22 @@ export class ImpactCollaborationMatcher {
     const taskIds = new Set<string>();
     const orderIds = new Set<string>();
     for (const order of view.orders) {
-      const hit = new Set<string>();
-      const pathsByTask = new Map<string, string[]>();
-      for (const task of order.tasks) {
-        if (!matchedIds.has(task.repositoryId)) continue;
-        if (task.contract.trim() === '') continue;
-        if (!ImpactPathOverlap.overlaps(changedPaths, ImpactContractPaths.extract(task.contract))) continue;
-        hit.add(task.id);
-        pathsByTask.set(task.id, changedPaths.slice(0, 20));
-      }
-      if (hit.size === 0) continue;
-      for (let changed = true; changed;) {
-        changed = false;
-        for (const task of order.tasks) {
-          if (hit.has(task.id)) continue;
-          if (!task.dependencies.some((edge) => hit.has(edge.taskId))) continue;
-          hit.add(task.id);
-          changed = true;
-        }
-      }
-      for (const task of order.tasks) {
-        if (!hit.has(task.id)) continue;
-        const upstreamEdge = task.dependencies.find((edge) => hit.has(edge.taskId));
-        const direct = pathsByTask.has(task.id);
+      const tasks = order.tasks.filter((task) => activeIds.has(task.repositoryId));
+      const pathsByTask = this.affectedPaths(tasks, matchedIds, changedPaths);
+      for (const task of tasks) {
+        const paths = pathsByTask.get(task.id);
+        if (paths === undefined) continue;
+        const upstreamEdge = task.dependencies.find((edge) => pathsByTask.has(edge.taskId));
         const row: ImpactAffected = {
           source: IMPACT_AFFECTED_SOURCE.collaboration,
           orderId: order.id,
           taskId: task.id,
           repositoryId: task.repositoryId,
-          status: task.status as ImpactAffected['status'],
-          match: direct ? IMPACT_AFFECTED_MATCH.changedFile : IMPACT_AFFECTED_MATCH.upstreamDependency,
+          status: task.status,
+          match: upstreamEdge === undefined ? IMPACT_AFFECTED_MATCH.changedFile : IMPACT_AFFECTED_MATCH.upstreamDependency,
           ...(repositoryName.has(task.repositoryId) ? { repositoryName: repositoryName.get(task.repositoryId)! } : {}),
-          ...(upstreamEdge === undefined ? {} : { dependencyKind: upstreamEdge.kind as 'commit' | 'contract' | 'order' }),
-          paths: pathsByTask.get(task.id) ?? changedPaths.slice(0, 20),
+          ...(upstreamEdge === undefined ? {} : { dependencyKind: upstreamEdge.kind }),
+          paths,
         };
         affected.push(row);
         repositoryIds.add(task.repositoryId);
@@ -80,6 +65,30 @@ export class ImpactCollaborationMatcher {
       orderIds: [...orderIds],
       missingRepository: false,
     };
+  }
+
+  /** 先收齐所有启用的上游路径，再计算下游。订单中的任务排列不要求与依赖顺序一致。 */
+  private static affectedPaths(
+    tasks: readonly ImpactCollaborationTask[],
+    matchedIds: ReadonlySet<string>,
+    changedPaths: readonly string[],
+  ): Map<string, string[]> {
+    const pending = new Map(tasks.map((task) => [task.id, task]));
+    const paths = new Map<string, string[]>();
+    while (pending.size > 0) {
+      const ready = [...pending.values()].filter((task) => task.dependencies.every((edge) => !pending.has(edge.taskId)));
+      if (ready.length === 0) break;
+      for (const task of ready) {
+        pending.delete(task.id);
+        const direct = matchedIds.has(task.repositoryId) && task.contract.trim() !== ''
+          ? ImpactPathOverlap.matching(changedPaths, ImpactContractPaths.extract(task.contract))
+          : [];
+        const inherited = task.dependencies.flatMap((edge) => paths.get(edge.taskId) ?? []);
+        const matched = [...new Set([...direct, ...inherited])];
+        if (matched.length > 0) paths.set(task.id, matched.slice(0, 20));
+      }
+    }
+    return paths;
   }
 
   public static finding(result: CollaborationMatch): ImpactFinding | undefined {

@@ -13,15 +13,15 @@
   - `ImpactInput` 入参校验；`ImpactPolicy` 来自 `RuntimeConfig.server`；
   - `ImpactClassifier` 路径分类/敏感路径/契约与 RPC 判定；
   - `ImpactFindings` 规则发现项与风险汇总（生产代码/配置/API/跨 ≥2 应用根为 medium）；
-  - `ImpactGitReader` 只读 Git 读取（rev-parse/diff/status/cat-file/merge-base，`GIT_OPTIONAL_LOCKS=0`，`exists()` 与 `isCommitInRange()`）；
-  - `ImpactDeliveryMatcher`（`outputs` 路径重叠 + `attempts[].artifact` / `candidate.commit` 提交范围匹配）/ `ImpactCollaborationMatcher` / `ImpactCollaborationReader`（只读 sqlite，`readOnly`）/ `ImpactDeliveryReader`（只读 `orders.json`）；
-  - `ImpactAnalyzer` 编排（同项目订单过滤、状态与告警）；`ImpactReportStore` 不可变写入/读取/列表/豁免（损坏索引查找 fail-closed）；`ImpactProject` 项目门面（幂等、语义去重、stale 四原因、豁免校验）；`ImpactService` 跨项目注册表 + `SecretRedactor.redactText` 错误脱敏。
+  - `ImpactGitReader` 只读 Git 读取（rev-parse/diff -z/status/cat-file/merge-base，`GIT_OPTIONAL_LOCKS=0`，`exists()` 与 `isCommitInRange()`；`-z` 保留非 ASCII/空白/重命名路径）；
+  - `ImpactDeliveryMatcher`（`outputs` 路径重叠 + `attempts[].artifact` / `candidate.commit` 提交范围匹配）/ `ImpactCollaborationMatcher`（按平台路径语义、仅启用仓库、只记录实际命中/继承路径）/ `ImpactCollaborationReader`（复制 sqlite+WAL 到临时目录只读，区分 `ok/missing/corrupt`）/ `ImpactDeliveryReader`（只读 `orders.json`，区分 `ok/missing/corrupt`，只读扫描其他项目账本以拒绝外来订单）；
+  - `ImpactAnalyzer` 编排（同项目订单过滤、依赖源缺失/损坏告警、状态与告警）；`ImpactReportValidator` 报告结构与词表校验；`ImpactReportStore` 不可变写入/读取/列表/豁免（锁内去重写入、索引失败回滚、结构/哈希/索引一致性 fail-closed）；`ImpactProject` 项目门面（先校验入参与仓库绑定再幂等重放、语义去重、stale 四原因、豁免校验）；`ImpactService` 跨项目注册表 + `SecretRedactor.redactText` 错误脱敏。
 - 接入：`ServerServices` 增加 `impact` 与 `closeImpact()`；`AppServer.shutdown()` 调用关闭。
 
 ## 前端
 
 - `web/src/core/api/ImpactApi.ts` 并由 `ApiClient` 暴露 `impact` 域。
-- `web/src/ui/features/impact/`：`ImpactController`（`DeliveryId.create()` 生成 requestId）、`ImpactViewState`、`ImpactLabels`（风险/发现/告警/过期原因标签）、`ImpactReportList`、`ImpactReportDetail`（告警与过期原因本地化、提交范围命中与路径展示）、`ImpactTab`（默认输入不再提供非法 `HEAD~1`）、样式。
+- `web/src/ui/features/impact/`：`ImpactController`（`DeliveryId.create()` 生成 requestId，入参 trim，刷新列表不复用旧 in-flight，选择/操作代际隔离并清理 busy）、`ImpactViewState`、`ImpactLabels`（风险/发现/告警/过期原因/来源/命中方式/依赖类型标签）、`ImpactReportList`、`ImpactReportDetail`（告警与过期原因本地化、豁免原因/操作者/时间展示）、`ImpactTab`（默认输入不再提供非法 `HEAD~1`，列表告警本地化与空/加载/错误/详情态）、样式。
 - 注册：`PanelRegistry`、`ConsoleRegistry`、`PanelScope`、`PaneRenderers`；en 词条分片 `web/src/ui/i18n/en/Impact.ts`；后端 en 词条补入 `src/apps/i18n/en/Server.ts`。
 
 ## 参数

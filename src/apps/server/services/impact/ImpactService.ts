@@ -7,6 +7,8 @@ import type {
   ImpactReportView,
 } from '@attestkern/app-contracts';
 import { join, resolve } from 'node:path';
+import { createHash } from 'node:crypto';
+import { DIGEST_ALGORITHM, DIGEST_ENCODING } from '../DigestAlgorithm.ts';
 import { DeliveryGit } from '../delivery/DeliveryGit.ts';
 import { ImpactCollaborationReader } from './ImpactCollaborationReader.ts';
 import { ImpactDeliveryReader } from './ImpactDeliveryReader.ts';
@@ -39,7 +41,7 @@ export class ImpactService {
 
   public async analyze(params: Record<string, unknown>): Promise<ImpactAnalyzeResult> {
     return this.guarded(async () => {
-      const entry = await this.project();
+      const entry = await this.project(false);
       return entry.project.analyze(params);
     });
   }
@@ -85,13 +87,14 @@ export class ImpactService {
     }
   }
 
-  private async project(): Promise<ProjectEntry> {
+  private async project(allowMissingRepository = true): Promise<ProjectEntry> {
     if (this.closed) throw new Error(AppText.t('影响分析服务正在关闭'));
     const workspace = this.deps.workspaceRoot();
     let root: string;
     try {
       root = await this.reader.root(workspace, undefined);
     } catch (error) {
+      if (!allowMissingRepository) throw error;
       const cached = this.projects.get(this.keyOf(resolve(workspace)));
       if (cached !== undefined) return cached;
       throw error;
@@ -103,19 +106,17 @@ export class ImpactService {
     if (pending !== undefined) return pending;
     const creation = Promise.resolve().then(() => {
       if (this.closed) throw new Error(AppText.t('影响分析服务正在关闭'));
-      const safeKey = Buffer.from(key, 'utf8').toString('hex').slice(0, 48);
-      const baseDirectory = join(this.deps.directory, safeKey);
+      const projectKey = createHash(DIGEST_ALGORITHM.sha256).update(key).digest(DIGEST_ENCODING.hex);
+      // 旧目录只用了路径前 24 字节，可能混有多个仓库的报告。只按归属读取，所有新写入使用完整路径摘要。
+      const legacyKey = Buffer.from(key, 'utf8').toString('hex').slice(0, 48);
       const project = new ImpactProject({
         repoRoot: async () => root,
-        workspaceRoot: this.deps.workspaceRoot,
-        directory: baseDirectory,
+        directory: join(this.deps.directory, projectKey),
+        legacyDirectory: join(this.deps.directory, legacyKey),
         git: this.reader,
-        ordersOf: async () => {
-          const read = ImpactDeliveryReader.read(this.deps.deliveriesDirectory, root);
-          return read.orders;
-        },
-        collaborationViewOf: () => ImpactCollaborationReader.read(join(this.deps.deliveriesDirectory, 'collaboration.sqlite'), root),
-        collaborationDbPath: join(this.deps.deliveriesDirectory, 'collaboration.sqlite'),
+        deliveryReadOf: async (repoRoot) => ImpactDeliveryReader.read(this.deps.deliveriesDirectory, repoRoot),
+        collaborationReadOf: (repoRoot) => ImpactCollaborationReader.read(join(this.deps.deliveriesDirectory, 'collaboration.sqlite'), repoRoot),
+        foreignOrderExists: (repoRoot, orderId) => ImpactDeliveryReader.findInOtherProject(this.deps.deliveriesDirectory, repoRoot, orderId),
       });
       const entry: ProjectEntry = { root, project };
       this.projects.set(key, entry);

@@ -311,4 +311,9 @@ export const SERVER: Readonly<Record<string, string>> = {
   '报告哈希不匹配，请刷新后重试': 'Report hash mismatch; refresh and retry',
   '发现项不存在': 'Finding not found',
   '影响分析': 'Impact analysis',
+  '影响请求索引不一致': 'Impact request index is inconsistent',
+  '影响请求绑定不一致': 'Impact request has a different order or plan version',
+  '影响报告豁免记录损坏': 'Impact report dismissal records are corrupt',
+  '影响请求索引损坏': 'Impact request index is corrupt',
+  'Git 差异输出格式无效': 'Git diff output format is invalid',
 };

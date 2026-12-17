@@ -2,10 +2,12 @@ import { AppText } from '../../../i18n/AppText.ts';
 import { IMPACT_WARNING_CODE } from '@attestkern/app-contracts';
 import type { ImpactDismissal, ImpactReport, ImpactReportView, ImpactWarning } from '@attestkern/app-contracts';
 import { createHash, randomUUID } from 'node:crypto';
-import { appendFileSync, closeSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { appendFileSync, closeSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { FileLock } from '../../../../host/kernel/util.ts';
 import { DIGEST_ALGORITHM, DIGEST_ENCODING } from '../DigestAlgorithm.ts';
+import { ImpactReportValidator } from './ImpactReportValidator.ts';
+import { ImpactPathOverlap } from './ImpactPathOverlap.ts';
 
 interface RequestRecord {
   readonly requestId: string;
@@ -21,19 +23,21 @@ interface ReportReadResult {
 /**
  * 影响报告的不可变存储：
  *  - `reports/<id>.json` 独占写入（wx），内容带 `contentHash`；
- *  - `requests.jsonl` 记录 requestId/semanticKey → impactId 的幂等索引；
+ *  - `requests.jsonl` 记录 requestId/semanticKey → impactId 的幂等索引（与报告写入同一临界区）；
  *  - `dismissals.jsonl` 追加式豁免记录。
  * 损坏文件一律保留原字节：`get` fail-closed 报错，`list` 跳过并回报告警。
  */
 export class ImpactReportStore {
   private readonly reportsDir: string;
+  private readonly readDirectories: readonly string[];
   private readonly requestsFile: string;
   private readonly dismissalsFile: string;
   private readonly lock: FileLock;
   private closed = false;
 
-  public constructor(public readonly directory: string) {
+  public constructor(public readonly directory: string, legacyDirectory?: string) {
     mkdirSync(join(directory, 'reports'), { recursive: true });
+    this.readDirectories = legacyDirectory === undefined ? [directory] : [directory, legacyDirectory];
     this.reportsDir = join(directory, 'reports');
     this.requestsFile = join(directory, 'requests.jsonl');
     this.dismissalsFile = join(directory, 'dismissals.jsonl');
@@ -71,27 +75,129 @@ export class ImpactReportStore {
     ]);
   }
 
-  /** 按 requestId 查已有报告（跨重启幂等）。 */
-  public findByRequestId(requestId: string): ImpactReport | undefined {
-    const record = this.readRequests().find((item) => item.requestId === requestId);
-    if (record === undefined) return undefined;
-    const result = this.load(record.impactId);
-    if (result.report === undefined) throw new Error(result.corrupt ?? AppText.t('影响报告不存在'));
-    return result.report;
+  /** 按 requestId 查已有报告（跨重启幂等；索引与报告不一致时 fail-closed）。 */
+  public findByRequestId(requestId: string, repo: string, orderId?: string, planVersion?: number): ImpactReport | undefined {
+    const report = this.indexedReport(repo, (record) => record.requestId === requestId);
+    if (report !== undefined && (report.orderId !== orderId || report.planVersion !== planVersion)) {
+      throw new Error(AppText.t('影响请求绑定不一致'));
+    }
+    return report;
   }
 
-  /** 按语义键查已有报告（相同语义快照去重）。 */
-  public findBySemanticKey(semanticKey: string): ImpactReport | undefined {
-    const record = this.readRequests().find((item) => item.semanticKey === semanticKey);
-    if (record === undefined) return undefined;
-    const result = this.load(record.impactId);
-    if (result.report === undefined) throw new Error(result.corrupt ?? AppText.t('影响报告不存在'));
-    return result.report;
+  /** 两种去重入口都需要校验完整记录。旧目录中的其他仓库不占用本仓库的请求标识。 */
+  private indexedReport(repo: string, matches: (record: RequestRecord) => boolean): ImpactReport | undefined {
+    for (const directory of this.readDirectories) {
+      for (const record of this.readRequests(join(directory, 'requests.jsonl'))) {
+        if (!matches(record)) continue;
+        const result = this.load(record.impactId, directory);
+        const report = result.report;
+        if (report === undefined) throw new Error(result.corrupt ?? AppText.t('影响报告不存在'));
+        if (report.requestId !== record.requestId || ImpactReportStore.semanticKey(report) !== record.semanticKey) {
+          throw new Error(AppText.t('影响请求索引不一致'));
+        }
+        if (ImpactPathOverlap.same(report.repo, repo)) return report;
+        if (directory === this.directory) throw new Error(AppText.t('影响请求索引不一致'));
+      }
+    }
+    return undefined;
   }
 
-  /** 写入新报告（不可覆盖）并登记请求索引。 */
+  /** 在互斥区内按 requestId/语义键去重后写入新报告；索引失败时回滚刚写入的报告文件。 */
+  public createOrGet(report: ImpactReport): { report: ImpactReport; deduplicated: boolean } {
+    this.ensureOpen();
+    return this.serialized(() => {
+      const existingByRequest = this.findByRequestId(report.requestId, report.repo, report.orderId, report.planVersion);
+      if (existingByRequest !== undefined) return { report: existingByRequest, deduplicated: true };
+      const semanticKey = ImpactReportStore.semanticKey(report);
+      const existingBySemantic = this.indexedReport(report.repo, (record) => record.semanticKey === semanticKey);
+      if (existingBySemantic !== undefined) return { report: existingBySemantic, deduplicated: true };
+      return { report: this.write(report), deduplicated: false };
+    });
+  }
+
+  /** 写入新报告（不可覆盖，串行化）并登记请求索引。 */
   public create(report: ImpactReport): ImpactReport {
     this.ensureOpen();
+    return this.serialized(() => this.write(report));
+  }
+
+  /** 读取完整视图：损坏/未知 schema/结构非法抛错（原字节保留）。 */
+  public view(
+    id: string,
+    repo: string,
+    staleOf: (report: ImpactReport) => Pick<ImpactReportView, 'stale' | 'staleReason' | 'currentHead'>,
+  ): ImpactReportView {
+    for (const directory of this.readDirectories) {
+      const result = this.load(id, directory);
+      if (result.corrupt !== undefined) throw new Error(result.corrupt);
+      if (result.report === undefined) continue;
+      if (!ImpactPathOverlap.same(result.report.repo, repo)) break;
+      return {
+        report: result.report,
+        ...staleOf(result.report),
+        dismissals: this.dismissalsOf(result.report),
+      };
+    }
+    throw new Error(AppText.t('影响报告不存在'));
+  }
+
+  /** 列出全部有效报告摘要；损坏文件跳过并返回告警。 */
+  public list(repo: string): { reports: ImpactReport[]; warnings: ImpactWarning[] } {
+    this.ensureOpen();
+    const reports: ImpactReport[] = [];
+    const warnings: ImpactWarning[] = [];
+    let corrupt = 0;
+    const seen = new Set<string>();
+    for (const directory of this.readDirectories) {
+      const reportsDir = join(directory, 'reports');
+      if (!existsSync(reportsDir)) continue;
+      for (const name of readdirSync(reportsDir).sort()) {
+        if (!name.endsWith('.json') || seen.has(name)) continue;
+        seen.add(name);
+        const { report } = this.load(name.slice(0, -'.json'.length), directory);
+        if (report === undefined) corrupt++;
+        else if (ImpactPathOverlap.same(report.repo, repo)) reports.push(report);
+      }
+    }
+    if (corrupt > 0) warnings.push({ code: IMPACT_WARNING_CODE.corruptReport, count: corrupt });
+    return { reports, warnings };
+  }
+
+  /** 追加豁免记录（同报告+问题重复豁免返回既有记录）。 */
+  public dismiss(input: {
+    report: ImpactReport;
+    findingId: string;
+    reason: string;
+    actorId: string;
+  }): { dismissal: ImpactDismissal; dismissals: ImpactDismissal[] } {
+    this.ensureOpen();
+    return this.serialized(() => {
+      const dismissals = this.dismissalsOf(input.report);
+      const existing = dismissals.find((item) => item.findingId === input.findingId);
+      if (existing !== undefined) {
+        return { dismissal: existing, dismissals };
+      }
+      const dismissal: ImpactDismissal = {
+        reportId: input.report.id,
+        reportHash: input.report.contentHash,
+        findingId: input.findingId,
+        reason: input.reason,
+        actorId: input.actorId,
+        createdAt: new Date().toISOString(),
+      };
+      appendFileSync(this.dismissalsFile, JSON.stringify(dismissal) + '\n', { encoding: 'utf8', mode: 0o600 });
+      return { dismissal, dismissals: [...dismissals, dismissal] };
+    });
+  }
+
+  public close(): void {
+    if (this.closed) return;
+    this.closed = true;
+    this.lock.release();
+  }
+
+  private write(report: ImpactReport): ImpactReport {
+    this.lock.assertHeld();
     const complete: ImpactReport = { ...report, contentHash: ImpactReportStore.hashOf(report) };
     const file = join(this.reportsDir, complete.id + '.json');
     try {
@@ -108,139 +214,95 @@ export class ImpactReportStore {
       }
       throw error;
     }
-    this.appendRequest({
-      requestId: complete.requestId,
-      impactId: complete.id,
-      semanticKey: ImpactReportStore.semanticKey(complete),
-    });
+    try {
+      this.appendRequest({
+        requestId: complete.requestId,
+        impactId: complete.id,
+        semanticKey: ImpactReportStore.semanticKey(complete),
+      });
+    } catch (error) {
+      try {
+        unlinkSync(file);
+      } catch {
+        /* 回滚失败时保留已写报告，由索引缺失暴露不一致而非覆盖 */
+      }
+      throw error;
+    }
     return complete;
   }
 
-  /** 读取完整视图：损坏/未知 schema 抛错（原字节保留）。 */
-  public view(
-    id: string,
-    staleOf: (report: ImpactReport) => Pick<ImpactReportView, 'stale' | 'staleReason' | 'currentHead'>,
-  ): ImpactReportView {
-    const result = this.load(id);
-    if (result.report === undefined) {
-      throw new Error(result.corrupt ?? AppText.t('影响报告不存在'));
-    }
-    return {
-      report: result.report,
-      ...staleOf(result.report),
-      dismissals: this.dismissalsOf(result.report.id),
-    };
-  }
-
-  /** 列出全部有效报告摘要；损坏文件跳过并返回告警。 */
-  public list(): { reports: ImpactReport[]; warnings: ImpactWarning[] } {
-    this.ensureOpen();
-    const reports: ImpactReport[] = [];
-    const warnings: ImpactWarning[] = [];
-    let corrupt = 0;
-    let names: string[];
-    try {
-      names = readdirSync(this.reportsDir).filter((name) => name.endsWith('.json')).sort();
-    } catch {
-      return { reports, warnings };
-    }
-    for (const name of names) {
-      const id = name.slice(0, -'.json'.length);
-      const result = this.load(id);
-      if (result.report === undefined) {
-        corrupt++;
-        continue;
-      }
-      reports.push(result.report);
-    }
-    if (corrupt > 0) warnings.push({ code: IMPACT_WARNING_CODE.corruptReport, count: corrupt });
-    return { reports, warnings };
-  }
-
-  /** 追加豁免记录（同报告+问题重复豁免返回既有记录）。 */
-  public dismiss(input: {
-    report: ImpactReport;
-    findingId: string;
-    reason: string;
-    actorId: string;
-  }): { dismissal: ImpactDismissal; dismissals: ImpactDismissal[] } {
-    this.ensureOpen();
-    return this.serialized(() => {
-      const existing = this.dismissalsOf(input.report.id).find((item) => item.findingId === input.findingId);
-      if (existing !== undefined) {
-        return { dismissal: existing, dismissals: this.dismissalsOf(input.report.id) };
-      }
-      const dismissal: ImpactDismissal = {
-        reportId: input.report.id,
-        reportHash: input.report.contentHash,
-        findingId: input.findingId,
-        reason: input.reason,
-        actorId: input.actorId,
-        createdAt: new Date().toISOString(),
-      };
-      appendFileSync(this.dismissalsFile, JSON.stringify(dismissal) + '\n', { encoding: 'utf8', mode: 0o600 });
-      return { dismissal, dismissals: this.dismissalsOf(input.report.id) };
-    });
-  }
-
-  public close(): void {
-    if (this.closed) return;
-    this.closed = true;
-    this.lock.release();
-  }
-
-  private load(id: string): ReportReadResult {
+  private load(id: string, directory: string): ReportReadResult {
     if (!/^imp_[a-f0-9-]{36}$/u.test(id)) return { corrupt: AppText.t('影响报告标识非法') };
-    const file = join(this.reportsDir, id + '.json');
-    if (!existsSync(file)) return { corrupt: AppText.t('影响报告不存在：') + id };
+    const file = join(directory, 'reports', id + '.json');
+    if (!existsSync(file)) return {};
     let raw: unknown;
     try {
       raw = JSON.parse(readFileSync(file, 'utf8')) as unknown;
     } catch {
       return { corrupt: AppText.t('影响报告损坏，保留原文件：') + id };
     }
-    if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) {
-      return { corrupt: AppText.t('影响报告格式不支持，保留原文件：') + id };
+    let report: ImpactReport;
+    try {
+      report = ImpactReportValidator.validate(raw, id);
+    } catch (error) {
+      return { corrupt: error instanceof Error ? error.message : AppText.t('影响报告格式不支持，保留原文件：') + id };
     }
-    const report = raw as Partial<ImpactReport>;
-    if (report.schema !== 1 || typeof report.contentHash !== 'string') {
-      return { corrupt: AppText.t('影响报告格式不支持，保留原文件：') + id };
-    }
-    if (ImpactReportStore.hashOf(report as ImpactReport) !== report.contentHash) {
+    if (ImpactReportStore.hashOf(report) !== report.contentHash) {
       return { corrupt: AppText.t('影响报告校验失败，保留原文件：') + id };
     }
-    return { report: report as ImpactReport };
+    return { report };
   }
 
-  private readRequests(): RequestRecord[] {
-    if (!existsSync(this.requestsFile)) return [];
+  private readRequests(file: string): RequestRecord[] {
+    if (!existsSync(file)) return [];
+    let text: string;
     try {
-      return readFileSync(this.requestsFile, 'utf8')
-        .split('\n')
-        .map((line) => line.trim())
-        .filter((line) => line !== '')
-        .map((line) => JSON.parse(line) as RequestRecord);
+      text = readFileSync(file, 'utf8');
     } catch {
-      return [];
+      throw new Error(AppText.t('影响请求索引损坏'));
     }
+    const records: RequestRecord[] = [];
+    for (const raw of text.split('\n')) {
+      const line = raw.trim();
+      if (line === '') continue;
+      let value: unknown;
+      try {
+        value = JSON.parse(line) as unknown;
+      } catch {
+        throw new Error(AppText.t('影响请求索引损坏'));
+      }
+      if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+        throw new Error(AppText.t('影响请求索引损坏'));
+      }
+      const record = value as Record<string, unknown>;
+      if (typeof record['requestId'] !== 'string' || typeof record['impactId'] !== 'string' || typeof record['semanticKey'] !== 'string') {
+        throw new Error(AppText.t('影响请求索引损坏'));
+      }
+      records.push({ requestId: record['requestId'], impactId: record['impactId'], semanticKey: record['semanticKey'] });
+    }
+    return records;
   }
 
   private appendRequest(record: RequestRecord): void {
     appendFileSync(this.requestsFile, JSON.stringify(record) + '\n', { encoding: 'utf8', mode: 0o600 });
   }
 
-  private dismissalsOf(reportId: string): ImpactDismissal[] {
-    if (!existsSync(this.dismissalsFile)) return [];
-    try {
-      return readFileSync(this.dismissalsFile, 'utf8')
-        .split('\n')
-        .map((line) => line.trim())
-        .filter((line) => line !== '')
-        .map((line) => JSON.parse(line) as ImpactDismissal)
-        .filter((item) => item.reportId === reportId);
-    } catch {
-      return [];
-    }
+  private dismissalsOf(report: ImpactReport): ImpactDismissal[] {
+    return this.readDirectories.flatMap((directory) => {
+      // 新报告只查本项目。旧报告还要合并升级后写入新目录的豁免。
+      if (directory !== this.directory && !existsSync(join(directory, 'reports', report.id + '.json'))) return [];
+      const file = join(directory, 'dismissals.jsonl');
+      if (!existsSync(file)) return [];
+      try {
+        return readFileSync(file, 'utf8')
+          .split('\n')
+          .filter((line) => line.trim() !== '')
+          .map((line) => JSON.parse(line) as ImpactDismissal)
+          .filter((item) => item.reportId === report.id && item.reportHash === report.contentHash);
+      } catch {
+        throw new Error(AppText.t('影响报告豁免记录损坏'));
+      }
+    });
   }
 
   private ensureOpen(): void {

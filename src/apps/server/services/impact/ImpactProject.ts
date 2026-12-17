@@ -2,7 +2,6 @@ import { AppText } from '../../../i18n/AppText.ts';
 import { IMPACT_STALE_REASON } from '@attestkern/app-contracts';
 import type {
   ImpactAnalyzeResult,
-  ImpactCollaborationView,
   ImpactDismissResult,
   ImpactListResult,
   ImpactReport,
@@ -13,17 +12,20 @@ import type { DeliveryOrder } from '../../../../types/delivery/DeliveryOrder.ts'
 import { ImpactAnalyzer } from './ImpactAnalyzer.ts';
 import { ImpactGitReader } from './ImpactGitReader.ts';
 import { ImpactInput } from './ImpactInput.ts';
+import { ImpactPathOverlap } from './ImpactPathOverlap.ts';
 import { ImpactPolicy } from './ImpactPolicy.ts';
 import { ImpactReportStore } from './ImpactReportStore.ts';
+import type { ImpactDeliveryRead } from './ImpactDeliveryRead.ts';
+import type { ImpactCollaborationRead } from './ImpactCollaborationRead.ts';
 
 export interface ImpactProjectDeps {
   readonly repoRoot: () => Promise<string>;
-  readonly workspaceRoot: () => string;
   readonly directory: string;
+  readonly legacyDirectory?: string;
   readonly git: ImpactGitReader;
-  readonly ordersOf: (repoRoot: string) => Promise<readonly DeliveryOrder[]>;
-  readonly collaborationViewOf: (repoRoot: string, dbPath: string) => ImpactCollaborationView | undefined;
-  readonly collaborationDbPath: string;
+  readonly deliveryReadOf: (repoRoot: string) => Promise<ImpactDeliveryRead>;
+  readonly collaborationReadOf: (repoRoot: string) => ImpactCollaborationRead;
+  readonly foreignOrderExists: (repoRoot: string, orderId: string) => boolean;
 }
 
 /** 项目级影响分析门面：校验入参、幂等/语义去重、stale 计算与豁免校验。 */
@@ -32,59 +34,54 @@ export class ImpactProject {
   private readonly analyzer: ImpactAnalyzer;
 
   public constructor(private readonly deps: ImpactProjectDeps) {
-    this.store = new ImpactReportStore(deps.directory);
+    this.store = new ImpactReportStore(deps.directory, deps.legacyDirectory);
     this.analyzer = new ImpactAnalyzer({
-      workspaceRoot: deps.workspaceRoot(),
       git: deps.git,
-      ordersOf: deps.ordersOf,
-      collaborationViewOf: deps.collaborationViewOf,
-      collaborationDbPath: deps.collaborationDbPath,
+      collaborationReadOf: deps.collaborationReadOf,
     });
   }
 
   public async analyze(params: Record<string, unknown>): Promise<ImpactAnalyzeResult> {
     const requestId = ImpactInput.text(params['requestId'], AppText.t('分析请求标识'), 100);
-    const existingByRequest = this.store.findByRequestId(requestId);
-    if (existingByRequest !== undefined) return { report: existingByRequest, deduplicated: true };
-    const repoOverride = params['repo'] === undefined ? undefined : ImpactInput.text(params['repo'], AppText.t('仓库路径'), 4096);
     const base = ImpactInput.ref(params['base'], AppText.t('基准提交'));
     const headInput = params['head'] === undefined ? undefined : ImpactInput.ref(params['head'], AppText.t('目标提交'));
     const orderId = params['orderId'] === undefined ? undefined : ImpactInput.text(params['orderId'], AppText.t('交付单 id'), 100);
     const planVersion = params['planVersion'] === undefined ? undefined : ImpactInput.integer(params['planVersion'], AppText.t('计划版本'), 1, Number.MAX_SAFE_INTEGER);
+    const root = await this.ensureRepo(params['repo']);
+    const delivery = await this.deliveryFor(root, orderId, planVersion);
+    const existingByRequest = this.store.findByRequestId(requestId, root, orderId, planVersion);
+    if (existingByRequest !== undefined) return { report: existingByRequest, deduplicated: true };
     const report = await this.analyzer.analyze({
-      ...(repoOverride === undefined ? {} : { repo: repoOverride }),
+      repo: root,
+      delivery,
       requestId,
       base,
       ...(headInput === undefined ? {} : { head: headInput }),
       ...(orderId === undefined ? {} : { orderId }),
       ...(planVersion === undefined ? {} : { planVersion }),
     });
-    const semanticKey = ImpactReportStore.semanticKey(report);
-    const existingBySemantic = this.store.findBySemanticKey(semanticKey);
-    if (existingBySemantic !== undefined) return { report: existingBySemantic, deduplicated: true };
-    return { report: this.store.create(report), deduplicated: false };
+    const saved = this.store.createOrGet(report);
+    return { report: saved.report, deduplicated: saved.deduplicated };
   }
 
   public async get(params: Record<string, unknown>): Promise<ImpactReportView> {
-    await this.ensureRepo(params['repo']);
+    const root = await this.ensureRepo(params['repo']);
     const id = ImpactInput.text(params['id'], AppText.t('影响报告 id'), 100);
-    const root = await this.deps.repoRoot();
     const repositoryAvailable = this.deps.git.exists(root);
     const currentHead = repositoryAvailable ? await this.deps.git.head(root) : undefined;
-    const orders = await this.deps.ordersOf(root);
-    return this.store.view(id, (report) => this.staleOf(report, currentHead, orders, repositoryAvailable));
+    const orders = repositoryAvailable ? (await this.deliveryFor(root)).orders : [];
+    return this.store.view(id, root, (report) => this.staleOf(report, currentHead, orders, repositoryAvailable));
   }
 
   public async list(params: Record<string, unknown>): Promise<ImpactListResult> {
-    await this.ensureRepo(params['repo']);
+    const root = await this.ensureRepo(params['repo']);
     const limit = params['limit'] === undefined
       ? ImpactPolicy.DEFAULT_LIST_LIMIT
       : ImpactInput.integer(params['limit'], AppText.t('列表条数'), 1, ImpactPolicy.MAX_LIST_LIMIT);
-    const root = await this.deps.repoRoot();
     const repositoryAvailable = this.deps.git.exists(root);
     const currentHead = repositoryAvailable ? await this.deps.git.head(root) : undefined;
-    const orders = await this.deps.ordersOf(root);
-    const listed = this.store.list();
+    const orders = repositoryAvailable ? (await this.deliveryFor(root)).orders : [];
+    const listed = this.store.list(root);
     const reports: ImpactReportSummary[] = listed.reports
       .slice()
       .sort((left, right) => right.createdAt.localeCompare(left.createdAt))
@@ -113,12 +110,12 @@ export class ImpactProject {
   }
 
   public async dismiss(params: Record<string, unknown>): Promise<ImpactDismissResult> {
-    await this.ensureRepo(params['repo']);
+    const root = await this.ensureRepo(params['repo']);
     const id = ImpactInput.text(params['id'], AppText.t('影响报告 id'), 100);
     const findingId = ImpactInput.text(params['findingId'], AppText.t('发现项 id'), 100);
     const reason = ImpactInput.text(params['reason'], AppText.t('处理依据'), 4000);
     const reportHash = ImpactInput.text(params['reportHash'], AppText.t('报告哈希'), 128);
-    const view = this.store.view(id, () => ({ stale: false }));
+    const view = this.store.view(id, root, () => ({ stale: false }));
     if (view.report.contentHash !== reportHash) {
       throw new Error(AppText.t('报告哈希不匹配，请刷新后重试'));
     }
@@ -132,13 +129,29 @@ export class ImpactProject {
     this.store.close();
   }
 
-  private async ensureRepo(repo: unknown): Promise<void> {
-    if (repo === undefined) return;
-    const requested = ImpactInput.text(repo, AppText.t('仓库路径'), 4096);
+  private async ensureRepo(repo: unknown): Promise<string> {
     const root = await this.deps.repoRoot();
-    const left = process.platform === 'win32' ? root.toLowerCase() : root;
-    const right = process.platform === 'win32' ? requested.toLowerCase() : requested;
-    if (left !== right) throw new Error(AppText.t('当前项目已变化，请刷新影响分析'));
+    if (repo === undefined) return root;
+    const requested = ImpactInput.text(repo, AppText.t('仓库路径'), 4096);
+    if (!ImpactPathOverlap.same(requested, root)) throw new Error(AppText.t('当前项目已变化，请刷新影响分析'));
+    return root;
+  }
+
+  /** 列表、详情和分析使用相同的仓库范围。分析时在重放请求前核对绑定。 */
+  private async deliveryFor(root: string, orderId?: string, planVersion?: number): Promise<ImpactDeliveryRead> {
+    const read = await this.deps.deliveryReadOf(root);
+    const orders = read.orders.filter((order) => ImpactPathOverlap.same(order.repo, root));
+    if (orderId !== undefined) {
+      const order = orders.find((item) => item.id === orderId);
+      if (order === undefined) {
+        if (read.orders.some((item) => item.id === orderId) || this.deps.foreignOrderExists(root, orderId)) {
+          throw new Error(AppText.t('绑定交付单不属于当前项目'));
+        }
+      } else if (planVersion !== undefined && order.planVersion !== planVersion) {
+        throw new Error(AppText.t('计划版本已变化，请刷新后重试'));
+      }
+    }
+    return { kind: read.kind, orders };
   }
 
   private staleOf(

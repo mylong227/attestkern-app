@@ -12,7 +12,11 @@ export interface ImpactFindingInput {
 
 /** 由确定性规则表生成发现项（高风险契约/RPC/敏感/大改动），不依赖调用方判断。 */
 export class ImpactFindings {
-  public static of(files: readonly ImpactFindingInput[], largeThreshold: number): ImpactFinding[] {
+  public static of(
+    files: readonly ImpactFindingInput[],
+    largeThreshold: number,
+    changedPaths: readonly string[] = files.map((file) => file.path),
+  ): ImpactFinding[] {
     const findings: ImpactFinding[] = [];
     const add = (code: ImpactFinding['code'], category: ImpactCategory, paths: string[], count?: number): void => {
       if (paths.length === 0) return;
@@ -28,17 +32,17 @@ export class ImpactFindings {
     add(
       IMPACT_FINDING_CODE.contractChange,
       IMPACT_CATEGORY.contract,
-      files.filter((file) => ImpactClassifier.isContractCore(file.path)).map((file) => file.path),
+      changedPaths.filter((path) => ImpactClassifier.isContractCore(path)),
     );
     add(
       IMPACT_FINDING_CODE.publicRpcChange,
       IMPACT_CATEGORY.api,
-      files.filter((file) => ImpactClassifier.isPublicRpcSurface(file.path)).map((file) => file.path),
+      changedPaths.filter((path) => ImpactClassifier.isPublicRpcSurface(path)),
     );
     add(
       IMPACT_FINDING_CODE.sensitivePath,
       IMPACT_CATEGORY.other,
-      files.filter((file) => ImpactClassifier.isSensitive(file.path)).map((file) => file.path),
+      changedPaths.filter((path) => ImpactClassifier.isSensitive(path)),
     );
     if (files.length >= largeThreshold) {
       add(

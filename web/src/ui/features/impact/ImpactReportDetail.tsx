@@ -15,16 +15,17 @@ interface Props {
   readonly onDismiss: (findingId: string, reason: string) => void;
 }
 
-/** 报告详情：摘要、告警、stale 标记、变更文件分类、发现项与豁免表单。 */
+/** 报告详情：摘要、告警、stale 标记、变更文件分类、发现项（含豁免记录）与受影响对象。 */
 export function ImpactReportDetail(props: Props): React.ReactElement {
   const { view, busy, onDismiss } = props;
   const { report } = view;
   const [reasons, setReasons] = React.useState<Record<string, string>>({});
-  const dismissed = new Set(view.dismissals.map((item) => item.findingId));
+  const dismissals = new Map(view.dismissals.map((item) => [item.findingId, item]));
   const categoryEntries = Object.entries(report.summary.filesByCategory);
 
   const renderFinding = (finding: ImpactFinding): React.ReactElement => {
-    const isDismissed = dismissed.has(finding.id);
+    const dismissal = dismissals.get(finding.id);
+    const isDismissed = dismissal !== undefined;
     const reason = reasons[finding.id] ?? '';
     return (
       <div key={finding.id} className="impact-finding">
@@ -49,7 +50,13 @@ export function ImpactReportDetail(props: Props): React.ReactElement {
             {t('受影响交付单')}：{finding.orderIds.join('、')}
           </Typography.Text>
         ) : null}
-        {isDismissed ? null : (
+        {dismissal !== undefined ? (
+          <div className="impact-dismissal">
+            <div>{t('豁免原因')}：{dismissal.reason}</div>
+            <div>{t('豁免操作者')}：{dismissal.actorId}</div>
+            <div>{t('豁免时间')}：{dismissal.createdAt}</div>
+          </div>
+        ) : (
           <Space direction="vertical" style={{ width: '100%' }}>
             <Input.TextArea
               aria-label={t('豁免原因')}
@@ -128,11 +135,11 @@ export function ImpactReportDetail(props: Props): React.ReactElement {
           <ul className="impact-affected">
             {report.affected.map((item) => (
               <li key={item.source + ':' + item.orderId + ':' + item.taskId}>
-                <Tag>{item.source === 'delivery' ? t('交付单') : t('协作')}</Tag>
+                <Tag>{ImpactLabels.source(item.source)}</Tag>
                 <span>{item.orderId} / {item.taskId}</span>
                 {item.repositoryName !== undefined ? <span> · {item.repositoryName}</span> : null}
-                <Tag>{item.match === 'changed-file' ? t('文件命中') : item.match === 'commit-range' ? t('提交范围命中') : t('上游依赖')}</Tag>
-                {item.dependencyKind !== undefined ? <Tag>{item.dependencyKind}</Tag> : null}
+                <Tag>{ImpactLabels.match(item.match)}</Tag>
+                {item.dependencyKind !== undefined ? <Tag>{ImpactLabels.dependencyKind(item.dependencyKind)}</Tag> : null}
                 {item.commit !== undefined ? <span> · {t('提交')} {item.commit.slice(0, 12)}</span> : null}
                 {item.paths !== undefined && item.paths.length > 0 ? <span> · {item.paths.join('、')}</span> : null}
               </li>
