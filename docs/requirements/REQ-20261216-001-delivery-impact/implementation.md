@@ -38,3 +38,4 @@
 - 修复后复跑失败面：`npx vitest run --project fast tests/SessionExecutionIsolation.test.ts web/test/ConsoleView.test.ts web/test/GovernanceTab.test.ts` → 3 文件 / 13 条通过；`DeliveryCenter.test.ts` → 13/13 通过；`CollaborativeDelivery.test.ts` → 13/13 通过；`DeliveryRequirements.test.ts` → 16/16 通过（全量连续运行中曾出现 1 条 180s 超时，单独复跑通过，属于本机高负载/锁文件准备慢，未提高原时限掩盖）。合计 6 个失败文件均已复跑通过。
 - 仍未执行/不作为本次判定：真实桌面 GUI 冒烟、NSIS 打包/签名、真实外部模型账单与远端 GitHub/TLS 验收；不把非影响分析的旧需求历史收据当本轮结果。
 - 基线快照：`docs/metrics/architecture-baseline.json` 由 `npm run arch:metrics -- --write` 生成于 2026-12-17T08:42:24.744Z；脆弱的用例总数与耗时不在文档重复承诺，以一次 `web:test` 原生命周期输出为准。
+- 最终全链复核：提交 `431aec0` 后的首轮 `npm run verify` 在 `web:test` 的 `CollaborativeDelivery.test.ts`「two real repositories」等待 `awaiting_acceptance` 时于 120s 夹具上限超时（同轮 273 个文件 / 1303 条通过、1 条失败，未进入后续构建）；该条单独 `--project delivery -t "two real repositories"` 复跑通过，紧接着**重复完整 `npm run verify`**（第二个原生命令生命周期）退出码 0：274 文件 / 1304 条通过，后端与前端构建、9 项冒烟、桌面构建及 57/57 桌面判据全部通过。该偶发超时未被掩盖为首次全绿，也未通过放宽用例时限来消除。
