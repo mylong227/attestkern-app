@@ -15,7 +15,7 @@
 | ---- | ---- | ---- |
 | `src/` | **后端宿主**：HTTP/SSE、JSON-RPC（143 方法，23 个域模块声明式注册）、会话存储、审批/沙箱、插件宿主、CLI、MCP/ACP/AG-UI | `src/apps` + `src/host/kernel/`（20 域对接面）+ `src/host/extensions/`（app 自有扩展层） |
 | `web/` | **前端**：React 19 工作台（会话/工具/计划/变更/设置/审计/插件…） | React 工作台与 en 词条分片；前后端判据数量以本次原生命令收据为准 |
-| `desktop/` | **桌面端**：Electron 主进程 + preload（窗口/托盘/菜单/更新/侧车监督） | 38 个源文件，57 条纯逻辑判据 |
+| `desktop/` | **桌面端**：Electron 主进程 + preload（窗口/托盘/菜单/更新/侧车监督） | 39 个源文件，57 条纯逻辑判据 |
 
 运行形态：
 
@@ -31,7 +31,7 @@ Electron main（受信） ──spawn──▶ node dist/src/apps/cli/exec.js se
 ```
 
 后端的「内核」不再由本仓源码提供：全部内核符号经 `src/host/kernel/<域>.ts` 对接面导入
-（51 处包导入、20 个**自动生成**的域文件；门禁第 7 条强制单点、第 8 条拒绝生成物漂移、
+（52 处包导入、20 个**自动生成**的域文件；门禁第 7 条强制单点、第 8 条拒绝生成物漂移、
 第 9 条拒绝「已承诺能力的同名副本」）；
 桌面的「后端根目录」缺省就是本仓根；`ATTESTKERN_BACKEND_ROOT` / `ATTESTKERN_HARNESS_ENTRY` 仍可指向
 另一份后端工作树。
@@ -94,9 +94,11 @@ console.log(harness.url);            // http://127.0.0.1:<port>/?token=…
 | 命令 | 作用 |
 | ---- | ---- |
 | `npm run build` | 后端：`tsc` → `dist`（原子换入）+ 伴生资源/原生库镜像 |
+| `npm run contracts:generate` / `contracts:check` | 契约清单 → 参数 schema → 类型化客户端入参映射；`contracts:check` 只校验生成物不写盘 |
 | `npm run build:web` / `web:dev` | 前端 Vite 构建 / 开发服务器 |
 | `npm run web:test` | 全部前端/后端判据，按 fast → delivery → chrome 三组顺序执行（单元并行 6；Git 交付和浏览器串行） |
 | `npm run typecheck` | 后端 + 前端 + 桌面 + 脚本 + 判据五份 strict 类型检查 |
+| `npm run check:exports` | knip：未用文件 / 依赖 / 导出 / 二进制告警必须为零（CLI 入口 `Exec.ts` 是根工作区显式 entry，勿再删） |
 | `npm run kernel:check` | **内核边界门禁（9 条）**：vendored 钉定 / 无内嵌副本 / 对接面单点 / tarball 与锁文件一致 / 原生内核实载 / **对接面生成物不漂移** / **已承诺能力无同名副本** |
 | `npm run docs:check` | **文档门禁**：README/CONTRIBUTING/docs 的相对链接必须存在；域数/域模块数/RPC 方法数必须与代码实测一致 |
 | `npm run kernel:surface` | 从「业务代码实际 import + 内核包 .d.ts」生成 20 个域文件（新增符号无需手写 re-export） |
@@ -108,7 +110,7 @@ console.log(harness.url);            // http://127.0.0.1:<port>/?token=…
 | `npm run desktop:smoke` | **真实桌面 GUI 验收**：窗口 / 侧车 / UI origin / DOM 挂载，退出码即结论 |
 | `npm run desktop:stage` / `desktop:dist` | 打包资源（含 vendor）/ NSIS 安装包（按签名配置自动签名） |
 | `npm run desktop:signing:plan` / `desktop:signing:check` | 只打印签名计划（不发包）/ 签名硬门禁（Valid + 时间戳 + 发布者一致） |
-| `npm run verify` | kernel:check → docs:check → typecheck → 判据 → 后端构建 → 前端构建 → 冒烟 → 桌面构建与判据 |
+| `npm run verify` | kernel:check → docs:check → typecheck → check:exports → 判据 → 后端构建 → 前端构建 → 冒烟 → 桌面构建与判据 |
 
 ## 4. 环境变量
 
@@ -174,10 +176,10 @@ src/host/kernel/<域>.ts —— 20 个自动生成的分域 re-export，无实�
 ```
 
 - **对接只有一条路**：业务代码一律 `import { X } from '<相对路径>/host/kernel/<域>.js'`，
-  全仓不出现 `@attestkern/kernel` 包名（实测 367 源文件 / 51 处包导入全部命中对接面）。
+  全仓不出现 `@attestkern/kernel` 包名（实测 385 源文件 / 52 处包导入全部命中对接面）。
   新增内核符号的姿势：在业务代码里正常 import 包名 → 跑一次 `npm run kernel:surface`
   生成/扩充对应域文件 → 提交生成物（忘了跑，`kernel:check` 第 8 条与
-  `tests/kernelSurface.test.ts` 都会红）。
+  `tests/KernelSurface.test.ts` 都会红）。
 - **`src/host/extensions/`（app 自有扩展层，原 `kernel-compat/`）**：M22–M27 迁移后，
   内核形状的影子副本已全部退役（plugin 域 44 件、终批 41 件删除；36 件收编回归内核），
   目录只剩真应用形状的实现；2026-11-08 M31 `CryptoVault` / `EnvVault`、M32 维护/隔离/MCP
@@ -185,7 +187,7 @@ src/host/kernel/<域>.ts —— 20 个自动生成的分域 re-export，无实�
   归属契约见[其 README](src/host/extensions/README.md)：
   app 自有、随 app 演进、不得反向要求内核兼容。
 - **143 个 RPC 方法**由 `src/apps/server/modules/` 的 23 个域模块声明式注册
-  （parity 快照 `tests/serverModulesParity.test.ts` 钉住全表）；stdio 与 serve 两条组合根
+  （parity 快照 `tests/ServerModulesParity.test.ts` 钉住全表）；stdio 与 serve 两条组合根
   共用 `composedServerCore()` 不变量核心（历史「serve 漏接 doctor」缺陷类已结构性消灭）。
 - **原生内核随包**：内核 tarball 包含 `native/<platform>-<arch>/attestkern_napi.node`（从 kernel 仓内 Rust 构建），
   `NativeKernel.available() === true`，`kernel:check` 会实载并 ping。
@@ -204,22 +206,20 @@ src/host/kernel/<域>.ts —— 20 个自动生成的分域 re-export，无实�
 | **模块**（`src/apps/server/modules/` 或嵌入方 `defineModule`） | 一等能力：新 RPC 域、新服务 | 新建 1 个模块文件 + `modules/index.ts` 登记 1 行；嵌入方 0 行（`createAttestKernel({ modules })`） |
 
 加一个新 RPC 能力的完整清单：`modules/<域>.ts` 写 `ctx.rpc('x.y', handler)` →
-（可选）在 `tests/serverModulesParity.test.ts` 快照补方法名 →（可选）`web/src/core/ApiClient.ts` 加客户端方法。
+（可选）在 `tests/ServerModulesParity.test.ts` 快照补方法名 →（可选）`web/src/core/ApiClient.ts` 加客户端方法。
 冲突（两处注册同名）在启动期即抛错。
 
-## 7. 今日实测（2026-11-22，本机 Node 24.9.0 / Windows；feat/kernel-package 并入 main 后全链复跑）
+## 7. 验证口径与基线（易变数字以 `npm run arch:metrics` 与本次收据为准）
 
-| 检查 | 结果 |
-| ---- | ---- |
-| 五份 typecheck（后端 / 前端 / 桌面 / 脚本 / 判据） | ✅ 0 error |
-| `npm run kernel:check` | ✅ 367 源文件 / 51 处包导入（20 域对接面，全部收敛）/ 内嵌副本 0 / tarball integrity 一致 / 原生内核实载 / 生成物一致 / extensions 无已承诺影子 |
-| 后端构建 `npm run build` | ✅ dist 原子换入；原生内核可加载 |
-| 前端构建 `npm run build:web` | ✅ 单入口 + vendor-react / vendor-antd 分块 |
-| 判据 `npm run web:test` | 运行全部 Node/jsdom、真实 Git 交付及 Chrome 判据；用例数和结果以本次原生命令收据为准 |
-| 端到端 `npm run smoke` | ✅ 9/9（banner token、`/healthz`、`/readyz`、`/` HTML、`/rpc config.get`、`sessions.list`、原生内核实载） |
-| 桌面 `desktop:build` + `desktop:test` | ✅ 55/55（含 ipcGuards 三组 + CSP 哈希门禁 + 配置告警码↔文案键 parity + 签名配置解析） |
-| 嵌入 API 实测 | ✅ `createAttestKernel` 启动 / healthz 200 / RPC 往返 / 优雅关闭（另有自动判据 tests/embedApi.test.ts） |
-| `rpc.list` 自描述 | ✅ 一次调用返回 143 个内置方法 → 归属模块/插件（打包/嵌入形态少 5 个市场方法属正常） |
+生产体量、RPC 覆盖与前端产物大小的当前快照在 [docs/metrics/architecture-baseline.json](docs/metrics/architecture-baseline.json)（由 `npm run arch:metrics -- --write` 生成，记录 `generatedAt`；它是会随提交变化的基线，不是手抄数字）。
+
+稳定事实（门禁实测）：`npm run kernel:check` 守 385 个源文件 / 52 处内核包导入收敛于 20 个域对接面；`npm run docs:check` 守域数 / 域模块数 / RPC 方法数；`npm run check:exports`（knip）为未用文件/依赖/导出零告警。
+
+可执行链路：`npm run verify` 依次跑 kernel:check → docs:check → typecheck（五份）→ check:exports → web:test → build → build:web → smoke → desktop:build → desktop:test。
+
+具体一次运行的命令与结果记录在需求档案的「验证收据」中（如 [REQ-20261216-001 实现记录](docs/requirements/REQ-20261216-001-delivery-impact/implementation.md)），未执行项保持未执行，拿旧收据冒充现状按缺陷处理。
+
+契约生成闭环：`npm run contracts:generate`（契约清单 → 参数 schema → 类型化客户端 `RpcParamsOf.ts`）与只校验不写盘的 `npm run contracts:check`（`tests/ContractsParity.test.ts` 也直接执行它）。
 
 ## 8. 与上游 / 内核仓的关系
 
@@ -228,8 +228,7 @@ src/host/kernel/<域>.ts —— 20 个自动生成的分域 re-export，无实�
 - 内核来自 npm registry 的 `@attestkern/kernel@0.1.0-alpha.65` 发布包（源码仓为
   `../omniharness-kernel`）；`vendor/*.tgz` 是它的发行物，**不是**第二份源码。重建用
   `npm run kernel:vendor`（tag 缺省自 package.json 解析；已发布产物可经 `ATTESTKERN_KERNEL_TARBALL` 直取）。
-- 上游的 `tests/`、`crates/`、`third-party/`、看板与审计脚本没有切过来：本仓的判据是
-  1229 用例（前端 202 文件 + 后端 62 文件）+ 桌面 57 条 + 冒烟 9 条 + 内核边界 9 条。
+- 上游的 `tests/`、`crates/`、`third-party/`、看板与审计脚本没有切过来：本仓的判据文件数为前端 204 + 后端 70（用例数以本次 `web:test` 收据为准）+ 桌面 57 条 + 冒烟 9 条 + 内核边界 9 条；文件数同样由 `arch:metrics` 现测。
 
 ## License
 

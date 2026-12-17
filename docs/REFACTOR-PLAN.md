@@ -77,14 +77,14 @@
 
 **牵连面（改名必同改）**：
 - npm scripts 17 条（根 9 + desktop 8）；
-- 5 个测试文件：`tests/devAddressContract.test.ts`（动态 import + **:38 正则钉死 vite.config 源码里的
-  `from './scripts/devConfig.mjs'` 字符串**）、`tests/launchReadiness.test.ts`、
-  `tests/kernelShadowScan.test.ts:20`、`tests/kernelShadowScanBarrel.test.ts:49`、
-  `tests/kernelSurface.test.ts:15`（后三者以 **execFileSync 子进程 spawn 原生 Node**——
+- 5 个测试文件：`tests/DevAddressContract.test.ts`（动态 import + **:38 正则钉死 vite.config 源码里的
+  `from './web/DevConfig.ts'` 字符串**）、`tests/LaunchReadiness.test.ts`、
+  `tests/KernelShadowScan.test.ts:20`、`tests/KernelShadowScanBarrel.test.ts:49`、
+  `tests/KernelSurface.test.ts:15`（后三者以 **execFileSync 子进程 spawn 原生 Node**——
   这是 Windows CI 上「Vite 转译动态 import .mjs 报 SyntaxError、本地绿 CI 红」事故后的刻意隔离设计，
-  2026-11-08 入账，**必须保留**）；`tests/productFurniture.test.ts:61`（embed-demo 存在性）；
-- 构建期真实依赖：`vite.config.ts:17` import `scripts/devConfig.mjs`；`web/test/browserHarness.ts:17`、
-  `web/test/e2e.test.ts:56` 同；
+  2026-11-08 入账，**必须保留**）；`tests/ProductFurniture.test.ts:61`（embed-demo 存在性）；
+- 构建期真实依赖：`vite.config.ts:17` import `web/DevConfig.ts`；`web/test/BrowserHarness.ts:17`、
+  `web/test/E2e.test.ts:56` 同；
 - 脚本间 import/spawn：buildDist→workspaceLease(import)+copyAssets(spawn 字符串)；
   checkKernelBoundary→kernelSurface+kernelShadowScan(import)；startAll/devAll→devConfig+launchReadiness；
   desktop test.mjs→payloadCheck(动态 import)+fakeElectron(**esbuild alias 字符串**)；
@@ -97,7 +97,7 @@
    必须走 **.mts** 后缀（不动 package type，不牵连 dist/main.cjs 语义）。
 2. **engines >=22.14 vs strip-types 默认开启版 22.18+**：22.14 跑 .ts 需显式
    `--experimental-strip-types`；且 `scripts/eval/webStressProbe.mjs` **今天就已事实依赖**
-   原生类型剥离（动态 import `web/test/browserHarness.ts`，头注自述）——现存矛盾，转换时转正。
+   原生类型剥离（动态 import `web/test/BrowserHarness.ts`，头注自述）——现存矛盾，转换时转正。
 3. 计算型动态 import 19 处（desktop test.mjs 17 处指 esbuild 产物 .cjs、startAll 1 处、eval 2 处）——
    运行时无碍，tsc 侧需声明/断言。
 4. `desktop/scripts/fakeElectron.cjs` 是 esbuild alias 目标（非 Node 模块），CJS module.exports
@@ -122,7 +122,7 @@
 **结构性债务（按证据列；下表是 2026-11-21 盘点底稿——十项均已在批次十~十三落地，状态见执行进度与终态清单）**：
 | # | 债务 | 证据 |
 |---|---|---|
-| 1 | 126 条手维 RPC 类型**零逐字段 parity**（只有方法名 parity：apiClientParity / serverModulesParity 总数钉 117） | `types/models.ts:1-3`、`tests/apiClientParity.test.ts`、`tests/serverModulesParity.test.ts` |
+| 1 | 126 条手维 RPC 类型**零逐字段 parity**（只有方法名 parity：apiClientParity / serverModulesParity 总数钉 117） | `types/models.ts:1-3`、`tests/ApiClientParity.test.ts`、`tests/ServerModulesParity.test.ts` |
 | 2 | `settingsCatalog.ts` 816 行纯数据**全仓 0 判据提及**（控制台最高频触达面） | grep 全测试无命中；settingsPane.test 已改内核差集断言但只对账枚举 |
 | 3 | 面板 key **三处手维**：Router VALID_PANES(21) + PanelRegistry PANELS(21) + App paneOf switch(22 case)；lazy 声明与预取表又各一份 20 项 | `core/Router.ts:23-47`、`ui/components/PanelRegistry.ts`、`ui/App.ts:59-148,253-332` |
 | 4 | ApiClient **上帝类**：1058 行单类 114 处 this.rpc，服务端已域重排（21 模块）客户端未跟 | `core/ApiClient.ts` |
@@ -176,7 +176,7 @@ B3(语言五层) 批次八已清。**仍在册/新发现**：
 | # | 项 | 状态 |
 |---|---|---|
 | L1 | decisionLedgerService / DesktopConfigLoader 内聚单类切分（缓偿登记） | 2026-11-21 已开始拆，未完 |
-| L2 | `web/test/format.test.ts` 未提交改动（1 行 unused `beforeAll` import 清理，上轮 B2/B1 判据适配残留） | 工作树现存 |
+| L2 | `web/test/Format.test.ts` 未提交改动（1 行 unused `beforeAll` import 清理，上轮 B2/B1 判据适配残留） | 工作树现存 |
 | L3 | **serveInstance 双副本**（本次盘点新发现）：`src/apps/cli/serveInstance.ts` ≡ `src/host/extensions/kernel/util/serveInstance.ts` 229 行逐字节同体（diff 仅 import 一行），消费分裂 6 处（cli 5 文件 + maintenanceRunner）——gate 9 盲区内的 app 内单点真源违例 | ✅ 已清偿（K3 + K2 副本清零） |
 | L4 | src/apps/cli 悬空脚本引用（runGates/auditStandards/check/buildAuditBin） | ✅ 裁定 B（2026-11-22）：boost 命令族删除，-1609 行 |
 | L5 | eventsOf 内核侧缓存（缓偿登记「等 R22」——R22 已发未兑现；app 侧双缓存已兜） | ✅ 登记关闭（app 侧双缓存已兑现收益） |
@@ -214,10 +214,10 @@ HEAD 与工作树（并行会话纪律）；共享文档改前重读。
 | D5 语法纪律 | 脚本区只允许 **erasable 语法**（无 enum/namespace/参数属性），在 scripts/ 头注与 CONTRIBUTING 各注一句 | Node strip-types 约束 |
 
 ### T1 病例件：devConfig（牵连面最单点集中）
-`scripts/devConfig.mjs → devConfig.ts`（补全真类型，删 `devConfig.d.mts` 31 行）；
-同改 9 处消费：`vite.config.ts`、`web/test/browserHarness.ts`、`web/test/e2e.test.ts`、
-`tests/devAddressContract.test.ts`（import + **:38 正则改钉 `from './scripts/devConfig.ts'`**）、
-`tests/launchReadiness.test.ts`、`scripts/devAll`、`scripts/startAll`、`scripts/lib/launchReadiness`。
+`web/DevConfig.ts → devConfig.ts`（补全真类型，删 `devConfig.d.mts` 31 行）；
+同改 9 处消费：`vite.config.ts`、`web/test/BrowserHarness.ts`、`web/test/E2e.test.ts`、
+`tests/DevAddressContract.test.ts`（import + **:38 正则改钉 `from './web/DevConfig.ts'`**）、
+`tests/LaunchReadiness.test.ts`、`scripts/devAll`、`scripts/startAll`、`scripts/lib/launchReadiness`。
 **期望**：唯一被构建工具运行期消费的脚本转完；9 处消费从「手维声明壳」升级为编译期真类型；
 正则判据与 vite 源码同步漂移验证通过。
 
@@ -390,7 +390,7 @@ useSessionResource 12 面板既有接线、theme.css token 纪律。
 
 - [x] AppText 应用层文案目录（zh 原文即键 + en 分片 + `{param}` 插值 + locale 接线）
 - [x] 服务端/CLI/审计/企业/TUI/host 用户可见文案外部化，en 全量（门禁拦截缺词）
-- [x] `packages/contracts/packages/contracts/src/config/app.json` 单一来源 + `RuntimeConfig`/`UI_TUNABLES` 启动校验；40+ 可调参数迁入
+- [x] `packages/contracts/src/config/app.json` 单一来源 + `RuntimeConfig`/`UI_TUNABLES` 启动校验；40+ 可调参数迁入
 - [x] 文案门禁四条 + 魔法值门禁一条（`appTextCoverage` / `webTableI18n` / `webHardcodedText` /
   `runtimeConfig` / `magicValues`）
 - [x] 策略文档与 C 类豁免清单（协议 schema/codegen、TUI 展示截断、CI/scripts、解析匹配标记）

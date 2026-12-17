@@ -680,11 +680,11 @@ npm run verify
 
 ### 14.1 已核对的定向测试入口
 
-vitest.config.ts已将tests/deliveryCenter.test.ts和tests/deliveryRequirements.test.ts放入delivery项目，串行执行真实Git/进程用例；fast项目承载相关控制器与轻量用例。建议使用：
+vitest.config.ts已将tests/DeliveryCenter.test.ts和tests/DeliveryRequirements.test.ts放入delivery项目，串行执行真实Git/进程用例；fast项目承载相关控制器与轻量用例。建议使用：
 
 ```text
 npm run web:test -- --project delivery
-npm run web:test -- --project fast web/test/deliveryController.test.ts web/test/deliveryAttention.test.ts
+npm run web:test -- --project fast web/test/DeliveryController.test.ts web/test/DeliveryAttention.test.ts
 ```
 
 认证与quota变更再按04文档选择对应已有测试文件。上述是后续实施命令，本次未执行。不要把delivery项目的资源用例改成无界并行；需要扩展时仍遵循当前测试分组。

@@ -1,42 +1,42 @@
 {
-  "generatedAt": "2026-12-13T22:34:33.930Z",
+  "generatedAt": "2026-12-17T08:42:24.744Z",
   "source": {
     "server": {
-      "files": 365,
-      "lines": 50756
+      "files": 385,
+      "lines": 52250
     },
     "web": {
-      "files": 369,
-      "lines": 61069
+      "files": 381,
+      "lines": 60906
     },
     "desktop": {
-      "files": 38,
-      "lines": 5923
+      "files": 39,
+      "lines": 6032
     },
     "contracts": {
-      "files": 39,
-      "lines": 1074
+      "files": 65,
+      "lines": 6753
     }
   },
   "tests": {
-    "backendFiles": 62,
-    "webFiles": 202
+    "backendFiles": 70,
+    "webFiles": 204
   },
   "rpc": {
-    "registered": 139,
+    "registered": 143,
     "protocolSchema": 8,
-    "coverage": 0.0576
+    "coverage": 0.0559
   },
   "webAssets": {
-    "totalBytes": 2671319,
+    "totalBytes": 2705754,
     "largest": [
       {
-        "name": "vendor-antd-DcRUm7xW.js",
+        "name": "vendor-antd-2r97JMh8.js",
         "bytes": 1047378
       },
       {
-        "name": "index-CQq3FHhK.js",
-        "bytes": 429675
+        "name": "index-BBivnIsg.js",
+        "bytes": 386848
       },
       {
         "name": "vendor-react-Dgt-8N1n.js",
@@ -47,36 +47,36 @@
         "bytes": 277783
       },
       {
-        "name": "i18n-B-WgIasN.js",
-        "bytes": 172687
+        "name": "I18n-CLTP4-Bn.js",
+        "bytes": 186049
       },
       {
-        "name": "CollaborationWorkspace-BitGNIvm.js",
-        "bytes": 78236
+        "name": "CollaborationWorkspace-CDfRTILC.js",
+        "bytes": 78151
       },
       {
-        "name": "markdown-it-DhBYslS-.js",
+        "name": "markdown-it-BAZnduw4.js",
         "bytes": 54846
       },
       {
-        "name": "ConsoleView-gtrGRkUT.js",
-        "bytes": 46261
+        "name": "ConsoleView-FGsYow0v.js",
+        "bytes": 46480
       },
       {
-        "name": "ControlTab-DYL2R9Yh.js",
-        "bytes": 36461
+        "name": "Format-Caesbwxs.js",
+        "bytes": 38605
       },
       {
-        "name": "DeliveryTab-DJrYGp7T.js",
-        "bytes": 33490
+        "name": "ControlTab-CR9OIP3R.js",
+        "bytes": 36654
       },
       {
-        "name": "DecisionTab-zsmofEeo.js",
-        "bytes": 32700
+        "name": "DeliveryTab-uzi9eALC.js",
+        "bytes": 33623
       },
       {
-        "name": "core-81AxXoSA.js",
-        "bytes": 23051
+        "name": "DecisionTab-DIU7SLcK.js",
+        "bytes": 32862
       }
     ]
   }

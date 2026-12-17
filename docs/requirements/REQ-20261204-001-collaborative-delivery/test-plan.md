@@ -37,30 +37,30 @@
 
 | 编号 | 已有测试位置 | 必须保留的行为 | 受影响切片 |
 |---|---|---|---|
-| REG-01 | tests/deliveryCenter.test.ts:51 | 真实worktree执行、检查、独立评审、验收、重启；源目录不被写入 | 多仓库、候选、迁移 |
-| REG-02 | tests/deliveryCenter.test.ts:73 | 上游变化使下游失效，并消费新成果重跑 | 依赖类型、返修 |
-| REG-03 | tests/deliveryCenter.test.ts:90 | 暂停中的资源等待任务不会随容量释放偷偷启动 | 调度、预算等待 |
-| REG-04 | tests/deliveryCenter.test.ts:123 | 三任务隔离并发，取消B保留A/C | 容量、取消、云端 |
-| REG-05 | tests/deliveryCenter.test.ts:149 | 上游完成导致失效时，已暂停依赖链仍保持暂停 | 调度、恢复 |
-| REG-06 | tests/deliveryCenter.test.ts:104、162 | 检查超时和shell早退均清理后代进程 | 云端、取消 |
-| REG-07 | tests/deliveryCenter.test.ts:113 | 损坏嵌套记录拒绝读取，原字节不被覆盖 | schema、迁移 |
-| REG-08 | tests/deliveryCenter.test.ts:172 | 清理所有保存计划的worktree，保留源仓库 | 路径、清理 |
-| REG-09 | tests/deliveryCenter.test.ts:187 | 关闭后的迟到计划响应不能重开或覆盖账本 | 共享、退出 |
-| REG-10 | tests/deliveryRequirements.test.ts:34 | 目标漂移需新基准；候选重试保留证据、清除已解决错误；支持中文路径 | 候选、返修 |
-| REG-11 | tests/deliveryRequirements.test.ts:69 | 运行时编辑保存独立下一版计划，资源等待可见 | 计划协作 |
-| REG-12 | tests/deliveryRequirements.test.ts:84、103、110 | 超时、排除项、未运行、输出超限、UTF-8分块有真实状态 | 检查、日志 |
-| REG-13 | tests/deliveryRequirements.test.ts:91、96、118、178 | 实际包管理器证据、独立端口、锁文件准备与复合命令未知状态 | 环境、云端 |
-| REG-14 | tests/deliveryRequirements.test.ts:140 | 多个发现逐项关闭；未解决时不提前通过；候选错误不残留 | 自动返修 |
-| REG-15 | tests/deliveryRequirements.test.ts:124 | 缺失和部分用量保持未报告，不伪造零 | 预算、对账 |
-| REG-16 | tests/deliveryRequirements.test.ts:133 | 封存已写入提交的重复调用不重复提交 | 远端幂等 |
-| REG-17 | tests/deliveryRequirements.test.ts:188 | node_modules、内部目录、敏感环境文件不进入成果 | 工作区、归档 |
-| REG-18 | tests/deliveryRequirements.test.ts:206 | 候选依赖与环境准备；归档验收条件绑定原计划 | 迁移、候选 |
-| REG-19 | tests/deliveryCenter.test.ts:197 | 模型重试重置信号运行时转发，取消后丢弃 | 预算、返修 |
-| REG-20 | web/test/deliveryController.test.ts:13、18、24、29、35、43 | 迟到响应隔离、草稿保留、项目切换、兼容ID生成、编辑验收条件 | 前端、多仓库 |
-| REG-21 | web/test/deliveryAttention.test.ts:7、15；tests/deliveryRequirements.test.ts:156 | 问答项目归属、回答错误保留、独立取消 | 项目与权限 |
-| REG-22 | tests/httpRequestIsolation.test.ts:34、49 | 工作台来源隔离；预览来源不能借Cookie升级WS | 团队认证 |
-| REG-23 | web/test/apiClientAuth.test.ts:22、35、44 | 现有Bearer传输合同不因成员认证被破坏 | 团队连接 |
-| REG-24 | web/test/capacityDock.test.ts:99、127 | quota.set入口和非正数校验保留 | 成本界面 |
+| REG-01 | tests/DeliveryCenter.test.ts:51 | 真实worktree执行、检查、独立评审、验收、重启；源目录不被写入 | 多仓库、候选、迁移 |
+| REG-02 | tests/DeliveryCenter.test.ts:73 | 上游变化使下游失效，并消费新成果重跑 | 依赖类型、返修 |
+| REG-03 | tests/DeliveryCenter.test.ts:90 | 暂停中的资源等待任务不会随容量释放偷偷启动 | 调度、预算等待 |
+| REG-04 | tests/DeliveryCenter.test.ts:123 | 三任务隔离并发，取消B保留A/C | 容量、取消、云端 |
+| REG-05 | tests/DeliveryCenter.test.ts:149 | 上游完成导致失效时，已暂停依赖链仍保持暂停 | 调度、恢复 |
+| REG-06 | tests/DeliveryCenter.test.ts:104、162 | 检查超时和shell早退均清理后代进程 | 云端、取消 |
+| REG-07 | tests/DeliveryCenter.test.ts:113 | 损坏嵌套记录拒绝读取，原字节不被覆盖 | schema、迁移 |
+| REG-08 | tests/DeliveryCenter.test.ts:172 | 清理所有保存计划的worktree，保留源仓库 | 路径、清理 |
+| REG-09 | tests/DeliveryCenter.test.ts:187 | 关闭后的迟到计划响应不能重开或覆盖账本 | 共享、退出 |
+| REG-10 | tests/DeliveryRequirements.test.ts:34 | 目标漂移需新基准；候选重试保留证据、清除已解决错误；支持中文路径 | 候选、返修 |
+| REG-11 | tests/DeliveryRequirements.test.ts:69 | 运行时编辑保存独立下一版计划，资源等待可见 | 计划协作 |
+| REG-12 | tests/DeliveryRequirements.test.ts:84、103、110 | 超时、排除项、未运行、输出超限、UTF-8分块有真实状态 | 检查、日志 |
+| REG-13 | tests/DeliveryRequirements.test.ts:91、96、118、178 | 实际包管理器证据、独立端口、锁文件准备与复合命令未知状态 | 环境、云端 |
+| REG-14 | tests/DeliveryRequirements.test.ts:140 | 多个发现逐项关闭；未解决时不提前通过；候选错误不残留 | 自动返修 |
+| REG-15 | tests/DeliveryRequirements.test.ts:124 | 缺失和部分用量保持未报告，不伪造零 | 预算、对账 |
+| REG-16 | tests/DeliveryRequirements.test.ts:133 | 封存已写入提交的重复调用不重复提交 | 远端幂等 |
+| REG-17 | tests/DeliveryRequirements.test.ts:188 | node_modules、内部目录、敏感环境文件不进入成果 | 工作区、归档 |
+| REG-18 | tests/DeliveryRequirements.test.ts:206 | 候选依赖与环境准备；归档验收条件绑定原计划 | 迁移、候选 |
+| REG-19 | tests/DeliveryCenter.test.ts:197 | 模型重试重置信号运行时转发，取消后丢弃 | 预算、返修 |
+| REG-20 | web/test/DeliveryController.test.ts:13、18、24、29、35、43 | 迟到响应隔离、草稿保留、项目切换、兼容ID生成、编辑验收条件 | 前端、多仓库 |
+| REG-21 | web/test/DeliveryAttention.test.ts:7、15；tests/DeliveryRequirements.test.ts:156 | 问答项目归属、回答错误保留、独立取消 | 项目与权限 |
+| REG-22 | tests/HttpRequestIsolation.test.ts:34、49 | 工作台来源隔离；预览来源不能借Cookie升级WS | 团队认证 |
+| REG-23 | web/test/ApiClientAuth.test.ts:22、35、44 | 现有Bearer传输合同不因成员认证被破坏 | 团队连接 |
+| REG-24 | web/test/CapacityDock.test.ts:99、127 | quota.set入口和非正数校验保留 | 成本界面 |
 
 后续测试实现应优先扩展上述相同责任点，避免平行重写一套交付服务来测试另一条代码路径。
 
@@ -221,6 +221,6 @@
 
 ## v1.2本地首版实际运行记录
 
-最终在Node 24.22.1/npm 11.19.1按原生组顺序运行fast和delivery，共1123项通过。新增覆盖预算原子性/未知占额/账本损坏、成员鉴权与撤权、跨仓库合同/候选/联合检查、返修复用/根链限制、PR响应丢失/人工正文/过期提交、前端编辑冲突与卸载。源码用例分别为`tests/collaborativeDelivery.test.ts`、`tests/collaborationRemote.test.ts`和`web/test/collaborationController.test.ts`；旧用例没有放宽断言或超时。
+最终在Node 24.22.1/npm 11.19.1按原生组顺序运行fast和delivery，共1123项通过。新增覆盖预算原子性/未知占额/账本损坏、成员鉴权与撤权、跨仓库合同/候选/联合检查、返修复用/根链限制、PR响应丢失/人工正文/过期提交、前端编辑冲突与卸载。源码用例分别为`tests/CollaborativeDelivery.test.ts`、`tests/CollaborationRemote.test.ts`和`web/test/CollaborationController.test.ts`；旧用例没有放宽断言或超时。
 
 各条命令、初次失败与最终复跑见[实施验证收据](evidence/implementation-validation.md)。本节不将未执行的真实GitHub、供应商账单、TLS、人工视觉及Chrome用例标为通过，云端用例仍延期。

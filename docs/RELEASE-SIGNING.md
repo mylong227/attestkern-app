@@ -78,11 +78,11 @@
 
 | 位置 | 作用 |
 | ---- | ---- |
-| [`desktop/scripts/lib/signingConfig.mts`](../desktop/scripts/lib/signingConfig.mts) | 签名配置**单一真源**：`ATTESTKERN_SIGNING_MODE=auto\|none\|pfx\|store\|azure`，启动即校验（缺字段点名变量、多套凭据要求显式模式），翻成 electron-builder 的 CLI 覆盖参数 |
-| [`desktop/scripts/signPlan.mts`](../desktop/scripts/signPlan.mts) | `npm --prefix desktop run signing:plan`：不发包，只打印「这次会怎么签」；`ATTESTKERN_SIGNING_REQUIRED=1` 且无证书时报阻断 |
-| [`desktop/scripts/packArtifacts.mts`](../desktop/scripts/packArtifacts.mts) | `pack` / `dist` / `dist:ci` 的统一入口：先裁决签名（要求签名而无证书 → **构建前失败**），再执行 electron-builder |
-| [`desktop/scripts/verifySignature.mts`](../desktop/scripts/verifySignature.mts) | 签名核验门禁：应用 exe / 侧车 `node.exe` / `attestkern-cli.exe` / 安装包，逐项核 `Status=Valid`、RFC3161 时间戳、发布者一致；`npm --prefix desktop run signing:check` 是硬门禁（`--require`） |
-| [`desktop/scripts/releaseManifest.mts`](../desktop/scripts/releaseManifest.mts) | `RELEASE_MANIFEST.json` 的 `installer.signed` / `installer.signature` 记**真实采样事实**（取不到写 `null`，不再硬编码 `false`） |
+| [`desktop/scripts/lib/SigningConfig.mts`](../desktop/scripts/lib/SigningConfig.mts) | 签名配置**单一真源**：`ATTESTKERN_SIGNING_MODE=auto\|none\|pfx\|store\|azure`，启动即校验（缺字段点名变量、多套凭据要求显式模式），翻成 electron-builder 的 CLI 覆盖参数 |
+| [`desktop/scripts/SignPlan.mts`](../desktop/scripts/SignPlan.mts) | `npm --prefix desktop run signing:plan`：不发包，只打印「这次会怎么签」；`ATTESTKERN_SIGNING_REQUIRED=1` 且无证书时报阻断 |
+| [`desktop/scripts/PackArtifacts.mts`](../desktop/scripts/PackArtifacts.mts) | `pack` / `dist` / `dist:ci` 的统一入口：先裁决签名（要求签名而无证书 → **构建前失败**），再执行 electron-builder |
+| [`desktop/scripts/VerifySignature.mts`](../desktop/scripts/VerifySignature.mts) | 签名核验门禁：应用 exe / 侧车 `node.exe` / `attestkern-cli.exe` / 安装包，逐项核 `Status=Valid`、RFC3161 时间戳、发布者一致；`npm --prefix desktop run signing:check` 是硬门禁（`--require`） |
+| [`desktop/scripts/ReleaseManifest.mts`](../desktop/scripts/ReleaseManifest.mts) | `RELEASE_MANIFEST.json` 的 `installer.signed` / `installer.signature` 记**真实采样事实**（取不到写 `null`，不再硬编码 `false`） |
 | `.github/workflows/verify.yml` | `desktop-package` 手动门把签名凭据从 repo secrets/vars 注入；`ATTESTKERN_SIGNING_REQUIRED=1` 时追加 `signing:check` |
 
 签名生效后额外收益：`app-update.yml` 带 `publisherName`，electron-updater 校验新安装包发布者一致

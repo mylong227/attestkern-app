@@ -15,7 +15,7 @@
 |---|---|---|
 | `npm run typecheck` | 退出0，5段整链通过；后续变更仍需最终复跑 | 后端、Web、desktop、脚本、测试类型 |
 | `npm run check:exports` | 退出0 | 新业务文件已被真实入口引用，没有用忽略配置隐藏新死代码 |
-| 定向`web:test -- --project delivery tests/collaborativeDelivery.test.ts` | 早期7项通过；增加子额度/损坏账本后8项通过；增加联合检查后曾失败，最终复跑另记 | 真Git与工作区、跨仓库合同、分仓库候选、验收、重启、旧接口共存；不能将早期结果套给后加用例 |
+| 定向`web:test -- --project delivery tests/CollaborativeDelivery.test.ts` | 早期7项通过；增加子额度/损坏账本后8项通过；增加联合检查后曾失败，最终复跑另记 | 真Git与工作区、跨仓库合同、分仓库候选、验收、重启、旧接口共存；不能将早期结果套给后加用例 |
 | 定向fast：PR/控制器/parity/i18n | 13项通过；后加返修分类链及旧清理复跑12项通过 | 响应丢失幂等、人工正文、过期head/target、合并核对、编辑版本、卸载及切换保护 |
 | `npm run web:test -- --project fast`首轮 | 退出1；217文件通过、1文件失败，1081项通过、1项失败 | 旧`sessionPinned`清理临时目录出现EPERM；同环境定向复跑3项均通过。未改旧断言 |
 | `npm run web:test -- --project delivery`首轮 | 退出1；35项通过、1项超时 | 旧环境准备/归档条件用例在180秒超时；未增加其时限，待与fast按原有组顺序复跑 |

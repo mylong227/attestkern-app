@@ -48,8 +48,8 @@
 5. 同仓库交付：`outputs` 路径重叠（`changed-file`），或任务 `attempts[].artifact` / 订单 `candidate.commit` 位于 `base..head`（`commit-range`，附命中 `commit`）。只读读取 `orders.json`，严格解析，缺失/损坏分别返回 `missing`/`corrupt` 并记 `missing-delivery`/`corrupt-delivery` 告警。
 6. 跨仓库协作：将 `collaboration.sqlite` 及其 WAL 复制到临时目录后只读打开（源目录不创建 `-wal/-shm` 等文件），按当前平台路径语义匹配启用的协作仓库；任务 `contract` 中反引号路径（无路径时用整段文本）与变更路径重叠则命中并只记录实际命中路径，沿任务 `dependencies` 向下游传播并继承上游命中路径；命中对象标记 `upstream-dependency` 与依赖边类型。源缺失/损坏记 `missing-collaboration`/`corrupt-collaboration` 告警且不阻断 Git 分析。
 7. 过期（读取时动态）：仓库 `.git` 不存在 → `repository-missing`；绑定订单不存在 → `order-missing`；计划版本不同 → `order-changed`；当前 HEAD 与报告 `head` 不同 → `head-moved`（按此优先级返回首个原因）。
-8. 存储：`reports/<id>.json` 以 `wx` 写入并 `fsync`，报告结构、词表取值、id 与 `contentHash` 全部校验；`requests.jsonl` 记录 `requestId`/`semanticKey`/`impactId`，写入/去重与索引追加在同一文件锁临界区且索引失败回滚报告文件，索引损坏或指向不一致记录 fail-closed；`dismissals.jsonl` 追加豁免记录（同报告同 finding 幂等）；写入/损坏保持原文件字节。
-9. 限制：变更文件数 > `impactMaxChangedFiles`、受影响对象数 > `impactMaxAffected`、列表 `limit` 超出 `1..impactListMaxLimit` 显式失败且不落报告；分析入参（含 `repo`/`base`/`head`/`orderId`/`planVersion`）与当前项目绑定全部校验通过后，才允许命中既有 requestId 幂等返回。
+8. 存储：`reports/<id>.json` 以 `wx` 写入并 `fsync`，报告结构、词表取值、id 与 `contentHash` 全部校验；`requests.jsonl` 记录 `requestId`/`semanticKey`/`impactId`，写入/去重与索引追加在同一文件锁临界区且索引失败回滚报告文件，索引损坏或指向不一致记录 fail-closed；`dismissals.jsonl` 追加豁免记录（同报告同 finding 幂等）；写入/损坏保持原文件字节。临界区写锁竞争时在 `impactLockWaitMs` 内有界异步等待（不阻塞事件循环），超时仍显式失败并提示稍后重试。
+9. 限制：变更文件数 > `impactMaxChangedFiles`、受影响对象数 > `impactMaxAffected`、列表 `limit` 超出 `1..impactListMaxLimit` 显式失败且不落报告；同一次分析内 `attempts[].artifact` / `candidate.commit` 的范围判定按 commit 去重复用（缓存不跨 analyze 调用保留），同一产物/候选提交只查询一次；分析入参（含 `repo`/`base`/`head`/`orderId`/`planVersion`）与当前项目绑定全部校验通过后，才允许命中既有 requestId 幂等返回。
 
 ## 数据与契约
 

@@ -10,16 +10,16 @@
 | --- | --- |
 | `docs/ARCHITECTURE.md` | 四层架构、包职责、依赖规则、门禁一页真源 |
 | `docs/metrics/architecture-baseline.json` | 可复现基线：体量/RPC/产物/判据数 |
-| `npm run arch:metrics` | 重新采集基线（`node scripts/architectureMetrics.ts --write` 落盘） |
-| `tests/architectureBoundary.test.ts` | 禁止 `web → src` / `src → web` / contracts 依赖应用 |
+| `npm run arch:metrics` | 重新采集基线（`node scripts/ArchitectureMetrics.ts --write` 落盘） |
+| `tests/ArchitectureBoundary.test.ts` | 禁止 `web → src` / `src → web` / contracts 依赖应用 |
 
 ### P1 契约与前后端分离
 
 | 项 | 结果 |
 | --- | --- |
 | 共享契约包 | 新增 `packages/contracts`（`@attestkern/app-contracts`） |
-| RPC 清单 | `scripts/generateContracts.ts` 从 `coreModules()` 生成 **139** 个方法（名称 + owner） |
-| RPC 参数 schema | `scripts/generateRpcParams.ts` 生成 **139/139** 条目；270 个已推断字段、146 个必填字段、112 个有类型方法；26 个无入参方法登记白名单（0 个「漏登记」）；`validateRpcParams` 在 AppServer 边界递归校验必填/枚举/数组/对象/格式 |
+| RPC 清单 | `scripts/GenerateContracts.ts` 从 `coreModules()` 生成 **139** 个方法（名称 + owner） |
+| RPC 参数 schema | `scripts/GenerateRpcParams.ts` 生成 **139/139** 条目；270 个已推断字段、146 个必填字段、112 个有类型方法；26 个无入参方法登记白名单（0 个「漏登记」）；`validateRpcParams` 在 AppServer 边界递归校验必填/枚举/数组/对象/格式 |
 | 类型化客户端 | `RpcMethod` 联合 + `createAppRpcClient`；`ApiClient` 与 22 个域 API 的方法名全部受它约束 |
 | 共享 DTO | `src/types/delivery/*` 迁到 contracts，原路径保留 type-only 转发（34 个类型） |
 | 错误码 | 错误码/可重试性/分类迁入 `contracts/errors`，服务端转发 |
@@ -27,13 +27,13 @@
 | 前端独立包 | `web/package.json` + npm workspaces；根 `dependencies` 移除 React/antd/katex/markdown-it/highlight.js |
 | 可调参数 | `app.json` 迁入 contracts，前后端共用 |
 | 边界 | `web/src` → `src` import **0**（原 29 处类型 + 1 处 JSON） |
-| 判据 | `tests/contractsParity.test.ts`（清单漂移）、`tests/taskContract.test.ts` |
+| 判据 | `tests/ContractsParity.test.ts`（清单漂移）、`tests/TaskContract.test.ts` |
 
 ### 2026-12-14 CR 修复批次（本轮）
 
 | 项 | 结果 |
 | --- | --- |
-| TaskContract 执行层强制（P0） | 新增 `TaskContractEnforcer`：路径约束在任务执行前对实际改动文件裁决、集成期候选快照整体兜底；预算按回报 steps/toolCalls/outputTokens/墙钟裁决；`keepOnFailure:false` 失败收口清理工作树。判据 `tests/taskContractEnforcer.test.ts` |
+| TaskContract 执行层强制（P0） | 新增 `TaskContractEnforcer`：路径约束在任务执行前对实际改动文件裁决、集成期候选快照整体兜底；预算按回报 steps/toolCalls/outputTokens/墙钟裁决；`keepOnFailure:false` 失败收口清理工作树。判据 `tests/TaskContractEnforcer.test.ts` |
 | 参数 schema 服务端单源（P1） | `generateRpcParams.ts` 的 OVERRIDES 表改为**服务端 handler 消费点**声明；37 个空 schema 消除（26 个为登记的无入参方法，白名单机检）；`delivery.create.checks` 数组元素/budget 子字段收紧。判据 `contractsParity` 空 schema 白名单 |
 | 类型化客户端（P1） | 新增 `packages/contracts/src/RpcParamsOf.ts`（`RpcParamsOf` 按方法入参映射，`generateRpcClient.ts` 生成）；`ApiTransport`/`ApiClient.rpc` 参数按方法约束；域 API `Promise<unknown>` 清零（返回形状按服务端 handler 标注） |
 | 前端 DTO 单源（P1） | `web/src/types/models.ts`（1307 行）迁至 `packages/contracts/src/ui/models.ts`；原路径保留 type-only 转发；`@attestkern/app-contracts/ui/models` 子路径导出 |
@@ -43,7 +43,7 @@
 | God Controller 拆分（P2） | `SessionExportController` 从 `AppController` 拆出（导出/深链单一职责）；AppController 1062→1014 行 |
 | 错误码单源（P2） | `ApiClient` 码位改为 contracts re-export，禁止新增字面量码位 |
 | core 解耦浏览器全局（P2） | `EventStream` 经 `EventStreamSourceFactory` 注入 EventSource；`ApiClient` 401 通知经 `setAuthNotifier` 注入 |
-| 命名统一（P3） | 导出 class 的文件名与类名一致（396 个文件批量改名 + import 修正，含 contracts 生成面 `RpcMethods`/`RpcParams`/`RpcParamsOf`/`RpcValidation`）；新增 `tests/namingConvention.test.ts` 门禁（含 contracts 禁止 kebab-case 多段命名） |
+| 命名统一（P3） | 导出 class 的文件名与类名一致（396 个文件批量改名 + import 修正，含 contracts 生成面 `RpcMethods`/`RpcParams`/`RpcParamsOf`/`RpcValidation`）；新增 `tests/NamingConvention.test.ts` 门禁（含 contracts 禁止 kebab-case 多段命名） |
 
 ### 2026-12-15 CR 复审修复批次
 
@@ -64,7 +64,7 @@
 | RPC 方法名常量（139 个） | `generateContracts.ts` 额外生成 `RPC.<domain>.<method>` 嵌套常量（含叶子必须属于 `RpcMethod` 的编译期自检）；服务端 22 个模块的 `ctx.rpc(...)` 与前端 20 个域 API 的 `this.rpc(...)` 共 **275 处字面量**改为常量引用。生成器 schema 推导同步支持常量形态（`RpcParams.ts` 字段推断未退化：270 字段 / 146 必填不变） |
 | 通知事件名常量（17 个） | 新增 `packages/contracts/src/NotifyEvents.ts`：`NOTIFY_EVENTS` 值表 + `NOTIFY.*` 常量 + 双向覆盖的编译期自检；服务端发送点（`ServerEventBridge`/`TurnOrchestration`/`DeliveryService`/`Graphs/Skills/Memory/Plugins` 模块/`PluginHost`/`WebLiveView`/`SseFanout`）与前端路由点（`StreamEventRouter`/`notify.ts`）统一引用 |
 | 配置枚举值表单源 | 新增 `packages/contracts/src/ConfigEnums.ts`：10 组 `*_VALUES` 常量 + `typeof` 派生类型（`ModelAdapterId`/`ReasoningEffort`/`SandboxProfile`/`ApprovalMode`/…）+ `CONFIG_ENUMS` 登记表。RPC schema 引用 `*_VALUES`、`RpcParamsOf` 引用派生类型（不再展开字面量联合）；设置页下拉、`ComposerOptions` 档位序、`ModelRouterDraft`、CLI 白名单（`cliEnums.ts`）、web `ChatMode`/`ConfigEnums` 全部改为引用同一份 |
-| 门禁 | 新增 `tests/notifyParity.test.ts`：发送点/路由点裸字面量拦截、路由 case 值域登记校验、`RPC` 常量与 `RPC_METHODS` 一一对应、register/域 API 禁写方法名字面量；`contractsParity` 增加「schema 与派生类型都引用同一份值表」判据 |
+| 门禁 | 新增 `tests/NotifyParity.test.ts`：发送点/路由点裸字面量拦截、路由 case 值域登记校验、`RPC` 常量与 `RPC_METHODS` 一一对应、register/域 API 禁写方法名字面量；`contractsParity` 增加「schema 与派生类型都引用同一份值表」判据 |
 
 ### 2026-12-15 硬编码集中管理批次（第二批：状态/传输/环境/存储/事件）
 
@@ -77,7 +77,7 @@
 | 存储键单源 | `web/src/ui/models/StorageKeys.ts` 从 3 键扩到 13 键：语言/主题/配色/聊天模式/左右栏宽度/右栏收起/会话范围/草稿/渲染现场留存；`LayoutController` 里宽度键的**读写两处**字面量、`i18n`/`ThemePreference`/`ChatModePreference`/`ComposerDraftStore`/`SessionsScope`/`RightPanePreference`/`RenderErrorBoundary` 的私有常量全部改为引用它 |
 | DOM 事件与 IPC 通道单源 | 新增 `web/src/core/DomEvents.ts`（3 个 `attestkern:*` 事件，派发点/订阅点共 6 处）与 `desktop/src/shared/IpcChannels.ts`（21 个通道，主进程 `ipcMain.handle` 与 preload `ipcRenderer.invoke` 共 38 处，另附 invoke/push 两族清单） |
 | 分组哨兵收敛 | `SessionGrouper.EARLY_KEY` 导出，`SessionViews` 里两处 `'__early__'` 字面量改为引用（此前改名会表现为分组标题显示原始哨兵值） |
-| 门禁 | 新增 `tests/statusParity.test.ts`（值表↔常量↔DTO 三方 + 生产代码裸字面量拦截 + **直接读内核 `.d.ts`** 对照工作流步骤终态镜像）；新增 `tests/hardcodedLiterals.test.ts`（路由 / env / 存储键 / 事件通道名四类只允许出现在各自注册表，存储键只锚定真实读写形态以免误伤 DOM id/临时目录前缀） |
+| 门禁 | 新增 `tests/StatusParity.test.ts`（值表↔常量↔DTO 三方 + 生产代码裸字面量拦截 + **直接读内核 `.d.ts`** 对照工作流步骤终态镜像）；新增 `tests/HardcodedLiterals.test.ts`（路由 / env / 存储键 / 事件通道名四类只允许出现在各自注册表，存储键只锚定真实读写形态以免误伤 DOM id/临时目录前缀） |
 
 ### 2026-12-15 硬编码集中管理批次（第三批：领域词表 / 后端工具链词表）
 
@@ -88,7 +88,7 @@
 | schema 生成器 | `generateRpcParams.ts` 的 `OVERRIDES` 键改为 `[RPC.delivery.create]` 形式（139 个方法名不再手抄一遍）；新增 `vocabularyEnum` 让 schema 枚举值表可来自 `Vocabulary.ts`（`delivery.create.dependencyPolicy`、`delivery.resolveFinding.resolution` 不再展开字面量）；`generateRpcClient.ts` 同步按模块分组 import、方法清单去重 |
 | 后端工具链词表 | 新增 `src/apps/server/services/GitCommand.ts`（30 个 git 子命令，82 处数组首元素替换）、`src/apps/server/services/DigestAlgorithm.ts`（摘要算法 2 + 编码 3，60 处替换）。两者刻意留在后端包内——前端/壳层不调用，进共享包会污染契约面 |
 | knip 配置修正 | `knip.json` 的 entry 仍是 `src/apps/cli/auditBin.ts`（大小写与磁盘 `AuditBin.ts` 不一致），导致 23 个模块被误判为「未被引用」；改名后未用文件 73 → 50。本批次新增的四个类型默认不导出（无第二消费者），未用导出类型 42 → 30 |
-| 门禁扩展 | `tests/statusParity.test.ts` 的 `FAMILIES` 改为**从 contracts 运行时汇总全部 `*_VALUES`**（83 族；摊平派生表 `COLLAB_OP_VALUES` 与语义需清空的 `ConfigEnums` 单独排除），新增值表自动纳入；`tests/hardcodedLiterals.test.ts` 新增判据 ⑧：`side`/`disposition`/`basis`/`effectClass`/`verificationState`/`isolation`/`severity`/`resolution`/`op` 九类字段的比较/赋值/字面量不得写裸字符串，白名单同样从运行时值表汇总 |
+| 门禁扩展 | `tests/StatusParity.test.ts` 的 `FAMILIES` 改为**从 contracts 运行时汇总全部 `*_VALUES`**（83 族；摊平派生表 `COLLAB_OP_VALUES` 与语义需清空的 `ConfigEnums` 单独排除），新增值表自动纳入；`tests/HardcodedLiterals.test.ts` 新增判据 ⑧：`side`/`disposition`/`basis`/`effectClass`/`verificationState`/`isolation`/`severity`/`resolution`/`op` 九类字段的比较/赋值/字面量不得写裸字符串，白名单同样从运行时值表汇总 |
 
 ### P4/P3 已完成
 
