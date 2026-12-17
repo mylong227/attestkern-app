@@ -43,10 +43,3 @@ export const COMPOSER_DRAFTS = 'attestkern-composer-drafts';
 
 /** 诊断留存（sessionStorage）：最近一次渲染崩溃现场（组件栈），不跨标签页。 */
 export const LAST_RENDER_ERROR = 'attestkern-last-render-error';
-
-/**
- * 本机偏好键是否「按会话/按面板」分片（这类键的读写点必须经本注册表，不许拼后缀）。
- *
- * 目前只有宽度两键与收起态属于「布局族」，改布局相关代码时对着它核对一遍即可。
- */
-export const LAYOUT_KEYS: readonly string[] = [LEFT_WIDTH, RIGHT_WIDTH, RIGHT_COLLAPSED];

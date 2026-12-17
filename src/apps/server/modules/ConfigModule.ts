@@ -17,7 +17,7 @@ import { endpointDefaults } from '../../../host/kernel/util.ts';
  *
  * P2-7（2026-12-14）：域模块从工厂函数统一为 class——`register` 是唯一公开副作用。
  */
-export class ConfigModule implements ServerModule {
+class ConfigModule implements ServerModule {
   public readonly name = 'config';
 
   public register(ctx: ServerModuleContext): void {

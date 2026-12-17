@@ -10,7 +10,7 @@ import type { ServerModule, ServerModuleContext } from '../core/ServerModule.ts'
  *
  * 服务层保持纯数据，失败用判别联合返回，**不抛 JSON-RPC 错误打断面板**。
  */
-export class DecisionModule implements ServerModule {
+class DecisionModule implements ServerModule {
   public readonly name = 'decision';
 
   public register(ctx: ServerModuleContext): void {

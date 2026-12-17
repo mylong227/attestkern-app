@@ -10,7 +10,7 @@
  * 枚举字段**只引用类型名**（`ModelAdapterId` / `ReasoningEffort` / …）：值表与派生类型都在
  * contracts `ConfigEnums.ts` 声明一次，生成物不再展开十个字面量联合。
  *
- * 用法：`node scripts/generateRpcClient.ts`（内部先跑 generateRpcParams 的推导逻辑）。
+ * 用法：`node scripts/GenerateRpcClient.ts`（写盘）或加 `--check` 只校验不写盘（`npm run contracts:check`）。
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -139,11 +139,8 @@ const methods = [
 
 const lines = methods.map((method) => renderMethod(method, (overrides[method] ?? {}) as Record<string, unknown>));
 
-writeFileSync(
-  OUT,
-  `// 由 scripts/generateRpcClient.ts 生成，勿手改。
-// 重新生成：node scripts/generateRpcClient.ts
-import type { RpcMethod } from './RpcMethods.ts';
+const output = `// 由 scripts/GenerateRpcClient.ts 生成，勿手改。
+// 重新生成：node scripts/GenerateRpcClient.ts
 ${[...usedEnumTypes.entries()]
   .sort(([a], [b]) => a.localeCompare(b))
   .map(([module, names]) => `import type { ${[...names].sort().join(', ')} } from './${module}';\n`)
@@ -157,15 +154,21 @@ ${[...usedEnumTypes.entries()]
 export interface RpcParamsOf {
 ${lines.join('\n')}
 }
+`;
 
-/** 按 RpcMethod 全集校验映射完整性（漏方法 = keyof 不到，tsc 红）。 */
-export type RpcParamsByMethod = { readonly [M in RpcMethod]: RpcParamsOf[M] };
-`,
-  'utf8',
-);
+const summary = `RpcParamsOf: ${String(methods.length)} 方法入参映射 / ${String(
+  [...usedEnumTypes.values()].reduce((sum, names) => sum + names.size, 0),
+)} 个枚举类型引用 → packages/contracts/src/RpcParamsOf.ts`;
 
-process.stdout.write(
-  `RpcParamsOf: ${String(methods.length)} 方法入参映射 / ${String(
-    [...usedEnumTypes.values()].reduce((sum, names) => sum + names.size, 0),
-  )} 个枚举类型引用 → packages/contracts/src/RpcParamsOf.ts\n`,
-);
+if (process.argv.includes('--check')) {
+  const existing = readFileSync(OUT, 'utf8').replaceAll('\r\n', '\n');
+  if (existing !== output.replaceAll('\r\n', '\n')) {
+    process.stderr.write(`${summary}\n生成物漂移：请运行 npm run contracts:generate 并提交 packages/contracts/src/RpcParamsOf.ts\n`);
+    process.exitCode = 1;
+  } else {
+    process.stdout.write(`contracts:check OK —— ${summary}\n`);
+  }
+} else {
+  writeFileSync(OUT, output, 'utf8');
+  process.stdout.write(`${summary}\n`);
+}

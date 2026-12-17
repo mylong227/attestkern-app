@@ -6,7 +6,7 @@ import type { ServerModule, ServerModuleContext } from '../core/ServerModule.ts'
  * `changes.stageHunk` / `changes.revertHunk`）+ 行级评论（`changes.comments.*`）。
  * 委托 {@link DiffReview} / {@link DiffCommentStore}。
  */
-export class ReviewModule implements ServerModule {
+class ReviewModule implements ServerModule {
   public readonly name = 'review';
 
   public register(ctx: ServerModuleContext): void {

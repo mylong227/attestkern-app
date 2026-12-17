@@ -6,7 +6,7 @@
  * 由 `tests/contractsParity.test.ts` 复核「代码注册 === 生成清单」；任何新增/删除方法
  * 都必须重跑本脚本并一起提交，否则门禁红。
  *
- * 用法：`node scripts/generateContracts.ts`
+ * 用法：`node scripts/GenerateContracts.ts`
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -98,8 +98,8 @@ function renderRefs(): string {
 
 writeFileSync(
   join(OUT_DIR, 'RpcMethods.ts'),
-  `// 由 scripts/generateContracts.ts 生成，勿手改。
-// 重新生成：node scripts/generateContracts.ts
+  `// 由 scripts/GenerateContracts.ts 生成，勿手改。
+// 重新生成：node scripts/GenerateContracts.ts
 export const RPC_METHODS = [
 ${names}
 ] as const;

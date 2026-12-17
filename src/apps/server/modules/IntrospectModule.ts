@@ -11,7 +11,7 @@ import type { ServerModule, ServerModuleContext } from '../core/ServerModule.ts'
  * 本模块本身也是「加能力 = 1 个模块文件」的示范：新文件 + index.ts 登记 1 行 + parity 快照
  * 有意识地 +1，共三步，其余零改动。
  */
-export class IntrospectModule implements ServerModule {
+class IntrospectModule implements ServerModule {
   public readonly name = 'introspect';
 
   public register(ctx: ServerModuleContext): void {

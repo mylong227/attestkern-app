@@ -19,7 +19,7 @@ import type { ServerModule, ServerModuleContext } from '../core/ServerModule.ts'
  * 2. `doctor.report` / `audit.query` 未注入实现时**显式报错**（`ok:false` + 原因），
  *    绝不返回空报告/空数组冒充"体检通过/无审计记录"。
  */
-export class ObservabilityModule implements ServerModule {
+class ObservabilityModule implements ServerModule {
   public readonly name = 'observability';
 
   public register(ctx: ServerModuleContext): void {

@@ -8,7 +8,7 @@ import type { ServerModule, ServerModuleContext } from '../core/ServerModule.ts'
  * fs.* / attach.read 自 2026-10-18 起是**异步 IO**（不再 `*Sync` 堵事件循环）：
  * handler 直接返回 Promise。
  */
-export class WorkspaceModule implements ServerModule {
+class WorkspaceModule implements ServerModule {
   public readonly name = 'workspace';
 
   public register(ctx: ServerModuleContext): void {

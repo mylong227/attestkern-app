@@ -9,7 +9,7 @@ import { stringOf } from './RpcParams.ts';
  * （git apply 主工作区）。入参校验在模块层（服务层保持纯数据）；会话 id 一律原样透传给
  * 服务，由服务 fail-soft 返回空快照，**绝不抛 JSON-RPC 错误打断面板**。
  */
-export class FleetModule implements ServerModule {
+class FleetModule implements ServerModule {
   public readonly name = 'fleet';
 
   public register(ctx: ServerModuleContext): void {

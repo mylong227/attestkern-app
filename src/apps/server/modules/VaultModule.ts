@@ -22,7 +22,7 @@ export type VaultWriteResponse =
  * 3. **未接线如实报错**：三条都回 `{ok:false, reason}`，不装作"保险库是空的"
  *    （与 `doctor.report` / `audit.query` 同批处置同源）。
  */
-export class VaultModule implements ServerModule {
+class VaultModule implements ServerModule {
   public readonly name = 'vault';
 
   public register(ctx: ServerModuleContext): void {

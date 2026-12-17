@@ -9,7 +9,7 @@ import type { ServerModule, ServerModuleContext } from '../core/ServerModule.ts'
  * 页面刷新后新连接收不到「正在等待」这件事；客户端重连后各拉一次即可重建卡片。
  * 与传输层的断连宽限期配套：宽限期内复联 ⇒ 挂起仍在 ⇒ 恢复查询拿得到。
  */
-export class UplinkModule implements ServerModule {
+class UplinkModule implements ServerModule {
   public readonly name = 'uplink';
 
   public register(ctx: ServerModuleContext): void {

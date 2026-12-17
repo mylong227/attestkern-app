@@ -25,7 +25,7 @@ const LEDGER_DIR = join('.attestkern', 'evolution');
  * 单独方法，但 UI 已从 history 视图取同一份数据，两个入口只会让两者慢慢漂移，故删除），
  * 真正回滚仍走 `evolution rollback --yes`（治理动作必须显式确认，不能在 UI 上一点就改历史）。
  */
-export class GovernanceModule implements ServerModule {
+class GovernanceModule implements ServerModule {
   public readonly name = 'governance';
 
   public register(ctx: ServerModuleContext): void {

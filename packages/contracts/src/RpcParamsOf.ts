@@ -1,6 +1,5 @@
-// 由 scripts/generateRpcClient.ts 生成，勿手改。
-// 重新生成：node scripts/generateRpcClient.ts
-import type { RpcMethod } from './RpcMethods.ts';
+// 由 scripts/GenerateRpcClient.ts 生成，勿手改。
+// 重新生成：node scripts/GenerateRpcClient.ts
 import type { AppLocale, ApprovalMode, BudgetOnExceed, ChatMode, ElevatedSandboxProfile, EscalationMode, ModelAdapterId, ReasoningEffort, SandboxProfile, StorageAdapterId } from './ConfigEnums.ts';
 import type { DependencyPolicy, FindingResolution } from './Vocabulary.ts';
 
@@ -556,6 +555,3 @@ export interface RpcParamsOf {
     path: string;
   };
 }
-
-/** 按 RpcMethod 全集校验映射完整性（漏方法 = keyof 不到，tsc 红）。 */
-export type RpcParamsByMethod = { readonly [M in RpcMethod]: RpcParamsOf[M] };

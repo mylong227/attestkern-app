@@ -1,5 +1,5 @@
-// 由 scripts/generateRpcParams.ts 生成，勿手改。
-// 重新生成：node scripts/generateRpcParams.ts
+// 由 scripts/GenerateRpcParams.ts 生成，勿手改。
+// 重新生成：node scripts/GenerateRpcParams.ts
 import type { RpcMethod } from './RpcMethods.ts';
 import { APPROVAL_VALUES, BUDGET_EXCEED_VALUES, CHAT_MODE_VALUES, ELEVATED_SANDBOX_VALUES, ESCALATION_VALUES, LOCALE_VALUES, MODEL_ADAPTER_VALUES, REASONING_VALUES, SANDBOX_VALUES, STORAGE_ADAPTER_VALUES } from './ConfigEnums.ts';
 import { DEPENDENCY_POLICY_VALUES, FINDING_RESOLUTION_VALUES } from './Vocabulary.ts';

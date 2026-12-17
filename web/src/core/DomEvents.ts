@@ -33,6 +33,3 @@ export const DOM_EVENT = {
    */
   unhandledRejection: 'attestkern:unhandled-rejection',
 } as const;
-
-/** 自定义事件名联合。 */
-export type DomEventName = (typeof DOM_EVENT)[keyof typeof DOM_EVENT];

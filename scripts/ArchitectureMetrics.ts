@@ -55,7 +55,10 @@ const protocol = readFileSync(
   join(ROOT, 'src', 'host', 'extensions', 'contracts', 'schema', 'ProtocolSchema.ts'),
   'utf8',
 );
-const protocolMethods = [...protocol.matchAll(/name:\s*'([^']+)'/gu)].map((match) => match[1]!);
+// 方法名在 ProtocolSchema 里是 `name: RPC.<域>.<方法>` 常量引用；旧正则只认字符串字面量会把 8 条真实 schema 误计为 0。
+const protocolMethods = [...protocol.matchAll(/name:\s*(?:RPC\.([A-Za-z0-9_.]+)|'([^']+)')/gu)].map(
+  (match) => match[1] ?? match[2]!,
+);
 
 const assetsDir = join(ROOT, 'web', 'dist', 'assets');
 const assets: { name: string; bytes: number }[] = [];
@@ -100,4 +103,3 @@ if (process.argv.includes('--write')) {
 } else {
   process.stdout.write(text);
 }
-

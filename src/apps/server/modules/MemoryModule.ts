@@ -55,7 +55,7 @@ export function factsSnapshot(longTermMemory: unknown, nowMs: number): MemoryFac
  * 长期记忆管理模块（#G-D / 4.3）：列表/查看/增/改/删/检索 + 事实时间图（memory.facts，只读）
  * + 变更实时通知（`memory.changed`）。
  */
-export class MemoryModule implements ServerModule {
+class MemoryModule implements ServerModule {
   public readonly name = 'memory';
 
   public register(ctx: ServerModuleContext): void {

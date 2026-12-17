@@ -11,7 +11,7 @@ import { stringOf, tagsOf } from './RpcParams.ts';
  * （写回压缩游标）。入参校验在模块层；会话 id 原样透传给服务，由服务 fail-soft 返回
  * 空快照，**绝不抛 JSON-RPC 错误打断面板**。
  */
-export class ContextStudioModule implements ServerModule {
+class ContextStudioModule implements ServerModule {
   public readonly name = 'contextStudio';
 
   public register(ctx: ServerModuleContext): void {

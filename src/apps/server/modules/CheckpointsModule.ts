@@ -7,7 +7,7 @@ import type { ServerModule, ServerModuleContext } from '../core/ServerModule.ts'
  *
  * P2-7（2026-12-14）：域模块统一 class 形态。
  */
-export class CheckpointsModule implements ServerModule {
+class CheckpointsModule implements ServerModule {
   public readonly name = 'checkpoints';
 
   public register(ctx: ServerModuleContext): void {

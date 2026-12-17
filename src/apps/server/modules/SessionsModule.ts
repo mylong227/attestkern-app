@@ -6,7 +6,7 @@ import type { ServerModule, ServerModuleContext } from '../core/ServerModule.ts'
  * 会话存档模块：`sessions.*`（列表/改名/删除/分叉/归档/排序）。
  * 归入项目（`sessions.setWorkspace`）2026-11-20 从 surface 归位到本模块（同域）。
  */
-export class SessionsModule implements ServerModule {
+class SessionsModule implements ServerModule {
   public readonly name = 'sessions';
 
   public register(ctx: ServerModuleContext): void {

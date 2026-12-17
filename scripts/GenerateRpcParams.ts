@@ -10,7 +10,7 @@
  * 运行时只校验**已知字段出现时的类型**，未知字段仍放行（`additionalProperties: true`）——
  * 先消灭「0 schema」，字段必填/枚举/嵌套逐域收紧。
  *
- * 用法：`node scripts/generateRpcParams.ts`
+ * 用法：`node scripts/GenerateRpcParams.ts`
  */
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -606,8 +606,8 @@ const rows = RPC_METHODS.map((method) => {
 
 writeFileSync(
   join(ROOT, 'packages', 'contracts', 'src', 'RpcParams.ts'),
-  `// 由 scripts/generateRpcParams.ts 生成，勿手改。
-// 重新生成：node scripts/generateRpcParams.ts
+  `// 由 scripts/GenerateRpcParams.ts 生成，勿手改。
+// 重新生成：node scripts/GenerateRpcParams.ts
 import type { RpcMethod } from './RpcMethods.ts';
 ${[...usedEnumConsts.entries()]
   .sort(([a], [b]) => a.localeCompare(b))

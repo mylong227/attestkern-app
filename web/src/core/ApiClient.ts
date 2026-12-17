@@ -7,13 +7,8 @@ import { authToken } from './AuthToken.ts';
 import { AUTH, HEADER, JSONRPC_VERSION, MIME, ROUTE } from '@attestkern/app-contracts';
 import type { RpcMethod, RpcParamsOf } from '@attestkern/app-contracts';
 // 错误分类与错误码在 `RpcError.ts`（变化原因不同：那是被渲染层消费的稳定契约）；
-// 本文件是传输本体 + 域组合根。re-export 保留既有 import 路径。
+// 本文件是传输本体 + 域组合根；错误码与错误分类由 `RpcError.ts` 直接对外。
 import { RpcError } from './RpcError.ts';
-export {
-  SERVER_WAIT_TIMEOUT_CODE,
-  INVALID_PARAMS_CODE,
-} from './RpcError.ts';
-export type { RpcErrorCode, RpcErrorKind } from './RpcError.ts';
 import {
   AutomationsApi,
   ConfigApi,

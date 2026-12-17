@@ -1,5 +1,5 @@
-// 由 scripts/generateContracts.ts 生成，勿手改。
-// 重新生成：node scripts/generateContracts.ts
+// 由 scripts/GenerateContracts.ts 生成，勿手改。
+// 重新生成：node scripts/GenerateContracts.ts
 export const RPC_METHODS = [
   'agents.list',
   'approval.pending',

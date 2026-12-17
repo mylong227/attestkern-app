@@ -7,7 +7,7 @@ import type { ServerModule, ServerModuleContext } from '../core/ServerModule.ts'
  * 只做方法注册与入参透传；项目根解析、只读 Git、依赖分析、不可变报告与豁免全部
  * 委托 shared services 的 `impact` 门面（`ImpactService`）。
  */
-export class ImpactModule implements ServerModule {
+class ImpactModule implements ServerModule {
   public readonly name = 'impact';
 
   public register(ctx: ServerModuleContext): void {

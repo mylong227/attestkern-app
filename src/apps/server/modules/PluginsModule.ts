@@ -14,7 +14,7 @@ import type { ServerServices } from '../core/ServerServices.ts';
  *
  * 插件市场在注册表未注入时不暴露（保持可选依赖）——`register` 里直接不注册那些方法。
  */
-export class PluginsModule implements ServerModule {
+class PluginsModule implements ServerModule {
   public readonly name = 'plugins';
 
   public register(ctx: ServerModuleContext): void {

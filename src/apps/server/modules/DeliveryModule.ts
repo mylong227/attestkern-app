@@ -3,7 +3,7 @@ import type { ServerModule, ServerModuleContext } from '../core/ServerModule.ts'
 import { DeliveryInput } from '../services/delivery/DeliveryInput.ts';
 
 /** Framework registration only; all delivery behavior belongs to the facade. */
-export class DeliveryModule implements ServerModule {
+class DeliveryModule implements ServerModule {
   public readonly name = 'delivery';
 
   public register(ctx: ServerModuleContext): void {

@@ -19,7 +19,7 @@ interface GraphDeps {
  * 多 Agent 编排模块（G-C，多 Agent 图存储）：图增删查 + 运行 + 实时状态。
  * 运行落地管道（`startGraphRun`）随本模块搬移：建态、登记、装配 `WorkflowRunner` 并接线通知。
  */
-export class GraphsModule implements ServerModule {
+class GraphsModule implements ServerModule {
   public readonly name = 'graphs';
 
   public register(ctx: ServerModuleContext): void {

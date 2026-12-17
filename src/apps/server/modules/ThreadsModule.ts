@@ -7,7 +7,7 @@ import { stringOf } from './RpcParams.ts';
  * 线程与回合模块：`threads.*`（创建/续跑/分叉/读取/回退）与 `turns.*`（运行/steering/插话/中断）。
  * 编排逻辑在 {@link TurnOrchestration}（自动化模块共享同一事实源），本模块只做方法注册。
  */
-export class ThreadsModule implements ServerModule {
+class ThreadsModule implements ServerModule {
   public readonly name = 'threads';
 
   public register(ctx: ServerModuleContext): void {

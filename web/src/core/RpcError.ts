@@ -3,14 +3,7 @@
 //
 // 错误码单一真源在 contracts/errors（前后端共享）；此处只做兼容 re-export，
 // 禁止在本文件新增字面量码位——新码进 contracts 后两边同时获得。
-import {
-  SERVER_WAIT_TIMEOUT_CODE,
-  INVALID_PARAMS_CODE,
-} from '@attestkern/app-contracts/errors';
-import type { RpcErrorCode } from '@attestkern/app-contracts/errors';
-
-export { SERVER_WAIT_TIMEOUT_CODE, INVALID_PARAMS_CODE };
-export type { RpcErrorCode };
+export { SERVER_WAIT_TIMEOUT_CODE, INVALID_PARAMS_CODE } from '@attestkern/app-contracts/errors';
 
 /** RPC 失败的稳定种类（渲染层据此给**可执行**建议；文案与判定解耦）。 */
 export type RpcErrorKind = 'rpc-error' | 'auth' | 'http-status' | 'bad-json' | 'network';

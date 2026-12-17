@@ -10,7 +10,7 @@ import { stringOf } from './RpcParams.ts';
  *
  * 本模块只做参数校验后转发；领域逻辑在协作者里（各自可单测）。
  */
-export class SurfaceModule implements ServerModule {
+class SurfaceModule implements ServerModule {
   public readonly name = 'surface';
 
   public register(ctx: ServerModuleContext): void {

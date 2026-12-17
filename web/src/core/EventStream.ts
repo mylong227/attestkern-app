@@ -22,7 +22,7 @@ export interface EventStreamSourceLike {
 export type EventStreamSourceFactory = (url: string) => EventStreamSourceLike;
 
 /** 默认工厂：取全局 EventSource（真实浏览器运行时）。 */
-export const defaultEventStreamSource: EventStreamSourceFactory = (url) => {
+const defaultEventStreamSource: EventStreamSourceFactory = (url) => {
   const ctor = (globalThis as unknown as { EventSource?: new (url: string) => EventStreamSourceLike }).EventSource;
   if (ctor === undefined) throw new Error('EventSource unavailable in this runtime');
   return new ctor(url);

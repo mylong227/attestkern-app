@@ -14,7 +14,7 @@ import type { ServerModule, ServerModuleContext } from '../core/ServerModule.ts'
  * P2-7（2026-12-14）：域模块从工厂函数统一为 class——服务端业务面 OOP 化，模块 = 一个
  * 职责封装单元（`register` 是唯一公开副作用）。
  */
-export class AutomationsModule implements ServerModule {
+class AutomationsModule implements ServerModule {
   public readonly name = 'automations';
 
   public register(ctx: ServerModuleContext): void {

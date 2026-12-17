@@ -9,6 +9,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { coreModules } from '../src/apps/server/modules/index.ts';
@@ -238,4 +239,16 @@ test('config.update 枚举在 RpcParamsOf 中按类型引用（不再展开字�
       `RpcParamsOf.config.update.${key} 必须引用 ${entry.typeName} 而不是展开字面量`,
     );
   }
+});
+
+
+test('RpcParamsOf 生成物与生成器一致（漂移直接红，--check 不写盘）', () => {
+  const before = readFileSync(join(process.cwd(), 'packages', 'contracts', 'src', 'RpcParamsOf.ts'), 'utf8');
+  const stdout = execFileSync(process.execPath, [join('scripts', 'GenerateRpcClient.ts'), '--check'], {
+    cwd: process.cwd(),
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  assert.match(stdout, /contracts:check OK/u);
+  assert.equal(readFileSync(join(process.cwd(), 'packages', 'contracts', 'src', 'RpcParamsOf.ts'), 'utf8'), before);
 });

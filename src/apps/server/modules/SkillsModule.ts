@@ -20,7 +20,7 @@ import {
  * 写路径 = config.skills 整段替换（SECTION_REPLACE 语义），生效 = 下一会话
  * （registry 为 boot 装配，与设置页其余段同语义）。
  */
-export class SkillsModule implements ServerModule {
+class SkillsModule implements ServerModule {
   public readonly name = 'skills';
 
   public register(ctx: ServerModuleContext): void {
