@@ -198,3 +198,45 @@ test('delivery matcher matches task artifact and candidate commits within base..
   assert.equal(candidate.commit, 'c'.repeat(40));
   assert.equal(matched.some((item) => item.taskId === 'unrelated'), false);
 });
+
+
+test('delivery matcher queries each commit at most once per analysis and keeps cache local to the call', async () => {
+  const artifact = 'a'.repeat(40);
+  const candidate = 'b'.repeat(40);
+  const output = 'web/src/a.ts';
+  const task = (id: string, attempts: readonly { artifact: string }[] = [], outputs: readonly string[] = []) => ({
+    id, outputs, status: STATUS.ready, title: id, prompt: '', acceptance: [], dependsOn: [], checkNames: [], attempts,
+  });
+  const orders = [{
+    id: 'order-dedup',
+    candidate: { commit: candidate },
+    tasks: [
+      task('t1', [{ artifact }]),
+      task('t2', [{ artifact }]),
+      task('t3', [{ artifact }]),
+      task('t4', [{ artifact: candidate }]),
+      task('t5', [], [output]),
+      task('t6', [{ artifact: 'c'.repeat(40) }]),
+    ],
+  }] as unknown as Parameters<typeof ImpactDeliveryMatcher.match>[0];
+  const calls = new Map<string, number>();
+  let outputsMatched = false;
+  const range = {
+    inRange: async (commit: string): Promise<boolean> => {
+      calls.set(commit, (calls.get(commit) ?? 0) + 1);
+      if (commit === artifact) return true;
+      if (commit === candidate) return !outputsMatched;
+      return false;
+    },
+  };
+  const first = await ImpactDeliveryMatcher.match(orders, ['web/src/a.ts'], range);
+  assert.equal(first.find((item) => item.taskId === 't1')?.match, IMPACT_AFFECTED_MATCH.commitRange);
+  assert.equal(calls.get(artifact), 1, '同一 artifact 被多个任务复用时只应查询一次');
+  assert.equal(calls.get(candidate), 1, '同一候选提交被多个任务回退复用时只应查询一次');
+  assert.equal(first.some((item) => item.taskId === 't5'), true);
+
+  outputsMatched = true;
+  const second = await ImpactDeliveryMatcher.match([{ ...orders[0], tasks: [task('only-commit', [{ artifact: candidate }])] }] as unknown as Parameters<typeof ImpactDeliveryMatcher.match>[0], ['web/src/a.ts'], range);
+  assert.equal(second.length, 0, '第二次分析重新查询同一候选提交，并看到它已不在范围内');
+  assert.equal(calls.get(candidate), 2, '候选提交缓存不得跨 analyze 调用保留');
+});

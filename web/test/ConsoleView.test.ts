@@ -59,15 +59,16 @@ test('控制台：左栏设置搜索可用，打开时焦点落在当前导航�
   // 2026-10-29：用户按截图要求删除「外观」页签（内容并入常规）⇒ 导航 24 → 23 项。
   // 2026-11-10：控制室进入「Agent 能力」组首位 ⇒ 导航 23 → 24 项。
   // 2026-11-11：决策账本进入「数据与统计」组 ⇒ 导航 24 → 25 项。
-  // Task delivery adds one project panel to the existing console navigation.
+  // 2026-12-16：影响分析台加入控制台导航（26 → 27 项）。
   const ui = await renderConsole('model', [], () => {});
   try {
     await waitFor(() => {
-      if (ui.container.querySelectorAll('.sp-nav-item').length !== 26) {
-        throw new Error('左导航没有渲染 26 项');
+      if (ui.container.querySelectorAll('.sp-nav-item').length !== 27) {
+        throw new Error('左导航没有渲染 27 项');
       }
     });
     assert.ok(ui.container.querySelector('[data-pane="delivery"]'), '任务交付必须在控制台可达');
+    assert.ok(ui.container.querySelector('[data-pane="impact"]'), '影响分析必须在控制台可达');
     const search = ui.container.querySelector('input[type="search"]');
     assert.ok(search !== null, '2026-11-15 起左栏提供设置字段搜索');
     assert.strictEqual(search?.getAttribute('aria-label'), '搜索设置项', '搜索框必须有可读名称');

@@ -290,6 +290,7 @@ export const SERVER: Readonly<Record<string, string>> = {
   '影响报告标识非法': 'Invalid impact report identifier',
   '影响分析服务正在关闭': 'Impact analysis service is closing',
   '影响分析报告存储正被另一进程占用': 'Impact report storage is in use by another process',
+  '影响分析报告存储正被另一进程占用，请稍后重试': 'Impact report storage is in use by another process; retry shortly',
   '当前项目已变化，请刷新影响分析': 'Current project changed; refresh impact analysis',
   '绑定交付单不属于当前项目': 'Bound delivery does not belong to the current project',
   '当前项目已变化，请刷新': 'Current project changed; refresh',

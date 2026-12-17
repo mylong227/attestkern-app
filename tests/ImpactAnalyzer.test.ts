@@ -20,6 +20,7 @@ import { ImpactService } from '../src/apps/server/services/impact/ImpactService.
 import type { ImpactDeliveryRead } from '../src/apps/server/services/impact/ImpactDeliveryRead.ts';
 import type { ImpactCollaborationRead } from '../src/apps/server/services/impact/ImpactCollaborationRead.ts';
 import type { DeliveryOrder } from '../src/types/delivery/DeliveryOrder.ts';
+import { FileLock } from '../src/host/kernel/util.ts';
 
 function fixture() {
   const root = mkdtempSync(join(tmpdir(), 'attestkern-impact-'));
@@ -337,10 +338,10 @@ test('project switch pins the in-flight analysis and isolates current and legacy
     const key = process.platform === 'win32' ? firstRoot.toLowerCase() : firstRoot;
     const oldDir = join(directory, Buffer.from(key).toString('hex').slice(0, 48));
     const legacy = new ImpactReportStore(oldDir);
-    const old = legacy.create({ ...first, id: ImpactReportStore.nextId(), policyVersion: 1, requestId: 'old' });
-    const unreviewed = legacy.create({ ...old, id: ImpactReportStore.nextId(), requestId: 'unreviewed', orderId: 'old-order' });
+    const old = await legacy.create({ ...first, id: ImpactReportStore.nextId(), policyVersion: 1, requestId: 'old' });
+    const unreviewed = await legacy.create({ ...old, id: ImpactReportStore.nextId(), requestId: 'unreviewed', orderId: 'old-order' });
     const findingId = old.findings[0]!.id;
-    legacy.dismiss({ report: old, findingId, reason: 'previous decision', actorId: 'owner' });
+    await legacy.dismiss({ report: old, findingId, reason: 'previous decision', actorId: 'owner' });
     legacy.close();
     const previous = readFileSync(join(oldDir, 'dismissals.jsonl'));
     assert.deepEqual((await service.list({})).reports, []);
@@ -613,6 +614,62 @@ test('missing bound order records warning and plan version mismatch is rejected'
       /计划版本已变化/,
     );
   } finally {
+    project.close();
+  }
+});
+
+
+test('report store waits asynchronously for a held lock and writes once it is released', async () => {
+  const { root, repo, git } = fixture();
+  const directory = join(root, 'impact');
+  const project = projectOf(root, repo);
+  let store: ImpactReportStore | undefined;
+  let held: FileLock | undefined;
+  try {
+    const created = await project.analyze({ requestId: 'lock-seed', base: git('rev-parse', 'HEAD~1'), head: git('rev-parse', 'HEAD') });
+    project.close();
+    store = new ImpactReportStore(directory);
+    const report = { ...created.report, id: ImpactReportStore.nextId(), requestId: 'lock-wait', orderId: 'lock-wait-order' };
+    held = new FileLock(join(directory, 'impact.lock'), { leaseMs: 30000, waitMs: 0 });
+    assert.equal(held.tryAcquire(), true);
+    let released = false;
+    setTimeout(() => { held?.release(); released = true; }, 120);
+    const saved = await store.createOrGet(report);
+    assert.equal(released, true);
+    assert.equal(saved.deduplicated, false);
+    assert.equal(saved.report.requestId, 'lock-wait');
+  } finally {
+    held?.release();
+    store?.close();
+    project.close();
+  }
+});
+
+test('report store rejects with a retryable message when lock contention outlives the configured wait', async () => {
+  const { root, repo, git } = fixture();
+  const directory = join(root, 'impact');
+  const project = projectOf(root, repo);
+  let store: ImpactReportStore | undefined;
+  let held: FileLock | undefined;
+  try {
+    const created = await project.analyze({ requestId: 'lock-timeout-seed', base: git('rev-parse', 'HEAD~1'), head: git('rev-parse', 'HEAD') });
+    project.close();
+    store = new ImpactReportStore(directory);
+    held = new FileLock(join(directory, 'impact.lock'), { leaseMs: 30000, waitMs: 0 });
+    assert.equal(held.tryAcquire(), true);
+    const before = Date.now();
+    await assert.rejects(
+      store.createOrGet({ ...created.report, id: ImpactReportStore.nextId(), requestId: 'lock-timeout' }),
+      /占用，请稍后重试/,
+    );
+    assert.ok(Date.now() - before >= 4000, '应在配置的等待上限附近才显式失败，而不是立即报错');
+    await assert.rejects(
+      store.dismiss({ report: created.report, findingId: 'finding-lock', reason: 'x', actorId: 'owner' }),
+      /占用，请稍后重试/,
+    );
+  } finally {
+    held?.release();
+    store?.close();
     project.close();
   }
 });

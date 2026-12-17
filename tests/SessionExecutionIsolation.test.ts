@@ -83,6 +83,7 @@ test('退出时取消所有实例并中止图任务，再执行插件收尾', as
   const app = { services: {
     runtime, activeTurns: new Set<string>(),
     closeDeliveries: async () => {},
+    closeImpact: async () => {},
     graphRuns: { abortMatching: (id: string) => { assert.equal(id, ''); graphsStopped = true; } },
     plugins: { shutdown: async () => {
       assert.equal(runtime.runningSessionIds().length, 0);

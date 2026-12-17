@@ -14,6 +14,8 @@ export class ImpactPolicy {
   public static readonly DEFAULT_LIST_LIMIT = RuntimeConfig.server.impactDefaultListLimit;
   public static readonly MAX_LIST_LIMIT = RuntimeConfig.server.impactListMaxLimit;
   public static readonly MAX_AFFECTED = RuntimeConfig.server.impactMaxAffected;
+  /** 报告存储写锁竞争的异步等待上限（毫秒）：并发请求有界排队，超时如实报占用。 */
+  public static readonly LOCK_WAIT_MS = RuntimeConfig.server.impactLockWaitMs;
 
   /** 生产代码分类（用于中等风险兜底）。 */
   public static readonly PRODUCTION_CATEGORIES: readonly ImpactCategory[] = [

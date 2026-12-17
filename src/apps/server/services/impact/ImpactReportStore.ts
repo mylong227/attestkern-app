@@ -6,6 +6,7 @@ import { appendFileSync, closeSync, existsSync, fsyncSync, mkdirSync, openSync, 
 import { join } from 'node:path';
 import { FileLock } from '../../../../host/kernel/util.ts';
 import { DIGEST_ALGORITHM, DIGEST_ENCODING } from '../DigestAlgorithm.ts';
+import { ImpactPolicy } from './ImpactPolicy.ts';
 import { ImpactReportValidator } from './ImpactReportValidator.ts';
 import { ImpactPathOverlap } from './ImpactPathOverlap.ts';
 
@@ -103,7 +104,7 @@ export class ImpactReportStore {
   }
 
   /** 在互斥区内按 requestId/语义键去重后写入新报告；索引失败时回滚刚写入的报告文件。 */
-  public createOrGet(report: ImpactReport): { report: ImpactReport; deduplicated: boolean } {
+  public async createOrGet(report: ImpactReport): Promise<{ report: ImpactReport; deduplicated: boolean }> {
     this.ensureOpen();
     return this.serialized(() => {
       const existingByRequest = this.findByRequestId(report.requestId, report.repo, report.orderId, report.planVersion);
@@ -116,7 +117,7 @@ export class ImpactReportStore {
   }
 
   /** 写入新报告（不可覆盖，串行化）并登记请求索引。 */
-  public create(report: ImpactReport): ImpactReport {
+  public async create(report: ImpactReport): Promise<ImpactReport> {
     this.ensureOpen();
     return this.serialized(() => this.write(report));
   }
@@ -164,12 +165,12 @@ export class ImpactReportStore {
   }
 
   /** 追加豁免记录（同报告+问题重复豁免返回既有记录）。 */
-  public dismiss(input: {
+  public async dismiss(input: {
     report: ImpactReport;
     findingId: string;
     reason: string;
     actorId: string;
-  }): { dismissal: ImpactDismissal; dismissals: ImpactDismissal[] } {
+  }): Promise<{ dismissal: ImpactDismissal; dismissals: ImpactDismissal[] }> {
     this.ensureOpen();
     return this.serialized(() => {
       const dismissals = this.dismissalsOf(input.report);
@@ -309,12 +310,22 @@ export class ImpactReportStore {
     if (this.closed) throw new Error(AppText.t('影响分析服务正在关闭'));
   }
 
-  private serialized<T>(action: () => T): T {
-    if (!this.lock.tryAcquire()) {
-      throw new Error(AppText.t('影响分析报告存储正被另一进程占用'));
+  /**
+   * 临界区写入：锁竞争时在 `impactLockWaitMs` 内有界异步等待（不阻塞事件循环），超时显式报错。
+   * 切项目/并发请求可能同时写报告与豁免；不静默重试写盘，只等待锁，拿到后按原语义执行一次。
+   */
+  private async serialized<T>(action: () => T): Promise<T> {
+    const deadline = Date.now() + ImpactPolicy.LOCK_WAIT_MS;
+    while (!this.lock.tryAcquire()) {
+      if (Date.now() >= deadline) {
+        throw new Error(AppText.t('影响分析报告存储正被另一进程占用，请稍后重试'));
+      }
+      await new Promise<void>((resolve) => setTimeout(resolve, 25 + Math.floor(Math.random() * 25)));
+      this.ensureOpen();
     }
     try {
       this.lock.assertHeld();
+      this.ensureOpen();
       return action();
     } finally {
       this.lock.release();

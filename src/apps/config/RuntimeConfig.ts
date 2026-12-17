@@ -83,6 +83,8 @@ export interface ServerTunables {
   readonly impactDefaultListLimit: number;
   readonly impactListMaxLimit: number;
   readonly impactMaxAffected: number;
+  /** 影响分析报告存储锁竞争时的最长异步等待（毫秒）；超时显式报错。 */
+  readonly impactLockWaitMs: number;
 }
 
 /** 配置文件整体形状。 */

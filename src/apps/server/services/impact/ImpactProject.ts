@@ -60,7 +60,7 @@ export class ImpactProject {
       ...(orderId === undefined ? {} : { orderId }),
       ...(planVersion === undefined ? {} : { planVersion }),
     });
-    const saved = this.store.createOrGet(report);
+    const saved = await this.store.createOrGet(report);
     return { report: saved.report, deduplicated: saved.deduplicated };
   }
 
@@ -122,7 +122,7 @@ export class ImpactProject {
     if (!view.report.findings.some((finding) => finding.id === findingId)) {
       throw new Error(AppText.t('发现项不存在'));
     }
-    return this.store.dismiss({ report: view.report, findingId, reason, actorId: 'local-owner' });
+    return await this.store.dismiss({ report: view.report, findingId, reason, actorId: 'local-owner' });
   }
 
   public close(): void {

@@ -51,7 +51,8 @@ export class DeliveryProcess {
     return new Promise((resolve) => {
       const windows = process.platform === 'win32';
       const child = spawn(windows ? join(process.env['SystemRoot'] ?? 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe') : '/bin/sh',
-        windows ? ['-NoLogo', '-NoProfile', '-NonInteractive', '-File', fileURLToPath(new URL('./WindowsTaskRunner.ps1', import.meta.url)), '-CommandBase64', Buffer.from(command, 'utf8').toString('base64')] : ['-c', command], {
+        // 自带 runner 是应用内的可信脚本：仅对本子进程 Bypass，避免 RemoteSigned/zone 策略把每一道校验误判成验证失败。
+        windows ? ['-NoLogo', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', fileURLToPath(new URL('./WindowsTaskRunner.ps1', import.meta.url)), '-CommandBase64', Buffer.from(command, 'utf8').toString('base64')] : ['-c', command], {
           cwd, windowsHide: true, detached: !windows,
           env: DeliveryProcess.environmentOf(temp, variables), stdio: ['ignore', 'pipe', 'pipe'],
         });

@@ -52,6 +52,7 @@
     "impactLargeChangeThreshold": 50,
     "impactDefaultListLimit": 20,
     "impactListMaxLimit": 100,
-    "impactMaxAffected": 500
+    "impactMaxAffected": 500,
+    "impactLockWaitMs": 5000
   }
 }

@@ -10,6 +10,11 @@ export interface ImpactCommitRange {
 
 /** 同仓库交付任务：outputs 重叠变更路径，或任务/候选提交落在 base..head 范围内的受影响任务（只读）。 */
 export class ImpactDeliveryMatcher {
+  /**
+   * 同一次分析内按 commit 去重查询：多个任务/订单常指向同一 artifact 或候选提交，
+   * 范围判定复用第一次结果，避免为每个任务重复 spawn Git（缓存只活于一次 analyze）。
+   * 候选提交按需回退：任务已由 outputs 命中时不再做范围判定。
+   */
   public static async match(
     orders: readonly DeliveryOrder[],
     changedPaths: readonly string[],
@@ -17,11 +22,16 @@ export class ImpactDeliveryMatcher {
   ): Promise<ImpactAffected[]> {
     const out: ImpactAffected[] = [];
     const seen = new Set<string>();
+    const checked = new Map<string, Promise<boolean>>();
+    const inRange = range === undefined ? undefined : (commit: string): Promise<boolean> => {
+      const hit = checked.get(commit);
+      if (hit !== undefined) return hit;
+      const pending = range.inRange(commit);
+      checked.set(commit, pending);
+      return pending;
+    };
     for (const order of orders) {
       const candidateCommit = order.candidate?.commit ?? '';
-      const candidateInRange = candidateCommit !== '' && range !== undefined
-        ? await range.inRange(candidateCommit)
-        : false;
       for (const task of order.tasks) {
         const outputs = task.outputs ?? [];
         const matched = outputs.filter((output) => ImpactPathOverlap.overlaps(changedPaths, [output]));
@@ -36,8 +46,8 @@ export class ImpactDeliveryMatcher {
           });
           continue;
         }
-        if (range === undefined) continue;
-        const taskCommit = await this.taskCommitInRange(task, range);
+        if (inRange === undefined) continue;
+        const taskCommit = await this.taskCommitInRange(task, inRange);
         if (taskCommit !== undefined) {
           this.push(out, seen, order.id, task, {
             source: IMPACT_AFFECTED_SOURCE.delivery,
@@ -49,7 +59,7 @@ export class ImpactDeliveryMatcher {
           });
           continue;
         }
-        if (candidateInRange) {
+        if (candidateCommit !== '' && await inRange(candidateCommit)) {
           this.push(out, seen, order.id, task, {
             source: IMPACT_AFFECTED_SOURCE.delivery,
             orderId: order.id,
@@ -66,7 +76,7 @@ export class ImpactDeliveryMatcher {
 
   private static async taskCommitInRange(
     task: DeliveryOrder['tasks'][number],
-    range: ImpactCommitRange,
+    inRange: (commit: string) => Promise<boolean>,
   ): Promise<string | undefined> {
     const commits = new Set<string>();
     for (const attempt of task.attempts) {
@@ -75,7 +85,7 @@ export class ImpactDeliveryMatcher {
       }
     }
     for (const commit of commits) {
-      if (await range.inRange(commit)) return commit;
+      if (await inRange(commit)) return commit;
     }
     return undefined;
   }

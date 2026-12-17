@@ -178,8 +178,8 @@ test('F2 注册：governance 出现在控制台左导航，Router 认可该 pane
   // 25 = 6 个设置页（2026-10-29 起「外观」并入「常规」）+ 19 个功能面板
   //（PANELS 21 项去掉「文件」与并入权限页的「权限」；2026-11-11 增加决策账本）。
   // 数字跟着注册表走：改注册表就该同步改这里，而不是让判据只覆盖一部分。
-  // Task delivery contributes one additional project panel.
-  assert.strictEqual(items.length, 26, '控制台左导航列出 26 项（设置 + 功能面板）');
+  // 任务交付 + 影响分析各贡献一个项目面板：2026-12-16 影响分析加入后 26 → 27 项。
+  assert.strictEqual(items.length, 27, '控制台左导航列出 27 项（设置 + 功能面板）');
   assert.ok(!items.some((item) => allText(item) === '文件'), '文件不应出现在控制台里');
   assert.ok(items.some((item) => allText(item) === '治理'), '治理面板必须可从控制台一步到达');
   assert.ok(items.some((item) => allText(item) === '常规'), '设置页必须与功能面板同一份导航');
