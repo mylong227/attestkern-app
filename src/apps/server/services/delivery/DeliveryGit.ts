@@ -4,6 +4,8 @@ import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { AsyncChildProcess, SecretRedactor } from '../../../../host/kernel/util.ts';
 import { GIT } from '../GitCommand.ts';
+import { RequestContext } from '../../runtime/RequestContext.ts';
+import { AppError } from '../../runtime/AppError.ts';
 
 /** Git operations use explicit directories and temporary indices. */
 export class DeliveryGit {
@@ -32,8 +34,13 @@ export class DeliveryGit {
     const env: NodeJS.ProcessEnv = { ...process.env };
     for (const name of ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_COMMON_DIR', 'GIT_NAMESPACE']) delete env[name];
     Object.assign(env, overrides);
+    Object.assign(env, RequestContext.propagationEnv());
     const result = await AsyncChildProcess.spawnSyncAsync('git', [...args], { cwd, env, encoding: 'utf8', timeout: 120000, ...(signal === undefined ? {} : { signal }) });
-    if (result.status !== 0 || result.error !== undefined) throw new Error(SecretRedactor.redactText(result.stderr || result.error?.message || AppText.t('Git 操作失败')));
+    if (result.status !== 0 || result.error !== undefined) {
+      throw AppError.internal(
+        SecretRedactor.redactText(result.stderr || result.error?.message || AppText.t('Git 操作失败')),
+      );
+    }
     return preserveWhitespace ? result.stdout : result.stdout.trim();
   }
 
@@ -82,15 +89,15 @@ export class DeliveryGit {
 
   public async seal(cwd: string, revision: string, message: string, branch: string, signal?: AbortSignal): Promise<string> {
     const ref = 'refs/heads/' + branch;
-    if (!branch.startsWith('attestkern-delivery/') || await this.run(cwd, [GIT.symbolicRef, 'HEAD'], signal) !== ref) throw new Error(AppText.t('工作树分支归属已变化'));
+    if (!branch.startsWith('attestkern-delivery/') || await this.run(cwd, [GIT.symbolicRef, 'HEAD'], signal) !== ref) throw AppError.conflict(AppText.t('工作树分支归属已变化'));
     const parent = await this.run(cwd, [GIT.revParse, ref], signal);
-    if (await this.revision(cwd, signal) !== revision) throw new Error(AppText.t('代码已变化，请重新验证和评审'));
+    if (await this.revision(cwd, signal) !== revision) throw AppError.conflict(AppText.t('代码已变化，请重新验证和评审'));
     const parentTree = await this.run(cwd, [GIT.revParse, parent + '^{tree}'], signal);
     const commit = parentTree === revision ? parent : await this.run(cwd, ['-c', 'user.name=AttestKernel', '-c', 'user.email=attestkern@localhost', 'commit-tree', revision, '-p', parent, '-m', message], signal);
     await this.run(cwd, [GIT.updateRef, ref, commit, parent], signal);
-    if (await this.run(cwd, [GIT.symbolicRef, 'HEAD'], signal) !== ref) throw new Error(AppText.t('保存过程中工作树分支被切换，已保留改动'));
+    if (await this.run(cwd, [GIT.symbolicRef, 'HEAD'], signal) !== ref) throw AppError.conflict(AppText.t('保存过程中工作树分支被切换，已保留改动'));
     await this.run(cwd, [GIT.readTree, revision], signal);
-    if (await this.revision(cwd, signal) !== revision) throw new Error(AppText.t('保存结果时检测到新改动，请重新验证'));
+    if (await this.revision(cwd, signal) !== revision) throw AppError.conflict(AppText.t('保存结果时检测到新改动，请重新验证'));
     return commit;
   }
 }

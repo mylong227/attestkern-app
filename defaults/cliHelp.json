@@ -442,6 +442,10 @@
       "description": "serve：端口被占时接管占用者的 8787（显式要求下）"
     },
     {
+      "spec": "--read-only",
+      "description": "serve：以只读实例启动，不竞争工作区写权；仅放行查询 RPC，所有变更由服务端拒绝"
+    },
+    {
       "spec": "--trust-workspace",
       "description": "跳过工作区信任确认（脚本/CI 场景）"
     },

@@ -1,4 +1,5 @@
 import { AppText } from '../../i18n/AppText.ts';
+import { AppError } from '../runtime/AppError.ts';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Id } from '../../../host/kernel/util.ts';
@@ -56,10 +57,10 @@ export class DiffCommentStore {
     const text = params['text'];
     const line = params['line'];
     if (typeof rawPath !== 'string' || typeof text !== 'string' || text.trim() === '') {
-      throw new Error(AppText.t('changes.comments.add 需要非空 path 与 text'));
+      throw AppError.validation(AppText.t('changes.comments.add 需要非空 path 与 text'));
     }
     if (typeof line !== 'number' || !Number.isInteger(line) || line < 0) {
-      throw new Error(AppText.t('changes.comments.add 需要非负整数 line'));
+      throw AppError.validation(AppText.t('changes.comments.add 需要非负整数 line'));
     }
     const side: DiffSide = params['side'] === DIFF_SIDE.old ? DIFF_SIDE.old : DIFF_SIDE.new;
     const rel = this.options.guard.resolve(rawPath);
@@ -85,11 +86,11 @@ export class DiffCommentStore {
    */
   public remove(params: Record<string, unknown>): unknown {
     const idParam = params['id'];
-    if (typeof idParam !== 'string') throw new Error(AppText.t('changes.comments.delete 需要 id'));
+    if (typeof idParam !== 'string') throw AppError.validation(AppText.t('changes.comments.delete 需要 id'));
     const list = this.load();
     const next = list.filter((c) => c.id !== idParam);
     if (next.length === list.length) {
-      throw new Error(AppText.t('未找到评论: ') + idParam);
+      throw new AppError({ code: 'not_found', message: AppText.t('未找到评论: ') + idParam });
     }
     this.save(next);
     return { ok: true };

@@ -32,6 +32,7 @@ export class ServeAnnounce {
    * @param port 实际监听端口。
    * @param token 实际生效的 Token（可能未启用）。
    * @param configuredToken 显式配置的 Token（空串表示临时 Token）。
+   * @param bootstrapTicket 一次性浏览器交换码（只写入 fragment，不发送给服务端日志）。
    * @param manageInstance 是否写 `~/.attestkern/serve-*.pid`。
    * @returns 实例记录路径与就绪文件路径。
    */
@@ -41,6 +42,7 @@ export class ServeAnnounce {
     port: number,
     token: string | undefined,
     configuredToken: string,
+    bootstrapTicket: string | undefined,
     manageInstance: boolean,
   ): AnnounceServeResult {
     // 绑定成功后才写记录（先写会留下"说要跑但没跑起来"的假记录）。
@@ -76,16 +78,17 @@ export class ServeAnnounce {
           ? AppText.t('（已启用 Bearer 鉴权；令牌不回显，请经 Authorization 头或 TLS 反代登录获取）')
           : configuredToken !== ''
             ? AppText.t('（已启用 Bearer 鉴权）')
-            : AppText.t('（已启用本机临时令牌；请用下面的带 token URL 打开）');
+            : AppText.t('（已启用本机会话交换码；请用下面的带一次性码 URL 打开）');
     // 非回环部署必须位于 TLS 反代之后（`assertBindSafe` 已强制显式声明），对外 scheme 记为 https。
     const scheme =
       loopback || process.env[ENV.noUiUrl] === '1' ? 'http' : 'https';
     // 非回环绝不把令牌回显到 stdout（CI 日志/终端录屏会把它变成长期凭据）；调用方从
     // `ATTESTKERN_SERVE_TOKEN` 或桌面就绪文件之外的安全通道获取。
+    const baseUrl = `${scheme}://${host}:${port}`;
     const uiUrl =
-      token === undefined || !loopback
-        ? `${scheme}://${host}:${port}`
-        : `http://${host}:${port}/?token=${encodeURIComponent(token)}`;
+      token === undefined || !loopback || bootstrapTicket === undefined || bootstrapTicket === ''
+        ? baseUrl
+        : `${baseUrl}/#bootstrap=${encodeURIComponent(bootstrapTicket)}`;
     if (process.env[ENV.noUiUrl] === '1') {
       // 桌面端自己拼带 Token 的 URL；绝不把 Token 打进侧车 stdout/日志。
       process.stdout.write(`AttestKernel UI: ${scheme}://${host}:${port}（Token 已抑制）\n`);

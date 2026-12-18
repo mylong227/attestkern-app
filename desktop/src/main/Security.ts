@@ -1,5 +1,6 @@
 /** 渲染层加固：导航/窗口打开/权限/CSP。 */
 import { app, shell, type Session, type WebContents } from 'electron';
+import { AUTH } from '@attestkern/app-contracts';
 import { formatCsp, type DesktopSecurityConfig } from './Config.ts';
 
 /** 允许的 harness origin（每次启动/切换工作区更新）。 */
@@ -22,6 +23,54 @@ const originOf = (host: string, port: number): string =>
  */
 export function setHarnessOrigin(port: number, host = '127.0.0.1'): void {
   harnessOrigin = originOf(host, port);
+}
+
+/** 每个 Electron session 当前应注入认证头的 harness 规则（只在主进程内存）。 */
+const harnessAuthRules = new WeakMap<Session, { readonly origin: string; readonly token: string }>();
+const harnessAuthInstalled = new WeakSet<Session>();
+
+/** 计算指定请求应注入的 harness 认证头；跨 origin 永不注入。 */
+export function harnessAuthorizationHeader(
+  url: string,
+  harnessOrigin: string,
+  token: string,
+): string | undefined {
+  if (token === '' || harnessOrigin === '') return undefined;
+  try {
+    return new URL(url).origin === harnessOrigin ? `${AUTH.bearerPrefix}${token}` : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * 给 harness 请求在 Electron 主进程注入 Bearer，renderer 与 URL 都看不到侧车令牌。
+ *
+ * 过滤按当前规则 origin 精确匹配；工作区重启换端口时只更新 WeakMap，不重复挂监听器。
+ */
+export function installHarnessRequestAuth(
+  session: Session,
+  port: number,
+  token: string,
+  host = '127.0.0.1',
+): void {
+  harnessAuthRules.set(session, {
+    origin: originOf(host, port),
+    token,
+  });
+  if (harnessAuthInstalled.has(session)) return;
+  harnessAuthInstalled.add(session);
+  session.webRequest.onBeforeSendHeaders(
+    { urls: ['http://*/*', 'https://*/*'] },
+    (details, callback) => {
+      const rule = harnessAuthRules.get(session);
+      if (rule !== undefined) {
+        const authorization = harnessAuthorizationHeader(details.url, rule.origin, rule.token);
+        if (authorization !== undefined) details.requestHeaders[AUTH.header] = authorization;
+      }
+      callback({ requestHeaders: details.requestHeaders });
+    },
+  );
 }
 
 /**

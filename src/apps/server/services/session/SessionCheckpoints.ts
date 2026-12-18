@@ -1,4 +1,5 @@
 import { AppText } from '../../../i18n/AppText.ts';
+import { AppError } from '../../runtime/AppError.ts';
 import type { StoragePort } from '../../../../host/kernel/contracts.ts';
 import { invalidateEventsCache } from './SessionEventsCache.ts';
 import { CheckpointManager } from '../../../../host/kernel/core.ts';
@@ -20,7 +21,9 @@ export interface SessionCheckpointsOptions {
    *
    * 回滚会还原事件流与工作区文件，运行中的回合会继续写盘/写文件——两者叠加会互相覆盖。
    */
-  readonly tryAcquire?: ((sessionId: string) => boolean) | undefined;
+  readonly tryAcquire?: ((sessionId: string) => boolean | Promise<boolean>) | undefined;
+  /** 快照/还原前核对跨进程 fencing；缺省兼容纯单测。 */
+  readonly guard?: ((sessionId: string) => void) | undefined;
   /** 释放会话运行锁。 */
   readonly release?: ((sessionId: string) => void) | undefined;
 }
@@ -46,7 +49,7 @@ export class SessionCheckpoints {
   public async list(params: Record<string, unknown>): Promise<unknown> {
     const sessionId = params['sessionId'];
     if (typeof sessionId !== 'string' || sessionId.length === 0) {
-      throw new Error(AppText.t('checkpoint.list 需要 sessionId'));
+      throw AppError.validation(AppText.t('checkpoint.list 需要 sessionId'));
     }
     const list = await this.manager().list(sessionId);
     return { sessionId, checkpoints: list };
@@ -62,13 +65,23 @@ export class SessionCheckpoints {
     const sessionId = params['sessionId'];
     const label = params['label'];
     if (typeof sessionId !== 'string' || sessionId.length === 0) {
-      throw new Error(AppText.t('checkpoint.create 需要 sessionId'));
+      throw AppError.validation(AppText.t('checkpoint.create 需要 sessionId'));
     }
     if (typeof label !== 'string' || label.length === 0) {
-      throw new Error(AppText.t('checkpoint.create 需要 label'));
+      throw AppError.validation(AppText.t('checkpoint.create 需要 label'));
     }
-    const checkpoint = await this.manager().snapshot(sessionId, label);
-    return { ok: true, checkpoint };
+    const acquire = this.options.tryAcquire;
+    if (acquire !== undefined && !(await acquire(sessionId))) {
+      throw AppError.conflict(AppText.t('会话正在运行，无法创建检查点'));
+    }
+    try {
+      this.options.guard?.(sessionId);
+      const checkpoint = await this.manager().snapshot(sessionId, label);
+      this.options.guard?.(sessionId);
+      return { ok: true, checkpoint };
+    } finally {
+      if (acquire !== undefined) this.options.release?.(sessionId);
+    }
   }
 
   /**
@@ -80,15 +93,17 @@ export class SessionCheckpoints {
   public async rollback(params: Record<string, unknown>): Promise<unknown> {
     const sessionId = params['sessionId'];
     if (typeof sessionId !== 'string' || sessionId.length === 0) {
-      throw new Error(AppText.t('checkpoint.rollback 需要 sessionId'));
+      throw AppError.validation(AppText.t('checkpoint.rollback 需要 sessionId'));
     }
     const label = typeof params['label'] === 'string' ? params['label'] : undefined;
     const acquire = this.options.tryAcquire;
-    if (acquire !== undefined && !acquire(sessionId)) {
-      throw new Error(AppText.t('会话正在运行，无法回滚检查点'));
+    if (acquire !== undefined && !(await acquire(sessionId))) {
+      throw AppError.conflict(AppText.t('会话正在运行，无法回滚检查点'));
     }
     try {
+      this.options.guard?.(sessionId);
       const checkpoint = await this.manager().rollback(sessionId, label);
+      this.options.guard?.(sessionId);
       // B1：检查点回滚会还原（可能被截断过的）事件流——读档缓存失效。
       invalidateEventsCache(sessionId);
       return { ok: true, checkpoint };

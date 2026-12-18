@@ -1,6 +1,7 @@
 import { NOTIFY } from '@attestkern/app-contracts';
 import { RPC } from '@attestkern/app-contracts';
 import { AppText } from '../../i18n/AppText.ts';
+import { AppError } from '../runtime/AppError.ts';
 import type { ServerModule, ServerModuleContext } from '../core/ServerModule.ts';
 import {
   applyDraft,
@@ -49,7 +50,7 @@ class SkillsModule implements ServerModule {
     ctx.rpc(RPC.skills.get, (params) => {
       const name = params['name'];
       if (typeof name !== 'string' || name.trim() === '') {
-        throw new Error(AppText.t('skills.get 需要 name'));
+        throw AppError.validation(AppText.t('skills.get 需要 name'));
       }
       return Promise.resolve(getSkillView(registrySkills(), configSkills(), name));
     });
@@ -71,7 +72,7 @@ class SkillsModule implements ServerModule {
       const issues = validateDraft(draft, mode, configSkills());
       if (issues.length > 0) {
         // fail-closed：差异测试不过不落盘（回滚 = 无副作用），逐条回传问题。
-        throw new Error(issues[0]);
+        throw AppError.validation(issues[0]!);
       }
       const next = applyDraft(configSkills(), draft);
       s.configStore.update({ skills: next });
@@ -81,11 +82,11 @@ class SkillsModule implements ServerModule {
     ctx.rpc(RPC.skills.delete, (params) => {
       const name = params['name'];
       if (typeof name !== 'string' || name.trim() === '') {
-        throw new Error(AppText.t('skills.delete 需要 name'));
+        throw AppError.validation(AppText.t('skills.delete 需要 name'));
       }
       const next = deleteSkill(configSkills(), name);
       if (next === null) {
-        throw new Error(`skills.delete 拒绝：config 内没有技能 ${name}（bundled/workspace 技能随包只读）`);
+        throw AppError.validation(`skills.delete 拒绝：config 内没有技能 ${name}（bundled/workspace 技能随包只读）`);
       }
       s.configStore.update({ skills: next });
       ctx.notify(NOTIFY.skills.changed, {});
@@ -108,15 +109,15 @@ export function skillsModule(): ServerModule {
 function draftOf(params: Record<string, unknown>): SkillDraft {
   const name = params['name'];
   if (typeof name !== 'string' || name.trim() === '') {
-    throw new Error(AppText.t('skills.apply 需要 name'));
+    throw AppError.validation(AppText.t('skills.apply 需要 name'));
   }
   const instructions = params['instructions'];
   if (typeof instructions !== 'string' || instructions.trim() === '') {
-    throw new Error(AppText.t('skills.apply 需要 instructions'));
+    throw AppError.validation(AppText.t('skills.apply 需要 instructions'));
   }
   const description = params['description'];
   if (typeof description !== 'string' || description.trim() === '') {
-    throw new Error(AppText.t('skills.apply 需要 description'));
+    throw AppError.validation(AppText.t('skills.apply 需要 description'));
   }
   const rawTags = params['tags'];
   const tags = Array.isArray(rawTags)

@@ -12,6 +12,7 @@ import type { ModelPort } from '../../../../host/kernel/contracts.ts';
 import { CollaborationService } from '../collaboration/CollaborationService.ts';
 import { CollaborationStore } from '../collaboration/CollaborationStore.ts';
 import { DIGEST_ALGORITHM, DIGEST_ENCODING } from '../DigestAlgorithm.ts';
+import { AppError } from '../../runtime/AppError.ts';
 
 /** Application-wide admission and project registry; active projects stay bound. */
 export class DeliveryService {
@@ -32,17 +33,17 @@ export class DeliveryService {
   ) { this.git = new DeliveryGit(join(directory, 'indices')); }
 
   public async project(expectedRepo?: unknown): Promise<DeliveryProject> {
-    if (this.closed) throw new Error(AppText.t('任务中心正在关闭'));
+    if (this.closed) throw AppError.unavailable(AppText.t('任务中心正在关闭'));
     const repo = await this.git.root(this.workspace());
-    if (this.closed) throw new Error(AppText.t('任务中心正在关闭'));
-    if (expectedRepo !== undefined && expectedRepo !== repo) throw new Error(AppText.t('当前项目已变化，请刷新任务中心'));
+    if (this.closed) throw AppError.unavailable(AppText.t('任务中心正在关闭'));
+    if (expectedRepo !== undefined && expectedRepo !== repo) throw AppError.conflict(AppText.t('当前项目已变化，请刷新任务中心'));
     const registryKey = process.platform === 'win32' ? repo.toLowerCase() : repo;
     const existing = this.projects.get(registryKey);
     if (existing !== undefined) return existing;
     const pending = this.pending.get(registryKey);
     if (pending !== undefined) return pending;
     const creation = Promise.resolve().then(() => {
-      if (this.closed) throw new Error(AppText.t('任务中心正在关闭'));
+      if (this.closed) throw AppError.unavailable(AppText.t('任务中心正在关闭'));
       const key = createHash(DIGEST_ALGORITHM.sha256).update(process.platform === 'win32' ? repo.toLowerCase() : repo).digest(DIGEST_ENCODING.hex).slice(0, 24);
       const project = new DeliveryProject(repo, join(this.directory, key), this.ports, this.factory, this.capacity, this.validationCapacity, (params) => this.notify(NOTIFY.delivery.changed, params));
       this.projects.set(registryKey, project);
@@ -60,9 +61,9 @@ export class DeliveryService {
     this.collaborationStore?.close();
   }
   public async collaboration(expectedRepo?: unknown): Promise<CollaborationService> {
-    if (this.closed) throw new Error('Task center is closing');
+    if (this.closed) throw AppError.unavailable('Task center is closing');
     const root = await this.git.root(this.workspace());
-    if (expectedRepo !== undefined && expectedRepo !== root) throw new Error('Current project changed; refresh the task center');
+    if (expectedRepo !== undefined && expectedRepo !== root) throw AppError.conflict('Current project changed; refresh the task center');
     const key = process.platform === 'win32' ? root.toLowerCase() : root;
     let service = this.collaborations.get(key);
     if (!service) {
@@ -76,7 +77,7 @@ export class DeliveryService {
     return service;
   }
   private async scopedProject(repo: string, scope: string, factory: () => DeliveryRuntimeFactory): Promise<DeliveryProject> {
-    if (this.closed) throw new Error('Task center is closing');
+    if (this.closed) throw AppError.unavailable('Task center is closing');
     const root = await this.git.root(repo);
     const key = 'collaboration:' + root + ':' + scope;
     let project = this.projects.get(key);

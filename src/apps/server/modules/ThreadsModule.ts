@@ -2,6 +2,7 @@ import { RPC } from '@attestkern/app-contracts';
 import { AppText } from '../../i18n/AppText.ts';
 import type { ServerModule, ServerModuleContext } from '../core/ServerModule.ts';
 import { stringOf } from './RpcParams.ts';
+import { AppError } from '../runtime/AppError.ts';
 
 /**
  * 线程与回合模块：`threads.*`（创建/续跑/分叉/读取/回退）与 `turns.*`（运行/steering/插话/中断）。
@@ -27,7 +28,7 @@ class ThreadsModule implements ServerModule {
     ctx.rpc(RPC.modes.get, async (params) => s.modes.get(stringOf(params['threadId'])));
     ctx.rpc(RPC.modes.set, async (params) => {
       const threadId = stringOf(params['threadId']);
-      if (threadId === '') throw new Error(AppText.t('modes.set 需要 threadId'));
+      if (threadId === '') throw AppError.validation(AppText.t('modes.set 需要 threadId'));
       const patch: { goal?: string; planMode?: boolean; sketchMode?: boolean } = {};
       const goal = params['goal'];
       if (typeof goal === 'string') patch.goal = goal;

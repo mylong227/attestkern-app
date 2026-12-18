@@ -139,8 +139,8 @@ export const CLI: Readonly<Record<string, string>> = {
     '\nNote: this plugin declares dangerous permissions and will be blocked by PermissionGate unless explicitly allowed with --allow.',
   '（未启用鉴权；仅回环可访问）': '(authentication disabled; loopback only)',
   '（已启用 Bearer 鉴权）': '(Bearer authentication enabled)',
-  '（已启用本机临时令牌；请用下面的带 token URL 打开）':
-    '(local ephemeral token enabled; open the tokenized URL below)',
+  '（已启用本机会话交换码；请用下面的带一次性码 URL 打开）':
+    '(local one-time session exchange enabled; open the one-time URL below)',
   '/healthz 有响应但不是 JSON': '/healthz responded but not with JSON',
   '/healthz 有响应但不是本程序的健康体（缺 status=ok 或 pid）':
     '/healthz responded but not with this program’s health body (missing status=ok or pid)',
@@ -251,10 +251,10 @@ export const CLI: Readonly<Record<string, string>> = {
     'Identity is not configured: pass --private-key PKCS8_B64 or declare agentIdentity in the config\n',
   'daemon 已停止\n': 'daemon stopped\n',
   'daemon 未运行\n': 'daemon is not running\n',
-  '如已丢失，先 `attestkern daemon stop` 再 start（或启动前预设 ATTESTKERN_SERVE_TOKEN 固定令牌）。\n':
-    'If it was lost, run `attestkern daemon stop` then start again (or preset ATTESTKERN_SERVE_TOKEN to pin the token).\n',
-  '（令牌已固定为本次生成的值；停止后再启动会生成新令牌，旧 URL 失效）\n':
-    '(The token is pinned to the value generated this time; restarting after stop generates a new token and invalidates old URLs)\n',
+  'daemon 已在运行 (pid {pid})。一次性 UI 地址只在它启动时输出；如已丢失，先 `attestkern daemon stop` 再 start。\n':
+    'daemon is already running (pid {pid}). Its one-time UI URL was printed only at startup; if it was lost, run `attestkern daemon stop` and start again.\n',
+  '（本次 URL 使用一次性会话交换码；重新打开需重新 start，旧交换码不会复用）\n':
+    '(This URL uses a one-time session exchange code; restart to obtain a new URL. Old exchange codes cannot be reused.)\n',
   '用法: attestkern mcp serve [--mcp-http-port N] | mcp list --server NAME=CMD | mcp call --server NAME=CMD --tool NAME [--args JSON] | ':
     'Usage: attestkern mcp serve [--mcp-http-port N] | mcp list --server NAME=CMD | mcp call --server NAME=CMD --tool NAME [--args JSON] | ',
   '用法: attestkern mcp auth --authorize-url URL --token-url URL --client-id ID --resource RESOURCE [--scope a,b] [--port N]\n':

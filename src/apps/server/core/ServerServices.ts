@@ -1,5 +1,5 @@
 import { jsonRpc } from '../../../host/kernel/runtime.ts';
-import { AttestHome } from '../../../host/kernel/util.ts';
+import { AttestHome, log } from '../../../host/kernel/util.ts';
 import { DeliveryService } from '../services/delivery/DeliveryService.ts';
 import { DeliveryModel } from '../services/delivery/DeliveryModel.ts';
 import { DeliveryToolEnvironment } from '../services/delivery/DeliveryToolEnvironment.ts';
@@ -64,6 +64,9 @@ import { DecisionSettingsService } from '../services/decision/DecisionSettingsSe
 import { TurnOrchestration } from './TurnOrchestration.ts';
 import type { ToolDefinition } from '../../../host/kernel/contracts.ts';
 import { ENV } from '@attestkern/app-contracts';
+import type { WorkspaceOwnership } from '../runtime/WorkspaceOwnership.ts';
+import { SessionLeaseManager, type SessionLease } from '../runtime/SessionLeaseManager.ts';
+import { AppError } from '../runtime/AppError.ts';
 
 /**
  * AppServer 共享服务门面 —— 原 6 层继承链（Base/Handlers/Surface/Governance/Observability/Vault）
@@ -112,6 +115,12 @@ export class ServerServices {
   readonly threads = new Map<string, string>();
   /** 正在执行回合的会话 id（runTurn 进入/退出维护）：sessions.list 据此标注真实运行态（非猜测）。 */
   readonly activeTurns = new Set<string>();
+  /** 跨进程会话租约句柄（与 activeTurns 一一对应；releaseSession 统一释放）。 */
+  private readonly sessionLeaseHandles = new Map<string, SessionLease>();
+  /** 应用级跨进程会话单飞管理；锁路径只在 ATTESTKERN_HOME。 */
+  private readonly sessionLeases: SessionLeaseManager;
+  /** 当前进程持有的工作区所有权（AppServer 构造前获取并传入）。 */
+  readonly ownership: WorkspaceOwnership;
   /** 图运行台账（运行态 + 取消句柄）。 */
   readonly graphRuns = new GraphRunRegistry();
   /** 决策引擎端口（首次按需构造后复用；工作区切换重基时不能丢）。 */
@@ -224,8 +233,9 @@ export class ServerServices {
    * 按原 6 层构造器的顺序装配全部协作者。
    * @param options 服务端选项（配置、传输、技能、指标、审计、插件目录/注册表等）
    */
-  public constructor(options: AppServerOptions) {
+  public constructor(options: AppServerOptions, ownership: WorkspaceOwnership) {
     this.options = options;
+    this.ownership = ownership;
     // ── 原 AppServerBase ──
     // 工作区根以 getter 注入各协作者：支持运行时 workspace.switch 后仍取到最新根。
     const workspaceRoot = (): string => this.configStore.workspace();
@@ -340,6 +350,16 @@ export class ServerServices {
     // alpha.63 起 Runtime.createRuntime 为异步：构造期先预热主 Agent，避免首个只读 RPC
     // 早于装配完成时返回空事件（失败留给首个真实回合的 agent() 重新装配并暴露）。
     void this.runtime.prepare();
+    this.sessionLeases = new SessionLeaseManager({
+      home: ownership.home,
+      onLost: (sessionId) => {
+        this.runtime.cancelAll('shutdown', sessionId);
+        this.graphRuns.abortMatching(sessionId);
+        this.sessionLeaseHandles.delete(sessionId);
+        this.activeTurns.delete(sessionId);
+        log.warn('session.lease.lost', { sessionId });
+      },
+    });
     // 健康桥在运行时与插件栈之后装配：两者都是实时读取器，构造顺序不影响读数。
     this.kernelHealth = new KernelHealthBridge({
       config: () => this.options.config,
@@ -403,18 +423,18 @@ export class ServerServices {
       storage: options.config.storage,
       // getter：切换项目后检查点/回滚必须对新根生效（选项里的启动快照会跨项目写错文件）。
       workspaceRoot: effectiveRoot,
-      tryAcquire: (sessionId) => this.tryAcquireSession(sessionId),
-      release: (sessionId) => {
-        this.activeTurns.delete(sessionId);
-      },
+      tryAcquire: (sessionId) => this.acquireSession(sessionId),
+      guard: (sessionId) => this.guardSession(sessionId),
+      release: (sessionId) => this.releaseSession(sessionId),
     });
     // 会话回退（`threads.rewind`）：读 / 写都指向**唯一事实源**（storage），
     // 运行态判定复用 runTurn 维护的 activeTurns（运行中拒绝回退，避免两处写盘互相覆盖）。
     this.rewinder = new SessionRewindService({
       events: (sessionId) => this.eventsOf(sessionId),
       save: (sessionId, events) => this.options.config.storage.save(sessionId, events),
-      tryAcquire: (sessionId) => this.tryAcquireSession(sessionId),
-      release: (sessionId) => this.activeTurns.delete(sessionId),
+      tryAcquire: (sessionId) => this.acquireSession(sessionId),
+      guard: (sessionId) => this.guardSession(sessionId),
+      release: (sessionId) => this.releaseSession(sessionId),
     });
     // ── 控制室（2026-11-10）：三个只读服务，取值器与 contextUsage 同构（事件流 / 工具面 /
     // 工作区根都是实时 getter，支持运行时 workspace.switch）。装配顺序不敏感，但集中在此
@@ -440,8 +460,9 @@ export class ServerServices {
     this.contextCompaction = new ContextCompactionService({
       events: (threadId) => this.eventsOf(threadId),
       save: (threadId, events) => options.config.storage.save(threadId, events),
-      tryAcquire: (threadId) => this.tryAcquireSession(threadId),
-      release: (threadId) => { this.activeTurns.delete(threadId); },
+      tryAcquire: (threadId) => this.acquireSession(threadId),
+      guard: (threadId) => this.guardSession(threadId),
+      release: (threadId) => this.releaseSession(threadId),
       fragments: () => options.config.fragments ?? [],
       tools: () => this.visibleTools(),
       windowTokens: () => this.windows.of(options.config.model.name),
@@ -572,14 +593,65 @@ export class ServerServices {
 
   /** 所有入口共用的运行态：显式操作锁与全部实际运行实例取并集。 */
   public isSessionRunning(sessionId: string): boolean {
-    return this.activeTurns.has(sessionId) || this.runtime.runningSessionIds().includes(sessionId);
+    return (
+      this.activeTurns.has(sessionId) ||
+      this.runtime.runningSessionIds().includes(sessionId) ||
+      this.sessionLeases.holder(sessionId) !== undefined
+    );
   }
 
-  /** 同步取得会话操作权，检查与登记之间不得插入 await。 */
+  /** 同步取得进程内会话操作权（兼容既有判据；跨进程入口必须走 acquireSession）。 */
   public tryAcquireSession(sessionId: string): boolean {
-    if (this.isSessionRunning(sessionId)) return false;
+    if (
+      this.activeTurns.has(sessionId) ||
+      this.runtime.runningSessionIds().includes(sessionId)
+    ) {
+      return false;
+    }
     this.activeTurns.add(sessionId);
     return true;
+  }
+
+  /** 取得跨进程会话租约；先登记本地单飞，磁盘锁冲突时回滚本地登记。 */
+  public async acquireSession(sessionId: string): Promise<boolean> {
+    if (this.ownership.role !== 'owner' || !this.tryAcquireSession(sessionId)) return false;
+    const lease = this.sessionLeases.acquire(sessionId);
+    if (lease === null) {
+      this.activeTurns.delete(sessionId);
+      return false;
+    }
+    this.sessionLeaseHandles.set(sessionId, lease);
+    return true;
+  }
+
+  /** 写前核对工作区与会话 fencing；租约被接管即拒绝继续写。 */
+  public guardSession(sessionId: string): void {
+    this.ownership.assertHeld();
+    const lease = this.sessionLeaseHandles.get(sessionId);
+    if (lease === undefined) throw AppError.conflict(AppText.t('会话运行租约不存在'));
+    lease.guard();
+  }
+
+  /** 释放跨进程会话租约并清本地运行态；幂等。 */
+  public releaseSession(sessionId: string): void {
+    const lease = this.sessionLeaseHandles.get(sessionId);
+    this.sessionLeaseHandles.delete(sessionId);
+    lease?.release();
+    this.activeTurns.delete(sessionId);
+  }
+
+  /** 关闭时释放全部会话租约（异常退出也先清心跳，避免同进程重启立即冲突）。 */
+  public closeSessionLeases(): void {
+    for (const sessionId of [...this.sessionLeaseHandles.keys()]) this.releaseSession(sessionId);
+  }
+
+  /** 是否存在本进程持有的会话/回合工作；切换工作区前必须为零。 */
+  public hasActiveSessionWork(): boolean {
+    return (
+      this.activeTurns.size > 0 ||
+      this.runtime.runningSessionIds().length > 0 ||
+      this.sessionLeaseHandles.size > 0
+    );
   }
 
   /**
@@ -647,6 +719,9 @@ export class ServerServices {
     if (ServerServices.isWorkspaceSwitchNoop(root, previous, this.options.config.workspaceRoot)) {
       return { ok: true, workspace: root, unchanged: true };
     }
+    if (this.hasActiveSessionWork()) {
+      throw AppError.conflict(AppText.t('仍有运行中的会话或操作，暂不能切换工作区'));
+    }
     const cfg = this.liveRuntimeConfig();
     const file = this.configStore.fileConfig();
     const sandbox = new SandboxManager(root).build((file.sandbox ?? 'policy') as SandboxProfile);
@@ -672,11 +747,21 @@ export class ServerServices {
       escalation: cfg.escalation,
       reasoning: file.reasoning ?? cfg.reasoning,
     });
-    (this.options as { config: ResolvedConfig }).config = rebuilt;
-    this.runtime.invalidateAgent();
-    this.runtime.invalidateGraph();
-    const workspaces = this.configStore.commitWorkspaceSwitch(root, previous);
-    return { ok: true, workspace: root, workspaces: workspaces.workspaces };
+    this.ownership.switchTo(root);
+    try {
+      (this.options as { config: ResolvedConfig }).config = rebuilt;
+      this.runtime.invalidateAgent();
+      this.runtime.invalidateGraph();
+      const workspaces = this.configStore.commitWorkspaceSwitch(root, previous);
+      return { ok: true, workspace: root, workspaces: workspaces.workspaces };
+    } catch (error) {
+      try {
+        this.ownership.switchTo(previous);
+      } catch {
+        // 新工作区配置提交失败时优先保留原始错误；回切冲突由外层重启恢复，不再覆盖。
+      }
+      throw error;
+    }
   }
 
   /**
@@ -698,7 +783,9 @@ export class ServerServices {
     }
     const remaining = this.configStore.workspaces().workspaces.filter((entry) => entry !== current);
     if (remaining.length === 0) {
-      throw new Error(AppText.t('不能移除当前项目：项目列表只剩这一个。请先添加其它项目。'));
+      throw AppError.conflict(
+        AppText.t('不能移除当前项目：项目列表只剩这一个。请先添加其它项目。'),
+      );
     }
     const switched = this.switchWorkspace(remaining[0] as string) as { workspace: string };
     return {

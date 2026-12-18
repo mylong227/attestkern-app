@@ -2,6 +2,7 @@ import { AppText } from '../../i18n/AppText.ts';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { JsonObjectFile } from '../../../host/kernel/util.ts';
+import { AppError } from '../runtime/AppError.ts';
 
 /**
  * 配额设置（落盘字段，全部可选——缺失即用缺省值）。
@@ -68,7 +69,7 @@ export class QuotaStore {
     let dailyTokens = current.dailyTokens;
     if (patch.dailyTokens !== undefined) {
       if (!Number.isFinite(patch.dailyTokens) || patch.dailyTokens <= 0) {
-        throw new Error(AppText.t('日预算必需为正数'));
+        throw AppError.validation(AppText.t('日预算必需为正数'));
       }
       dailyTokens = Math.floor(patch.dailyTokens);
     }

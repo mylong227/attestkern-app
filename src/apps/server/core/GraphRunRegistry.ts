@@ -1,6 +1,7 @@
 import { STATUS } from '@attestkern/app-contracts';
 import { RuntimeConfig } from '../../config/RuntimeConfig.ts';
 import { AppText } from '../../i18n/AppText.ts';
+import { AppError } from '../runtime/AppError.ts';
 /**
  * 图运行台账（runId → 运行态 + 取消句柄）——从 `AppServer` 按职责缝抽出。
  *
@@ -70,7 +71,7 @@ export class GraphRunRegistry {
     // ⇒ 前者的取消句柄丢失（`turns.abort` 再也掐不断它），且两个 runner 会**并发追加同一个
     // 运行日志文件**（行交错 ⇒ 存档不可信）。故 fail-closed 拒绝，并给出可执行提示。
     if (reuseRunId !== undefined && this.aborts.has(reuseRunId)) {
-      throw new Error(
+      throw AppError.conflict(
         `该运行正在续跑中：${reuseRunId}（请等它结束再续，或改用 graph.status 查看进度）`,
       );
     }
@@ -132,7 +133,7 @@ export class GraphRunRegistry {
   } {
     const run = this.runs.get(runId);
     if (run === undefined) {
-      throw new Error(AppText.t('未找到运行: ') + runId);
+      throw new AppError({ code: 'not_found', message: AppText.t('未找到运行: ') + runId });
     }
     return {
       runId: run.runId,

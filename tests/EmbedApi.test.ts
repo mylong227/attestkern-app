@@ -1,4 +1,8 @@
 import { afterAll, describe, expect, it } from 'vitest';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { AUTH, ROUTE } from '@attestkern/app-contracts';
 import { createAttestKernel, defineModule, type AttestKernelHandle } from '../src/apps/embed/CreateAttestKernel.ts';
 
 /**
@@ -10,9 +14,11 @@ import { createAttestKernel, defineModule, type AttestKernelHandle } from '../sr
 
 let harness: AttestKernelHandle | null = null;
 const token = 'e2e-token-0123456789abcdef';
+const runtimeHome = mkdtempSync(join(tmpdir(), 'attestkern-embed-home-'));
 
 afterAll(async () => {
   if (harness !== null) await harness.close();
+  rmSync(runtimeHome, { recursive: true, force: true });
 });
 
 /** 带授权的 JSON-RPC 调用助手。 */
@@ -32,6 +38,7 @@ describe('createAttestKernel（嵌入 API 生命周期）', () => {
   it('boot → 自定义模块注册 → rpc.list 自描述 → 自定义 RPC → close 后端口释放', async () => {
     harness = await createAttestKernel({
       transport: { http: { port: 0, token } },
+      runtimeHome,
       modules: [
         defineModule({
           name: 'test.echo',
@@ -41,8 +48,54 @@ describe('createAttestKernel（嵌入 API 生命周期）', () => {
         }),
       ],
     });
-    expect(harness.url).toContain(`token=${token}`);
+    const publicUrl = new URL(harness.url!);
+    expect(publicUrl.searchParams.get('token')).toBeNull();
+    expect(publicUrl.hash).toContain('bootstrap=');
     expect(harness.port).toBeGreaterThan(0);
+
+    // 浏览器路径：fragment bootstrap 只交换一次 HttpOnly 会话；Cookie 可访问 RPC，查询令牌不可。
+    const bootstrap = new URLSearchParams(publicUrl.hash.slice(1)).get(AUTH.bootstrapFragmentParam);
+    expect(bootstrap).toBeTruthy();
+    const crossOriginExchange = await fetch(publicUrl.origin + ROUTE.authSession, {
+      method: 'POST',
+      headers: { [AUTH.bootstrapHeader]: bootstrap!, Origin: 'https://evil.example' },
+    });
+    expect(crossOriginExchange.status).toBe(403);
+    const exchange = await fetch(publicUrl.origin + ROUTE.authSession, {
+      method: 'POST',
+      headers: { [AUTH.bootstrapHeader]: bootstrap! },
+    });
+    expect(exchange.status).toBe(204);
+    const cookie = exchange.headers.get('set-cookie')?.split(';')[0] ?? '';
+    expect(cookie).toContain(`${AUTH.sessionCookieName}=`);
+    const cookieRpc = await fetch(publicUrl.origin + ROUTE.rpc, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', cookie },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'rpc.list', params: {} }),
+    });
+    expect(cookieRpc.status).toBe(200);
+    const replay = await fetch(publicUrl.origin + ROUTE.authSession, {
+      method: 'POST',
+      headers: { [AUTH.bootstrapHeader]: bootstrap! },
+    });
+    expect(replay.status).toBe(401);
+    const queryToken = await fetch(publicUrl.origin + `${ROUTE.rpc}?token=${token}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 3, method: 'rpc.list', params: {} }),
+    });
+    expect(queryToken.status).toBe(401);
+    const logout = await fetch(publicUrl.origin + ROUTE.authLogout, {
+      method: 'POST',
+      headers: { cookie },
+    });
+    expect(logout.status).toBe(204);
+    const revoked = await fetch(publicUrl.origin + ROUTE.rpc, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', cookie },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 4, method: 'rpc.list', params: {} }),
+    });
+    expect(revoked.status).toBe(401);
 
     // 自描述：内置 92 方法（无 registry 部署少 5 个市场方法 = 87）+ 本判据的自定义 1 个。
     // 自定义**模块**的方法归入 builtin 台账（owner = 模块名）；source:'plugin' 只属于
@@ -71,7 +124,10 @@ describe('createAttestKernel（嵌入 API 生命周期）', () => {
       }),
     ).rejects.toThrow();
     // 关闭后再起一个同端口服务验证可复用（端口确实交还 OS）
-    const second = await createAttestKernel({ transport: { http: { port, token } } });
+    const second = await createAttestKernel({
+      transport: { http: { port, token } },
+      runtimeHome,
+    });
     const list2 = await rpc<{ count: number }>(second, 'rpc.list');
     expect(list2.count).toBeGreaterThan(0);
     await second.close();

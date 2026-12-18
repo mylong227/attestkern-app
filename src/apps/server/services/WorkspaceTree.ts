@@ -4,6 +4,7 @@ import { join, relative, resolve } from 'node:path';
 import { WorkspaceGuard } from '../../../host/kernel/util.ts';
 import { SafeFs } from './SafeFs.ts';
 import type { NativeResearchFs } from './NativeResearchFs.ts';
+import { AppError } from '../runtime/AppError.ts';
 
 /** 列举深度硬上限：再深对 UI 左栏没有意义，只会放大同步遍历成本。 */
 const MAX_LIST_DEPTH = 8;
@@ -59,7 +60,7 @@ export class WorkspaceTree {
     try {
       root = new WorkspaceGuard(base).resolveSafe(requested);
     } catch {
-      throw new Error(AppText.t('路径越界工作区'));
+      throw AppError.forbidden(AppText.t('路径越界工作区'));
     }
     const native = this.native?.scanTree(base, requested, maxDepth);
     if (native !== undefined) {
@@ -97,7 +98,13 @@ export class WorkspaceTree {
     const max = Number.isFinite(requested) && requested > 0 ? Math.floor(requested) : 200000;
     const r = SafeFs.safeReadFile(this.workspaceRoot(), rel, max);
     if (!r.ok) {
-      throw new Error(r.error);
+      if (r.reason === 'outside_workspace') throw AppError.forbidden(r.error);
+      if (r.reason === 'not_found' || r.reason === 'not_file') throw AppError.notFound(r.error);
+      if (r.reason === 'too_large' || r.reason === 'missing_path') {
+        throw AppError.validation(r.error);
+      }
+      if (r.reason === 'workspace_unconfigured') throw AppError.unavailable(r.error);
+      throw new AppError({ code: 'internal', message: r.error });
     }
     const buf = r.buffer;
     const isBinary = buf.includes(0);

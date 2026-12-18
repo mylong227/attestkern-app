@@ -9,5 +9,5 @@
  */
 
 export { LineTransport, RoutineScheduler, Runtime, SdkClient, ServiceKeys, WebSocketSdkSocket, WsConnection, WsServer, jsonRpc } from '@attestkern/kernel/runtime';
-export type { Routine, RoutineSchedule } from '@attestkern/kernel/runtime';
+export type { Routine, RoutineSchedule, RpcResponse } from '@attestkern/kernel/runtime';
 export type { RpcMessage, RpcRequest, SdkSocket, Transport } from '@attestkern/kernel/contracts';

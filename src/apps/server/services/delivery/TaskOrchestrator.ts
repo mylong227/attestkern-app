@@ -1,5 +1,6 @@
 import { STATUS, WORKFLOW_STEP_STATUS } from '@attestkern/app-contracts';
 import { AppText } from '../../../i18n/AppText.ts';
+import { AppError } from '../../runtime/AppError.ts';
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { mkdirSync } from 'node:fs';
@@ -31,7 +32,7 @@ export class TaskOrchestrator {
       return;
     }
     const order = this.repository.get(id);
-    if (order.tasks.length === 0 || order.status === STATUS.accepted || order.status === STATUS.archived) throw new Error(AppText.t('该交付单不能启动'));
+    if (order.tasks.length === 0 || order.status === STATUS.accepted || order.status === STATUS.archived) throw AppError.conflict(AppText.t('该交付单不能启动'));
     const controller = new AbortController();
     const factory = this.factory();
     const ports = { ...(await this.ports()) };
@@ -52,7 +53,7 @@ export class TaskOrchestrator {
   }
 
   public pause(id: string): void {
-    if (!this.isActive(id)) throw new Error(AppText.t('交付单当前未运行'));
+    if (!this.isActive(id)) throw AppError.conflict(AppText.t('交付单当前未运行'));
     this.changed(this.repository.change(id, (order) => { order.status = STATUS.paused; }));
   }
 
@@ -83,7 +84,7 @@ export class TaskOrchestrator {
         maxConcurrency: order.concurrency, signal, persist: true, runId,
         bindStep: (step) => {
           const workspace = this.repository.get(id).tasks.find((task) => task.id === step.id)?.workspace;
-          if (workspace === undefined) throw new Error(AppText.t('缺少任务工作区'));
+          if (workspace === undefined) throw AppError.conflict(AppText.t('缺少任务工作区'));
           return { workspaceRoot: workspace, execute: (prompt, stepSignal) => this.execution.run(id, step.id, prompt, stepSignal, factory) };
         },
         onNodeUpdate: (update) => {

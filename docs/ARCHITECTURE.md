@@ -1,6 +1,7 @@
 # 架构总览（2026-12-14）
 
-本文件是分层与归属的**一页真源**；整改批次与验收见
+本文件是分层与归属的**一页真源**；长期定型路径见
+[ARCHITECTURE-FINALIZATION-PLAN.md](ARCHITECTURE-FINALIZATION-PLAN.md)，历史整改批次见
 [CR-2026-12-13-ARCH-REMEDIATION-PLAN.md](CR-2026-12-13-ARCH-REMEDIATION-PLAN.md)。
 
 ## 分层

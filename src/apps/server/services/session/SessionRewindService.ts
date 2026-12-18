@@ -21,7 +21,9 @@ export interface SessionRewindDeps {
   /** 写回截断后的事件流。 */
   readonly save: (sessionId: string, events: readonly SessionEvent[]) => Promise<void>;
   /** 同步取得与回合执行共用的会话锁；占用中返回 false。 */
-  readonly tryAcquire: (sessionId: string) => boolean;
+  readonly tryAcquire: (sessionId: string) => boolean | Promise<boolean>;
+  /** 写盘前核对跨进程 fencing；缺省兼容纯单测。 */
+  readonly guard?: ((sessionId: string) => void) | undefined;
   /** 释放本操作取得的会话锁。 */
   readonly release: (sessionId: string) => void;
 }
@@ -57,7 +59,7 @@ export class SessionRewindService {
     if (keepEventId.trim() === '') {
       return { ok: false, error: AppText.t('缺少 keepEventId') };
     }
-    if (!this.deps.tryAcquire(sessionId)) {
+    if (!(await this.deps.tryAcquire(sessionId))) {
       return { ok: false, error: AppText.t('该会话有回合正在运行：请先中止再回退') };
     }
     try {
@@ -82,6 +84,7 @@ export class SessionRewindService {
     if (dropped === 0) {
       return { ok: true, kept: kept.length, dropped: 0 };
     }
+    this.deps.guard?.(sessionId);
     await this.deps.save(sessionId, kept);
     // B1：事件流被截断写回——读档缓存失效（下翻页必须读到新流）。
     invalidateEventsCache(sessionId);

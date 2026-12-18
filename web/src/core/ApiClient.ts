@@ -4,11 +4,26 @@ import { DeliveryApi } from './api/DeliveryApi.ts';
 
 import { errorMessageOf } from './ErrorText.ts';
 import { authToken } from './AuthToken.ts';
-import { AUTH, HEADER, JSONRPC_VERSION, MIME, ROUTE } from '@attestkern/app-contracts';
-import type { RpcMethod, RpcParamsOf } from '@attestkern/app-contracts';
+import {
+  APP_ERROR_CATEGORIES,
+  APP_ERROR_CODES,
+  APP_ERROR_EFFECTS,
+  AUTH,
+  HEADER,
+  JSONRPC_VERSION,
+  MIME,
+  ROUTE,
+} from '@attestkern/app-contracts';
+import type {
+  AppErrorCategory,
+  AppErrorCode,
+  AppErrorEffect,
+  RpcMethod,
+  RpcParamsOf,
+} from '@attestkern/app-contracts';
 // 错误分类与错误码在 `RpcError.ts`（变化原因不同：那是被渲染层消费的稳定契约）；
 // 本文件是传输本体 + 域组合根；错误码与错误分类由 `RpcError.ts` 直接对外。
-import { RpcError } from './RpcError.ts';
+import { RpcError, type RpcAppErrorMetadata } from './RpcError.ts';
 import {
   AutomationsApi,
   ConfigApi,
@@ -46,6 +61,70 @@ interface JsonRpcResponse<T> {
   id: number;
   result?: T;
   error?: JsonRpcError;
+}
+
+/** 校验结构化应用错误码。 */
+function isAppErrorCode(value: unknown): value is AppErrorCode {
+  return typeof value === 'string' && (APP_ERROR_CODES as readonly string[]).includes(value);
+}
+
+/** 校验错误类别。 */
+function isAppErrorCategory(value: unknown): value is AppErrorCategory {
+  return typeof value === 'string' && (APP_ERROR_CATEGORIES as readonly string[]).includes(value);
+}
+
+/** 校验副作用状态。 */
+function isAppErrorEffect(value: unknown): value is AppErrorEffect {
+  return typeof value === 'string' && (APP_ERROR_EFFECTS as readonly string[]).includes(value);
+}
+
+/** 从 `error.data.appError` 读取稳定字段；未知/畸形字段不会污染 RpcError。 */
+function appErrorMetadata(data: unknown, fallbackRequestId: string): RpcAppErrorMetadata {
+  if (typeof data !== 'object' || data === null || Array.isArray(data)) {
+    return { requestId: fallbackRequestId };
+  }
+  const appError = (data as Record<string, unknown>)['appError'];
+  if (typeof appError !== 'object' || appError === null || Array.isArray(appError)) {
+    return { requestId: fallbackRequestId };
+  }
+  const record = appError as Record<string, unknown>;
+  const details =
+    typeof record['details'] === 'object' && record['details'] !== null && !Array.isArray(record['details'])
+      ? (record['details'] as Readonly<Record<string, unknown>>)
+      : undefined;
+  return {
+    ...(isAppErrorCode(record['code']) ? { appCode: record['code'] } : {}),
+    ...(isAppErrorCategory(record['category']) ? { category: record['category'] } : {}),
+    ...(typeof record['retryable'] === 'boolean' ? { retryable: record['retryable'] } : {}),
+    ...(isAppErrorEffect(record['effect']) ? { effect: record['effect'] } : {}),
+    requestId:
+      typeof record['requestId'] === 'string' && record['requestId'] !== ''
+        ? record['requestId']
+        : fallbackRequestId,
+    ...(typeof record['traceId'] === 'string' && record['traceId'] !== ''
+      ? { traceId: record['traceId'] }
+      : {}),
+    ...(typeof record['operationId'] === 'string' && record['operationId'] !== ''
+      ? { operationId: record['operationId'] }
+      : {}),
+    ...(details === undefined ? {} : { details }),
+  };
+}
+
+/** 为浏览器请求生成关联 ID；不使用 URL 或长期存储。 */
+function newRequestId(): string {
+  const randomUUID = globalThis.crypto?.randomUUID;
+  if (typeof randomUUID === 'function') return randomUUID.call(globalThis.crypto);
+  return `web-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+/** 读取响应头中的服务端 requestId；轻量测试桩没有 headers 时回退客户端值。 */
+function responseRequestId(response: Response, fallback: string): string {
+  try {
+    return response.headers.get(HEADER.requestId) ?? fallback;
+  } catch {
+    return fallback;
+  }
 }
 
 /**
@@ -170,8 +249,11 @@ export class ApiClient {
    * 使服务端启用 ATTESTKERN_SERVE_TOKEN 门禁后前端仍能正常通信（#A10 修复）。
    * @returns 合并后的请求头。
    */
-  private buildHeaders(): Record<string, string> {
-    const headers: Record<string, string> = { [HEADER.contentType]: MIME.jsonPlain };
+  private buildHeaders(requestId?: string): Record<string, string> {
+    const headers: Record<string, string> = {
+      [HEADER.contentType]: MIME.jsonPlain,
+      ...(requestId === undefined ? {} : { [HEADER.requestId]: requestId }),
+    };
     const token = authToken.resolve();
     if (token !== '') {
       headers[AUTH.header] = `${AUTH.bearerPrefix}${token}`;
@@ -183,18 +265,27 @@ export class ApiClient {
    * 泛型 `T` 由域 API 层标注（域组合箭头透传，域方法内 as 收窄具体返回形状）。 */
   public async rpc<M extends RpcMethod, T = unknown>(method: M, params: RpcParamsOf[M] = {} as RpcParamsOf[M]): Promise<T> {
     const id = ++this.nextId;
+    const requestId = newRequestId();
     let res: Response;
     try {
       res = await fetch(ROUTE.rpc, {
         method: 'POST',
-        headers: this.buildHeaders(),
+        headers: this.buildHeaders(requestId),
+        credentials: 'same-origin',
+        cache: 'no-store',
         body: JSON.stringify({ jsonrpc: JSONRPC_VERSION, id, method, params }),
       });
     } catch (error) {
       // fetch 自身失败 = 传输层不可达（服务未运行 / 断网 / 代理拒答）。此前落进通用
       // 「检查 API Key」提示是误导（2026-11-18 硬编码清理批次：网络失败首次可分类）。
       const reason = errorMessageOf(error);
-      throw new RpcError('network', L('无法连接服务端（服务未运行或网络不可达）：{reason}', { reason }));
+      throw new RpcError(
+        'network',
+        L('无法连接服务端（服务未运行或网络不可达）：{reason}', { reason }),
+        undefined,
+        undefined,
+        { requestId },
+      );
     }
     // 归因必须保住：只有「JSON-RPC error **对象**」才当作协议错误读它的 message。
     // 曾经无条件 `data.error.message || 'RPC 错误'`，而 HTTP 500 的兜底体是 `{"error":"internal"}`
@@ -204,31 +295,42 @@ export class ApiClient {
     const data = (await Promise.resolve(res.json()).catch(() => undefined)) as
       | JsonRpcResponse<T>
       | undefined;
+    const resolvedRequestId = responseRequestId(res, requestId);
     if (data !== undefined && typeof data.error === 'object' && data.error !== null) {
       throw new RpcError(
         'rpc-error',
         data.error.message || L('RPC 错误（code {code}）', { code: data.error.code }),
         undefined,
         data.error.code,
+        appErrorMetadata(data.error.data, resolvedRequestId),
       );
     }
     if (res.ok === false) {
-      // 401 单列（2026-11-06 审计 P2）：令牌失效/服务端重启换令牌时，用户需要的不是
-      // 一面板「HTTP 401」报错，而是一句「重新用带 token 的地址打开」。发全局事件供
+      // 401 单列：会话失效/服务端重启后，用户需要的不是裸 HTTP 401，而是可恢复入口。发全局事件供
       // App 挂授权提示横幅；SSE 的 EventSource 不暴露状态码，401 提示只能由 RPC 路径触发。
       // P2-10：全局事件经 notifier 注入（core 不直接引用 window；缺省实现走 globalThis）。
       if (res.status === 401) {
         this.authNotifier();
         throw new RpcError(
           'auth',
-          L('需要授权：令牌缺失或已失效——请重新用服务端打印的带 token 地址打开'),
+          L('需要授权：会话缺失或已失效——请用服务端新输出的一次性地址重新打开'),
           res.status,
+          undefined,
+          { requestId: resolvedRequestId, appCode: 'unauthorized', category: 'authentication' },
         );
       }
-      throw new RpcError('http-status', L('RPC 请求失败：HTTP {status}', { status: res.status }), res.status);
+      throw new RpcError(
+        'http-status',
+        L('RPC 请求失败：HTTP {status}', { status: res.status }),
+        res.status,
+        undefined,
+        { requestId: resolvedRequestId },
+      );
     }
     if (data === undefined) {
-      throw new RpcError('bad-json', L('RPC 响应不是合法 JSON'));
+      throw new RpcError('bad-json', L('RPC 响应不是合法 JSON'), undefined, undefined, {
+        requestId: resolvedRequestId,
+      });
     }
     return data.result as T;
   }
@@ -244,7 +346,10 @@ export class ApiClient {
   public async getPreviewPort(): Promise<number | null> {
     let res: Response;
     try {
-      res = await fetch(ROUTE.healthz, { headers: this.buildHeaders() });
+      res = await fetch(ROUTE.healthz, {
+        headers: this.buildHeaders(),
+        credentials: 'same-origin',
+      });
     } catch {
       return null;
     }
@@ -264,16 +369,36 @@ export class ApiClient {
    * 早期版本误用 res.json() 解析必挂，导致指标面板永远停在「读取中…」。
    */
   public async fetchMetrics(): Promise<Metrics> {
+    const requestId = newRequestId();
     let res: Response;
     try {
-      res = await fetch(ROUTE.metrics, { headers: this.buildHeaders() });
+      res = await fetch(ROUTE.metrics, {
+        headers: this.buildHeaders(requestId),
+        credentials: 'same-origin',
+        cache: 'no-store',
+      });
     } catch (error) {
       // 传输层不可达与其他 rpc() 路径同一分类口径（kind=network），消费方据此给
       // 「服务端不可达」类建议而不是误导性的换模型/查 Key（2026-11-18 硬编码清理批次延续）。
       const reason = errorMessageOf(error);
-      throw new RpcError('network', L('无法连接服务端（服务未运行或网络不可达）：{reason}', { reason }));
+      throw new RpcError(
+        'network',
+        L('无法连接服务端（服务未运行或网络不可达）：{reason}', { reason }),
+        undefined,
+        undefined,
+        { requestId },
+      );
     }
-    if (!res.ok) throw new RpcError('http-status', L('metrics 请求失败：{status}', { status: res.status }), res.status);
+    const resolvedRequestId = responseRequestId(res, requestId);
+    if (!res.ok) {
+      throw new RpcError(
+        'http-status',
+        L('metrics 请求失败：{status}', { status: res.status }),
+        res.status,
+        undefined,
+        { requestId: resolvedRequestId },
+      );
+    }
     const text = await res.text();
     const metrics: Metrics = { sessions: 0, eventsByType: {} };
     const labelOf = (line: string, key: string): string | undefined => {

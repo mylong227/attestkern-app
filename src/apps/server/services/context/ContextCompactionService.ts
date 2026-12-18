@@ -34,8 +34,10 @@ export interface ContextCompactionDeps {
   readonly events: (threadId: string) => Promise<readonly SessionEvent[]>;
   /** 会话事件全量保存入口（写回压缩游标）。 */
   readonly save: (threadId: string, events: readonly SessionEvent[]) => Promise<void>;
-  /** 同步取得与回合执行共用的会话锁，失败表示会话正忙。 */
-  readonly tryAcquire: (threadId: string) => boolean;
+  /** 取得与回合执行共用的会话锁，失败表示会话正忙。 */
+  readonly tryAcquire: (threadId: string) => boolean | Promise<boolean>;
+  /** 写回前核对跨进程 fencing；缺省兼容纯单测。 */
+  readonly guard?: ((threadId: string) => void) | undefined;
   /** 释放本次压缩持有的会话执行锁。 */
   readonly release: (threadId: string) => void;
   /** 基础常驻系统片段。 */
@@ -98,7 +100,7 @@ export class ContextCompactionService {
     if (threadId === '') {
       return ContextCompactionService.fail(COMPACTION_FAILURE.noSession, AppText.t('先选择一个会话，再执行压缩。'));
     }
-    if (!this.deps.tryAcquire(threadId)) {
+    if (!(await this.deps.tryAcquire(threadId))) {
       return ContextCompactionService.fail(
         COMPACTION_FAILURE.sessionRunning,
         AppText.t('会话正在运行，不能手动压缩；等本轮结束后再试。'),
@@ -170,6 +172,7 @@ export class ContextCompactionService {
       payload: { content: CompactionStateCodec.encode(state) },
     };
     try {
+      this.deps.guard?.(threadId);
       await this.deps.save(threadId, [...events, marker]);
     } catch (error) {
       return ContextCompactionService.fail(

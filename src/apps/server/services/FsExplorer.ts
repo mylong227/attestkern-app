@@ -7,6 +7,7 @@ import { homedir } from 'node:os';
 import { MimeType } from '../../../host/kernel/util.ts';
 import { ATTACH_FILE_MAX_BYTES, ATTACH_TOTAL_MAX_BYTES } from './AppLimits.ts';
 import type { AttachmentKind } from '@attestkern/app-contracts';
+import { AppError } from '../runtime/AppError.ts';
 
 /** 单文件附加大小上限（20MB）。 */
 const MAX_ATTACH_BYTES = ATTACH_FILE_MAX_BYTES;
@@ -66,7 +67,7 @@ export class FsExplorer {
     try {
       entries = await readdir(target, { withFileTypes: true });
     } catch (e) {
-      throw new Error(`无法读取目录 ${target}：${(e as Error).message}`);
+      throw AppError.notFound(`无法读取目录 ${target}：${(e as Error).message}`);
     }
     const dirs = entries
       .filter((d) => d.isDirectory())
@@ -102,28 +103,28 @@ export class FsExplorer {
     const parentRaw = params['parent'];
     const nameRaw = params['name'];
     if (typeof parentRaw !== 'string' || parentRaw.trim() === '') {
-      throw new Error(AppText.t('请先进入一个目录再新建文件夹'));
+      throw AppError.validation(AppText.t('请先进入一个目录再新建文件夹'));
     }
     if (typeof nameRaw !== 'string' || nameRaw.trim() === '') {
-      throw new Error(AppText.t('文件夹名称不能为空'));
+      throw AppError.validation(AppText.t('文件夹名称不能为空'));
     }
     const name = FsExplorer.sanitizeFolderName(nameRaw);
     if (name === '') {
-      throw new Error(AppText.t('非法的文件夹名称：') + nameRaw);
+      throw AppError.validation(AppText.t('非法的文件夹名称：') + nameRaw);
     }
     const parent = resolve(parentRaw.trim());
     const parentOk = await stat(parent)
       .then((st) => st.isDirectory())
       .catch(() => false);
     if (!parentOk) {
-      throw new Error(AppText.t('父目录不存在：') + parent);
+      throw AppError.notFound(AppText.t('父目录不存在：') + parent);
     }
     const target = join(parent, name);
     const exists = await access(target)
       .then(() => true)
       .catch(() => false);
     if (exists) {
-      throw new Error(AppText.t('该文件夹已存在：') + target);
+      throw AppError.conflict(AppText.t('该文件夹已存在：') + target);
     }
     await mkdir(target, { recursive: false });
     return { path: target };
@@ -141,10 +142,10 @@ export class FsExplorer {
   public async readAttachments(params: Record<string, unknown>): Promise<unknown> {
     const paths = params['paths'];
     if (!Array.isArray(paths) || paths.length === 0) {
-      throw new Error(AppText.t('paths 必须是非空数组'));
+      throw AppError.validation(AppText.t('paths 必须是非空数组'));
     }
     if (paths.length > MAX_ATTACH_COUNT) {
-      throw new Error(`单次最多附加 ${MAX_ATTACH_COUNT} 个文件`);
+      throw AppError.validation(`单次最多附加 ${MAX_ATTACH_COUNT} 个文件`);
     }
     const files: AttachedFile[] = [];
     const errors: { path: string; error: string }[] = [];
@@ -154,7 +155,7 @@ export class FsExplorer {
       // 以为「附件齐了」而实际被静默截断。
       const probe = await FsExplorer.sizeOf(p);
       if (probe !== undefined && totalBytes + probe > MAX_ATTACH_TOTAL_BYTES) {
-        throw new Error(
+        throw AppError.validation(
           `附件总大小超过 ${String(MAX_ATTACH_TOTAL_BYTES / 1024 / 1024)}MB 限制` +
             `（已累计 ${String(Math.round(totalBytes / 1024 / 1024))}MB，本项 ${String(Math.round(probe / 1024 / 1024))}MB）`,
         );

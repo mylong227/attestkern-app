@@ -23,6 +23,10 @@ export const ROUTE = {
   healthz: '/healthz',
   /** 就绪探针（GET，免鉴权）。 */
   readyz: '/readyz',
+  /** 浏览器会话交换（POST；带一次性 bootstrap 或 CLI Bearer）。 */
+  authSession: '/auth/session',
+  /** 浏览器会话注销（POST）。 */
+  authLogout: '/auth/logout',
   /** Prometheus 指标（GET）。 */
   metrics: '/metrics',
 } as const;
@@ -63,14 +67,16 @@ export const AUTH = {
   challengeHeader: 'WWW-Authenticate',
   /** 挑战方案名。 */
   challengeScheme: 'Bearer',
-  /** SSE 的查询参数名（EventSource 不能自定义头，令牌经查询参数带）。 */
-  sseTokenParam: 'token',
+  /** 浏览器一次性 bootstrap 请求头。交换码不进入请求 URL。 */
+  bootstrapHeader: 'X-AttestKern-Bootstrap',
+  /** 一次性 bootstrap 在 URL fragment 中的参数名（fragment 不发送给服务端）。 */
+  bootstrapFragmentParam: 'bootstrap',
   /** SSE 的 Last-Event-ID 查询参数名（重连续传）。 */
   sseLastEventIdParam: 'lastEventId',
   /** `Last-Event-ID` 头名（SSE 标准头）。 */
   lastEventIdHeader: 'Last-Event-ID',
-  /** 浏览器同源会话 cookie 名（HttpOnly，避免令牌暴露给 JS）。 */
-  cookieName: 'attestkern_serve_token',
+  /** 浏览器同源会话 cookie 名（HttpOnly；值是短期 opaque session id，不是长期令牌）。 */
+  sessionCookieName: 'attestkern_session',
 } as const;
 
 /** 自有传输层用到的 MIME 类型。 */
@@ -122,7 +128,9 @@ export const EXT_MIME: Readonly<Record<string, string>> = {
 export const HEADER = {
   contentType: 'Content-Type',
   cacheControl: 'Cache-Control',
-  traceId: 'x-trace-id',
+  requestId: 'X-Request-Id',
+  traceId: 'X-Trace-Id',
+  traceparent: 'traceparent',
   frameOptions: 'X-Frame-Options',
 } as const;
 

@@ -3,6 +3,7 @@ import { relative, isAbsolute, resolve, sep } from 'node:path';
 import { existsSync, statSync } from 'node:fs';
 import type { TaskContract } from '@attestkern/app-contracts/task';
 import { GIT } from '../GitCommand.ts';
+import { AppError } from '../../runtime/AppError.ts';
 
 /**
  * TaskContract 执行层强制器：把「创建时校验过」的契约变成执行/集成期真实生效的约束。
@@ -28,10 +29,13 @@ export class TaskContractEnforcer {
     const forbidden = contract.forbiddenPaths ?? [];
     const offenders = changedPaths.filter((path) => !this.isAllowed(path, allowed, forbidden));
     if (offenders.length > 0) {
-      throw new Error(
+      throw new AppError({
+        code: 'conflict',
+        effect: 'possible',
+        message:
         AppText.t('任务契约路径约束违规：') + offenders.slice(0, 20).join(', ') +
         (offenders.length > 20 ? AppText.t('（等共 ') + String(offenders.length) + AppText.t(' 项）') : ''),
-      );
+      });
     }
   }
 
@@ -60,7 +64,7 @@ export class TaskContractEnforcer {
     if (budget.timeoutMs !== undefined && usage.elapsedMs !== undefined && usage.elapsedMs > budget.timeoutMs) {
       breaches.push(AppText.t('墙钟毫秒 ') + String(budget.timeoutMs) + '/' + String(usage.elapsedMs));
     }
-    if (breaches.length > 0) throw new Error(AppText.t('任务契约预算超限：') + breaches.join(', '));
+    if (breaches.length > 0) throw new AppError({ code: 'conflict', effect: 'possible', message: AppText.t('任务契约预算超限：') + breaches.join(', ') });
   }
 
   /**

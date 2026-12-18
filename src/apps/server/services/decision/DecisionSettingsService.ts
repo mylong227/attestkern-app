@@ -1,5 +1,6 @@
 import type { DecisionSettings } from './DecisionTypes.ts';
 import type { DecisionSettingsStore } from './DecisionSettingsStore.ts';
+import { AppError } from '../../runtime/AppError.ts';
 
 /** 主体长度上限（防止设置文件被塞入超长文本）。 */
 const MAX_PRINCIPAL_LENGTH = 200;
@@ -43,7 +44,7 @@ export class DecisionSettingsService {
   public configure(enabled: boolean, principal: string | undefined): DecisionSettings {
     const trimmed = principal?.trim() ?? '';
     if (trimmed.length > MAX_PRINCIPAL_LENGTH) {
-      throw new Error(`授权主体最多 ${String(MAX_PRINCIPAL_LENGTH)} 个字符。`);
+      throw AppError.validation(`授权主体最多 ${String(MAX_PRINCIPAL_LENGTH)} 个字符。`);
     }
     const next: DecisionSettings = {
       enabled,

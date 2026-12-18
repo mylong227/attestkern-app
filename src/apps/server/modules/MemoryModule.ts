@@ -1,5 +1,6 @@
 import { NOTIFY, RPC } from '@attestkern/app-contracts';
 import { AppText } from '../../i18n/AppText.ts';
+import { AppError } from '../runtime/AppError.ts';
 import type { LongTermMemoryPort, MemoryFact, MemoryFactPatch } from '../../../host/kernel/contracts.ts';
 import { Id } from '../../../host/kernel/util.ts';
 import type { ServerModule, ServerModuleContext } from '../core/ServerModule.ts';
@@ -80,7 +81,7 @@ class MemoryModule implements ServerModule {
       if (typeof params['importance'] === 'number') patch.importance = params['importance'];
       const ok = store().update(id, patch);
       if (!ok) {
-        throw new Error(AppText.t('未找到记忆: ') + id);
+        throw new AppError({ code: 'not_found', message: AppText.t('未找到记忆: ') + id });
       }
       ctx.notify(NOTIFY.memory.changed, {});
       return { ok: true };
@@ -89,7 +90,7 @@ class MemoryModule implements ServerModule {
       const id = memoryId(params, RPC.memory.delete);
       const ok = store().delete(id);
       if (!ok) {
-        throw new Error(AppText.t('未找到记忆: ') + id);
+        throw new AppError({ code: 'not_found', message: AppText.t('未找到记忆: ') + id });
       }
       ctx.notify(NOTIFY.memory.changed, {});
       return { ok: true };
@@ -97,7 +98,7 @@ class MemoryModule implements ServerModule {
     ctx.rpc(RPC.memory.search, async (params) => {
       const query = params['query'];
       if (typeof query !== 'string' || query.trim() === '') {
-        throw new Error(AppText.t('memory.search 需要非空 query'));
+        throw AppError.validation(AppText.t('memory.search 需要非空 query'));
       }
       const limit =
         typeof params['limit'] === 'number'
@@ -132,7 +133,7 @@ export function memoryModule(): ServerModule {
 function memoryId(params: Record<string, unknown>, label: string): string {
   const idParam = params['id'];
   if (typeof idParam !== 'string' || idParam.length === 0) {
-    throw new Error(`${label} 需要 id`);
+    throw AppError.validation(`${label} 需要 id`);
   }
   return idParam;
 }
@@ -145,7 +146,7 @@ function memoryId(params: Record<string, unknown>, label: string): string {
 function newFactFrom(params: Record<string, unknown>): MemoryFact {
   const text = params['text'];
   if (typeof text !== 'string' || text.trim() === '') {
-    throw new Error(AppText.t('memory.add 需要非空 text'));
+    throw AppError.validation(AppText.t('memory.add 需要非空 text'));
   }
   const topic = typeof params['topic'] === 'string' ? (params['topic'] as string) : undefined;
   const rawImp = typeof params['importance'] === 'number' ? params['importance'] : 3;

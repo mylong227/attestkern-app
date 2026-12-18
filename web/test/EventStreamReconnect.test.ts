@@ -1,14 +1,12 @@
-// SSE 流自愈判据（2026-11-08 审计）：EventSource 的自动重连永远复用构造时的 URL——
-// 服务端重启换令牌后它会拿旧 ?token= 无限重试，且 connect() 的幂等闸门拦住一切重试入口。
-// reconnect() 是唯一确定性自愈入口：close 后用**当前**令牌重建。
+// SSE 流自愈判据：EventSource 的自动重连永远复用构造时的 URL；reconnect() 是确定性
+// 重建入口，同时保留 Last-Event-ID 水位。认证只走浏览器自动携带的 HttpOnly Cookie。
 //
 // 直跑（web 测试统一入口）：npm run web:test
 
 import assert from 'node:assert/strict';
-import { afterEach, test } from 'vitest';
+import { test } from 'vitest';
 
 const { EventStream } = await import('../src/core/EventStream.ts');
-const { authToken } = await import('../src/core/AuthToken.ts');
 
 /** 记录实例的 EventSource 替身（Node 环境 window 不存在也无所谓：EventStream 不碰 DOM）。 */
 class FakeEventSource {
@@ -18,7 +16,7 @@ class FakeEventSource {
   public readyState = 1;
   public onopen: (() => void) | null = null;
   public onerror: (() => void) | null = null;
-  public onmessage: ((e: { data: string }) => void) | null = null;
+  public onmessage: ((e: { lastEventId: string; data: string }) => void) | null = null;
   public constructor(url: string) {
     this.url = url;
     FakeEventSource.instances.push(this);
@@ -35,11 +33,7 @@ function installFake(): void {
   globalAsAny.EventSource = FakeEventSource;
 }
 
-afterEach(() => {
-  authToken.set('');
-});
-
-test('connect：无令牌时 URL 不带 ?token=；connect 幂等（不重复建连）', () => {
+test('connect：EventSource URL 不携带任何令牌；connect 幂等（不重复建连）', () => {
   installFake();
   const stream = new EventStream();
   stream.connect();
@@ -49,18 +43,18 @@ test('connect：无令牌时 URL 不带 ?token=；connect 幂等（不重复建�
   assert.equal(FakeEventSource.instances[0]!.url, '/events');
 });
 
-test('reconnect：close 旧连接后用**当前**令牌重建（旧 URL 不得复用）', () => {
+test('reconnect：close 旧连接并保留 Last-Event-ID，不使用查询令牌', () => {
   installFake();
   const stream = new EventStream();
-  authToken.set('t1');
   stream.connect();
-  assert.equal(FakeEventSource.instances[0]!.url, '/events?token=t1');
+  assert.equal(FakeEventSource.instances[0]!.url, '/events');
+  FakeEventSource.instances[0]!.onmessage?.({ lastEventId: '17', data: '{}' });
 
-  authToken.set('t2');
   stream.reconnect();
   assert.equal(FakeEventSource.instances.length, 2);
   assert.equal(FakeEventSource.instances[0]!.closed, true, '旧连接必须被显式关闭');
-  assert.equal(FakeEventSource.instances[1]!.url, '/events?token=t2', '必须带当前令牌重建');
+  assert.equal(FakeEventSource.instances[1]!.url, '/events?lastEventId=17');
+  assert.doesNotMatch(FakeEventSource.instances[1]!.url, /token=/);
 });
 
 test('close 后 connect 允许重开（卸载→重挂路径）', () => {

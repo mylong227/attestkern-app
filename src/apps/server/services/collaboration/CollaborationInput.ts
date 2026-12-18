@@ -2,27 +2,28 @@ import { ORDER_STATUS } from '@attestkern/app-contracts';
 import { createHash } from 'node:crypto';
 import type { CollaborationOrder } from '../../../../types/delivery/CollaborationOrder.ts';
 import { DIGEST_ALGORITHM, DIGEST_ENCODING } from '../DigestAlgorithm.ts';
+import { AppError } from '../../runtime/AppError.ts';
 
 /** Validation at the new protocol and durable-state boundaries. */
 export class CollaborationInput {
   private constructor() {}
   public static record(value: unknown): Record<string, unknown> {
-    if (value === null || typeof value !== 'object' || Array.isArray(value)) throw new Error('Expected an object');
+    if (value === null || typeof value !== 'object' || Array.isArray(value)) throw AppError.validation('Expected an object');
     return value as Record<string, unknown>;
   }
   public static text(value: unknown, label: string, max = 16000): string {
-    if (typeof value !== 'string' || !value.trim() || value.length > max || value.includes('\0')) throw new Error('Invalid ' + label);
+    if (typeof value !== 'string' || !value.trim() || value.length > max || value.includes('\0')) throw AppError.validation('Invalid ' + label);
     return value.trim();
   }
   public static strings(value: unknown, label: string, max = 50): string[] {
-    if (!Array.isArray(value) || value.length > max) throw new Error('Invalid ' + label);
+    if (!Array.isArray(value) || value.length > max) throw AppError.validation('Invalid ' + label);
     return value.map((item) => this.text(item, label, 4000));
   }
   public static integer(value: unknown, label: string, min = 0, max = Number.MAX_SAFE_INTEGER): number {
-    if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < min || value > max) throw new Error('Invalid ' + label);
+    if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < min || value > max) throw AppError.validation('Invalid ' + label);
     return value;
   }
   public static hash(value: unknown): string { return createHash(DIGEST_ALGORITHM.sha256).update(JSON.stringify(value)).digest(DIGEST_ENCODING.hex); }
   public static snapshot(order: CollaborationOrder): string { return this.hash([order.id, order.goal, order.acceptance, order.tasks.map((item) => [item.id, this.hash([item.repositoryId, item.prompt, item.acceptance, item.dependencies]), item.contract]), order.references, order.baseCandidates, order.repositories.map((item) => [item.id, item.target, item.checks]), order.jointChecks, order.candidates.map((item) => [item.repositoryId, item.commit])]); }
-  public static mutable(status: string): void { if (status === ORDER_STATUS.accepted || status === ORDER_STATUS.archived) throw new Error('Accepted or archived delivery is immutable'); }
+  public static mutable(status: string): void { if (status === ORDER_STATUS.accepted || status === ORDER_STATUS.archived) throw AppError.conflict('Accepted or archived delivery is immutable'); }
 }

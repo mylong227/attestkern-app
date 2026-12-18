@@ -17,6 +17,7 @@ import { ImpactPolicy } from './ImpactPolicy.ts';
 import { ImpactReportStore } from './ImpactReportStore.ts';
 import type { ImpactDeliveryRead } from './ImpactDeliveryRead.ts';
 import type { ImpactCollaborationRead } from './ImpactCollaborationRead.ts';
+import { AppError } from '../../runtime/AppError.ts';
 
 export interface ImpactProjectDeps {
   readonly repoRoot: () => Promise<string>;
@@ -117,10 +118,10 @@ export class ImpactProject {
     const reportHash = ImpactInput.text(params['reportHash'], AppText.t('报告哈希'), 128);
     const view = this.store.view(id, root, () => ({ stale: false }));
     if (view.report.contentHash !== reportHash) {
-      throw new Error(AppText.t('报告哈希不匹配，请刷新后重试'));
+      throw AppError.conflict(AppText.t('报告哈希不匹配，请刷新后重试'));
     }
     if (!view.report.findings.some((finding) => finding.id === findingId)) {
-      throw new Error(AppText.t('发现项不存在'));
+      throw AppError.notFound(AppText.t('发现项不存在'));
     }
     return await this.store.dismiss({ report: view.report, findingId, reason, actorId: 'local-owner' });
   }
@@ -133,7 +134,9 @@ export class ImpactProject {
     const root = await this.deps.repoRoot();
     if (repo === undefined) return root;
     const requested = ImpactInput.text(repo, AppText.t('仓库路径'), 4096);
-    if (!ImpactPathOverlap.same(requested, root)) throw new Error(AppText.t('当前项目已变化，请刷新影响分析'));
+    if (!ImpactPathOverlap.same(requested, root)) {
+      throw AppError.conflict(AppText.t('当前项目已变化，请刷新影响分析'));
+    }
     return root;
   }
 
@@ -145,10 +148,10 @@ export class ImpactProject {
       const order = orders.find((item) => item.id === orderId);
       if (order === undefined) {
         if (read.orders.some((item) => item.id === orderId) || this.deps.foreignOrderExists(root, orderId)) {
-          throw new Error(AppText.t('绑定交付单不属于当前项目'));
+          throw AppError.conflict(AppText.t('绑定交付单不属于当前项目'));
         }
       } else if (planVersion !== undefined && order.planVersion !== planVersion) {
-        throw new Error(AppText.t('计划版本已变化，请刷新后重试'));
+        throw AppError.conflict(AppText.t('计划版本已变化，请刷新后重试'));
       }
     }
     return { kind: read.kind, orders };

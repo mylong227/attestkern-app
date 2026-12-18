@@ -189,15 +189,28 @@ export class ComposerController {
       return t('。服务端不可达：请确认本地服务正在运行（或检查网络/代理设置），恢复后重新发送即可。');
     }
     if (kind === 'auth') {
-      return t('。请按页面顶部的授权提示，用服务端打印的带 token 地址重新打开后再试。');
+      return t('。请按页面顶部的授权提示重新建立会话，或用服务端新输出的一次性地址重新打开后再试。');
+    }
+    const rpcError = error instanceof RpcError ? error : undefined;
+    if (rpcError?.category === 'authentication') {
+      return t('。请按页面顶部的授权提示重新建立会话，或用服务端新输出的一次性地址重新打开后再试。');
+    }
+    if (rpcError?.category === 'cancellation' || rpcError?.appCode === 'aborted') {
+      return t('。');
     }
     // 调用方参数问题（JSON-RPC 标准 Invalid params，后端域模块「X 需要 Y / 未找到 X / 拒绝」
     // 形态）：错误信息本身已说明缺什么——换模型/查 Key 都是误导（2026-11-19 遗留清偿）。
-    if (error instanceof RpcError && error.code === INVALID_PARAMS_CODE) {
+    if (
+      rpcError !== undefined &&
+      (rpcError.category === 'validation' || rpcError.code === INVALID_PARAMS_CODE)
+    ) {
       return t('。请求未满足服务端要求（属调用参数问题）：请按上方错误信息修正后重试，无需切换模型或检查 Key。');
     }
     if (
-      (error instanceof RpcError && error.code === SERVER_WAIT_TIMEOUT_CODE) ||
+      (rpcError !== undefined &&
+        (rpcError.appCode === 'timeout' ||
+          rpcError.code === SERVER_WAIT_TIMEOUT_CODE ||
+          rpcError.category === 'availability')) ||
       (kind === 'http-status' && (error as RpcError).status !== undefined && (error as RpcError).status! >= 500)
     ) {
       return t('。服务端等待超时，回合可能仍在后台继续；可稍候重新打开该会话查看结果，或点「停止」后再发一次。');

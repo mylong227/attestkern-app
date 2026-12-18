@@ -116,8 +116,8 @@ export const EN_COMPOSER: Record<string, string> = {
     '. The server is unreachable: confirm the local service is running (or check your network/proxy settings), then send again.',
   '。请求未满足服务端要求（属调用参数问题）：请按上方错误信息修正后重试，无需切换模型或检查 Key。':
     '. The request did not meet server requirements (a call-parameter issue): fix per the error above and retry — no need to switch models or check the API key.',
-  '。请按页面顶部的授权提示，用服务端打印的带 token 地址重新打开后再试。':
-    '. Follow the authorization banner at the top of the page and reopen with the tokened URL printed by the server.',
+  '。请按页面顶部的授权提示重新建立会话，或用服务端新输出的一次性地址重新打开后再试。':
+    '. Follow the authorization banner to establish a new session, or reopen with the new one-time URL printed by the server.',
   '。': '.',
   '。可尝试切换模型或检查 API Key。': '. Try switching models or checking the API key.',
   '未知错误': 'Unknown error',

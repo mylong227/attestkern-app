@@ -798,9 +798,8 @@ async function runSmoke(hiddenLaunch: boolean): Promise<void> {
     hiddenLaunch,
     harnessState: ctx?.supervisor?.getState() ?? null,
     harnessEndpoint: handle !== null ? `${handle.host}:${String(handle.port)}` : null,
-    // 令牌打码（2026-11-06 审计 P1）：loadedUrl 是带 `?token=` 的地址，报告 JSON 号称
-    // 「可贴回 issue」——不脱敏等于鼓励把访问令牌贴进公共 issue。2026-11-20 统一走
-    // DesktopLogger.redact 单一真源（此前本文件自持一份弱变体正则，口径可漂移）。
+    // 纵深防御：生产 URL 已不携带令牌，但报告可能采到旧版本或重定向地址；继续统一走
+    // DesktopLogger.redact 单一脱敏入口，避免历史凭据进入可公开粘贴的诊断 JSON。
     loadedUrl: alive ? DesktopLogger.redact(window.webContents.getURL()) : null,
     dom,
     trayCreated: ctx?.tray !== null,

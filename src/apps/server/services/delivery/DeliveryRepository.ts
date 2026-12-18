@@ -16,6 +16,7 @@ import {
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import type { DeliveryOrder } from '../../../../types/delivery/DeliveryOrder.ts';
+import { AppError } from '../../runtime/AppError.ts';
 import { DeliveryStoredState } from './DeliveryStoredState.ts';
 import { FileLock, log } from '../../../../host/kernel/util.ts';
 
@@ -42,7 +43,7 @@ export class DeliveryRepository {
   public sequence(): number { return this.data.sequence; }
   public get(id: string): DeliveryOrder {
     const order = this.list().find((item) => item.id === id);
-    if (order === undefined) throw new Error(AppText.t('交付单不存在'));
+    if (order === undefined) throw AppError.notFound(AppText.t('交付单不存在'));
     return order;
   }
 
@@ -51,7 +52,7 @@ export class DeliveryRepository {
     this.data = existsSync(this.file) ? this.read() : this.data;
     const next = structuredClone(this.data);
     const order = next.orders.find((item) => item.id === id);
-    if (order === undefined) throw new Error(AppText.t('交付单不存在'));
+    if (order === undefined) throw AppError.notFound(AppText.t('交付单不存在'));
     change(order);
     order.version++;
     order.updatedAt = new Date().toISOString();
@@ -65,7 +66,7 @@ export class DeliveryRepository {
     this.data = existsSync(this.file) ? this.read() : this.data;
     const duplicate = this.data.orders.find((item) => item.requestId === order.requestId);
     if (duplicate !== undefined) return structuredClone(duplicate);
-    if (this.data.orders.some((item) => item.id === order.id)) throw new Error(AppText.t('重复交付单'));
+    if (this.data.orders.some((item) => item.id === order.id)) throw AppError.conflict(AppText.t('重复交付单'));
     this.commit({ ...this.data, sequence: this.data.sequence + 1, orders: [...this.data.orders, structuredClone(order)] });
     return structuredClone(order);
   }
@@ -141,9 +142,9 @@ export class DeliveryRepository {
   }
 
   private acquire(): void {
-    if (this.closed) throw new Error(AppText.t('任务中心正在关闭'));
+    if (this.closed) throw AppError.unavailable(AppText.t('任务中心正在关闭'));
     if (this.leased) { this.lock.assertHeld(); return; }
-    if (!this.lock.tryAcquire()) throw new Error(AppText.t('该项目的任务中心已由另一进程管理'));
+    if (!this.lock.tryAcquire()) throw AppError.conflict(AppText.t('该项目的任务中心已由另一进程管理'));
     this.leased = true;
     this.heartbeat = setInterval(() => {
       let held = false;

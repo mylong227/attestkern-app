@@ -5,6 +5,7 @@ import type { SessionEvent } from '../../../host/kernel/contracts.ts';
 import { AsyncChildProcess } from '../../../host/kernel/util.ts';
 import { GIT } from './GitCommand.ts';
 import { RepoPathGuard } from './RepoPathGuard.ts';
+import { RequestContext } from '../runtime/RequestContext.ts';
 
 /**
  * 未跟踪文件预览/统计上限（2 MiB）。
@@ -103,6 +104,7 @@ export class WorkspaceChanges {
       [GIT.status, '--porcelain', '--', path],
       {
         cwd: ws,
+        env: RequestContext.inheritedEnv(),
         encoding: 'utf8',
       },
     );
@@ -134,6 +136,7 @@ export class WorkspaceChanges {
     }
     const diff = await AsyncChildProcess.spawnSyncAsync('git', [GIT.diff, 'HEAD', '--', path], {
       cwd: ws,
+      env: RequestContext.inheritedEnv(),
       encoding: 'utf8',
     });
     return { source: 'git', patch: diff.status === 0 ? diff.stdout : '' };
@@ -151,12 +154,14 @@ export class WorkspaceChanges {
       [GIT.status, '--porcelain', '-uall'],
       {
         cwd: ws,
+        env: RequestContext.inheritedEnv(),
         encoding: 'utf8',
       },
     );
     if (status.status !== 0) return { source: 'git', branch, files: [] };
     const numstat = await AsyncChildProcess.spawnSyncAsync('git', [GIT.diff, '--numstat', 'HEAD'], {
       cwd: ws,
+      env: RequestContext.inheritedEnv(),
       encoding: 'utf8',
     });
     const stats = WorkspaceChanges.parseNumstat(numstat.stdout ?? '');
@@ -219,6 +224,7 @@ export class WorkspaceChanges {
       [GIT.revParse, '--is-inside-work-tree'],
       {
         cwd: ws,
+        env: RequestContext.inheritedEnv(),
         encoding: 'utf8',
       },
     );
@@ -232,7 +238,11 @@ export class WorkspaceChanges {
    * @returns 去除首尾空白的 stdout
    */
   private static async gitLine(cwd: string, args: readonly string[]): Promise<string> {
-    const r = await AsyncChildProcess.spawnSyncAsync('git', [...args], { cwd, encoding: 'utf8' });
+    const r = await AsyncChildProcess.spawnSyncAsync('git', [...args], {
+      cwd,
+      env: RequestContext.inheritedEnv(),
+      encoding: 'utf8',
+    });
     return r.stdout.trim();
   }
 

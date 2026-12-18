@@ -7,6 +7,7 @@ import { SecretRedactor } from '../../../../host/kernel/util.ts';
 import { StringDecoder } from 'node:string_decoder';
 import type { DeliveryProcessResult } from '../../../../types/delivery/DeliveryProcessResult.ts';
 import { PROCESS_REASON } from '@attestkern/app-contracts';
+import { RequestContext } from '../../runtime/RequestContext.ts';
 
 /**
  * 交付验证子进程的环境白名单。
@@ -116,6 +117,7 @@ export class DeliveryProcess {
     return {
       ...env,
       ...variables,
+      ...RequestContext.propagationEnv(),
       PATH: dirname(process.execPath) + delimiter + (env['PATH'] ?? ''),
       TEMP: temp,
       TMP: temp,

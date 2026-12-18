@@ -14,6 +14,7 @@ import { ImpactCollaborationReader } from './ImpactCollaborationReader.ts';
 import { ImpactDeliveryReader } from './ImpactDeliveryReader.ts';
 import { ImpactGitReader } from './ImpactGitReader.ts';
 import { ImpactProject } from './ImpactProject.ts';
+import { AppError } from '../../runtime/AppError.ts';
 
 export interface ImpactServiceDeps {
   readonly workspaceRoot: () => string;
@@ -86,12 +87,23 @@ export class ImpactService {
     try {
       return await action();
     } catch (error) {
-      throw new Error(SecretRedactor.redactText(error instanceof Error ? error.message : String(error)));
+      if (error instanceof AppError) {
+        throw new AppError({
+          code: error.appCode,
+          message: SecretRedactor.redactText(error.message),
+          effect: error.effect,
+          retryable: error.retryable,
+          cause: error,
+          ...(error.details === undefined ? {} : { details: error.details }),
+          ...(error.operationId === undefined ? {} : { operationId: error.operationId }),
+        });
+      }
+      throw AppError.fromUnknown(error);
     }
   }
 
   private async project(allowMissingRepository = true): Promise<ProjectEntry> {
-    if (this.closed) throw new Error(AppText.t('影响分析服务正在关闭'));
+    if (this.closed) throw AppError.unavailable(AppText.t('影响分析服务正在关闭'));
     const workspace = this.deps.workspaceRoot();
     const workspaceKey = this.keyOf(resolve(workspace));
     let root: string;
@@ -114,7 +126,7 @@ export class ImpactService {
     const pending = this.pending.get(key);
     if (pending !== undefined) return pending;
     const creation = Promise.resolve().then(() => {
-      if (this.closed) throw new Error(AppText.t('影响分析服务正在关闭'));
+      if (this.closed) throw AppError.unavailable(AppText.t('影响分析服务正在关闭'));
       const projectKey = createHash(DIGEST_ALGORITHM.sha256).update(key).digest(DIGEST_ENCODING.hex);
       // 旧目录只用了路径前 24 字节，可能混有多个仓库的报告。只按归属读取，所有新写入使用完整路径摘要。
       const legacyKey = Buffer.from(key, 'utf8').toString('hex').slice(0, 48);

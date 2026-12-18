@@ -3,6 +3,7 @@ import { isAbsolute } from 'node:path';
 import type { DeliveryOrder } from '../../../../types/delivery/DeliveryOrder.ts';
 import { DeliveryInput } from './DeliveryInput.ts';
 import { validateTaskContract } from '@attestkern/app-contracts/task';
+import { AppError } from '../../runtime/AppError.ts';
 import {
   CANDIDATE_STATUS_VALUES,
   CHECK_ENV_STATUS_VALUES,
@@ -139,5 +140,5 @@ export class DeliveryStoredState {
   }
   private static hash(value: unknown): boolean { return typeof value === 'string' && /^[a-f0-9]{40,64}$/.test(value); }
   private static integer(value: unknown, min: number): boolean { return Number.isSafeInteger(value) && Number(value) >= min; }
-  private static assert(condition: boolean): void { if (!condition) throw new Error(AppText.t('交付台账损坏或版本不支持，已保留原文件')); }
+  private static assert(condition: boolean): void { if (!condition) throw AppError.internal(AppText.t('交付台账损坏或版本不支持，已保留原文件'), 'none'); }
 }

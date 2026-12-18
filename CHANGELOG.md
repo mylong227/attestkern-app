@@ -5,6 +5,19 @@
 
 ## [Unreleased]
 
+- **结构化错误与请求关联（W3 核心与领域迁移）**：新增 contracts 唯一的 `APP_ERROR_CATALOG` 与 `AppError`，删除按中文异常文案猜码的分类器。HTTP JSON 错误、JSON-RPC `error.data.appError`、WebSocket 与嵌入 API 共用 `code/category/retryable/effect`；客户端保留这些字段和 `requestId/traceId/operationId`。每条请求解析或生成 `X-Request-Id`/`X-Trace-Id`，透传合法 W3C `traceparent`，日志与受控子进程只携带允许的关联字段。工作区、会话、交付、协作、影响分析等 RPC 运行域全部迁移到稳定错误码，静态门禁只允许启动边界保留裸 `Error`。桥接超时和连接断开使用独立等待生命周期信号，写操作已开始后不会因客户端断连被误杀；未知异常保守标为 `internal / possible`。
+- **工作区与会话跨进程互斥**：`AppServer` 默认申请 `ATTESTKERN_HOME` 下的工作区
+  owner 租约；第二个 owner 在监听前 fail-fast，`serve --read-only` / 嵌入
+  `readOnly: true` 不竞争写权且只放行查询白名单。回合、续跑、分叉、回退、检查点、
+  压缩、删除与归属修改增加跨进程会话租约；租约心跳/fencing 丢失会取消运行工作并拒绝
+  后续写入。异常退出留下的过期锁由新进程接管，epoch 单调递增。锁路径只使用工作区/会话
+  身份哈希，不写用户仓库；共享网络文件系统不在本保证内。
+- **鉴权协议收敛（破坏性）**：长期 `ATTESTKERN_SERVE_TOKEN` 不再进入浏览器 URL、
+  `sessionStorage`、SSE 查询参数或 Cookie；CLI/脚本继续使用 Bearer，浏览器通过
+  fragment 中的一次性 bootstrap 调用 `/auth/session` 交换短期 HttpOnly opaque 会话。
+  普通路由拒绝 `?token=`，注销会撤销服务端会话；Electron 主进程按精确 harness origin
+  注入认证头，renderer 和地址栏不接触令牌。旧 `?token=` 页面需用服务端新打印的
+  `#bootstrap=` 地址或 401 横幅重新建立会话。
 - **项目整体改名为 AttestKernel（与内核命名对齐，破坏性）**：包名 `@attestkern/app` /
   `@attestkern/app-desktop`，CLI `attestkern`，桌面 appId `com.mylong227.attestkern`、深链
   `attestkern://`、exe/快捷方式 `AttestKernel`；应用级环境变量统一 `ATTESTKERN_*`；preload

@@ -5,6 +5,7 @@ import type { CollaborationReply } from '../../../../types/delivery/Collaboratio
 import { SecretRedactor } from '../../../../host/kernel/util.ts';
 import { CollaborationAccess } from './CollaborationAccess.ts';
 import { CollaborationInput } from './CollaborationInput.ts';
+import { AppError } from '../../runtime/AppError.ts';
 
 /** Dedicated member surface; never exposes legacy RPC, event streams or host file routes. */
 export class CollaborationTeamGateway {
@@ -13,16 +14,16 @@ export class CollaborationTeamGateway {
   public constructor(private readonly access: CollaborationAccess, private readonly dispatch: (actor: string, input: Record<string, unknown>) => Promise<CollaborationReply>, private readonly webhook?: (event: string, delivery: string, signature: string, body: Buffer) => Promise<unknown>) {}
   public url(): string | null { return this.address; }
   public async start(port: number, webRoot?: string): Promise<string> {
-    if (this.server) { if (this.address) return this.address; throw new Error('Member listener is starting; refresh before retrying'); }
+    if (this.server) { if (this.address) return this.address; throw AppError.conflict('Member listener is starting; refresh before retrying'); }
     const candidates = webRoot ? [webRoot] : [resolve(import.meta.dirname, '../../../../../web/dist'), resolve(import.meta.dirname, '../../../../../../web/dist'), resolve(process.cwd(), 'web/dist')];
     const root = candidates.find((path) => existsSync(resolve(path, 'index.html')));
-    if (!root) throw new Error('Build web assets or configure the public webRoot before starting team access');
+    if (!root) throw AppError.unavailable('Build web assets or configure the public webRoot before starting team access');
     const publicRoot = realpathSync(root);
     const server = createServer((request, response) => { void this.handle(publicRoot, request, response); });
     this.server = server;
     try {
       await new Promise<void>((accept, reject) => { server.once('error', reject); server.listen(port, '127.0.0.1', () => { server.removeListener('error', reject); accept(); }); });
-      const address = server.address(); if (!address || typeof address === 'string') throw new Error('No team listener address');
+      const address = server.address(); if (!address || typeof address === 'string') throw AppError.internal('No team listener address', 'none');
       this.address = 'http://127.0.0.1:' + address.port + '/?team=1'; return this.address;
     } catch (error) { this.server = undefined; throw error; }
   }
@@ -57,16 +58,32 @@ export class CollaborationTeamGateway {
       const requested = url.pathname === '/' ? resolve(root, 'index.html') : resolve(root, '.' + decodeURIComponent(url.pathname));
       if (!existsSync(requested)) { this.json(response, 404, { error: 'Not found' }); return; }
       const file = realpathSync(requested), offset = relative(root, file);
-      if (offset.startsWith('..') || isAbsolute(offset)) throw new Error('Asset path denied');
+      if (offset.startsWith('..') || isAbsolute(offset)) throw AppError.forbidden('Asset path denied');
       const types: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2' };
       const type = types[extname(file)]; if (!type) { this.json(response, 404, { error: 'Not found' }); return; }
       response.writeHead(200, { 'Content-Type': type }); response.end(readFileSync(file));
-    } catch (error) { if (!response.headersSent) this.json(response, 403, { error: SecretRedactor.redactText(error instanceof Error ? error.message : String(error)) }); else response.end(); }
+    } catch (error) {
+      if (!response.headersSent) {
+        const normalized = AppError.fromUnknown(error);
+        const status = normalized.appCode === 'validation_failed' ? 400
+          : normalized.appCode === 'unauthorized' ? 403
+            : normalized.appCode === 'forbidden' ? 403
+              : normalized.appCode === 'not_found' ? 404
+                : normalized.appCode === 'conflict' ? 409
+                  : normalized.appCode === 'unavailable' ? 503
+                    : 500;
+        this.json(response, status, {
+          error: { ...normalized.toData(), message: SecretRedactor.redactText(normalized.message) },
+        });
+      } else {
+        response.end();
+      }
+    }
   }
   private json(response: ServerResponse, status: number, body: unknown): void { response.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' }); response.end(JSON.stringify(body)); }
   private async body(request: IncomingMessage, max: number): Promise<Buffer> {
     const chunks: Buffer[] = []; let size = 0;
-    for await (const raw of request) { const chunk = Buffer.isBuffer(raw) ? raw : Buffer.from(String(raw)); size += chunk.length; if (size > max) throw new Error('Request too large'); chunks.push(chunk); }
+    for await (const raw of request) { const chunk = Buffer.isBuffer(raw) ? raw : Buffer.from(String(raw)); size += chunk.length; if (size > max) throw AppError.validation('Request too large'); chunks.push(chunk); }
     return Buffer.concat(chunks);
   }
 }

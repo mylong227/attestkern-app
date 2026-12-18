@@ -200,7 +200,8 @@ export const EN_MISC: Record<string, string> = {
   '粘贴新令牌就地重连': 'Paste a new token to reconnect in place',
   '新的访问令牌': 'New access token',
   '连接': 'Connect',
-  '（或用带 token 的地址重新打开本页）': '(or reopen this page with the tokened URL)',
+  '（或用服务端打印的新地址重新打开本页）':
+    '(or reopen this page with the new URL printed by the server)',
   '导出时间：': 'Exported at: ',
   '说明：更早的历史尚未加载，本稿只包含当前已加载区间。':
     'Note: earlier history is not loaded yet; this transcript covers the loaded range only.',

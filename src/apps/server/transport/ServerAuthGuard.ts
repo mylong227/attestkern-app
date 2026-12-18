@@ -7,8 +7,9 @@
  *
  * 1. **默认只绑回环**（127.0.0.1 / ::1 / localhost）；
  * 2. **非回环绑定必须配令牌**，否则拒绝启动（fail-closed，绝不静默开在公网）；
- * 3. 配了令牌后，除 `/healthz` 与 `/readyz`（存活/就绪探针，只回状态与 uptime，不泄露任何
- *    会话/工作区数据）外一律要求 `Authorization: Bearer <token>`，HTTP 与 WebSocket 一视同仁。
+ * 3. 配了令牌后，除 `/healthz` 与 `/readyz`、公开静态工作台壳和显式交换端点外，受保护数据面
+ *    要求 `Authorization: Bearer <token>`（CLI/脚本）或有效 HttpOnly 会话 Cookie（浏览器），
+ *    HTTP 与 WebSocket 一视同仁。长期服务令牌不再允许放进查询参数。
  *    就绪探针必须免鉴权：容器编排/进程管理器做 readiness 检查时不会携带本服务的令牌，
  *    401 会让 `/readyz` 在它唯一的使用场景里失效（2026-10-27 冒烟实测）。
  */
@@ -31,8 +32,8 @@ export class ServerAuthGuard {
   /** 令牌环境变量名。 */
   public static readonly TOKEN_ENV = ENV.serveToken;
 
-  /** 浏览器同源静态资源/下载使用的会话 cookie 名（HttpOnly，避免把令牌暴露给 JS）。 */
-  public static readonly COOKIE_NAME = AUTH.cookieName;
+  /** 浏览器同源数据面使用的会话 cookie 名（值是 opaque session id，不是长期令牌）。 */
+  public static readonly COOKIE_NAME = AUTH.sessionCookieName;
 
   /** 绑定地址环境变量名。 */
   public static readonly HOST_ENV = ENV.serveHost;
@@ -49,6 +50,7 @@ export class ServerAuthGuard {
   public constructor(
     token?: string | undefined,
     private readonly bindHost: string = ServerAuthGuard.DEFAULT_HOST,
+    private readonly validSession: (sessionId: string) => boolean = () => false,
   ) {
     this.token = (token ?? '').trim();
   }
@@ -68,17 +70,6 @@ export class ServerAuthGuard {
    */
   public static generateToken(): string {
     return randomBytes(32).toString('hex');
-  }
-
-  /**
-   * 构造首次页面响应下发的会话 cookie（HttpOnly + SameSite=Strict）。
-   * @param token 服务端令牌
-   * @param secure 是否加 `Secure`（非回环 / TLS 反代形态必须为 true，否则令牌可被明文嗅探）
-   * @returns Set-Cookie 头值
-   */
-  public static cookieHeader(token: string, secure = false): string {
-    const secureFlag = secure ? '; Secure' : '';
-    return `${ServerAuthGuard.COOKIE_NAME}=${token}; Path=/; HttpOnly; SameSite=Strict${secureFlag}`;
   }
 
   /**
@@ -139,19 +130,14 @@ export class ServerAuthGuard {
    * 用途：`/healthz` 对匿名请求保留存活语义，但不返回 `previewPort`——否则任意网页
    * （含 DNS rebinding）能先读到预览端口，再绕过主服务的鉴权去读工作区文件。
    * @param request 原始请求
-   * @returns 未启用鉴权，或 Authorization/`?token=`/Cookie 任一匹配时为 true
+   * @returns 未启用鉴权，或有效 Bearer/已登记浏览器会话时为 true
    */
   public authorized(request: IncomingMessage): boolean {
     if (!this.enabled) return true;
-    const url = request.url ?? '/';
-    const header = request.headers['authorization'];
-    if (typeof header === 'string' && ServerAuthGuard.matches(header, this.token)) return true;
-    const queryToken = ServerAuthGuard.tokenFromQuery(url);
-    if (queryToken !== null && ServerAuthGuard.matches(`Bearer ${queryToken}`, this.token)) {
-      return true;
-    }
-    const cookieToken = ServerAuthGuard.tokenFromCookie(request);
-    return cookieToken !== null && ServerAuthGuard.matches(`Bearer ${cookieToken}`, this.token);
+    if (!this.originAllowed(request)) return false;
+    if (this.acceptsBearer(request)) return true;
+    const sessionId = ServerAuthGuard.sessionIdFromCookie(request);
+    return sessionId !== null && this.validSession(sessionId);
   }
 
   /**
@@ -174,22 +160,22 @@ export class ServerAuthGuard {
     if (!this.enabled) {
       return true;
     }
-    // 优先 Authorization 头（fetch / WS 走这条）；SSE 的 EventSource 无法设头，
-    // 退化为 URL 查询参数 ?token=（同源 Bearer 令牌，值等价，故复用同一 matches）。
+    // CLI/脚本用 Bearer；浏览器用同源 HttpOnly opaque 会话 Cookie。查询串不承载任何凭据。
+    if (this.acceptsBearer(request)) return true;
+    const sessionId = ServerAuthGuard.sessionIdFromCookie(request);
+    return sessionId !== null && this.validSession(sessionId);
+  }
+
+  /** 请求是否携带有效长期 Bearer（只给 CLI/脚本和会话交换使用）。 */
+  public acceptsBearer(request: IncomingMessage): boolean {
+    if (!this.enabled) return false;
     const header = request.headers['authorization'];
-    if (typeof header === 'string' && ServerAuthGuard.matches(header, this.token)) {
-      return true;
-    }
-    const queryToken = ServerAuthGuard.tokenFromQuery(url);
-    if (queryToken !== null && ServerAuthGuard.matches(`Bearer ${queryToken}`, this.token)) {
-      return true;
-    }
-    // 静态资源/下载/WS 由浏览器自动带同源 cookie；令牌本身仍是 HttpOnly，JS 读不到。
-    const cookieToken = ServerAuthGuard.tokenFromCookie(request);
-    if (cookieToken !== null && ServerAuthGuard.matches(`Bearer ${cookieToken}`, this.token)) {
-      return true;
-    }
-    return false;
+    return typeof header === 'string' && ServerAuthGuard.matches(header, this.token);
+  }
+
+  /** 浏览器来源是否与当前请求目标同源；无 Origin 的非浏览器调用放行。 */
+  public sameOrigin(request: IncomingMessage): boolean {
+    return this.originAllowed(request);
   }
 
   /**
@@ -222,7 +208,7 @@ export class ServerAuthGuard {
    * @returns 匹配时为 true。
    */
   private static matches(header: string, token: string): boolean {
-    const prefix = 'Bearer ';
+    const prefix = AUTH.bearerPrefix;
     if (!header.startsWith(prefix)) {
       return false;
     }
@@ -235,35 +221,22 @@ export class ServerAuthGuard {
   }
 
   /**
-   * 从请求 URL 的查询参数中取 `token`（SSE 鉴权专用：EventSource 无法带 Authorization 头）。
-   * @param url 原始请求 URL（含查询串）。
-   * @returns 令牌原文；不存在或无法解析时返回 null。
-   */
-  private static tokenFromQuery(url: string): string | null {
-    const q = url.indexOf('?');
-    if (q === -1) {
-      return null;
-    }
-    try {
-      return new URLSearchParams(url.slice(q + 1)).get('token');
-    } catch {
-      return null;
-    }
-  }
-
-  /**
-   * 从 Cookie 头取会话令牌。
+   * 从 Cookie 头取会话 id（不再把长期令牌写进 Cookie）。
    * @param request 原始请求
-   * @returns 令牌原文；不存在时返回 null
+   * @returns 会话 id；不存在时返回 null
    */
-  private static tokenFromCookie(request: IncomingMessage): string | null {
+  private static sessionIdFromCookie(request: IncomingMessage): string | null {
     const header = request.headers.cookie;
     if (typeof header !== 'string') return null;
     for (const part of header.split(';')) {
       const eq = part.indexOf('=');
       if (eq === -1) continue;
       if (part.slice(0, eq).trim() !== ServerAuthGuard.COOKIE_NAME) continue;
-      return part.slice(eq + 1).trim();
+      try {
+        return decodeURIComponent(part.slice(eq + 1).trim());
+      } catch {
+        return null;
+      }
     }
     return null;
   }

@@ -4,16 +4,30 @@ export { createAppRpcClient } from './Client.ts';
 export type { AppRpcClient, RpcCall, RpcParams, TypedRpcCall } from './Client.ts';
 export type { RpcParamsOf } from './RpcParamsOf.ts';
 export {
+  APP_ERROR_CATALOG,
+  APP_ERROR_CATEGORIES,
+  APP_ERROR_CODES,
+  APP_ERROR_EFFECTS,
   FORBIDDEN_CODE,
+  INTERNAL_ERROR_CODE,
   INVALID_PARAMS_CODE,
-  RPC_ERROR_CATALOG,
+  INVALID_REQUEST_CODE,
+  METHOD_NOT_FOUND_CODE,
+  PARSE_ERROR_CODE,
   SERVER_ERROR_CODE,
   SERVER_WAIT_TIMEOUT_CODE,
   UNAUTHORIZED_CODE,
   isRetryableRpcError,
-  rpcErrorCodeFor,
+  jsonRpcCodeForAppError,
 } from './Errors.ts';
-export type { RpcErrorCode } from './Errors.ts';
+export type {
+  AppErrorCategory,
+  AppErrorCode,
+  AppErrorData,
+  AppErrorDefinition,
+  AppErrorEffect,
+  RpcErrorCode,
+} from './Errors.ts';
 export { validateRpcParams } from './RpcValidation.ts';
 export type { RpcParamIssue } from './RpcValidation.ts';
 export { RPC_PARAM_SCHEMAS } from './RpcParams.ts';

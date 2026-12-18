@@ -8,6 +8,7 @@ import { resolveAppIconPath } from './app/AppIcon.ts';
 // 此前这里散落一份中文副本会静默漂移，2026-11-18 硬编码清理批次）。
 import { DESKTOP_MESSAGES } from './i18n/Messages.ts';
 import { DESKTOP_LOCALE } from '@attestkern/app-contracts';
+import { installHarnessRequestAuth } from './Security.ts';
 
 /** 启动页（内联 data URL：不依赖 asar 内文件路径，规避 packaged `ERR_FILE_NOT_FOUND`）。 */
 const loadingHtml = (hint: string, lang: string): string =>
@@ -164,13 +165,19 @@ export function createMainWindow(options: MainWindowOptions): BrowserWindow {
 }
 
 /**
- * 加载 Harness UI（带一次性 Token；服务端首屏会下发 HttpOnly Cookie）。
+ * 加载 Harness UI（URL 不含认证信息；主进程按 origin 注入 Bearer，renderer 不可见）。
  * @param window 主窗口。
  * @param handle Harness 句柄。
  * @returns 无返回值。
  */
 export function loadHarness(window: BrowserWindow, handle: HarnessHandle): void {
   const authority = handle.host.includes(':') ? `[${handle.host}]` : handle.host;
-  const url = `http://${authority}:${String(handle.port)}/?token=${encodeURIComponent(handle.token)}`;
+  installHarnessRequestAuth(
+    window.webContents.session,
+    handle.port,
+    handle.token,
+    handle.host,
+  );
+  const url = `http://${authority}:${String(handle.port)}/`;
   void window.loadURL(url);
 }

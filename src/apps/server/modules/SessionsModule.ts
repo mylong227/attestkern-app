@@ -1,6 +1,7 @@
 import { RPC, SESSION_FAILURE } from '@attestkern/app-contracts';
 import { AppText } from '../../i18n/AppText.ts';
 import type { ServerModule, ServerModuleContext } from '../core/ServerModule.ts';
+import { AppError } from '../runtime/AppError.ts';
 
 /**
  * 会话存档模块：`sessions.*`（列表/改名/删除/分叉/归档/排序）。
@@ -39,12 +40,26 @@ class SessionsModule implements ServerModule {
     );
     ctx.rpc(RPC.sessions.delete, async (params) => {
       const id = String(params['sessionId'] ?? '');
-      if (s.isSessionRunning(id)) return { ok: false, error: SESSION_FAILURE.running };
-      return s.sessionArchive.delete(id);
+      if (id.trim() === '') return s.sessionArchive.delete(id);
+      if (!(await s.acquireSession(id))) return { ok: false, error: SESSION_FAILURE.running };
+      try {
+        s.guardSession(id);
+        return s.sessionArchive.delete(id);
+      } finally {
+        s.releaseSession(id);
+      }
     });
-    ctx.rpc(RPC.sessions.fork, async (params) =>
-      s.sessionArchive.fork(String(params['sessionId'] ?? '')),
-    );
+    ctx.rpc(RPC.sessions.fork, async (params) => {
+      const id = String(params['sessionId'] ?? '');
+      if (id.trim() === '') return s.sessionArchive.fork(id);
+      if (!(await s.acquireSession(id))) return { ok: false, error: SESSION_FAILURE.running };
+      try {
+        s.guardSession(id);
+        return s.sessionArchive.fork(id);
+      } finally {
+        s.releaseSession(id);
+      }
+    });
     // 归档 / 取消归档（只写侧车，不动事件流）：归档会话在 UI 里折叠到「已归档」组。
     ctx.rpc(RPC.sessions.archive, async (params) =>
       s.sessionArchive.setArchived(
@@ -59,12 +74,20 @@ class SessionsModule implements ServerModule {
     // 运行中的会话由存档的 runningChecker 拒绝。
     ctx.rpc(RPC.sessions.setWorkspace, async (params) => {
       const sessionId = typeof params['sessionId'] === 'string' ? params['sessionId'] : '';
-      // 运行中的会话不允许改写归属（存档正被 write-behind 追加）；注释与实现必须一致。
-      if (s.isSessionRunning(sessionId)) {
-        throw new Error(AppText.t('会话正在运行，暂不能修改归属（结束后再试）'));
+      if (sessionId.trim() === '') {
+        return s.assignSessionWorkspace(sessionId, s.requireDirectory(''));
       }
-      const workspace = typeof params['workspace'] === 'string' ? params['workspace'] : '';
-      return s.assignSessionWorkspace(sessionId, s.requireDirectory(workspace));
+      // 跨进程取得同一会话租约后才能改写归属（存档不能与 write-behind 或回退并发）。
+      if (!(await s.acquireSession(sessionId))) {
+        throw AppError.conflict(AppText.t('会话正在运行，暂不能修改归属（结束后再试）'));
+      }
+      try {
+        s.guardSession(sessionId);
+        const workspace = typeof params['workspace'] === 'string' ? params['workspace'] : '';
+        return s.assignSessionWorkspace(sessionId, s.requireDirectory(workspace));
+      } finally {
+        s.releaseSession(sessionId);
+      }
     });
     ctx.rpc(RPC.sessions.setPinned, async (params) =>
       s.sessionArchive.setPinned(

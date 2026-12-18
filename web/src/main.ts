@@ -32,15 +32,14 @@ import '../styles/decision.css'; // 决策账本：执行前决策列表 + 详�
 import '../styles/highlight.css'; // **必须最后**：语法色要盖住前面的基线
 
 import { mountApp } from './ui/App.ts';
-import { authToken } from './core/AuthToken.ts';
+import { establishBrowserSessionFromFragment } from './core/AuthSession.ts';
 import { installAuthRequiredBanner } from './ui/AuthRequiredBanner.ts';
 import { DOM_EVENT } from './core/DomEvents.ts';
 
-// 令牌安置（2026-11-06 审计 P2）：URL ?token= 存在时先收进覆盖层 + sessionStorage 并把
-// token 从地址栏抹掉（防进历史/屏幕共享/复制外泄），再挂载应用——任何早于本行的
-// authToken.resolve() 都还读得到 URL，但挂载后的请求与刷新都走持久化层。
+// 一次性 bootstrap 只在 fragment 中出现，页面读取后立刻 POST 交换 HttpOnly 会话并从地址栏抹除。
+// 浏览器不保存长期令牌；交换完成后才挂载应用，避免首批 RPC 与 SSE 抢跑为 401。
 const teamPortal = new URLSearchParams(location.search).get('team') === '1';
-if (!teamPortal) { authToken.adoptFromUrl(); installAuthRequiredBanner(); }
+if (!teamPortal) installAuthRequiredBanner();
 
 // 全局未处理 rejection 兜底（2026-11-17 全面 review，与后端 crashGuard 同思路）：此前任何
 // 一处漏写 catch 的 Promise 都会静默消失（控制台无提示、用户无感知）。这里统一记日志并派发
@@ -57,6 +56,6 @@ if (root) {
   if (teamPortal) {
     void import('./ui/features/collaboration/TeamDeliveryPortal.tsx').then(({ mountTeamDeliveryPortal }) => mountTeamDeliveryPortal(root));
   } else {
-    mountApp(root);
+    void establishBrowserSessionFromFragment().finally(() => mountApp(root));
   }
 }

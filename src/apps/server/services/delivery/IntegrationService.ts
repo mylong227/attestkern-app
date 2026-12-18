@@ -4,6 +4,7 @@ import { DeliveryEnvironmentManager } from './DeliveryEnvironmentManager.ts';
 import type { DeliveryCapacity } from './DeliveryCapacity.ts';
 import type { DeliveryExecutionEnvironment } from '../../../../types/delivery/DeliveryExecutionEnvironment.ts';
 import { AppText } from '../../../i18n/AppText.ts';
+import { AppError } from '../../runtime/AppError.ts';
 import { DeliveryOrderState } from './DeliveryOrderState.ts';
 import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -41,10 +42,10 @@ export class IntegrationService {
   public async close(): Promise<void> { this.abortAll(); while (this.active.size > 0) await delay(20); }
 
   public async integrate(id: string): Promise<DeliveryOrder> {
-    if (this.isActive(id)) throw new Error(AppText.t('集成已在进行'));
+    if (this.isActive(id)) throw AppError.conflict(AppText.t('集成已在进行'));
     const order = this.repository.get(id);
     DeliveryOrderState.assertMutable(order);
-    if (order.tasks.some((task) => !([STATUS.ready, STATUS.integrated] as readonly string[]).includes(task.status))) throw new Error(AppText.t('请先完成全部任务的验证与评审'));
+    if (order.tasks.some((task) => !([STATUS.ready, STATUS.integrated] as readonly string[]).includes(task.status))) throw AppError.conflict(AppText.t('请先完成全部任务的验证与评审'));
     const factory = this.factory();
     const controller = new AbortController();
     this.active.set(id, controller);
@@ -54,7 +55,7 @@ export class IntegrationService {
       for (const task of order.tasks) {
         if (task.workspace !== undefined) await this.workspaces.validate(order, task.id, task.workspace, task.branch ?? '');
         const attempt = task.attempts.at(-1);
-        if (task.workspace === undefined || attempt?.artifact === undefined || !DeliveryOrderState.inputsMatch(order, task) || await this.git.revision(task.workspace, controller.signal) !== attempt.revision) throw new Error(AppText.t('任务代码已变化：') + task.title);
+        if (task.workspace === undefined || attempt?.artifact === undefined || !DeliveryOrderState.inputsMatch(order, task) || await this.git.revision(task.workspace, controller.signal) !== attempt.revision) throw AppError.conflict(AppText.t('任务代码已变化：') + task.title);
       }
       const candidate = await this.workspaces.ensure(order, 'candidate', controller.signal);
       const observedHead = await this.git.run(candidate.workspace, [GIT.revParse, 'HEAD'], controller.signal);
@@ -68,7 +69,7 @@ export class IntegrationService {
       await this.git.serialized(async () => {
         await new DeliveryTargetGuard(this.git).assertCurrent(order, controller.signal);
         const conflicts = await this.git.run(candidate.workspace, [GIT.diff, '--name-only', '--diff-filter=U'], controller.signal);
-        if (conflicts !== '') throw new Error(AppText.t('候选工作区仍有冲突，请解决并提交后重新集成：') + candidate.workspace);
+        if (conflicts !== '') throw new AppError({ code: 'conflict', effect: 'possible', message: AppText.t('候选工作区仍有冲突，请解决并提交后重新集成：') + candidate.workspace });
         // TaskContract 集成期裁决（P0-1a）：**逐个产物合并前**先裁决该产物自身的改动路径——
         // 越界产物不落进候选分支，避免「先污染再报错」；合并后再整体复核一次（跨任务组合兜底）。
         for (const task of order.tasks) {
@@ -106,7 +107,7 @@ export class IntegrationService {
         (evidence) => this.update(id, (record) => { record.candidate!.evidence.push(evidence); }), [], preparedEnvironment.variables);
       const reviewed = await this.review.review(candidate.workspace, order.base, order.acceptance, factory.model, controller.signal);
       this.update(id, (record) => { record.candidate!.findings = reviewed.findings; record.candidate!.reviewedRevision = reviewed.revision; record.candidate!.reviewUsage = reviewed.usage; });
-      if (reviewed.findings.length > 0) throw new Error(AppText.t('集成评审发现问题：') + reviewed.findings.map((finding) => finding.path + ':' + finding.line + ' ' + finding.message).join('\n'));
+      if (reviewed.findings.length > 0) throw new AppError({ code: 'conflict', effect: 'possible', message: AppText.t('集成评审发现问题：') + reviewed.findings.map((finding) => finding.path + ':' + finding.line + ' ' + finding.message).join('\n') });
       const commit = await this.git.seal(candidate.workspace, revision, 'delivery: integrate ' + order.title, candidate.branch, controller.signal);
       await new DeliveryTargetGuard(this.git).assertCurrent(order, controller.signal);
       return this.update(id, (record) => {
@@ -122,15 +123,15 @@ export class IntegrationService {
   }
 
   public async accept(id: string, expectedCommit: string): Promise<DeliveryOrder> {
-    if (this.isActive(id)) throw new Error(AppText.t('集成正在进行'));
+    if (this.isActive(id)) throw AppError.conflict(AppText.t('集成正在进行'));
     const order = this.repository.get(id);
     const candidate = order.candidate;
     if (order.status === STATUS.accepted && order.acceptedCommit === expectedCommit) return order;
     await new DeliveryTargetGuard(this.git).assertCurrent(order);
-    if (order.status !== STATUS.awaitingAcceptance || candidate === undefined || candidate.commit !== expectedCommit) throw new Error(AppText.t('候选版本已变化，请刷新后验收'));
+    if (order.status !== STATUS.awaitingAcceptance || candidate === undefined || candidate.commit !== expectedCommit) throw AppError.conflict(AppText.t('候选版本已变化，请刷新后验收'));
     const revision = await this.git.revision(candidate.workspace);
-    if (await this.git.run(candidate.workspace, [GIT.revParse, 'HEAD']) !== candidate.commit) throw new Error(AppText.t('候选提交已变化'));
-    if (candidate.reviewedRevision !== revision || candidate.evidence.length !== order.checks.length || candidate.evidence.some((item) => item.status !== STATUS.passed || item.revision !== revision)) throw new Error(AppText.t('集成证据已过期'));
+    if (await this.git.run(candidate.workspace, [GIT.revParse, 'HEAD']) !== candidate.commit) throw AppError.conflict(AppText.t('候选提交已变化'));
+    if (candidate.reviewedRevision !== revision || candidate.evidence.length !== order.checks.length || candidate.evidence.some((item) => item.status !== STATUS.passed || item.revision !== revision)) throw AppError.conflict(AppText.t('集成证据已过期'));
     return this.update(id, (record) => { record.status = STATUS.accepted; record.acceptedCommit = expectedCommit; record.candidate!.status = STATUS.accepted; delete record.error; });
   }
 
@@ -141,7 +142,7 @@ export class IntegrationService {
     const candidate = order.candidate;
     if (candidate === undefined || candidate.reviewedRevision === undefined || candidate.findings.some((finding) => finding.status === STATUS.open)) return;
     const revision = await this.git.revision(candidate.workspace);
-    if (candidate.reviewedRevision !== revision || candidate.evidence.length !== order.checks.length || candidate.evidence.some((item) => item.status !== STATUS.passed || item.revision !== revision)) throw new Error(AppText.t('候选验证已过期'));
+    if (candidate.reviewedRevision !== revision || candidate.evidence.length !== order.checks.length || candidate.evidence.some((item) => item.status !== STATUS.passed || item.revision !== revision)) throw AppError.conflict(AppText.t('候选验证已过期'));
     const commit = await this.git.seal(candidate.workspace, revision, 'delivery: reviewed ' + order.title, candidate.branch);
     this.update(id, (record) => { record.candidate!.commit = commit; record.candidate!.status = STATUS.awaitingAcceptance; record.candidate!.endedAt = new Date().toISOString(); delete record.candidate!.error; for (const task of record.tasks) task.status = STATUS.integrated; record.status = STATUS.awaitingAcceptance; delete record.error; });
   }

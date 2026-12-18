@@ -1,4 +1,5 @@
 import { AppText } from '../../i18n/AppText.ts';
+import { AppError } from '../runtime/AppError.ts';
 import { SKILL_SOURCE } from '@attestkern/app-contracts';
 import type { SkillEditMode, SkillSource } from '@attestkern/app-contracts';
 
@@ -129,7 +130,7 @@ export function getSkillView(
       editable: false,
     };
   }
-  throw new Error(`未找到技能: ${name}`);
+  throw new AppError({ code: 'not_found', message: `未找到技能: ${name}` });
 }
 
 /**

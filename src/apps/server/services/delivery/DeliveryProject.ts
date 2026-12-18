@@ -1,5 +1,6 @@
 import { DEPENDENCY_POLICY, FINDING_RESOLUTION, FINDING_SEVERITY, STATUS } from '@attestkern/app-contracts';
 import { AppText } from '../../../i18n/AppText.ts';
+import { AppError } from '../../runtime/AppError.ts';
 import { DeliveryTargetGuard } from './DeliveryTargetGuard.ts';
 import { DeliveryPlanService } from './DeliveryPlanService.ts';
 import { DeliveryAttentionBuilder } from './DeliveryAttentionBuilder.ts';
@@ -111,7 +112,7 @@ export class DeliveryProject {
     const goal = contract.goal;
     const checks = DeliveryInput.checks(params['checks']);
     const target = await new DeliveryTargetGuard(this.git).capture(this.repo, typeof params['targetRef'] === 'string' ? params['targetRef'] : undefined);
-    if (params['baseArtifact'] !== undefined && (typeof params['baseArtifact'] !== 'string' || !/^[a-f0-9]{40,64}$/.test(params['baseArtifact']))) throw new Error('Invalid base artifact');
+    if (params['baseArtifact'] !== undefined && (typeof params['baseArtifact'] !== 'string' || !/^[a-f0-9]{40,64}$/.test(params['baseArtifact']))) throw AppError.validation('Invalid base artifact');
     const base = typeof params['baseArtifact'] === 'string' ? await this.git.run(this.repo, [GIT.revParse, '--verify', params['baseArtifact'] + '^{commit}']) : target.commit;
     const now = new Date().toISOString();
     const acceptance = DeliveryInput.strings(contract.acceptance, AppText.t('验收项'), 50);
@@ -135,7 +136,7 @@ export class DeliveryProject {
       ], tools: [], maxOutputTokens: 4096,
     });
     const tasks = DeliveryInput.record(DeliveryInput.modelJson(response.text ?? ''))['tasks'];
-    if (this.repository.get(id).version !== version || this.busy(id)) throw new Error(AppText.t('计划已变化，请重新生成'));
+    if (this.repository.get(id).version !== version || this.busy(id)) throw AppError.conflict(AppText.t('计划已变化，请重新生成'));
     return this.applyPlan(id, { tasks, planVersion: order.planVersion });
     });
   }
@@ -157,19 +158,19 @@ export class DeliveryProject {
       const order = this.repository.get(id);
       const acceptanceInput = currentAcceptance === undefined ? order.acceptance : DeliveryInput.strings(currentAcceptance, AppText.t('验收项'));
       const response = await this.factory().model.generate({ messages: [{ role: 'system', content: 'ATTESTKERN_DELIVERY_CRITERIA. Propose concrete, verifiable acceptance criteria for the entire delivery goal. Return JSON only: {"acceptance":["criterion"]}. Do not claim implementation or verification happened.' }, { role: 'user', content: JSON.stringify({ goal: order.goal, acceptance: acceptanceInput, contract: order.contract }) }], tools: [], maxOutputTokens: 2048 });
-      if (this.closed || this.repository.get(id).version !== order.version) throw new Error(AppText.t('交付单已变化，请重新生成'));
+      if (this.closed || this.repository.get(id).version !== order.version) throw AppError.conflict(AppText.t('交付单已变化，请重新生成'));
       const acceptance = DeliveryInput.strings(DeliveryInput.record(DeliveryInput.modelJson(response.text ?? ''))['acceptance'], AppText.t('验收项'));
-      if (acceptance.length === 0) throw new Error(AppText.t('至少需要一项交付验收要求'));
+      if (acceptance.length === 0) throw AppError.validation(AppText.t('至少需要一项交付验收要求'));
       return acceptance;
     });
   }
 
   public async start(id: string, planVersion: unknown): Promise<DeliveryOrder> {
-    if (planVersion !== this.repository.get(id).planVersion) throw new Error(AppText.t('计划已变化，请重新确认'));
+    if (planVersion !== this.repository.get(id).planVersion) throw AppError.conflict(AppText.t('计划已变化，请重新确认'));
     if (this.orchestrator.isActive(id)) { await this.orchestrator.start(id); return this.repository.get(id); }
     return this.operation(id, async () => {
       await this.refresh(id);
-      if (planVersion !== this.repository.get(id).planVersion) throw new Error(AppText.t('计划已变化，请重新确认'));
+      if (planVersion !== this.repository.get(id).planVersion) throw AppError.conflict(AppText.t('计划已变化，请重新确认'));
       await this.orchestrator.start(id);
       return this.repository.get(id);
     });
@@ -183,12 +184,12 @@ export class DeliveryProject {
   public async resolveFinding(id: string, taskId: string, findingId: string, resolution: string, reason: string): Promise<DeliveryOrder> {
     return this.operation(id, async () => {
     DeliveryOrderState.assertMutable(this.repository.get(id));
-    if (resolution !== FINDING_RESOLUTION.dismissed && resolution !== FINDING_RESOLUTION.accepted) throw new Error(AppText.t('修复问题后请重新执行验证和评审'));
+    if (resolution !== FINDING_RESOLUTION.dismissed && resolution !== FINDING_RESOLUTION.accepted) throw AppError.validation(AppText.t('修复问题后请重新执行验证和评审'));
     this.repository.change(id, (order) => {
       const findings = taskId === 'candidate' ? order.candidate?.findings : DeliveryOrderState.task(order, taskId).attempts.at(-1)?.findings;
       const finding = findings?.find((row) => row.id === findingId);
-      if (finding === undefined) throw new Error(AppText.t('问题不存在'));
-      if (resolution === FINDING_RESOLUTION.accepted && finding.severity !== FINDING_SEVERITY.p3) throw new Error(AppText.t('阻塞问题需修复或有证据地驳回'));
+      if (finding === undefined) throw AppError.notFound(AppText.t('问题不存在'));
+      if (resolution === FINDING_RESOLUTION.accepted && finding.severity !== FINDING_SEVERITY.p3) throw AppError.conflict(AppText.t('阻塞问题需修复或有证据地驳回'));
       finding.status = resolution; finding.resolution = DeliveryInput.text(reason, AppText.t('处理依据'), 4000);
     });
     if (taskId === 'candidate') await this.integration.finalizeReviewed(id);
@@ -200,7 +201,7 @@ export class DeliveryProject {
   public async inspect(id: string, taskId: string): Promise<{ workspace: string; patch: string; revision: string }> {
     const order = await this.get(id);
     const workspace = taskId === 'candidate' ? order.candidate?.workspace : DeliveryOrderState.task(order, taskId).workspace;
-    if (workspace === undefined) throw new Error(AppText.t('工作区尚未创建'));
+    if (workspace === undefined) throw AppError.conflict(AppText.t('工作区尚未创建'));
     const branch = taskId === 'candidate' ? order.candidate?.branch : DeliveryOrderState.task(order, taskId).branch;
     await this.workspaces.validate(order, taskId, workspace, branch ?? '');
     return { workspace, patch: SecretRedactor.redactText(await this.git.patch(workspace, order.base)), revision: await this.git.revision(workspace) };
@@ -217,16 +218,16 @@ export class DeliveryProject {
   public async conversation(id: string, taskId: string, attemptId: string): Promise<{ sessionId: string; events: readonly import('../../../../host/kernel/contracts.ts').SessionEvent[] }> {
     const order = this.repository.get(id);
     const attempt = [...order.tasks, ...order.plans.flatMap((plan) => plan.tasks)].find((task) => task.id === taskId && task.attempts.some((row) => row.id === attemptId))?.attempts.find((row) => row.id === attemptId);
-    if (attempt === undefined) throw new Error(AppText.t('执行记录不存在'));
+    if (attempt === undefined) throw AppError.notFound(AppText.t('执行记录不存在'));
     const reader = this.factory().events;
-    if (reader === undefined) throw new Error(AppText.t('当前运行时不支持会话读取'));
+    if (reader === undefined) throw AppError.unavailable(AppText.t('当前运行时不支持会话读取'));
     return { sessionId: attempt.sessionId, events: (SecretRedactor.redact(await reader(attempt.sessionId)) as readonly import('../../../../host/kernel/contracts.ts').SessionEvent[]).slice(-500) };
   }
 
   public log(id: string, evidenceId: string): string {
     const order = this.repository.get(id);
     const found = [...[...order.tasks, ...order.plans.flatMap((plan) => plan.tasks)].flatMap((task) => task.attempts.flatMap((attempt) => attempt.evidence)), ...(order.candidate?.evidence ?? []), ...(order.candidateHistory ?? []).flatMap((candidate) => candidate.evidence)].find((item) => item.id === evidenceId);
-    if (found === undefined || !/^[a-f0-9-]{36}$/.test(evidenceId)) throw new Error(AppText.t('验证日志不存在'));
+    if (found === undefined || !/^[a-f0-9-]{36}$/.test(evidenceId)) throw AppError.notFound(AppText.t('验证日志不存在'));
     return SecretRedactor.redactText(readFileSync(join(this.repository.directory, 'evidence', evidenceId + '.log'), 'utf8'));
   }
 
@@ -238,5 +239,5 @@ export class DeliveryProject {
     try { return await action(); } finally { this.operations.delete(id); }
   }
   private busy(id: string): boolean { return this.orchestrator.isActive(id) || this.integration.isActive(id); }
-  private requireIdle(id: string): void { if (this.closed) throw new Error(AppText.t('任务中心正在关闭')); if (this.busy(id) || this.operations.has(id)) throw new Error(AppText.t('请先停止当前执行后再操作')); }
+  private requireIdle(id: string): void { if (this.closed) throw AppError.unavailable(AppText.t('任务中心正在关闭')); if (this.busy(id) || this.operations.has(id)) throw AppError.conflict(AppText.t('请先停止当前执行后再操作')); }
 }

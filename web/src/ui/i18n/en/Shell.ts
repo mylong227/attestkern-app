@@ -81,7 +81,8 @@ export const EN_SHELL: Record<string, string> = {
   // core/ApiClient.ts
   'RPC 错误（code {code}）': 'RPC error (code {code})',
   'RPC 请求失败：HTTP {status}': 'RPC request failed: HTTP {status}',
-  '需要授权：令牌缺失或已失效——请重新用服务端打印的带 token 地址打开': 'Authorization required: token missing or invalid — reopen with the tokened URL printed by the server',
+  '需要授权：会话缺失或已失效——请用服务端新输出的一次性地址重新打开':
+    'Authorization required: the browser session is missing or expired — reopen with the new one-time URL printed by the server',
   'RPC 响应不是合法 JSON': 'RPC response is not valid JSON',
   '无法连接服务端（服务未运行或网络不可达）：{reason}': 'Cannot reach the server (not running, or network unreachable): {reason}',
   'metrics 请求失败：{status}': 'metrics request failed: HTTP {status}',

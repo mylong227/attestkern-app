@@ -12,6 +12,7 @@ import { DeliveryOrderState } from './DeliveryOrderState.ts';
 import { VerificationService } from './VerificationService.ts';
 import { TaskReviewService } from './TaskReviewService.ts';
 import type { DeliveryRuntimeFactory } from './DeliveryRuntimeFactory.ts';
+import { AppError } from '../../runtime/AppError.ts';
 import { DeliveryEnvironmentManager } from './DeliveryEnvironmentManager.ts';
 import { DeliveryUsageCollector } from './DeliveryUsageCollector.ts';
 import { TaskContractEnforcer } from './TaskContractEnforcer.ts';
@@ -66,7 +67,7 @@ export class TaskExecutionService {
       await this.waitWhilePaused(orderId, controller.signal);
       const order = this.repository.get(orderId);
       const task = DeliveryOrderState.task(order, taskId);
-      if (task.status === STATUS.canceled) { controller.abort('user'); throw new Error(AppText.t('任务已取消')); }
+      if (task.status === STATUS.canceled) { controller.abort('user'); throw AppError.aborted(AppText.t('任务已取消')); }
       const previous = task.attempts.at(-1);
       const inputs = Object.fromEntries(task.dependsOn.map((id) => [id, DeliveryOrderState.task(order, id).attempts.at(-1)?.artifact ?? '']));
       const inputsMatch = task.dependsOn.every((id) => inputs[id] !== '' && previous?.inputs?.[id] === inputs[id]);
@@ -81,11 +82,11 @@ export class TaskExecutionService {
         const current = DeliveryOrderState.task(fresh, taskId);
         const inputs = Object.fromEntries(current.dependsOn.map((dependency) => [dependency, DeliveryOrderState.task(fresh, dependency).attempts.at(-1)?.artifact ?? '']));
         const workspace = current.workspace;
-        if (workspace === undefined) throw new Error(AppText.t('任务工作区未准备'));
+        if (workspace === undefined) throw AppError.conflict(AppText.t('任务工作区未准备'));
         for (const dependency of current.dependsOn) {
           const upstream = DeliveryOrderState.task(fresh, dependency);
           const artifact = upstream.attempts.at(-1)?.artifact;
-          if (artifact === undefined || !([STATUS.ready, STATUS.integrated] as readonly string[]).includes(upstream.status)) throw new Error(AppText.t('上游成果不可消费：') + dependency);
+          if (artifact === undefined || !([STATUS.ready, STATUS.integrated] as readonly string[]).includes(upstream.status)) throw AppError.conflict(AppText.t('上游成果不可消费：') + dependency);
           await this.git.run(workspace, ['-c', 'user.name=AttestKernel', '-c', 'user.email=attestkern@localhost', 'merge', '--no-edit', artifact], controller.signal);
         }
         attemptId = randomUUID();
@@ -105,7 +106,7 @@ export class TaskExecutionService {
         const startedAt = Date.now();
         const outcome = await factory.execute(workspace, sessionId, prompt + AppText.t('\n\n验收要求：\n') + current.acceptance.join('\n') + AppText.t('\n\n预期产出：\n') + (current.outputs ?? []).join('\n') + AppText.t('\n\n任务服务端口：') + environment.port + AppText.t('。使用环境变量 PORT；临时目录由本任务独占。') + AppText.t('\n\n前次评审待处理问题：\n') + JSON.stringify(current.attempts.at(-1)?.findings.filter((finding) => finding.status === STATUS.open) ?? []), controller.signal, environment);
         controller.signal.throwIfAborted();
-        if (outcome.aborted || outcome.truncated || outcome.persisted === false || outcome.verificationState === FLEET_VERIFICATION.failed) throw new Error(AppText.t('任务未完成或执行记录未成功保存'));
+        if (outcome.aborted || outcome.truncated || outcome.persisted === false || outcome.verificationState === FLEET_VERIFICATION.failed) throw new AppError({ code: 'conflict', effect: 'possible', message: AppText.t('任务未完成或执行记录未成功保存') });
         // TaskContract 执行层强制（P0）：路径约束对实际改动文件裁决，预算按回报用量裁决——
         // 违约即失败收口（keepOnFailure 决定工作树去留），而不是让约束停留在保存面。
         const contract = fresh.contract;
@@ -123,7 +124,7 @@ export class TaskExecutionService {
         this.update(orderId, (record) => { const row = DeliveryOrderState.attempt(record, taskId, id); row.revision = revision; row.phase = STATUS.reviewing; });
         const reviewed = await this.review.review(workspace, fresh.base, current.acceptance, factory.model, controller.signal);
         this.update(orderId, (record) => { const row = DeliveryOrderState.attempt(record, taskId, id); row.reviewRevision = reviewed.revision; row.findings = reviewed.findings; row.reviewUsage = reviewed.usage; row.reviewModel = factory.model.name; });
-        if (reviewed.findings.length > 0) throw new Error(AppText.t('独立评审发现问题，请处理后继续'));
+        if (reviewed.findings.length > 0) throw AppError.conflict(AppText.t('独立评审发现问题，请处理后继续'));
         await this.finalize(orderId, taskId, controller.signal);
         return { ...outcome, verificationState: undefined };
         } finally { environments.release(environment); }
@@ -162,7 +163,7 @@ export class TaskExecutionService {
     DeliveryOrderState.assertMutable(order);
     const task = DeliveryOrderState.task(order, taskId);
     const attempt = task.attempts.at(-1);
-    if (task.workspace === undefined || attempt?.revision === undefined || !DeliveryOrderState.verified(attempt, attempt.revision, order.checks.filter((check) => task.checkNames.length === 0 || task.checkNames.includes(check.name)).length)) throw new Error(AppText.t('验证或评审尚未闭环'));
+    if (task.workspace === undefined || attempt?.revision === undefined || !DeliveryOrderState.verified(attempt, attempt.revision, order.checks.filter((check) => task.checkNames.length === 0 || task.checkNames.includes(check.name)).length)) throw AppError.conflict(AppText.t('验证或评审尚未闭环'));
     const artifact = await this.git.seal(task.workspace, attempt.revision, 'delivery: ' + task.title, task.branch ?? '', signal);
     this.update(orderId, (record) => {
       const current = DeliveryOrderState.task(record, taskId);

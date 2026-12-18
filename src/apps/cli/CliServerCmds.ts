@@ -81,6 +81,7 @@ export class CliServerCmds extends CliIdentityDaemonCmds {
       config,
       locale: process.env[ENV.locale] === 'en' ? 'en' : 'zh',
       transport,
+      runtimeRole: serverArgs.includes('--read-only') ? 'read-only' : 'owner',
       pluginsDir,
       workspaceRoot: process.cwd(),
       // 两条组合根共用的「必接线」内核（registry/audit/entitlements/doctorReport/startupApproval）
@@ -555,10 +556,12 @@ export class CliServerCmds extends CliIdentityDaemonCmds {
   }): Promise<AppServerOptions> {
     const { args, serveArgs, wsRoot, configPath, pluginsDir } = deps;
     const serveProfile = this.flagValue(serveArgs, '--profile');
+    const readOnly = serveArgs.includes('--read-only');
     return {
       config: deps.config,
       locale: deps.locale,
       transport: deps.bridge,
+      runtimeRole: readOnly ? 'read-only' : 'owner',
       subagentTree: deps.subagentTree,
       // 复用同一份上行桥：`question.respond` 的处理器挂在同一个实例上，否则（各自新建）
       // 客户端作答会送到一张**没有登记过请求**的挂起表里，答案静默丢失。
@@ -579,11 +582,15 @@ export class CliServerCmds extends CliIdentityDaemonCmds {
       audit: deps.audit,
       // 凭据保险库（vault.list/set/delete 的后端）：无主密钥来源时不注入，面板如实显示"未接线"。
       vault: await this.buildServeVault(args),
-      // 自动化任务：用户级文件 + 30s 调度；任务触发即新建一个普通会话。
-      automations: new ServerAutomations(
-        new RoutineScheduler(),
-        join(AttestHome.dir(), 'automations.json'),
-      ),
+      // 自动化任务：用户级文件 + 30s 调度；任务触发即新建一个普通会话。只读实例不启调度。
+      ...(readOnly
+        ? {}
+        : {
+            automations: new ServerAutomations(
+              new RoutineScheduler(),
+              join(AttestHome.dir(), 'automations.json'),
+            ),
+          }),
     };
   }
 
@@ -660,8 +667,8 @@ export class CliServerCmds extends CliIdentityDaemonCmds {
     const serveHost =
       (process.env[ServerAuthGuard.HOST_ENV] ?? '').trim() || ServerAuthGuard.DEFAULT_HOST;
     const configuredToken = (process.env[ServerAuthGuard.TOKEN_ENV] ?? '').trim();
-    // 回环默认也生成临时令牌：浏览器用打印出的 `?token=` 首屏换取 HttpOnly cookie，
-    // 之后的 RPC/SSE/静态资源/下载都带同一会话；非回环仍必须显式配 ATTESTKERN_SERVE_TOKEN。
+    // 回环默认也生成临时令牌：CLI/脚本继续用 Bearer；浏览器用一次性 fragment exchange
+    // 换取 HttpOnly 会话。长期令牌不进入 URL 查询串，非回环仍必须显式配 serve token。
     const serveToken =
       configuredToken !== ''
         ? configuredToken
@@ -669,6 +676,7 @@ export class CliServerCmds extends CliIdentityDaemonCmds {
           ? ServerAuthGuard.generateToken()
           : undefined;
     ServerAuthGuard.assertBindSafe(serveHost, serveToken);
+    const presetBootstrap = (process.env[ENV.bootstrapTicket] ?? '').trim();
     const { HttpServer } = await import('../server/transport/HttpServer.ts');
     const server = new HttpServer({
       app,
@@ -678,6 +686,7 @@ export class CliServerCmds extends CliIdentityDaemonCmds {
       workspaceRoot: () => app.effectiveWorkspace(),
       host: serveHost,
       authToken: serveToken,
+      ...(presetBootstrap !== '' ? { bootstrapTicket: presetBootstrap } : {}),
       // 企业鉴权开启时，SSE/文件面也要求「已通过 IdP」的签名会话，而不是仅凭 serve token。
       ...(enterprise ? { enterprise: true } : {}),
       // 右栏网页预览源（独立回环端口）随 workspaceRoot 自动启用（见 HttpServerOptions.preview）。
@@ -685,6 +694,8 @@ export class CliServerCmds extends CliIdentityDaemonCmds {
       // 未配置时消费方取 defaults/limits.json 出厂值（零配置行为与迁移前逐字一致）。
       limits: config.limits,
     });
+    // 交换码只供本进程 HttpServer 登记；立刻移除，避免后续工具子进程从环境继承。
+    if (presetBootstrap !== '') delete process.env[ENV.bootstrapTicket];
     const port = this.flagNumber(serveArgs, '--port') ?? ServeDefaults.resolveDefaultPort();
     // 桌面模式跳过 serve-*.pid：桌面有自己的单实例与 ready 文件，且 --port 0 时
     // sweep(pathFor(0)) 与 announce(实际端口) 的路径并不一致（见 desktop 方案 P0）。
@@ -707,12 +718,15 @@ export class CliServerCmds extends CliIdentityDaemonCmds {
     // MaintenanceRunner.startup）。2026-11-20 批次四 4.7：挪到 listen 之后——startup 是
     // 同步清扫（readdir/unlink/read），挡 readyz 数百 ms；巡检是 best-effort，晚一拍无碍。
     MaintenanceRunner.startup(process.stderr, config.limits?.maintenance);
+    const bootstrapTicket =
+      presetBootstrap !== '' ? presetBootstrap : server.issueBootstrapTicket();
     const announced = ServeAnnounce.announce(
       app,
       serveHost,
       binding.port,
       serveToken,
       configuredToken,
+      bootstrapTicket,
       manageInstance,
     );
     const code = await ServeShutdown.wait(server, announced.instancePath, () => app.shutdown());

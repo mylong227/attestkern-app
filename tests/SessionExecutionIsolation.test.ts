@@ -80,20 +80,26 @@ test('退出时取消所有实例并中止图任务，再执行插件收尾', as
   Reflect.set(runtime, 'agentCache', current.agent);
   let graphsStopped = false;
   let pluginsClosed = false;
-  const app = { services: {
-    runtime, activeTurns: new Set<string>(),
-    closeDeliveries: async () => {},
-    closeImpact: async () => {},
-    graphRuns: { abortMatching: (id: string) => { assert.equal(id, ''); graphsStopped = true; } },
-    plugins: { shutdown: async () => {
-      assert.equal(runtime.runningSessionIds().length, 0);
-      pluginsClosed = true;
-    } },
-  } } as unknown as AppServer;
+  let ownershipReleased = false;
+  const app = {
+    services: {
+      runtime,
+      activeTurns: new Set<string>(),
+      closeDeliveries: async () => {},
+      closeImpact: async () => {},
+      closeSessionLeases: () => undefined,
+      graphRuns: { abortMatching: (id: string) => { assert.equal(id, ''); graphsStopped = true; } },
+      plugins: { shutdown: async () => {
+        assert.equal(runtime.runningSessionIds().length, 0);
+        pluginsClosed = true;
+      } },
+    },
+    ownership: { release: () => { ownershipReleased = true; } },
+  } as unknown as AppServer;
   await AppServer.prototype.shutdown.call(app);
   assert.deepEqual(old.cancelled, ['shutdown']);
   assert.deepEqual(current.cancelled, ['shutdown']);
-  assert.equal(graphsStopped && pluginsClosed, true);
+  assert.equal(graphsStopped && pluginsClosed && ownershipReleased, true);
 });
 
 test('回退等待历史期间持有会话锁，成功和异常均释放', async () => {

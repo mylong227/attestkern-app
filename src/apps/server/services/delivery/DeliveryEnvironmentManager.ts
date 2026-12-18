@@ -9,6 +9,7 @@ import type { DeliveryExecutionEnvironment } from '../../../../types/delivery/De
 import { DeliveryProcess } from './DeliveryProcess.ts';
 import { DeliveryInput } from './DeliveryInput.ts';
 import { DeliveryEnvironmentInspector } from './DeliveryEnvironmentInspector.ts';
+import { AppError } from '../../runtime/AppError.ts';
 
 /** Owns attempt-local temporary files, dependency preparation and service port leases. */
 export class DeliveryEnvironmentManager {
@@ -31,16 +32,25 @@ export class DeliveryEnvironmentManager {
     const configured = typeof manifest['packageManager'] === 'string' ? manifest['packageManager'].split('@')[0] : undefined;
     const locks = [['npm', 'package-lock.json'], ['pnpm', 'pnpm-lock.yaml'], ['yarn', 'yarn.lock']].filter((row) => existsSync(join(workspace, row[1]!)));
     const manager = configured ?? (locks.length === 1 ? locks[0]?.[0] : undefined);
-    if (manager === undefined || !locks.some((row) => row[0] === manager)) throw new Error(AppText.t('无法确定唯一锁文件，请明确项目包管理器或选择手动准备环境'));
+    if (manager === undefined || !locks.some((row) => row[0] === manager)) {
+      throw AppError.validation(AppText.t('无法确定唯一锁文件，请明确项目包管理器或选择手动准备环境'));
+    }
     const yarn1 = manager === 'yarn' && (/^yarn@1\./.test(String(manifest['packageManager'])) || /# yarn lockfile v1/.test(readFileSync(join(workspace, 'yarn.lock'), 'utf8')));
     const command = manager === 'npm' ? 'npm ci' : manager === 'pnpm' ? 'pnpm install --frozen-lockfile' : yarn1 ? 'yarn install --frozen-lockfile' : 'yarn install --immutable';
     const observed = await new DeliveryEnvironmentInspector(this.runner).inspect(manager + ' --version', workspace, environment.temporaryDirectory, signal, environment.variables);
     const expected = typeof manifest['packageManager'] === 'string' ? manifest['packageManager'].split('@')[1]?.split('+')[0] : undefined;
-    if (observed.packageManager.status !== STATUS.resolved || (expected !== undefined && /^\d+\.\d+\.\d+$/.test(expected) && observed.packageManager.version !== expected)) throw new Error(AppText.t('包管理器与项目声明不一致，请先准备匹配环境：') + String(manifest['packageManager'] ?? manager) + ' / ' + String(observed.packageManager.version ?? 'unresolved'));
+    if (observed.packageManager.status !== STATUS.resolved || (expected !== undefined && /^\d+\.\d+\.\d+$/.test(expected) && observed.packageManager.version !== expected)) {
+      throw AppError.conflict(AppText.t('包管理器与项目声明不一致，请先准备匹配环境：') + String(manifest['packageManager'] ?? manager) + ' / ' + String(observed.packageManager.version ?? 'unresolved'));
+    }
     const result = await this.runner.run(command, workspace, environment.temporaryDirectory, 600000, signal, environment.variables);
     const output = SecretRedactor.redactText(result.output);
     environment.preparation = { command, exitCode: result.exitCode, reason: result.reason, output: output.slice(0, 16000) };
-    if (result.exitCode !== 0 || result.reason !== 'completed') throw new Error(AppText.t('依赖准备失败，请核对实际 Node、包管理器和锁文件：') + output.slice(-4000));
+    if (result.exitCode !== 0 || result.reason !== 'completed') {
+      throw new AppError({
+        code: 'internal',
+        message: AppText.t('依赖准备失败，请核对实际 Node、包管理器和锁文件：') + output.slice(-4000),
+      });
+    }
   }
 
   private async allocatePort(signal: AbortSignal): Promise<number> {
@@ -52,6 +62,6 @@ export class DeliveryEnvironmentManager {
       });
       if (!DeliveryEnvironmentManager.ports.has(port)) { DeliveryEnvironmentManager.ports.add(port); return port; }
     }
-    throw new Error(AppText.t('暂时无法分配独立服务端口，请稍后重试'));
+    throw AppError.unavailable(AppText.t('暂时无法分配独立服务端口，请稍后重试'));
   }
 }

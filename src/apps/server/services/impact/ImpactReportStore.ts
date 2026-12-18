@@ -9,6 +9,7 @@ import { DIGEST_ALGORITHM, DIGEST_ENCODING } from '../DigestAlgorithm.ts';
 import { ImpactPolicy } from './ImpactPolicy.ts';
 import { ImpactReportValidator } from './ImpactReportValidator.ts';
 import { ImpactPathOverlap } from './ImpactPathOverlap.ts';
+import { AppError } from '../../runtime/AppError.ts';
 
 interface RequestRecord {
   readonly requestId: string;
@@ -80,7 +81,7 @@ export class ImpactReportStore {
   public findByRequestId(requestId: string, repo: string, orderId?: string, planVersion?: number): ImpactReport | undefined {
     const report = this.indexedReport(repo, (record) => record.requestId === requestId);
     if (report !== undefined && (report.orderId !== orderId || report.planVersion !== planVersion)) {
-      throw new Error(AppText.t('影响请求绑定不一致'));
+      throw AppError.conflict(AppText.t('影响请求绑定不一致'));
     }
     return report;
   }
@@ -92,12 +93,26 @@ export class ImpactReportStore {
         if (!matches(record)) continue;
         const result = this.load(record.impactId, directory);
         const report = result.report;
-        if (report === undefined) throw new Error(result.corrupt ?? AppText.t('影响报告不存在'));
+        if (report === undefined) {
+          throw result.corrupt === undefined
+            ? AppError.notFound(AppText.t('影响报告不存在'))
+            : new AppError({ code: 'internal', effect: 'none', message: result.corrupt });
+        }
         if (report.requestId !== record.requestId || ImpactReportStore.semanticKey(report) !== record.semanticKey) {
-          throw new Error(AppText.t('影响请求索引不一致'));
+          throw new AppError({
+            code: 'internal',
+            effect: 'none',
+            message: AppText.t('影响请求索引不一致'),
+          });
         }
         if (ImpactPathOverlap.same(report.repo, repo)) return report;
-        if (directory === this.directory) throw new Error(AppText.t('影响请求索引不一致'));
+        if (directory === this.directory) {
+          throw new AppError({
+            code: 'internal',
+            effect: 'none',
+            message: AppText.t('影响请求索引不一致'),
+          });
+        }
       }
     }
     return undefined;
@@ -130,7 +145,9 @@ export class ImpactReportStore {
   ): ImpactReportView {
     for (const directory of this.readDirectories) {
       const result = this.load(id, directory);
-      if (result.corrupt !== undefined) throw new Error(result.corrupt);
+      if (result.corrupt !== undefined) {
+        throw new AppError({ code: 'internal', effect: 'none', message: result.corrupt });
+      }
       if (result.report === undefined) continue;
       if (!ImpactPathOverlap.same(result.report.repo, repo)) break;
       return {
@@ -139,7 +156,7 @@ export class ImpactReportStore {
         dismissals: this.dismissalsOf(result.report),
       };
     }
-    throw new Error(AppText.t('影响报告不存在'));
+    throw AppError.notFound(AppText.t('影响报告不存在'));
   }
 
   /** 列出全部有效报告摘要；损坏文件跳过并返回告警。 */
@@ -211,7 +228,7 @@ export class ImpactReportStore {
       }
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === 'EEXIST') {
-        throw new Error(AppText.t('影响报告已存在，不可覆盖：') + complete.id);
+        throw AppError.conflict(AppText.t('影响报告已存在，不可覆盖：') + complete.id);
       }
       throw error;
     }
@@ -260,7 +277,11 @@ export class ImpactReportStore {
     try {
       text = readFileSync(file, 'utf8');
     } catch {
-      throw new Error(AppText.t('影响请求索引损坏'));
+      throw new AppError({
+        code: 'internal',
+        effect: 'none',
+        message: AppText.t('影响请求索引损坏'),
+      });
     }
     const records: RequestRecord[] = [];
     for (const raw of text.split('\n')) {
@@ -270,14 +291,26 @@ export class ImpactReportStore {
       try {
         value = JSON.parse(line) as unknown;
       } catch {
-        throw new Error(AppText.t('影响请求索引损坏'));
+        throw new AppError({
+          code: 'internal',
+          effect: 'none',
+          message: AppText.t('影响请求索引损坏'),
+        });
       }
       if (value === null || typeof value !== 'object' || Array.isArray(value)) {
-        throw new Error(AppText.t('影响请求索引损坏'));
+        throw new AppError({
+          code: 'internal',
+          effect: 'none',
+          message: AppText.t('影响请求索引损坏'),
+        });
       }
       const record = value as Record<string, unknown>;
       if (typeof record['requestId'] !== 'string' || typeof record['impactId'] !== 'string' || typeof record['semanticKey'] !== 'string') {
-        throw new Error(AppText.t('影响请求索引损坏'));
+        throw new AppError({
+          code: 'internal',
+          effect: 'none',
+          message: AppText.t('影响请求索引损坏'),
+        });
       }
       records.push({ requestId: record['requestId'], impactId: record['impactId'], semanticKey: record['semanticKey'] });
     }
@@ -301,13 +334,17 @@ export class ImpactReportStore {
           .map((line) => JSON.parse(line) as ImpactDismissal)
           .filter((item) => item.reportId === report.id && item.reportHash === report.contentHash);
       } catch {
-        throw new Error(AppText.t('影响报告豁免记录损坏'));
+        throw new AppError({
+          code: 'internal',
+          effect: 'none',
+          message: AppText.t('影响报告豁免记录损坏'),
+        });
       }
     });
   }
 
   private ensureOpen(): void {
-    if (this.closed) throw new Error(AppText.t('影响分析服务正在关闭'));
+    if (this.closed) throw AppError.unavailable(AppText.t('影响分析服务正在关闭'));
   }
 
   /**
@@ -318,7 +355,7 @@ export class ImpactReportStore {
     const deadline = Date.now() + ImpactPolicy.LOCK_WAIT_MS;
     while (!this.lock.tryAcquire()) {
       if (Date.now() >= deadline) {
-        throw new Error(AppText.t('影响分析报告存储正被另一进程占用，请稍后重试'));
+        throw AppError.unavailable(AppText.t('影响分析报告存储正被另一进程占用，请稍后重试'));
       }
       await new Promise<void>((resolve) => setTimeout(resolve, 25 + Math.floor(Math.random() * 25)));
       this.ensureOpen();

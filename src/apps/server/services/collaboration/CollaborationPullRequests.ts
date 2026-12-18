@@ -11,6 +11,7 @@ import { CollaborationInput } from './CollaborationInput.ts';
 import { GitHubDeliveryClient } from './GitHubDeliveryClient.ts';
 import { GitHubPushCredential } from './GitHubPushCredential.ts';
 import { GIT } from '../GitCommand.ts';
+import { AppError } from '../../runtime/AppError.ts';
 
 export class CollaborationPullRequests {
   private readonly credentials = new Map<string, string>();
@@ -31,10 +32,10 @@ export class CollaborationPullRequests {
   public async close(): Promise<void> { this.github.close(); await Promise.allSettled(this.polling.values()); this.credentials.clear(); }
   public async connect(actor: string, repositoryId: string, token: string): Promise<void> {
     this.access.assert(actor, 'repositories'); const repo = this.repositories.get(repositoryId);
-    if (!repo.remote) throw new Error('Configure the GitHub repository first');
-    if (token.length < 10 || token.length > 1000 || /\s/.test(token)) throw new Error('Invalid GitHub token');
+    if (!repo.remote) throw AppError.conflict('Configure the GitHub repository first');
+    if (token.length < 10 || token.length > 1000 || /\s/.test(token)) throw AppError.validation('Invalid GitHub token');
     const result = CollaborationInput.record(await this.github.call(token, this.path(repositoryId)));
-    if (!CollaborationInput.record(result['permissions'])['push']) throw new Error('GitHub connection lacks push permission');
+    if (!CollaborationInput.record(result['permissions'])['push']) throw AppError.forbidden('GitHub connection lacks push permission');
     this.credentials.set(repositoryId, token);
     this.store.change((state) => this.access.audit(state, actor, COLLAB_OP.github.connect, repositoryId, 'Host-session credential; reconnect after restart'));
   }
@@ -42,7 +43,7 @@ export class CollaborationPullRequests {
   public async preview(actor: string, orderId: string, repositoryId: string): Promise<CollaborationPullRequest> {
     const order = this.execution.order(orderId); this.access.assert(actor, 'publish', [...order.tasks.map((item) => item.repositoryId), ...order.readRepositoryIds]);
     const candidate = await this.execution.validateCandidate(orderId, repositoryId);
-    const repo = this.repositories.get(repositoryId); if (!repo.remote) throw new Error('GitHub repository not configured');
+    const repo = this.repositories.get(repositoryId); if (!repo.remote) throw AppError.conflict('GitHub repository not configured');
     const pinned = order.repositories.find((item) => item.id === repositoryId)!;
     const baseCommit = await this.git.run(repo.path, [GIT.revParse, 'refs/heads/' + pinned.target]);
     const diff = await this.git.run(candidate.workspace, [GIT.diff, '--no-ext-diff', '--no-textconv', '--stat', baseCommit, candidate.commit]);
@@ -51,7 +52,7 @@ export class CollaborationPullRequests {
     return this.store.change((state) => {
       const rootOrderId = order.parentId ?? orderId;
       let row = state.pullRequests.find((item) => item.orderId === orderId && item.repositoryId === repositoryId) ?? state.pullRequests.find((item) => item.rootOrderId === rootOrderId && item.repositoryId === repositoryId && !([STATUS.merged, STATUS.closed] as readonly string[]).includes(item.status));
-      if (row?.status === STATUS.publishing || row?.status === STATUS.merged || row?.status === STATUS.closed) throw new Error('PR operation is active or terminal');
+      if (row?.status === STATUS.publishing || row?.status === STATUS.merged || row?.status === STATUS.closed) throw AppError.conflict('PR operation is active or terminal');
       if (!row) {
         row = { id: randomUUID(), orderId, rootOrderId, publications: [], repositoryId, snapshot: this.execution.snapshot(order), head: candidate.commit, branch: 'attestkern-delivery/' + order.id + '/' + repositoryId.slice(0, 12), base: pinned.target, baseCommit, preview, status: STATUS.preview, checks: 'unknown', review: 'unknown' }; state.pullRequests.push(row);
       } else {
@@ -64,26 +65,26 @@ export class CollaborationPullRequests {
   }
   public async publish(actor: string, id: string, snapshot: string, grants: { push: boolean; create: boolean; ready: boolean }): Promise<CollaborationPullRequest> {
     const row = this.row(id); this.access.assert(actor, 'publish', [row.repositoryId]);
-    if (!grants.push || !grants.create) throw new Error('Explicit push and PR creation/update authorization required');
-    if (([STATUS.merged, STATUS.closed] as readonly string[]).includes(row.status)) throw new Error('This PR is terminal; create a new delivery');
-    if (this.active.has(id)) throw new Error('PR operation already running');
+    if (!grants.push || !grants.create) throw AppError.forbidden('Explicit push and PR creation/update authorization required');
+    if (([STATUS.merged, STATUS.closed] as readonly string[]).includes(row.status)) throw AppError.conflict('This PR is terminal; create a new delivery');
+    if (this.active.has(id)) throw AppError.conflict('PR operation already running');
     const order = this.execution.order(row.orderId);
     this.access.assert(actor, 'read', [...order.tasks.map((item) => item.repositoryId), ...order.readRepositoryIds]);
-    if (snapshot !== row.snapshot || snapshot !== this.execution.snapshot(order)) throw new Error('Publication preview expired');
+    if (snapshot !== row.snapshot || snapshot !== this.execution.snapshot(order)) throw AppError.conflict('Publication preview expired');
     const candidate = await this.execution.validateCandidate(row.orderId, row.repositoryId);
-    if (candidate.commit !== row.head) throw new Error('Candidate changed');
+    if (candidate.commit !== row.head) throw AppError.conflict('Candidate changed');
     const repo = this.repositories.get(row.repositoryId), token = this.token(row.repositoryId), path = this.path(row.repositoryId);
     const origin = await this.git.run(repo.path, [GIT.remote, 'get-url', 'origin']);
     const expected = repo.remote!.owner + '/' + repo.remote!.repository;
-    if (origin.replace(/^git@github\.com:/, '').replace(/^https:\/\/github\.com\//, '').replace(/\.git$/, '').toLowerCase() !== expected.toLowerCase()) throw new Error('Registered GitHub target does not match repository origin');
+    if (origin.replace(/^git@github\.com:/, '').replace(/^https:\/\/github\.com\//, '').replace(/\.git$/, '').toLowerCase() !== expected.toLowerCase()) throw AppError.conflict('Registered GitHub target does not match repository origin');
     this.active.add(id); this.update(id, (item) => { item.status = STATUS.publishing; delete item.error; });
     try {
       const target = CollaborationInput.record(await this.github.call(token, path + '/git/ref/heads/' + row.base));
-      if (String(CollaborationInput.record(target['object'])['sha']) !== row.baseCommit) throw new Error('Remote target branch changed; refresh and revalidate the candidate');
+      if (String(CollaborationInput.record(target['object'])['sha']) !== row.baseCommit) throw AppError.conflict('Remote target branch changed; refresh and revalidate the candidate');
       const remote = await this.github.call(token, path + '/git/ref/heads/' + row.branch, 'GET', undefined, true);
       if (remote !== undefined) {
         const head = String(CollaborationInput.record(CollaborationInput.record(remote)['object'])['sha']);
-        if (head !== row.head && head !== row.publishedHead) throw new Error('Remote branch changed; refusing to overwrite human commits');
+        if (head !== row.head && head !== row.publishedHead) throw AppError.conflict('Remote branch changed; refusing to overwrite human commits');
       }
       this.access.assert(actor, 'publish', [row.repositoryId]);
       await this.execution.validateCandidate(row.orderId, row.repositoryId);
@@ -92,12 +93,12 @@ export class CollaborationPullRequests {
       finally { credential.dispose(); }
       this.update(id, (item) => { item.publishedHead = row.head; });
       const existing = await this.github.list(token, path + '/pulls?state=all&head=' + encodeURIComponent(repo.remote!.owner + ':' + row.branch));
-      if (existing.length > 1) throw new Error('Multiple PRs use this branch; reconcile before updating');
+      if (existing.length > 1) throw AppError.conflict('Multiple PRs use this branch; reconcile before updating');
       const match = existing[0];
       let pull: Record<string, unknown>;
       if (match) {
-        if (match['state'] === 'closed') throw new Error('Existing PR is closed; create a new delivery instead of reopening it silently');
-        if (CollaborationInput.record(match['base'])['ref'] !== row.base) throw new Error('Existing PR target was changed; reconcile before updating');
+        if (match['state'] === 'closed') throw AppError.conflict('Existing PR is closed; create a new delivery instead of reopening it silently');
+        if (CollaborationInput.record(match['base'])['ref'] !== row.base) throw AppError.conflict('Existing PR target was changed; reconcile before updating');
         const original = typeof match['body'] === 'string' ? match['body'] : '';
         const generated = this.body(order);
         const body = /<!-- attestkern:begin -->[\s\S]*?<!-- attestkern:end -->/.test(original) ? original.replace(/<!-- attestkern:begin -->[\s\S]*?<!-- attestkern:end -->/, generated) : original + '\n\n' + generated;
@@ -142,27 +143,27 @@ export class CollaborationPullRequests {
   }
   public async merge(actor: string, id: string, expectedHead: string, authorized: boolean): Promise<CollaborationPullRequest> {
     const previous = this.row(id); this.access.assert(actor, 'merge', [previous.repositoryId]);
-    if (!authorized) throw new Error('Explicit merge authorization required');
+    if (!authorized) throw AppError.forbidden('Explicit merge authorization required');
     const row = await this.sync(actor, id), order = this.execution.order(row.orderId);
     if (row.status === STATUS.merged) return row;
-    if (row.head !== expectedHead || row.publishedHead !== expectedHead || row.checks !== 'passed' || row.review !== 'approved' || row.status !== STATUS.open || order.status !== STATUS.accepted || row.snapshot !== this.execution.snapshot(order)) throw new Error('Current commit, checks, independent approval and accepted candidate are required');
+    if (row.head !== expectedHead || row.publishedHead !== expectedHead || row.checks !== 'passed' || row.review !== 'approved' || row.status !== STATUS.open || order.status !== STATUS.accepted || row.snapshot !== this.execution.snapshot(order)) throw AppError.conflict('Current commit, checks, independent approval and accepted candidate are required');
     const dependencies = order.tasks.filter((task) => task.repositoryId === row.repositoryId).flatMap((task) => task.dependencies.map((edge) => order.tasks.find((item) => item.id === edge.taskId)!.repositoryId)).filter((repoId) => repoId !== row.repositoryId);
-    if (dependencies.some((repoId) => !this.store.read().pullRequests.some((item) => item.orderId === row.orderId && item.repositoryId === repoId && item.status === STATUS.merged))) throw new Error('Merge prerequisite repositories first');
+    if (dependencies.some((repoId) => !this.store.read().pullRequests.some((item) => item.orderId === row.orderId && item.repositoryId === repoId && item.status === STATUS.merged))) throw AppError.conflict('Merge prerequisite repositories first');
     this.access.assert(actor, 'merge', [row.repositoryId]);
     await this.execution.validateCandidate(row.orderId, row.repositoryId);
     const target = CollaborationInput.record(await this.github.call(this.token(row.repositoryId), this.path(row.repositoryId) + '/git/ref/heads/' + row.base));
-    if (String(CollaborationInput.record(target['object'])['sha']) !== row.baseCommit) throw new Error('Target branch changed; integrate and reapprove before merging');
-    if (this.active.has(id)) throw new Error('PR operation already running');
+    if (String(CollaborationInput.record(target['object'])['sha']) !== row.baseCommit) throw AppError.conflict('Target branch changed; integrate and reapprove before merging');
+    if (this.active.has(id)) throw AppError.conflict('PR operation already running');
     this.active.add(id); this.update(id, (item) => { item.status = STATUS.unknown; item.error = 'Merge awaiting remote confirmation'; });
     try {
       const result = CollaborationInput.record(await this.github.call(this.token(row.repositoryId), this.path(row.repositoryId) + '/pulls/' + row.number + '/merge', 'PUT', { sha: expectedHead, merge_method: 'merge' }));
-      if (result['merged'] !== true) throw new Error('GitHub did not confirm merge');
+      if (result['merged'] !== true) throw new AppError({ code: 'conflict', effect: 'possible', message: 'GitHub did not confirm merge' });
       this.update(id, (item) => { item.status = STATUS.merged; item.syncedAt = new Date().toISOString(); delete item.error; }); this.store.change((state) => this.access.audit(state, actor, COLLAB_OP.pr.merge, id, expectedHead)); return this.row(id);
     } finally { this.active.delete(id); }
   }
-  private row(id: string): CollaborationPullRequest { const row = this.store.read().pullRequests.find((item) => item.id === id); if (!row) throw new Error('PR not found'); this.execution.order(row.orderId); return row; }
-  private path(id: string): string { const repo = this.repositories.get(id, false); if (!repo.remote) throw new Error('GitHub repository not configured'); return '/repos/' + repo.remote.owner + '/' + repo.remote.repository; }
-  private token(id: string): string { const token = this.credentials.get(id); if (!token) throw new Error('Reconnect GitHub for this host session'); return token; }
+  private row(id: string): CollaborationPullRequest { const row = this.store.read().pullRequests.find((item) => item.id === id); if (!row) throw AppError.notFound('PR not found'); this.execution.order(row.orderId); return row; }
+  private path(id: string): string { const repo = this.repositories.get(id, false); if (!repo.remote) throw AppError.conflict('GitHub repository not configured'); return '/repos/' + repo.remote.owner + '/' + repo.remote.repository; }
+  private token(id: string): string { const token = this.credentials.get(id); if (!token) throw AppError.unavailable('Reconnect GitHub for this host session'); return token; }
   private body(order: CollaborationOrder): string { return '<!-- attestkern:begin -->\n## Goal\n' + order.goal + '\n\nDelivery: ' + order.id + (order.parentId ? '\nRepair chain: ' + order.parentId : '') + '\n\n## Acceptance\n' + order.acceptance.map((item) => '- ' + item).join('\n') + '\n\n## Verified candidates\n' + order.candidates.map((item) => '- ' + item.repositoryId + ': `' + item.commit + '` (local verification and independent review complete)').join('\n') + (order.jointChecks.length ? '\n\nJoint checks: ' + order.jointEvidence.map((item) => item.name + ': ' + item.status + ' (exit ' + item.exitCode + ')').join('; ') : '') + '\n\nRemote checks and review are tracked separately.\n<!-- attestkern:end -->'; }
-  private update(id: string, change: (row: CollaborationPullRequest) => void): void { this.store.change((state) => { const row = state.pullRequests.find((item) => item.id === id); if (!row) throw new Error('PR not found'); change(row); }); }
+  private update(id: string, change: (row: CollaborationPullRequest) => void): void { this.store.change((state) => { const row = state.pullRequests.find((item) => item.id === id); if (!row) throw AppError.notFound('PR not found'); change(row); }); }
 }

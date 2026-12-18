@@ -13,6 +13,7 @@ import {
 } from '@attestkern/app-contracts';
 import type { ImpactReport } from '@attestkern/app-contracts';
 import { AppText } from '../../../i18n/AppText.ts';
+import { AppError } from '../../runtime/AppError.ts';
 
 /**
  * 持久化影响报告的结构与取值校验（不可信文件边界）。
@@ -154,6 +155,10 @@ export class ImpactReportValidator {
   }
 
   private static fail(id: string): never {
-    throw new Error(AppText.t('影响报告格式不支持，保留原文件：') + id);
+    throw new AppError({
+      code: 'internal',
+      effect: 'none',
+      message: AppText.t('影响报告格式不支持，保留原文件：') + id,
+    });
   }
 }

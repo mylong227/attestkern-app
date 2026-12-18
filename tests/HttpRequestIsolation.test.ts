@@ -32,16 +32,21 @@ function incoming(host: string, origin: string | undefined, token = 'secret'): I
 }
 
 test('守卫矩阵：无凭据/仅 Cookie/仅查询串，以及非回环必须显式声明 TLS 反代', () => {
-  const guard = new ServerAuthGuard('secret');
+  const guard = new ServerAuthGuard('secret', '127.0.0.1', (id) => id === 'browser-session');
   const make = (headers: Record<string, string>, url = '/rpc'): IncomingMessage =>
     ({ url, headers } as unknown as IncomingMessage);
   assert.equal(guard.verify(make({ host: '127.0.0.1:8787' })), false, '无凭据拒绝');
   assert.equal(
-    guard.verify(make({ host: '127.0.0.1:8787', cookie: 'attestkern_serve_token=secret' })),
+    guard.verify(make({ host: '127.0.0.1:8787', cookie: 'attestkern_session=browser-session' })),
     true,
-    '仅 Cookie 放行（同源浏览器）',
+    '仅已登记会话 Cookie 放行（同源浏览器）',
   );
-  assert.equal(guard.verify(make({ host: '127.0.0.1:8787' }, '/rpc?token=secret')), true, '仅查询串放行（SSE）');
+  assert.equal(
+    guard.verify(make({ host: '127.0.0.1:8787', cookie: 'attestkern_session=secret' })),
+    false,
+    '长期令牌即使放进 Cookie 也不再等价于浏览器会话',
+  );
+  assert.equal(guard.verify(make({ host: '127.0.0.1:8787' }, '/rpc?token=secret')), false, '查询串永不承载凭据');
   assert.equal(guard.verify(make({ host: '127.0.0.1:8787' }, '/healthz')), true, '存活探针公开');
   assert.equal(guard.authorized(make({ host: '127.0.0.1:8787' }, '/healthz')), false, '匿名探针不算已认证');
   const previous = process.env[ServerAuthGuard.TLS_PROXY_ENV];
@@ -79,11 +84,19 @@ test('嵌入工作区贯穿 RPC 和预览，预览来源不能借 Cookie 升级 
   writeFileSync(join(workspace, 'preview.html'), '<!doctype html><title>preview</title>');
   const harness = await createAttestKernel({ workspace, pluginsDir: join(workspace, 'empty-plugins'), transport: { http: { port: 0, token } } });
   const origin = new URL(harness.url!).origin;
+  // 浏览器先以一次性交换建立 opaque 会话；后续数据面只携带 HttpOnly Cookie。
+  const exchange = await fetch(origin + '/auth/session', {
+    method: 'POST',
+    headers: { authorization: 'Bearer ' + token },
+  });
+  assert.equal(exchange.status, 204);
+  const sessionCookie = exchange.headers.get('set-cookie')?.split(';')[0] ?? '';
+  assert.match(sessionCookie, /^attestkern_session=/);
   const upgrade = (source: string): Promise<number | undefined> => new Promise((resolve, reject) => {
     const req = request(origin + '/ws', { headers: {
       Connection: 'Upgrade', Upgrade: 'websocket', 'Sec-WebSocket-Version': '13',
       'Sec-WebSocket-Key': randomBytes(16).toString('base64'), Origin: source,
-      Cookie: ServerAuthGuard.COOKIE_NAME + '=' + token,
+      Cookie: sessionCookie,
     } });
     req.on('upgrade', (response, socket) => { socket.destroy(); resolve(response.statusCode); });
     req.on('response', (response) => { response.resume(); resolve(response.statusCode); });
@@ -108,6 +121,7 @@ test('嵌入工作区贯穿 RPC 和预览，预览来源不能借 Cookie 升级 
     assert.equal((await fetch(previewOrigin + '/preview.html')).status, 200);
     assert.equal(await upgrade(previewOrigin), 401);
     assert.equal(await upgrade(origin), 101);
+    assert.equal((await fetch(origin + '/rpc?token=' + token, { method: 'POST' })).status, 401);
   } finally {
     await harness.close();
   }

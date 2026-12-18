@@ -641,9 +641,8 @@ export class AppController {
       this.streamGraceTimer = setTimeout(() => {
         this.streamGraceTimer = null;
         this.host.patch({ connected: false, streamState: 'closed' });
-        // 宽限期满仍连不上：close 后用**当前**令牌重建（2026-11-08 审计）。EventSource 的自动
-        // 重连永远复用构造时的 URL——令牌轮换后它会拿旧 ?token= 无限重试且永不换新；这里是
-        // 唯一确定性自愈入口（若 401 横幅里提交了新令牌，reconnect 即取到）。
+        // 宽限期满仍连不上：close 后显式重建。EventSource 的自动重连会复用旧连接配置；
+        // 这里是唯一确定性自愈入口，401 横幅换取新 Cookie 后由同一入口重建 SSE。
         this.services.stream.reconnect();
       }, AppController.STREAM_DISCONNECT_GRACE_MS);
     };

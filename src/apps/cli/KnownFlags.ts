@@ -80,6 +80,8 @@ export const KNOWN_EXTRA_FLAGS: ReadonlySet<string> = new Set([
   // 工作区信任闸（2026-10-22）：显式信任当前工作区的项目级配置（mcpServers/approval/baseUrl 等）。
   // 未登记会让「未知旗标 fail-closed」直接打死 `serve --trust-workspace`。
   '--trust-workspace',
+  // serve 只读实例：不竞争工作区写权，只放行查询 RPC；写操作由服务端统一拒绝。
+  '--read-only',
   '--source',
   '--loose',
   '--declare',

@@ -10,6 +10,7 @@ import { CollaborationInput } from './CollaborationInput.ts';
 import { CollaborationOrganizations } from './CollaborationOrganizations.ts';
 import { CollaborationPathPolicy } from './CollaborationPathPolicy.ts';
 import { DIGEST_ALGORITHM, DIGEST_ENCODING } from '../DigestAlgorithm.ts';
+import { AppError } from '../../runtime/AppError.ts';
 
 /** Member identities belong to the collaboration gateway, not the legacy serve token. */
 /**
@@ -30,10 +31,10 @@ const INVITABLE_ROLES: readonly CollaborationMembership['role'][] = [
 export class CollaborationAccess {
   public constructor(private readonly store: CollaborationStore, private readonly projectId?: string) {}
   public authenticate(token: string): string {
-    if (token.length < 32 || token.length > 256) throw new Error('Member authentication required');
+    if (token.length < 32 || token.length > 256) throw AppError.unauthorized('Member authentication required');
     const hash = this.digest(token);
     const member = this.store.read().members.find((item) => item.tokenHash.length === hash.length && timingSafeEqual(Buffer.from(item.tokenHash), Buffer.from(hash)));
-    if (member === undefined) throw new Error('Member authentication required');
+    if (member === undefined) throw AppError.unauthorized('Member authentication required');
     this.assert(member.id, 'read');
     return member.id;
   }
@@ -41,13 +42,13 @@ export class CollaborationAccess {
   public assert(actor: string, action: string, repositoryIds: readonly string[] = []): CollaborationMember {
     const state = this.store.read(), organization = this.organization(state);
     const member = state.members.find((item) => item.id === actor && item.active);
-    if (member === undefined || (member.expiresAt !== undefined && Date.parse(member.expiresAt) <= Date.now())) throw new Error('Member permission revoked or expired');
+    if (member === undefined || (member.expiresAt !== undefined && Date.parse(member.expiresAt) <= Date.now())) throw AppError.forbidden('Member permission revoked or expired');
     const membership = CollaborationOrganizations.membership(member, organization.id);
-    if (!membership) throw new Error('Member is outside this organization');
-    if (!organization.active && action !== 'read') throw new Error('Organization is archived read-only');
+    if (!membership) throw AppError.forbidden('Member is outside this organization');
+    if (!organization.active && action !== 'read') throw AppError.forbidden('Organization is archived read-only');
     const actions = this.granted(membership.role);
-    if (!actions.includes('*') && !actions.includes(action)) throw new Error('Permission denied: ' + action);
-    if (membership.role !== COLLAB_ROLE.owner && membership.role !== COLLAB_ROLE.admin && repositoryIds.some((id) => !membership.repositoryIds.includes(id))) throw new Error('Repository permission denied');
+    if (!actions.includes('*') && !actions.includes(action)) throw AppError.forbidden('Permission denied: ' + action);
+    if (membership.role !== COLLAB_ROLE.owner && membership.role !== COLLAB_ROLE.admin && repositoryIds.some((id) => !membership.repositoryIds.includes(id))) throw AppError.forbidden('Repository permission denied');
     return member;
   }
   public role(actor: string): CollaborationMembership['role'] { return this.membership(this.assert(actor, 'read')).role; }
@@ -64,14 +65,14 @@ export class CollaborationAccess {
   }
   public membershipFor(actor: string, state = this.store.read()): CollaborationMembership {
     const member = state.members.find((item) => item.id === actor);
-    if (!member) throw new Error('Member not found');
+    if (!member) throw AppError.notFound('Member not found');
     return this.membership(member);
   }
   public invite(actor: string, input: Record<string, unknown>, version: number): { id: string; token: string; reused: boolean } {
     this.assert(actor, 'members');
     const role = CollaborationInput.text(input['role'], 'role') as CollaborationMembership['role'];
-    if (!INVITABLE_ROLES.includes(role)) throw new Error('Invalid invite role');
-    if (role === COLLAB_ROLE.admin && this.role(actor) !== COLLAB_ROLE.owner) throw new Error('Only owner may grant admin');
+    if (!INVITABLE_ROLES.includes(role)) throw AppError.validation('Invalid invite role');
+    if (role === COLLAB_ROLE.admin && this.role(actor) !== COLLAB_ROLE.owner) throw AppError.forbidden('Only owner may grant admin');
     const token = randomBytes(32).toString('base64url'), hash = this.digest(token);
     const repositoryIds = CollaborationInput.strings(input['repositoryIds'] ?? [], 'repository scope');
     const directories = this.directories(input['directoryPermissions'] ?? [], repositoryIds);
@@ -79,9 +80,9 @@ export class CollaborationAccess {
     const id = existingId || randomUUID(), expiresAt = new Date(Date.now() + CollaborationInput.integer(input['days'] ?? 7, 'invitation days', 1, 365) * 86400000).toISOString();
     this.store.change((state) => {
       const organization = this.organization(state);
-      if (repositoryIds.some((repo) => !state.repositories.some((item) => item.id === repo && item.organizationId === organization.id && item.active))) throw new Error('Unknown repository scope');
+      if (repositoryIds.some((repo) => !state.repositories.some((item) => item.id === repo && item.organizationId === organization.id && item.active))) throw AppError.validation('Unknown repository scope');
       let member = state.members.find((item) => item.id === id);
-      if (member && CollaborationOrganizations.membership(member, organization.id)) throw new Error('Member already belongs to this organization');
+      if (member && CollaborationOrganizations.membership(member, organization.id)) throw AppError.conflict('Member already belongs to this organization');
       if (!member) {
         member = { id, name: CollaborationInput.text(input['name'], 'member name', 100), role, repositoryIds, memberships: [], active: true, tokenHash: hash, expiresAt };
         state.members.push(member);
@@ -99,8 +100,8 @@ export class CollaborationAccess {
     this.store.change((state) => {
       const organization = this.organization(state), member = state.members.find((item) => item.id === id);
       const membership = member && CollaborationOrganizations.membership(member, organization.id);
-      if (!member || !membership || membership.role === COLLAB_ROLE.owner || id === actor) throw new Error('Cannot revoke owner or current member');
-      if (membership.role === COLLAB_ROLE.admin && this.role(actor) !== COLLAB_ROLE.owner) throw new Error('Only owner may revoke admin');
+      if (!member || !membership || membership.role === COLLAB_ROLE.owner || id === actor) throw AppError.forbidden('Cannot revoke owner or current member');
+      if (membership.role === COLLAB_ROLE.admin && this.role(actor) !== COLLAB_ROLE.owner) throw AppError.forbidden('Only owner may revoke admin');
       member.memberships = member.memberships.filter((item) => item.organizationId !== organization.id);
       if (!member.memberships.length) { member.active = false; member.tokenHash = ''; }
       else { member.role = member.memberships[0]!.role; member.repositoryIds = member.memberships[0]!.repositoryIds; }
@@ -112,14 +113,14 @@ export class CollaborationAccess {
   }
   private membership(member: CollaborationMember): CollaborationMembership {
     const membership = CollaborationOrganizations.membership(member, this.organization().id);
-    if (!membership) throw new Error('Member is outside this organization');
+    if (!membership) throw AppError.forbidden('Member is outside this organization');
     return membership;
   }
   private directories(value: unknown, repositoryIds: readonly string[]): CollaborationDirectoryPermission[] {
-    if (!Array.isArray(value) || value.length > 20) throw new Error('Invalid directory permissions');
+    if (!Array.isArray(value) || value.length > 20) throw AppError.validation('Invalid directory permissions');
     return value.map((raw) => {
       const row = CollaborationInput.record(raw), repositoryId = CollaborationInput.text(row['repositoryId'], 'directory repository', 100);
-      if (!repositoryIds.includes(repositoryId)) throw new Error('Directory permission is outside repository scope');
+      if (!repositoryIds.includes(repositoryId)) throw AppError.validation('Directory permission is outside repository scope');
       const read = this.paths(row['read'] ?? [], 'read directory'), write = this.paths(row['write'] ?? [], 'write directory');
       return { repositoryId, read, write };
     });

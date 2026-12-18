@@ -4,13 +4,13 @@
 //
 // ① `approval.request` / `question.request` 无条件 patch 单槽——服务端可同时挂起多条
 //    （多线程并行回合），后到的 B 卡把用户正在看的 A 卡静默顶掉，A 的工具一直挂起而无人可见；
-// ② 断连宽限期满后没有任何「带当前令牌重建」的入口——EventSource 拿旧 URL 无限重试。
+// ② 断连宽限期满后没有确定性重建入口——EventSource 拿旧 URL 无限重试。
 //
 // ## 判据
 //
 // ① A 卡在显示时 B 卡到达 ⇒ A 保持不动 + 排队 toast；提问同纪律；
-// ② onerror 后推满 4s 宽限 ⇒ 必须用当前令牌重建 EventSource（实例数 +1，旧连接 closed）；
-// ③ attestkern:token-updated（401 横幅就地换令牌）⇒ 立即重建；unmount 后事件不再引发重建。
+// ② onerror 后推满 4s 宽限 ⇒ 必须重建 EventSource（实例数 +1，旧连接 closed，URL 无令牌）；
+// ③ attestkern:token-updated（401 横幅换取新会话）⇒ 立即重建；unmount 后事件不再引发重建。
 //
 // 直跑（web 测试统一入口）：npm run web:test
 // @vitest-environment jsdom
@@ -20,7 +20,6 @@ import { afterEach, test, vi } from 'vitest';
 import type { AppHost } from '../src/ui/controllers/AppController.ts';
 
 const { AppController } = await import('../src/ui/controllers/AppController.ts');
-const { authToken } = await import('../src/core/AuthToken.ts');
 
 /** 记录实例的 EventSource 替身（AppController 走 connectStream → stream.connect）。 */
 class FakeEventSource {
@@ -83,7 +82,6 @@ function lastToast(state: ReturnType<typeof makeHost>['state']): string {
 afterEach(() => {
   for (const ctrl of created) ctrl.unmount();
   created.length = 0;
-  authToken.set('');
   vi.useRealTimers();
 });
 
@@ -122,16 +120,15 @@ test('提问单槽：同一纪律（占用不覆盖 + 提示）', () => {
   assert.match(lastToast(state), /排队/);
 });
 
-test('宽限期满：必须用当前令牌重建 EventSource（旧连接 closed）', () => {
+test('宽限期满：必须重建 EventSource（旧连接 closed，认证仍由 Cookie 携带）', () => {
   globalAsAny.EventSource = FakeEventSource;
   FakeEventSource.instances = [];
   vi.useFakeTimers();
   const { host, state } = makeHost();
-  authToken.set('tok-1');
   const ctrl = makeCtrl(host);
   ctrl.connectStream();
   assert.equal(FakeEventSource.instances.length, 1);
-  assert.match(FakeEventSource.instances[0]!.url, /token=tok-1/);
+  assert.equal(FakeEventSource.instances[0]!.url, '/events');
 
   FakeEventSource.instances[0]!.onerror?.();
   assert.equal(state.streamState, 'connecting', '宽限期内是「重连中」');
@@ -139,7 +136,7 @@ test('宽限期满：必须用当前令牌重建 EventSource（旧连接 closed�
   assert.equal(state.streamState, 'closed', '宽限期满认定断开');
   assert.equal(FakeEventSource.instances.length, 2, '宽限期满必须触发 reconnect');
   assert.equal(FakeEventSource.instances[0]!.closed, true);
-  assert.match(FakeEventSource.instances[1]!.url, /token=tok-1/);
+  assert.equal(FakeEventSource.instances[1]!.url, '/events');
 });
 
 test('设置页保存审批档位 ⇒ 输入区权限状态同步回写（避免「设置页改了、chip 不变」）', () => {
@@ -153,7 +150,7 @@ test('设置页保存审批档位 ⇒ 输入区权限状态同步回写（避免
   );
 });
 
-test('attestkern:token-updated（401 横幅就地换令牌）⇒ 立即用新令牌重建；unmount 后不再响应', () => {
+test('attestkern:token-updated（401 横幅换取新会话）⇒ 立即重建；unmount 后不再响应', () => {
   globalAsAny.EventSource = FakeEventSource;
   FakeEventSource.instances = [];
   const { host } = makeHost();
@@ -161,10 +158,9 @@ test('attestkern:token-updated（401 横幅就地换令牌）⇒ 立即用新令
   ctrl.connectStream();
   assert.equal(FakeEventSource.instances.length, 1);
 
-  authToken.set('fresh-token');
   window.dispatchEvent(new CustomEvent('attestkern:token-updated'));
-  assert.equal(FakeEventSource.instances.length, 2, '换令牌必须立即重建 SSE 流');
-  assert.match(FakeEventSource.instances[1]!.url, /token=fresh-token/);
+  assert.equal(FakeEventSource.instances.length, 2, '会话更新必须立即重建 SSE 流');
+  assert.equal(FakeEventSource.instances[1]!.url, '/events');
 
   ctrl.unmount();
   window.dispatchEvent(new CustomEvent('attestkern:token-updated'));

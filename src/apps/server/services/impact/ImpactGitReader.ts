@@ -5,6 +5,7 @@ import { IMPACT_WARNING_CODE } from '@attestkern/app-contracts';
 import type { ImpactWarning } from '@attestkern/app-contracts';
 import { DeliveryGit } from '../delivery/DeliveryGit.ts';
 import { GIT } from '../GitCommand.ts';
+import { AppError } from '../../runtime/AppError.ts';
 
 /** 只读 Git 读取结果：提交范围差异 + 工作区脏状态告警。 */
 export interface ImpactGitDiff {
@@ -32,7 +33,9 @@ export class ImpactGitReader {
     const normalized = process.platform === 'win32' ? root.toLowerCase() : root;
     if (repoOverride !== undefined) {
       const requested = process.platform === 'win32' ? repoOverride.toLowerCase() : repoOverride;
-      if (requested !== normalized) throw new Error(AppText.t('当前项目已变化，请刷新影响分析'));
+      if (requested !== normalized) {
+        throw AppError.conflict(AppText.t('当前项目已变化，请刷新影响分析'));
+      }
     }
     return root;
   }
@@ -92,14 +95,32 @@ export class ImpactGitReader {
     let index = 0;
     while (index < tokens.length) {
       const status = tokens[index++] ?? '';
-      if (!/^[A-Z][0-9]*$/u.test(status)) throw new Error(AppText.t('Git 差异输出格式无效'));
+      if (!/^[A-Z][0-9]*$/u.test(status)) {
+        throw new AppError({
+          code: 'internal',
+          effect: 'none',
+          message: AppText.t('Git 差异输出格式无效'),
+        });
+      }
       const letter = status.charAt(0);
       const renames = letter === 'R' || letter === 'C';
       const first = tokens[index++];
-      if (first === undefined) throw new Error(AppText.t('Git 差异输出格式无效'));
+      if (first === undefined) {
+        throw new AppError({
+          code: 'internal',
+          effect: 'none',
+          message: AppText.t('Git 差异输出格式无效'),
+        });
+      }
       if (renames) {
         const second = tokens[index++];
-        if (second === undefined) throw new Error(AppText.t('Git 差异输出格式无效'));
+        if (second === undefined) {
+          throw new AppError({
+            code: 'internal',
+            effect: 'none',
+            message: AppText.t('Git 差异输出格式无效'),
+          });
+        }
         entries.push({ status, path: second, ...(letter === 'R' ? { oldPath: first } : {}) });
       } else {
         entries.push({ status, path: first });
@@ -110,10 +131,12 @@ export class ImpactGitReader {
 
   private async commit(root: string, ref: string): Promise<string> {
     if (ref !== 'HEAD' && !/^[a-f0-9]{40,64}$/u.test(ref)) {
-      throw new Error(AppText.t('提交引用必须是 40–64 位哈希或 HEAD'));
+      throw AppError.validation(AppText.t('提交引用必须是 40–64 位哈希或 HEAD'));
     }
     const resolved = await this.readOnly(root, [GIT.revParse, '--verify', ref + '^{commit}']);
-    if (!/^[a-f0-9]{40,64}$/u.test(resolved)) throw new Error(AppText.t('无法解析提交：') + ref);
+    if (!/^[a-f0-9]{40,64}$/u.test(resolved)) {
+      throw AppError.notFound(AppText.t('无法解析提交：') + ref);
+    }
     await this.assertCommit(root, resolved, ref);
     return resolved;
   }
@@ -121,10 +144,11 @@ export class ImpactGitReader {
   private async assertCommit(root: string, hash: string, original: string): Promise<void> {
     try {
       const type = await this.readOnly(root, [GIT.catFile, '-t', hash]);
-      if (type !== 'commit') throw new Error('not-commit');
+      if (type === 'commit') return;
     } catch {
-      throw new Error(AppText.t('无法解析提交：') + original);
+      /* fall through to the single typed error below */
     }
+    throw AppError.notFound(AppText.t('无法解析提交：') + original);
   }
 
   private async isAncestor(root: string, base: string, head: string): Promise<boolean> {

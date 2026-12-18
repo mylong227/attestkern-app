@@ -10,6 +10,7 @@ import { DeliveryGit } from './DeliveryGit.ts';
 import { DeliveryCapacity } from './DeliveryCapacity.ts';
 import { DeliveryProcess } from './DeliveryProcess.ts';
 import { DeliveryEnvironmentInspector } from './DeliveryEnvironmentInspector.ts';
+import { AppError } from '../../runtime/AppError.ts';
 
 /** Check evidence is usable only for the exact source snapshot it verified. */
 export class VerificationService {
@@ -29,7 +30,7 @@ export class VerificationService {
         this.record(workspace, check, attemptId, temp, revision, status, result.exitCode, result.output, startedAt, save, result.reason, environment);
         if (status !== EVIDENCE_STATUS.passed) {
           for (const pending of checks.slice(index + 1)) this.record(workspace, pending, attemptId, temp, revision, EVIDENCE_STATUS.notRun, null, AppText.t('前置检查未通过，未执行后续检查'), new Date().toISOString(), save);
-          throw new Error(AppText.t('验证未通过：') + check.name + '（' + status + '）');
+          throw new AppError({ code: 'conflict', effect: 'possible', message: AppText.t('验证未通过：') + check.name + '（' + status + '）' });
         }
       }
       return revision;

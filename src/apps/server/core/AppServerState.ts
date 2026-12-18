@@ -15,6 +15,7 @@ import type { VaultPort } from '../../../host/kernel/contracts.ts';
 import type { GraphNodeStatus } from '../../../host/kernel/autonomy.ts';
 import type { ResolvedConfig, SubagentTreePort } from '../../../host/kernel/contracts.ts';
 import type { ServerEventBridge } from './ServerEventBridge.ts';
+import type { RuntimeRole } from '../runtime/WorkspaceOwnership.ts';
 
 /** AppServer 选项。 */
 export interface AppServerOptions {
@@ -22,6 +23,10 @@ export interface AppServerOptions {
   /** 界面语言（服务端用户可见文案的语言；缺省 zh）。 */
   readonly locale?: AppLocale | undefined;
   readonly transport: Transport;
+  /** 运行角色：owner 独占工作区写权；read-only 只提供查询与既有状态读取。 */
+  readonly runtimeRole?: RuntimeRole | undefined;
+  /** 运行租约归属根（缺省 ATTESTKERN_HOME；测试注入隔离用）。 */
+  readonly runtimeHome?: string | undefined;
   readonly skills?: SkillRegistry | undefined;
   /** 自动化任务存储（缺省不启用调度；CLI serve 注入用户级文件）。 */
   readonly automations?: ServerAutomations | undefined;

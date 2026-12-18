@@ -42,16 +42,17 @@ export class TurnOrchestration {
     await this.s.awaitPlugins();
     const threadId = String(params['threadId'] ?? '');
     // 与 turns.run 同一把单飞锁：threads.continue 也不能在跑着的会话上再起一回合。
-    if (threadId !== '' && !this.s.tryAcquireSession(threadId)) {
+    if (threadId !== '' && !(await this.s.acquireSession(threadId))) {
       return { ok: false, error: SESSION_FAILURE.running };
     }
     try {
+      if (threadId !== '') this.s.guardSession(threadId);
       const result = await (await this.s.runtime.agent())
         .resume(threadId, String(params['prompt'] ?? ''));
       this.s.threads.set(result.sessionId, result.sessionId);
       return this.threadResult(result);
     } finally {
-      if (threadId !== '') this.s.activeTurns.delete(threadId);
+      if (threadId !== '') this.s.releaseSession(threadId);
       this.notifySessionsChanged(threadId);
     }
   }
@@ -63,12 +64,18 @@ export class TurnOrchestration {
    */
   public async forkThread(params: Record<string, unknown>): Promise<unknown> {
     await this.s.awaitPlugins();
+    const sourceId = String(params['threadId'] ?? '');
+    if (sourceId !== '' && !(await this.s.acquireSession(sourceId))) {
+      return { ok: false, error: SESSION_FAILURE.running };
+    }
     try {
+      if (sourceId !== '') this.s.guardSession(sourceId);
       const result = await (await this.s.runtime.agent())
-        .fork(String(params['threadId'] ?? ''), String(params['prompt'] ?? ''));
+        .fork(sourceId, String(params['prompt'] ?? ''));
       this.s.threads.set(result.sessionId, result.sessionId);
       return this.threadResult(result);
     } finally {
+      if (sourceId !== '') this.s.releaseSession(sourceId);
       // fork 的新 id 由内核产生，失败时也应通知客户端重新读取全局运行态。
       this.notifySessionsChanged();
     }
@@ -138,10 +145,11 @@ export class TurnOrchestration {
     const threadId = requestedThreadId === '' ? Id.id('sess') : requestedThreadId;
     // 单飞锁：同一 threadId 的第二个回合直接拒绝。没有它会两个回合各自 hydrate、
     // 各自在回合末全量覆盖写 ⇒ 后写者静默吃掉先写者的事件历史。
-    if (!this.s.tryAcquireSession(threadId)) {
+    if (!(await this.s.acquireSession(threadId))) {
       return { ok: false, error: SESSION_FAILURE.running };
     }
     try {
+      this.s.guardSession(threadId);
       const prompt = String(params['prompt'] ?? '');
       const images = params['images'] as readonly ImageContent[] | undefined;
       const files = params['files'] as readonly FileAttachment[] | undefined;
@@ -163,7 +171,7 @@ export class TurnOrchestration {
       this.s.threads.set(result.sessionId, result.sessionId);
       return this.threadResult(result);
     } finally {
-      this.s.activeTurns.delete(threadId);
+      this.s.releaseSession(threadId);
       // B1：回合结束事件流落盘——读档缓存失效（下次翻页读新流）。
       invalidateEventsCache(threadId);
       // 完成信号必须在运行锁释放后广播，其他窗口和已切走的视图才会拿到正确运行态。

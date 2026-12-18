@@ -1,6 +1,7 @@
 import { RPC } from '@attestkern/app-contracts';
 import { AppText } from '../../i18n/AppText.ts';
 import type { ServerModule, ServerModuleContext } from '../core/ServerModule.ts';
+import { AppError } from '../runtime/AppError.ts';
 
 /**
  * 自动化任务模块：`automations.*`（列表/创建/删除/启停/立即运行）。
@@ -21,7 +22,7 @@ class AutomationsModule implements ServerModule {
     const s = ctx.services;
     const store = s.options.automations;
     const requireStore = (): NonNullable<typeof store> => {
-      if (store === undefined) throw new Error(AppText.t('自动化未接线'));
+      if (store === undefined) throw AppError.unavailable(AppText.t('自动化未接线'));
       return store;
     };
     ctx.rpc(RPC.automations.list, () => Promise.resolve(store?.list() ?? []));
@@ -37,7 +38,7 @@ class AutomationsModule implements ServerModule {
       const target = requireStore();
       const id = String(params['id'] ?? '');
       const automation = target.get(id);
-      if (automation === undefined) throw new Error(AppText.t('自动化不存在'));
+      if (automation === undefined) throw AppError.notFound(AppText.t('自动化不存在'));
       const result = await s.turns.createThread({ prompt: automation.prompt });
       target.markRun(id);
       return result;

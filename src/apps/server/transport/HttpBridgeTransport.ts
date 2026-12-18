@@ -6,8 +6,14 @@ import { type WsConnection } from '../../../host/kernel/runtime.ts';
 import { SseFanout } from './SseFanout.ts';
 import { EnterpriseAuth } from '../../enterprise/index.ts';
 import { PendingRequests } from '../../../host/kernel/util.ts';
-import { rpcErrorCodeFor } from '../core/RpcErrorCodes.ts';
 import { ENV, RPC } from '@attestkern/app-contracts';
+import { AppError } from '../runtime/AppError.ts';
+import {
+  RequestContext,
+  type AppRequestContext,
+  type AppRequestContextInput,
+} from '../runtime/RequestContext.ts';
+import { rpcErrorFromUnknown, rpcErrorResponse } from '../core/RpcResponses.ts';
 
 /**
  * 「全部客户端断开」宽限期解析：显式入参 > env `ATTESTKERN_CLIENTS_GONE_GRACE_MS` > 缺省 10s；
@@ -95,8 +101,8 @@ export class HttpBridgeTransport implements Transport {
       : HttpBridgeTransport.REQUEST_TIMEOUT_MS;
   }
 
-  /** 入站消息回调（AppServer 注册的处理器）。 */
-  private callback: ((message: RpcMessage) => void) | undefined;
+  /** 入站消息回调（AppServer 注册；第二参数携带关联 ID 与等待生命周期）。 */
+  private callback: ((message: RpcMessage, context?: AppRequestContext) => void) | undefined;
   /** 等待响应的请求表：服务端内部 id → 所属客户端的收尾通道。 */
   private readonly pending = new PendingRequests<number | string, RpcMessage>();
   /** 服务端内部编号，不能直接使用各客户端独立递增的请求 id。 */
@@ -233,6 +239,13 @@ export class HttpBridgeTransport implements Transport {
     this.callback = callback;
   }
 
+  /** AppServer 使用：在普通 Transport 契约之外接收请求关联与生命周期上下文。 */
+  public onMessageWithContext(
+    callback: (message: RpcMessage, context?: AppRequestContext) => void,
+  ): void {
+    this.callback = callback;
+  }
+
   /**
    * 处理 POST /rpc：解析请求、鉴权门禁、分发、返回响应。
    * @param body 原始请求体（JSON-RPC 文本）。
@@ -243,48 +256,53 @@ export class HttpBridgeTransport implements Transport {
     body: string,
     authHeader?: string,
     onSubject?: (sub: string) => void,
+    contextInput?: AppRequestContextInput,
   ): Promise<RpcMessage> {
+    const context = RequestContext.create(contextInput);
+    try {
+      JSON.parse(body);
+    } catch {
+      return rpcErrorResponse(
+        -1,
+        new AppError({ code: 'parse_error', message: AppText.t('无效请求') }),
+        AppText.t('无效请求'),
+        context,
+      );
+    }
     const message = jsonRpc.parse(body);
     if (message === undefined || !jsonRpc.isRequest(message)) {
-      return jsonRpc.errorResponse(-1, -32700, AppText.t('无效请求'));
+      return rpcErrorResponse(
+        -1,
+        new AppError({ code: 'invalid_request', message: AppText.t('无效请求') }),
+        AppText.t('无效请求'),
+        context,
+      );
     }
     if (this.auth !== undefined) {
       const subject = await this.auth.authenticate(authHeader);
       if (subject === null) {
-        return jsonRpc.errorResponse(
+        return rpcErrorResponse(
           message.id,
-          -32001,
-          AppText.t('未认证或令牌无效（需 Authorization: Bearer <token>）'),
+          AppError.unauthorized(AppText.t('未认证或令牌无效（需 Authorization: Bearer <token>）')),
+          undefined,
+          context,
         );
       }
       if (!EnterpriseAuth.subjectAllowed(subject.sub)) {
-        return jsonRpc.errorResponse(message.id, -32003, AppText.t('该主体无权访问本工作台'));
+        return rpcErrorResponse(
+          message.id,
+          AppError.forbidden(AppText.t('该主体无权访问本工作台')),
+          undefined,
+          context,
+        );
       }
       onSubject?.(subject.sub);
     }
     try {
-      return await this.handleRequest(message);
+      return await this.handleRequest(message, context);
     } catch (error) {
-      // 超时/内部异常必须落成**一条 JSON-RPC error 响应**，而不是让它冒泡成 HTTP 500。
-      //
-      // 原先直接 `return this.handleRequest(...)`：超时 reject 冒到 httpServer 的 route 兜底，写出
-      // `500 {"error":"internal"}`。而前端 ApiClient 把「有 error 字段」当 JSON-RPC 错误读
-      // `error.message` —— `"internal"` 是字符串，`.message` 为 undefined，于是界面只剩一句没有任何
-      // 归因的「RPC 错误」（2026-09-27 用户报的「运行失败：RPC 错误。可尝试切换模型或检查 API Key。」）。
-      // 真正的超时原因在客户端 100% 丢失，用户只能去猜模型与 API Key。
-      const text = error instanceof Error ? error.message : String(error);
-      return jsonRpc.errorResponse(message.id, HttpBridgeTransport.errorCodeFor(text), text);
+      return rpcErrorFromUnknown(message.id, error, context);
     }
-  }
-
-  /**
-   * 把失败原因映射为 JSON-RPC 错误码（纯函数；分类真源在 `core/rpcErrorCodes.ts`——
-   * WS 与 HTTP 两条路径同源消费，2026-11-19 遗留清偿：调用方参数问题改判 -32602）。
-   * @param text 失败原因文本。
-   * @returns `-32002`（等待超时）/ `-32602`（调用方参数问题）/ `-32000`（其它服务端错误）。
-   */
-  public static errorCodeFor(text: string): number {
-    return rpcErrorCodeFor(text);
   }
 
   /**
@@ -295,19 +313,24 @@ export class HttpBridgeTransport implements Transport {
   public registerWs(connection: WsConnection): void {
     this.wsClients.add(connection);
     this.hadClients = true;
+    const disconnect = new AbortController();
     connection.onMessage = (text: string) => {
       const message = jsonRpc.parse(text);
       if (message !== undefined && jsonRpc.isRequest(message)) {
         void (async () => {
+          const context = RequestContext.create({ signal: disconnect.signal });
           if (this.auth !== undefined) {
             const subject = await this.auth.authenticate(connection.authorization);
             if (subject === null) {
               connection.send(
                 JSON.stringify(
-                  jsonRpc.errorResponse(
+                  rpcErrorResponse(
                     message.id,
-                    -32001,
-                    AppText.t('未认证或令牌无效（需 Authorization: Bearer <token>）'),
+                    AppError.unauthorized(
+                      AppText.t('未认证或令牌无效（需 Authorization: Bearer <token>）'),
+                    ),
+                    undefined,
+                    context,
                   ),
                 ),
               );
@@ -316,33 +339,29 @@ export class HttpBridgeTransport implements Transport {
             if (!EnterpriseAuth.subjectAllowed(subject.sub)) {
               connection.send(
                 JSON.stringify(
-                  jsonRpc.errorResponse(message.id, -32003, AppText.t('该主体无权访问本工作台')),
+                  rpcErrorResponse(
+                    message.id,
+                    AppError.forbidden(AppText.t('该主体无权访问本工作台')),
+                    undefined,
+                    context,
+                  ),
                 ),
               );
               return;
             }
             this.subjectSink?.(subject.sub);
           }
-          // 超时/内部异常都必须变成**一条有 id 的错误响应**：否则调用方的 HTTP 请求永远等不到
-          // 答复（原实现无超时、无拒绝通道，见 2026-09-26 审计 S15）。
           try {
-            const response = await this.handleRequest(message);
+            const response = await this.handleRequest(message, context);
             connection.send(JSON.stringify(response));
           } catch (error) {
-            connection.send(
-              JSON.stringify(
-                jsonRpc.errorResponse(
-                  message.id,
-                  -32000,
-                  error instanceof Error ? error.message : String(error),
-                ),
-              ),
-            );
+            connection.send(JSON.stringify(rpcErrorFromUnknown(message.id, error, context)));
           }
         })();
       }
     };
     connection.onClose = () => {
+      disconnect.abort(AppError.aborted('WebSocket disconnected'));
       this.wsClients.delete(connection);
       this.notifyIfAllClientsGone();
     };
@@ -356,26 +375,77 @@ export class HttpBridgeTransport implements Transport {
    * @param message 入站 RPC 请求。
    * @returns 上层处理完成后回写的响应消息。
    */
-  private handleRequest(message: RpcRequest): Promise<RpcMessage> {
+  private handleRequest(
+    message: RpcRequest,
+    baseContext: AppRequestContext,
+  ): Promise<RpcMessage> {
     const internalId = ++this.requestSequence;
     return new Promise<RpcMessage>((resolve, reject) => {
+      if (baseContext.signal.aborted) {
+        reject(AppError.fromUnknown(baseContext.signal.reason ?? AppError.aborted()));
+        return;
+      }
       // 预算**按方法**取：普通 RPC 60s（防悬挂/泄漏），长任务 RPC（turns.run 等同步等 agent 的）30min
       // —— 一刀切 60s 会在回合仍在正常推进时报错（详见 LONG_REQUEST_TIMEOUT_MS 的说明）。
       // 等待上限：长任务方法走长预算（实例级覆写供单测缩到毫秒级）。
-      const ms = HttpBridgeTransport.LONG_RUNNING_METHODS.has(message.method)
+      const methodMs = HttpBridgeTransport.LONG_RUNNING_METHODS.has(message.method)
         ? (this.timeouts.longMs ?? HttpBridgeTransport.LONG_REQUEST_TIMEOUT_MS)
         : (this.timeouts.normalMs ?? HttpBridgeTransport.REQUEST_TIMEOUT_MS);
+      const remainingMs =
+        baseContext.deadlineAt === undefined
+          ? methodMs
+          : Math.max(1, baseContext.deadlineAt - Date.now());
+      const ms = Math.max(1, Math.min(methodMs, remainingMs));
+      const timeoutController = new AbortController();
+      const signal = AbortSignal.any([baseContext.signal, timeoutController.signal]);
+      const context = RequestContext.create({
+        requestId: baseContext.requestId,
+        traceId: baseContext.traceId,
+        traceparent: baseContext.traceparent,
+        deadlineAt: Date.now() + ms,
+        signal,
+      });
+      const timeoutError = AppError.timeout(
+        AppText.t('RPC 超时（{ms}ms）', { ms }),
+        ms,
+      );
+      const onAbort = (): void => {
+        this.pending.fail(
+          internalId,
+          AppError.fromUnknown(baseContext.signal.reason ?? AppError.aborted()),
+        );
+      };
+      const cleanup = (): void => {
+        baseContext.signal.removeEventListener('abort', onAbort);
+      };
       this.pending.register(
         internalId,
-        { resolve: (response) => resolve({ ...response, id: message.id }), reject },
+        {
+          resolve: (response) => {
+            cleanup();
+            resolve({ ...response, id: message.id });
+          },
+          reject: (error) => {
+            cleanup();
+            reject(error);
+          },
+        },
         {
           ms,
           onTimeout: (handlers) => {
-            handlers.reject?.(new Error(`RPC 超时（${ms}ms）`));
+            timeoutController.abort(timeoutError);
+            handlers.reject?.(timeoutError);
           },
         },
       );
-      this.callback?.({ ...message, id: internalId });
+      baseContext.signal.addEventListener('abort', onAbort, { once: true });
+      RequestContext.run(context, () => {
+        try {
+          this.callback?.({ ...message, id: internalId }, context);
+        } catch (error) {
+          this.pending.fail(internalId, AppError.fromUnknown(error));
+        }
+      });
     });
   }
 

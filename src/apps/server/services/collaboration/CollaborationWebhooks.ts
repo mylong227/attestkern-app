@@ -19,6 +19,7 @@ import { CollaborationRepairs } from './CollaborationRepairs.ts';
 import { CollaborationInput } from './CollaborationInput.ts';
 import { CollaborationSecretVault } from './CollaborationSecretVault.ts';
 import { DIGEST_ALGORITHM, DIGEST_ENCODING } from '../DigestAlgorithm.ts';
+import { AppError } from '../../runtime/AppError.ts';
 
 /** Signed GitHub events are evidence, not authority. The original delivery grants each repair source. */
 export class CollaborationWebhooks {
@@ -31,11 +32,11 @@ export class CollaborationWebhooks {
   public configure(actor: string, input: Record<string, unknown>, version: number): CollaborationWebhook {
     this.access.assert(actor, 'webhooks');
     const repositoryId = CollaborationInput.text(input['repositoryId'], 'webhook repository', 100), repository = this.repositories.get(repositoryId);
-    if (!repository.remote) throw new Error('Configure the GitHub repository before enabling webhook repair');
+    if (!repository.remote) throw AppError.conflict('Configure the GitHub repository before enabling webhook repair');
     const secret = CollaborationInput.text(input['secret'], 'webhook secret', 200);
-    if (secret.length < 32) throw new Error('Webhook secret must contain at least 32 characters');
+    if (secret.length < 32) throw AppError.validation('Webhook secret must contain at least 32 characters');
     const rawSources = input['repairSources'] === undefined ? ['checks', 'review'] : CollaborationInput.strings(input['repairSources'], 'webhook repair sources', 2);
-    if (rawSources.some((source) => !['checks', 'review'].includes(source))) throw new Error('Invalid webhook repair source');
+    if (rawSources.some((source) => !['checks', 'review'].includes(source))) throw AppError.validation('Invalid webhook repair source');
     const repairSources = [...new Set(rawSources)] as CollaborationWebhook['repairSources'];
     const tokenHash = createHash(DIGEST_ALGORITHM.sha256).update(secret).digest(DIGEST_ENCODING.hex);
     return this.store.change((state) => {
@@ -58,7 +59,7 @@ export class CollaborationWebhooks {
     }, version);
   }
   public async receive(event: string, deliveryId: string, signature: string, body: Buffer): Promise<CollaborationWebhookResult> {
-    if (body.length === 0 || body.length > 1_000_000) throw new Error('Webhook body is empty or too large');
+    if (body.length === 0 || body.length > 1_000_000) throw AppError.validation('Webhook body is empty or too large');
     const normalizedEvent = CollaborationInput.text(event, 'webhook event', 100), delivery = CollaborationInput.text(deliveryId, 'webhook delivery id', 200), sig = CollaborationInput.text(signature, 'webhook signature', 200);
     const payload = CollaborationInput.record(JSON.parse(body.toString('utf8')) as unknown);
     const repository = CollaborationInput.record(payload['repository']), fullName = CollaborationInput.text(repository['full_name'], 'webhook repository', 200);
@@ -68,15 +69,15 @@ export class CollaborationWebhooks {
       const repo = state.repositories.find((candidate) => candidate.id === item.repositoryId);
       return repo?.remote?.owner + '/' + repo?.remote?.repository === fullName;
     });
-    if (!config) throw new Error('Webhook repository is not configured');
-    const secret = this.secrets.get(config.id); if (!secret) throw new Error('Reconnect the webhook secret for this host session');
+    if (!config) throw AppError.notFound('Webhook repository is not configured');
+    const secret = this.secrets.get(config.id); if (!secret) throw AppError.unavailable('Reconnect the webhook secret for this host session');
     const expected = 'sha256=' + createHmac(DIGEST_ALGORITHM.sha256, secret).update(body).digest(DIGEST_ENCODING.hex);
-    if (sig.length !== expected.length || !timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) throw new Error('Webhook signature rejected');
+    if (sig.length !== expected.length || !timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) throw AppError.unauthorized('Webhook signature rejected');
     this.access.assert(config.actorId, 'webhooks', [config.repositoryId]);
     const duplicate = state.operations.find((item) => item.key === 'webhook:' + delivery);
     if (duplicate) return { accepted: true, duplicate: true, repairQueued: false, result: duplicate.result };
     const interpretation = this.interpret(normalizedEvent, payload, config.repositoryId);
-    if (!interpretation.row) throw new Error('Webhook event does not match a tracked pull request');
+    if (!interpretation.row) throw AppError.notFound('Webhook event does not match a tracked pull request');
     if (interpretation.stale) {
       this.store.change((state) => { this.access.audit(state, config.actorId, COLLAB_AUDIT_OP.webhookStale, delivery, interpretation.result); state.operations.push({ key: 'webhook:' + delivery, result: 'stale' }); });
       return { accepted: true, duplicate: false, repairQueued: false, result: 'stale' };

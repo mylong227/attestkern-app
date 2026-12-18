@@ -20,6 +20,7 @@ import { ArgParser, CliDefaults } from './ArgParser.ts';
 import { ServerAuthGuard } from '../server/transport/ServerAuthGuard.ts';
 import { configFile } from '../../host/kernel/config.ts';
 import type { FileConfig, WorkspaceTrustOptions } from '../../host/kernel/config.ts';
+import { ENV } from '@attestkern/app-contracts';
 
 /** 身份 / 后台服务命令层。 */
 export class CliIdentityDaemonCmds extends CliBuildConfig {
@@ -110,21 +111,29 @@ export class CliIdentityDaemonCmds extends CliBuildConfig {
     const existing = controller.status();
     if (existing.running && existing.pid !== undefined) {
       process.stdout.write(
-        `daemon 已在运行 (pid ${existing.pid})。访问令牌在它**当时启动**的输出里；` +
-          AppText.t('如已丢失，先 `attestkern daemon stop` 再 start（或启动前预设 ATTESTKERN_SERVE_TOKEN 固定令牌）。\n'),
+        AppText.t(
+          'daemon 已在运行 (pid {pid})。一次性 UI 地址只在它启动时输出；如已丢失，先 `attestkern daemon stop` 再 start。\n',
+          { pid: existing.pid },
+        ),
       );
       return 0;
     }
     // 令牌由 CLI 侧生成并经环境变量固定给子进程：serve 的 stdout 被丢弃（stdio: 'ignore'），
     // 若不这样，serve 自生成的令牌无人可见 ⇒ 打印的 UI 地址必然 401（2026-11-06 审计 P1）。
     const token = randomBytes(24).toString('hex');
-    const pid = controller.start(serveArgs, port, { ATTESTKERN_SERVE_TOKEN: token });
+    const bootstrap = randomBytes(32).toString('base64url');
+    const pid = controller.start(serveArgs, port, {
+      [ENV.serveToken]: token,
+      [ENV.bootstrapTicket]: bootstrap,
+    });
     // **必须报实际绑定地址**，不能写 `localhost`：服务端默认只绑 `127.0.0.1`（`ServerAuthGuard.DEFAULT_HOST`，
     // 见其文件头"默认只绑回环"），而 Windows 上 `localhost` 常先解析到 `::1` ⇒ 用户/脚本拿到这个 URL 会
     // **间歇性拒连**（本仓 httpServer 判据踩过同一个坑：看着能用、偶发连不上，最难查的一类）。
     process.stdout.write(
-      `daemon 已启动 (pid ${pid})，UI: http://${ServerAuthGuard.DEFAULT_HOST}:${port}/?token=${token}\n` +
-        AppText.t('（令牌已固定为本次生成的值；停止后再启动会生成新令牌，旧 URL 失效）\n'),
+      `daemon 已启动 (pid ${pid})，UI: http://${ServerAuthGuard.DEFAULT_HOST}:${port}/#bootstrap=${encodeURIComponent(bootstrap)}\n` +
+        AppText.t(
+          '（本次 URL 使用一次性会话交换码；重新打开需重新 start，旧交换码不会复用）\n',
+        ),
     );
     return 0;
   }

@@ -15,12 +15,22 @@ import { WorkspaceSafeFs } from '../../../host/kernel/util.ts';
  */
 export type SafeStatResult =
   | { readonly ok: true; readonly size: number; readonly isFile: boolean }
-  | { readonly ok: false; readonly error: string };
+  | { readonly ok: false; readonly error: string; readonly reason: SafeFailureReason };
 
 /** 安全解析结果：成功给出可读的普通文件绝对路径与大小。 */
 export type SafeResolveResult =
   | { readonly ok: true; readonly target: string; readonly size: number }
-  | { readonly ok: false; readonly error: string };
+  | { readonly ok: false; readonly error: string; readonly reason: SafeFailureReason };
+
+/** 机读失败原因：供 HTTP/JSON-RPC 映射稳定应用错误，不再解析本地化文案。 */
+type SafeFailureReason =
+  | 'workspace_unconfigured'
+  | 'missing_path'
+  | 'outside_workspace'
+  | 'not_found'
+  | 'not_file'
+  | 'too_large'
+  | 'read_failed';
 
 /** 单文件读取硬上限（字节）：64 MiB（与内核缺省一致）。 */
 const HARD_READ_CAP = 64 * 1024 * 1024;
@@ -31,18 +41,24 @@ const HARD_READ_CAP = 64 * 1024 * 1024;
  * @param message 内核错误详情（排障用）
  * @returns 前端可读文案
  */
-function messageOf(code: string, message: string): string {
+function messageOf(code: string, message: string): { reason: SafeFailureReason; error: string } {
   switch (code) {
     case 'outside_workspace':
-      return AppText.t('路径越界工作区');
+      return { reason: 'outside_workspace', error: AppText.t('路径越界工作区') };
     case 'missing':
-      return AppText.t('读取失败: ') + message;
+      return { reason: 'not_found', error: AppText.t('读取失败: ') + message };
     case 'not_file':
-      return AppText.t('读取失败: 不是普通文件（目录或特殊文件）');
+      return {
+        reason: 'not_file',
+        error: AppText.t('读取失败: 不是普通文件（目录或特殊文件）'),
+      };
     case 'too_large':
-      return AppText.t('文件过大（超过 64 MiB，拒绝整文件读入内存）');
+      return {
+        reason: 'too_large',
+        error: AppText.t('文件过大（超过 64 MiB，拒绝整文件读入内存）'),
+      };
     default:
-      return AppText.t('读取失败: ') + message;
+      return { reason: 'read_failed', error: AppText.t('读取失败: ') + message };
   }
 }
 
@@ -58,19 +74,20 @@ export class SafeFs {
    */
   public static safeResolve(workspaceRoot: string, rel: string): SafeResolveResult {
     if (!workspaceRoot) {
-      return { ok: false, error: AppText.t('工作区未配置') };
+      return { ok: false, error: AppText.t('工作区未配置'), reason: 'workspace_unconfigured' };
     }
     if (typeof rel !== 'string' || rel === '') {
-      return { ok: false, error: AppText.t('缺少 path') };
+      return { ok: false, error: AppText.t('缺少 path'), reason: 'missing_path' };
     }
     const stat = SafeFs.fsOf(workspaceRoot).stat(rel);
     if (!stat.ok) {
-      return { ok: false, error: messageOf(stat.code, stat.message) };
+      return { ok: false, ...messageOf(stat.code, stat.message) };
     }
     if (!stat.isFile) {
       return {
         ok: false,
         error: AppText.t('读取失败: 不是普通文件（目录或特殊文件）'),
+        reason: 'not_file',
       };
     }
     try {
@@ -86,6 +103,9 @@ export class SafeFs {
           error instanceof Error && error.name === 'PathTraversalError'
             ? AppText.t('路径越界工作区')
             : AppText.t('读取失败: ') + (error instanceof Error ? error.message : String(error)),
+        reason: error instanceof Error && error.name === 'PathTraversalError'
+          ? 'outside_workspace'
+          : 'read_failed',
       };
     }
   }
@@ -103,14 +123,14 @@ export class SafeFs {
     maxBytes: number = HARD_READ_CAP,
   ): SafeReadResult {
     if (!workspaceRoot) {
-      return { ok: false, error: AppText.t('工作区未配置') };
+      return { ok: false, error: AppText.t('工作区未配置'), reason: 'workspace_unconfigured' };
     }
     if (typeof rel !== 'string' || rel === '') {
-      return { ok: false, error: AppText.t('缺少 path') };
+      return { ok: false, error: AppText.t('缺少 path'), reason: 'missing_path' };
     }
     const read = SafeFs.fsOf(workspaceRoot).read(rel, maxBytes);
     if (!read.ok) {
-      return { ok: false, error: messageOf(read.code, read.message) };
+      return { ok: false, ...messageOf(read.code, read.message) };
     }
     return { ok: true, buffer: read.buffer, size: read.size };
   }
@@ -122,13 +142,15 @@ export class SafeFs {
    * @returns 成功给出大小与 isFile；越界 / 不存在 / 无权限给出错误描述
    */
   public static safeStat(workspaceRoot: string, rel: string): SafeStatResult {
-    if (!workspaceRoot) return { ok: false, error: AppText.t('工作区未配置') };
+    if (!workspaceRoot) {
+      return { ok: false, error: AppText.t('工作区未配置'), reason: 'workspace_unconfigured' };
+    }
     if (typeof rel !== 'string' || rel === '') {
-      return { ok: false, error: AppText.t('缺少 path') };
+      return { ok: false, error: AppText.t('缺少 path'), reason: 'missing_path' };
     }
     const stat = SafeFs.fsOf(workspaceRoot).stat(rel);
     if (!stat.ok) {
-      return { ok: false, error: messageOf(stat.code, stat.message) };
+      return { ok: false, ...messageOf(stat.code, stat.message) };
     }
     return { ok: true, size: stat.size, isFile: stat.isFile };
   }
@@ -146,4 +168,4 @@ export class SafeFs {
 /** 读取结果：成功返回 Buffer；失败返回带 error 描述的对象（前端可读）。 */
 export type SafeReadResult =
   | { readonly ok: true; readonly buffer: Buffer; readonly size: number }
-  | { readonly error: string; readonly ok: false };
+  | { readonly error: string; readonly ok: false; readonly reason: SafeFailureReason };

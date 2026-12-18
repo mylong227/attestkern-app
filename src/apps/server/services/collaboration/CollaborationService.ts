@@ -23,6 +23,7 @@ import { DeliveryCapacity } from '../delivery/DeliveryCapacity.ts';
 import { CollaborationOrganizations } from './CollaborationOrganizations.ts';
 import { CollaborationWebhooks } from './CollaborationWebhooks.ts';
 import { DIGEST_ALGORITHM, DIGEST_ENCODING } from '../DigestAlgorithm.ts';
+import { AppError } from '../../runtime/AppError.ts';
 
 /** Project facade: the private owner RPC and the member gateway share business rules, not credentials. */
 export class CollaborationService {
@@ -87,12 +88,12 @@ export class CollaborationService {
         case COLLAB_OP.member.invite: result = this.access.invite(actor, input, version()); break;
         case COLLAB_OP.member.revoke: this.access.revoke(actor, id(), version()); break;
         case COLLAB_OP.team.start: {
-          if (this.access.role(actor) !== COLLAB_ROLE.owner) throw new Error('Only the workstation owner may start the member listener');
-          if (this.store.read().settings.team.enabled && this.gateway.url() === null) throw new Error('A member listener is already serving another project on this workstation');
+          if (this.access.role(actor) !== COLLAB_ROLE.owner) throw AppError.forbidden('Only the workstation owner may start the member listener');
+          if (this.store.read().settings.team.enabled && this.gateway.url() === null) throw AppError.conflict('A member listener is already serving another project on this workstation');
           const url = await this.gateway.start(CollaborationInput.integer(input['port'] ?? 0, 'team port', 0, 65535), typeof input['webRoot'] === 'string' ? input['webRoot'] : undefined);
           this.store.change((state) => { state.settings.team = { enabled: true, host: '127.0.0.1', port: Number(new URL(url).port) }; this.access.audit(state, actor, COLLAB_OP.team.start, this.projectId, url); }); result = { url }; break;
         }
-        case COLLAB_OP.team.stop: if (this.access.role(actor) !== COLLAB_ROLE.owner) throw new Error('Only the workstation owner may stop the listener'); await this.gateway.close(); this.store.change((state) => { state.settings.team.enabled = false; }); break;
+        case COLLAB_OP.team.stop: if (this.access.role(actor) !== COLLAB_ROLE.owner) throw AppError.forbidden('Only the workstation owner may stop the listener'); await this.gateway.close(); this.store.change((state) => { state.settings.team.enabled = false; }); break;
         case COLLAB_OP.github.connect: await this.pulls.connect(actor, id(), CollaborationInput.text(input['token'], 'GitHub token', 1000)); break;
         case COLLAB_OP.github.disconnect: this.pulls.disconnect(actor, id()); break;
         case COLLAB_OP.webhook.configure: result = this.webhooks.configure(actor, input, version()); break;
@@ -101,10 +102,23 @@ export class CollaborationService {
         case COLLAB_OP.pr.publish: result = await this.pulls.publish(actor, id(), CollaborationInput.text(input['snapshot'], 'snapshot', 100), { push: input['authorizePush'] === true, create: input['authorizeCreate'] === true, ready: input['ready'] === true }); break;
         case COLLAB_OP.pr.sync: result = await this.pulls.sync(actor, id()); break;
         case COLLAB_OP.pr.merge: result = await this.pulls.merge(actor, id(), CollaborationInput.text(input['head'], 'expected PR head', 100), input['authorized'] === true); break;
-        default: throw new Error('Unknown collaboration operation');
+        default: throw new AppError({ code: 'method_not_found', message: 'Unknown collaboration operation' });
       }
       return { snapshot: await this.snapshot(actor), ...(result === undefined ? {} : { result }) };
-    } catch (error) { throw new Error(SecretRedactor.redactText(error instanceof Error ? error.message : String(error))); }
+    } catch (error) {
+      if (error instanceof AppError) {
+        throw new AppError({
+          code: error.appCode,
+          message: SecretRedactor.redactText(error.message),
+          effect: error.effect,
+          retryable: error.retryable,
+          cause: error,
+          ...(error.details === undefined ? {} : { details: error.details }),
+          ...(error.operationId === undefined ? {} : { operationId: error.operationId }),
+        });
+      }
+      throw AppError.fromUnknown(error);
+    }
   }
   public async snapshot(actor: string): Promise<CollaborationSnapshot> {
     this.access.assert(actor, 'read'); const state = this.store.read(), organization = this.access.organization(state), membership = this.access.membershipFor(actor, state);

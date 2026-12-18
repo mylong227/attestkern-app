@@ -14,6 +14,7 @@ import type { SsrfPolicy } from '../../../host/kernel/security.ts';
 import { Retry } from '../../../host/kernel/util.ts';
 import { PROVIDER_PROBE_SOURCE } from '@attestkern/app-contracts';
 import type { ProviderProbeSource } from '@attestkern/app-contracts';
+import { AppError } from '../runtime/AppError.ts';
 
 /**
  * ProviderProbe 相关纯函数工具（C7 收口：原顶层内部函数迁入）。
@@ -47,10 +48,10 @@ export class ProviderProbe {
     try {
       response = await fetch(url, { headers, signal: AbortSignal.timeout(PROBE_TIMEOUT_MS) });
     } catch (error) {
-      throw new Error(`网络不可达：${error instanceof Error ? error.message : String(error)}`);
+      throw AppError.unavailable(`网络不可达：${error instanceof Error ? error.message : String(error)}`);
     }
     if (response.status === 401 || response.status === 403) {
-      throw new Error(`鉴权失败（HTTP ${response.status}，Key 无效或无权限）`);
+      throw AppError.unauthorized(`鉴权失败（HTTP ${response.status}，Key 无效或无权限）`);
     }
     if (!response.ok) {
       return undefined; // 端点不存在/限流等 → 交由 chat 探测兜底
@@ -119,10 +120,10 @@ export class ProviderProbe {
         },
       );
     } catch (error) {
-      throw new Error(`网络不可达：${error instanceof Error ? error.message : String(error)}`);
+      throw AppError.unavailable(`网络不可达：${error instanceof Error ? error.message : String(error)}`);
     }
     if (!response.ok) {
-      throw new Error(`chat 探测失败（HTTP ${response.status}）`);
+      throw new AppError({ code: 'unavailable', message: `chat 探测失败（HTTP ${response.status}）` });
     }
   }
 

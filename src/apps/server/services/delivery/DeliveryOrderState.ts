@@ -1,5 +1,6 @@
 import { STATUS } from '@attestkern/app-contracts';
 import { AppText } from '../../../i18n/AppText.ts';
+import { AppError } from '../../runtime/AppError.ts';
 import type { DeliveryOrder } from '../../../../types/delivery/DeliveryOrder.ts';
 import type { DeliveryTask } from '../../../../types/delivery/DeliveryTask.ts';
 import type { DeliveryAttempt } from '../../../../types/delivery/DeliveryAttempt.ts';
@@ -8,16 +9,16 @@ import type { DeliveryAttempt } from '../../../../types/delivery/DeliveryAttempt
 export class DeliveryOrderState {
   private constructor() {}
   public static assertMutable(order: DeliveryOrder): void {
-    if (order.status === STATUS.accepted || order.status === STATUS.archived) throw new Error(AppText.t('已验收或归档的交付单不可修改'));
+    if (order.status === STATUS.accepted || order.status === STATUS.archived) throw AppError.conflict(AppText.t('已验收或归档的交付单不可修改'));
   }
   public static task(order: DeliveryOrder, id: string): DeliveryTask {
     const task = order.tasks.find((row) => row.id === id);
-    if (task === undefined) throw new Error(AppText.t('任务不存在'));
+    if (task === undefined) throw AppError.notFound(AppText.t('任务不存在'));
     return task;
   }
   public static attempt(order: DeliveryOrder, taskId: string, attemptId: string): DeliveryAttempt {
     const attempt = this.task(order, taskId).attempts.find((row) => row.id === attemptId);
-    if (attempt === undefined) throw new Error(AppText.t('执行记录不存在'));
+    if (attempt === undefined) throw AppError.notFound(AppText.t('执行记录不存在'));
     return attempt;
   }
   public static inputsMatch(order: DeliveryOrder, task: DeliveryTask): boolean {

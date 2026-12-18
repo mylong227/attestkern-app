@@ -1,4 +1,5 @@
 import { AppText } from '../../i18n/AppText.ts';
+import { AppError } from '../runtime/AppError.ts';
 /**
  * server 自动化（M30 双定时器统一）：**唯一**自动化调度实现。
  *
@@ -114,15 +115,21 @@ export class ServerAutomations {
    * @returns 新任务。
    */
   public create(input: unknown): Automation {
-    if (input === null || typeof input !== 'object') throw new Error('invalid automation');
+    if (input === null || typeof input !== 'object') {
+      throw AppError.validation('invalid automation');
+    }
     const raw = input as Record<string, unknown>;
     const name = typeof raw['name'] === 'string' ? raw['name'].trim() : '';
     const prompt = typeof raw['prompt'] === 'string' ? raw['prompt'].trim() : '';
     const intervalMinutes = Number(raw['intervalMinutes']);
-    if (name === '' || name.length > 80) throw new Error(AppText.t('自动化名称必须为 1–80 字符'));
-    if (prompt === '' || prompt.length > 8000) throw new Error(AppText.t('自动化提示词必须为 1–8000 字符'));
+    if (name === '' || name.length > 80) {
+      throw AppError.validation(AppText.t('自动化名称必须为 1–80 字符'));
+    }
+    if (prompt === '' || prompt.length > 8000) {
+      throw AppError.validation(AppText.t('自动化提示词必须为 1–8000 字符'));
+    }
     if (!Number.isInteger(intervalMinutes) || intervalMinutes < 5 || intervalMinutes > 1440) {
-      throw new Error(AppText.t('自动化间隔必须为 5–1440 分钟'));
+      throw AppError.validation(AppText.t('自动化间隔必须为 5–1440 分钟'));
     }
     const automation: Automation = {
       id: `auto_${randomUUID()}`,
@@ -291,7 +298,10 @@ export class ServerAutomations {
   /** Routine → web DTO（lastRun ms → lastRunAt ISO）。 */
   private toDto(routine: Routine): Automation {
     if (routine.schedule.kind !== 'interval') {
-      throw new Error(`自动化 ${routine.name} 调度形态非法（应为 interval）`);
+      throw new AppError({
+        code: 'internal',
+        message: `自动化 ${routine.name} 调度形态非法（应为 interval）`,
+      });
     }
     return {
       id: routine.id as string,

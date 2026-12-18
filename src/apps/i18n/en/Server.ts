@@ -265,8 +265,28 @@ export const SERVER: Readonly<Record<string, string>> = {
   '然后基于草图实现；实现完成后回头核对草图与实际是否一致，不一致要说明差异原因。':
     'Then implement from the sketch; once done, check the sketch against the implementation and explain any differences.',
   '无效请求': 'Invalid request',
+  '方法不存在: {method}': 'Method not found: {method}',
+  '参数非法：{path} {message}': 'Invalid params: {path} {message}',
+  'RPC 超时（{ms}ms）': 'RPC timed out after {ms}ms',
+  '客户端连接已断开': 'Client connection closed',
+  '需要授权：请用服务端新输出的一次性地址重新打开':
+    'Authorization required: reopen the one-time address newly printed by the server',
+  '请求来源与当前服务不同源': 'The request origin does not match this service',
+  '请求体超过上限 {limit} 字节': 'Request body exceeds the {limit}-byte limit',
   '未认证或令牌无效（需 Authorization: Bearer <token>）':
     'Unauthenticated or invalid token (requires Authorization: Bearer <token>)',
+  '无法生成唯一浏览器会话标识': 'Unable to generate a unique browser session identifier',
+  '工作区已由另一进程管理：{root}': 'The workspace is already managed by another process: {root}',
+  '工作区所有权租约已失效，请重启服务':
+    'The workspace ownership lease is no longer valid; restart the service',
+  '未获取工作区所有权': 'Workspace ownership was not acquired',
+  '运行租约已失效': 'The runtime lease is no longer valid',
+  '当前实例为只读模式，不能执行变更操作：{method}':
+    'This instance is read-only and cannot run a mutating operation: {method}',
+  '会话运行租约不存在': 'The session runtime lease does not exist',
+  '会话正在运行，无法创建检查点': 'The session is running; a checkpoint cannot be created',
+  '仍有运行中的会话或操作，暂不能切换工作区':
+    'Sessions or operations are still running; the workspace cannot be switched yet',
   '缺少 path 查询参数': 'Missing path query parameter',
   'path 解码失败': 'Failed to decode path',
   '读取失败': 'Read failed',

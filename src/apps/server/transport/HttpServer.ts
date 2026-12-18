@@ -13,10 +13,13 @@ import { pipeline } from 'node:stream/promises';
 import type { AppServer } from '../core/AppServer.ts';
 import { WsServer } from '../../../host/kernel/runtime.ts';
 import { ServerAuthGuard } from './ServerAuthGuard.ts';
+import { BrowserAuthSession } from './BrowserAuthSession.ts';
 import { EnterpriseAuth } from '../../enterprise/index.ts';
 import type { Metrics } from '../services/Metrics.ts';
-import { log, Logger } from '../../../host/kernel/util.ts';
+import { log } from '../../../host/kernel/util.ts';
 import { SafeFs } from '../services/SafeFs.ts';
+import { AppError } from '../runtime/AppError.ts';
+import { RequestContext, type AppRequestContext } from '../runtime/RequestContext.ts';
 import { runtimeLimits } from '../../../host/kernel/util.ts';
 import type {
   ResolvedRuntimeLimits,
@@ -46,6 +49,8 @@ export interface HttpServerOptions {
   readonly host?: string | undefined;
   /** 访问令牌（配了才启用鉴权；非回环绑定必须配，见 `ServerAuthGuard.assertBindSafe`）。 */
   readonly authToken?: string | undefined;
+  /** daemon 父进程生成并只经受控环境传入的一次性 bootstrap；普通启动在监听后自行签发。 */
+  readonly bootstrapTicket?: string | undefined;
   /**
    * 是否启用了企业 OIDC 鉴权（`--auth-required`）。
    *
@@ -88,6 +93,10 @@ interface HealthStatusBody {
    * 有 PID 后既可以给出可行动的提示，也能让显式接管（`--take-port`）**只杀确认是自己人**的进程。
    */
   readonly pid: number;
+  /** 当前进程运行角色；read-only 实例仍可提供查询和既有状态。 */
+  readonly runtimeRole: 'owner' | 'read-only';
+  /** 本进程是否持有效工作区所有权；read-only 借用现有 owner 的状态。 */
+  readonly workspaceOwner: boolean;
   /**
    * 工作区网页预览源的端口（2026-10-19 加）。
    *
@@ -156,6 +165,8 @@ export class HttpServer {
   private readonly ws: WsServer;
   /** 暴露守卫：绑定地址与 Bearer 令牌的唯一裁决点（HTTP 与 WS 共用）。 */
   private readonly guard: ServerAuthGuard;
+  /** 浏览器短期会话与一次性 bootstrap；禁用鉴权时为 undefined。 */
+  private readonly browserAuth: BrowserAuthSession | undefined;
   /** 启动时刻（用于 uptime，构造即计时）。 */
   private readonly startedAt = Date.now();
   /** 工作区网页预览源（未启用 / 启动失败时为 null）。 */
@@ -168,7 +179,15 @@ export class HttpServer {
    * @param options 服务选项（app、bridge、webDir、metrics、workspaceRoot、host、authToken），同时作为参数属性持有为实例字段
    */
   public constructor(private readonly options: HttpServerOptions) {
-    this.guard = new ServerAuthGuard(options.authToken, options.host ?? ServerAuthGuard.DEFAULT_HOST);
+    this.browserAuth =
+      options.authToken === undefined || options.authToken.trim() === ''
+        ? undefined
+        : new BrowserAuthSession({ bootstrapTicket: options.bootstrapTicket });
+    this.guard = new ServerAuthGuard(
+      options.authToken,
+      options.host ?? ServerAuthGuard.DEFAULT_HOST,
+      (sessionId) => this.browserAuth?.validateSession(sessionId) === true,
+    );
     // 运维限制（2026-10-30 数据化）：配置 > 环境变量 > defaults/limits.json 出厂值。
     // 解析失败（坏 env / 越界）在构造期**响亮失败**，绝不带着错口径起服务。
     this.limits = runtimeLimits.resolve(options.limits);
@@ -179,19 +198,10 @@ export class HttpServer {
       // 客户端在响应写出前断开时，`response` 的 'error' 事件若无人处理会升级为 uncaughtException
       // 直接终止进程（Node 22 默认行为，2026-09-28 审计）。此处统一吞掉写失败，进程不受影响。
       response.on('error', () => {});
-      void this.route(request, response).catch((error: unknown) => {
-        log.warn('http.route.failed', {
-          url: request.url ?? '',
-          method: request.method ?? '',
-          error: error instanceof Error ? error.message : String(error),
-        });
-        if (!response.headersSent) {
-          response.writeHead(500, { [HEADER.contentType]: MIME.jsonPlain });
-        }
-        if (!response.writableEnded) {
-          response.end(JSON.stringify({ error: 'internal' }));
-        }
-      });
+      const context = this.requestContext(request, response);
+      void RequestContext.run(context, () =>
+        log.withTrace(context.traceId, () => this.route(request, response, context)),
+      ).catch((error: unknown) => this.handleRouteFailure(request, response, error, context));
     });
     this.ws = new WsServer(
       this.server,
@@ -206,6 +216,108 @@ export class HttpServer {
     this.server.headersTimeout = this.limits.http.headersTimeoutMs;
     this.server.requestTimeout = this.limits.http.requestTimeoutMs;
     this.server.maxConnections = this.limits.http.maxConnections;
+  }
+
+  /** 为 CLI 打印地址签发一次性 bootstrap；未启用鉴权时没有交换码。 */
+  public issueBootstrapTicket(): string | undefined {
+    return this.browserAuth?.issueBootstrapTicket();
+  }
+
+  /** 为每条 HTTP 请求建立关联 ID、断连信号与响应头。 */
+  private requestContext(request: IncomingMessage, response: ServerResponse): AppRequestContext {
+    const disconnect = new AbortController();
+    const abort = (): void => {
+      if (!response.writableEnded) {
+        disconnect.abort(AppError.aborted(AppText.t('客户端连接已断开')));
+      }
+    };
+    request.once('aborted', abort);
+    response.once('close', abort);
+    const context = RequestContext.fromHeaders(request.headers, disconnect.signal);
+    response.setHeader(HEADER.requestId, context.requestId);
+    response.setHeader(HEADER.traceId, context.traceId);
+    if (context.traceparent !== undefined) {
+      response.setHeader(HEADER.traceparent, context.traceparent);
+    }
+    return context;
+  }
+
+  /** 路由未捕获异常：只写稳定错误体，不在日志中倾倒可能含秘密的原始消息。 */
+  private handleRouteFailure(
+    request: IncomingMessage,
+    response: ServerResponse,
+    error: unknown,
+    context: AppRequestContext,
+  ): void {
+    const normalized =
+      error instanceof AppError
+        ? error
+        : context.signal.aborted
+          ? AppError.fromUnknown(context.signal.reason)
+          : AppError.fromUnknown(error);
+    log.warn('http.route.failed', {
+      requestId: context.requestId,
+      method: request.method ?? '',
+      url: HttpServer.redactUrlToken(request.url ?? ''),
+      errorCode: normalized.appCode,
+      category: normalized.category,
+    });
+    if (!response.headersSent) {
+      this.writeHttpError(response, normalized, context);
+      return;
+    }
+    if (!response.writableEnded) response.destroy();
+  }
+
+  /** HTTP 与 JSON-RPC 共用同一结构化错误体。 */
+  private writeHttpError(
+    response: ServerResponse,
+    error: AppError | unknown,
+    context: AppRequestContext,
+    extraHeaders: Readonly<Record<string, string>> = {},
+    statusOverride?: number,
+  ): void {
+    if (response.destroyed || response.headersSent || response.writableEnded) return;
+    const normalized = error instanceof AppError ? error : AppError.fromUnknown(error);
+    response.writeHead(statusOverride ?? HttpServer.httpStatusFor(normalized), {
+      [HEADER.contentType]: MIME.jsonPlain,
+      [HEADER.cacheControl]: CACHE_CONTROL.noStore,
+      ...extraHeaders,
+    });
+    response.end(
+      JSON.stringify({
+        error: { ...normalized.toData(context), message: normalized.message },
+      }),
+    );
+  }
+
+  /** 稳定应用错误码 → HTTP 状态码。 */
+  private static httpStatusFor(error: AppError): number {
+    switch (error.appCode) {
+      case 'parse_error':
+      case 'invalid_request':
+      case 'validation_failed':
+        return 400;
+      case 'method_not_found':
+      case 'not_found':
+        return 404;
+      case 'unauthorized':
+        return 401;
+      case 'forbidden':
+        return 403;
+      case 'conflict':
+        return 409;
+      case 'rate_limited':
+        return 429;
+      case 'unavailable':
+        return 503;
+      case 'timeout':
+        return 504;
+      case 'aborted':
+        return 499;
+      case 'internal':
+        return 500;
+    }
   }
 
   /**
@@ -312,24 +424,39 @@ export class HttpServer {
    * @param response 响应对象（各分支直接写头写体后 end）
    * @returns 本请求处理完毕（含异步 RPC / 文件读取）后 resolve，无载荷
    */
-  private async route(request: IncomingMessage, response: ServerResponse): Promise<void> {
+  private async route(
+    request: IncomingMessage,
+    response: ServerResponse,
+    context: AppRequestContext,
+  ): Promise<void> {
     const url = request.url ?? '/';
     const path = url.split('?')[0] ?? '/';
-    const inboundTrace = request.headers[HEADER.traceId.toLowerCase()];
-    const traceId = Logger.nextTraceId(typeof inboundTrace === 'string' ? inboundTrace : undefined);
-    await log.withTrace(traceId, async () => {
-      const started = Date.now();
-      const method = request.method ?? 'GET';
-      // 令牌可能在查询串里（首屏 `?token=`）；日志脱敏后再落盘，避免重定向 stderr 即泄漏。
-      const safeUrl = HttpServer.redactUrlToken(url);
-      log.info('http.request.start', { method, url: safeUrl });
-      if (!this.guard.verify(request)) {
+    const started = Date.now();
+    const method = request.method ?? 'GET';
+    // 纵深防御：即使旧客户端仍拼查询参数，也不让凭据进入日志；新协议本身拒收查询凭据。
+    const safeUrl = HttpServer.redactUrlToken(url);
+    log.info('http.request.start', { requestId: context.requestId, method, url: safeUrl });
+    let failure: unknown;
+    try {
+      const authRoute =
+        request.method === 'POST' &&
+        (path === ROUTE.authSession || path === ROUTE.authLogout);
+      const publicStatic =
+        request.method === 'GET' &&
+        path !== ROUTE.rpc &&
+        path !== ROUTE.events &&
+        path !== ROUTE.metrics &&
+        path !== ROUTE.healthz &&
+        path !== ROUTE.readyz &&
+        !isFilesPath(path);
+      if (!authRoute && !publicStatic && !this.guard.verify(request)) {
         // 鉴权门禁（配令牌时生效）：401 + WWW-Authenticate，让客户端知道该怎么补头。
-        response.writeHead(401, {
-          [HEADER.contentType]: MIME.json,
-          [AUTH.challengeHeader]: AUTH.challengeScheme,
-        });
-        response.end(JSON.stringify({ error: 'unauthorized' }));
+        this.writeHttpError(
+          response,
+          AppError.unauthorized(AppText.t('需要授权：请用服务端新输出的一次性地址重新打开')),
+          context,
+          { [AUTH.challengeHeader]: AUTH.challengeScheme },
+        );
         return;
       }
       if (
@@ -337,11 +464,18 @@ export class HttpServer {
         !this.enterpriseSessionAllowed(request)
       ) {
         // 企业鉴权开启后，数据面必须由「已通过 IdP 的会话」访问，而不是仅凭 serve token。
-        response.writeHead(401, { [HEADER.contentType]: MIME.json });
-        response.end(JSON.stringify({ error: 'unauthorized' }));
+        this.writeHttpError(
+          response,
+          AppError.unauthorized(AppText.t('未认证或令牌无效（需 Authorization: Bearer <token>）')),
+          context,
+        );
         return;
       }
-      if (request.method === 'GET' && path === ROUTE.events) {
+      if (request.method === 'POST' && path === ROUTE.authSession) {
+        this.handleAuthSession(request, response, context);
+      } else if (request.method === 'POST' && path === ROUTE.authLogout) {
+        this.handleAuthLogout(request, response, context);
+      } else if (request.method === 'GET' && path === ROUTE.events) {
         this.openSse(request, response);
       } else if (request.method === 'GET' && path === ROUTE.metrics) {
         this.serveMetrics(response);
@@ -350,19 +484,121 @@ export class HttpServer {
       } else if (request.method === 'GET' && path === ROUTE.readyz) {
         this.serveHealth(request, response, 'ready');
       } else if (request.method === 'POST' && path === ROUTE.rpc) {
-        await this.handleRpc(request, response);
+        await this.handleRpc(request, response, context);
       } else if (request.method === 'GET' && isFilesPath(path)) {
         // #OBS-11：工作区文件下载（Agent 写出的产物、前端 artifact 卡片 download 走这里）。
         // 路径校验复用 WorkspaceGuard（与 RPC fs.read 同一套安全逻辑），越界/缺失统一 403/404。
-        await this.serveWorkspaceFile(url, response);
+        await this.serveWorkspaceFile(url, response, context);
       } else if (request.method === 'GET') {
         await this.serveStatic(request, url, response);
       } else {
         response.writeHead(405).end('Method Not Allowed');
       }
-      const status = response.statusCode;
-      log.info('http.request.end', { method, url: safeUrl, status, ms: Date.now() - started });
+    } catch (error) {
+      failure = error;
+      throw error;
+    } finally {
+      const status = failure === undefined ? response.statusCode : 500;
+      const outcome =
+        failure !== undefined
+          ? 'error'
+          : context.signal.aborted && !response.writableEnded
+          ? 'aborted'
+          : status >= 500
+            ? 'error'
+            : status >= 400
+              ? 'rejected'
+              : 'ok';
+      log.info('http.request.end', {
+        requestId: context.requestId,
+        method,
+        url: safeUrl,
+        status,
+        outcome,
+        ms: Date.now() - started,
+      });
+    }
+  }
+
+  /**
+   * 浏览器会话交换：一次性 fragment bootstrap 或 CLI Bearer 只在此入口换取 HttpOnly 会话。
+   * 长期令牌不写入 Cookie、不进入 URL 查询串，也不返回响应体。
+   */
+  private handleAuthSession(
+    request: IncomingMessage,
+    response: ServerResponse,
+    context: AppRequestContext,
+  ): void {
+    if (!this.guard.sameOrigin(request)) {
+      this.writeHttpError(
+        response,
+        AppError.forbidden(AppText.t('请求来源与当前服务不同源')),
+        context,
+      );
+      return;
+    }
+    const auth = this.browserAuth;
+    if (auth === undefined) {
+      response.writeHead(204, { [HEADER.cacheControl]: CACHE_CONTROL.noStore });
+      response.end();
+      return;
+    }
+    const bootstrapHeader = request.headers[AUTH.bootstrapHeader.toLowerCase()];
+    const bootstrap = typeof bootstrapHeader === 'string' ? bootstrapHeader.trim() : '';
+    let sessionId: string | null = null;
+    if (bootstrap !== '') {
+      sessionId = auth.exchangeBootstrap(bootstrap);
+    } else if (this.guard.acceptsBearer(request)) {
+      sessionId = auth.createSession();
+    }
+    if (sessionId === null) {
+      this.writeHttpError(
+        response,
+        AppError.unauthorized(AppText.t('需要授权：请用服务端新输出的一次性地址重新打开')),
+        context,
+      );
+      return;
+    }
+    const secure = ServerAuthGuard.secureCookies(
+      this.options.host ?? ServerAuthGuard.DEFAULT_HOST,
+    );
+    response.writeHead(204, {
+      [HEADER.cacheControl]: CACHE_CONTROL.noStore,
+      'Set-Cookie': auth.cookieHeader(sessionId, secure),
     });
+    response.end();
+  }
+
+  /** 注销并清理浏览器会话；跨源调用拒绝，重复注销幂等。 */
+  private handleAuthLogout(
+    request: IncomingMessage,
+    response: ServerResponse,
+    context: AppRequestContext,
+  ): void {
+    if (!this.guard.sameOrigin(request)) {
+      this.writeHttpError(
+        response,
+        AppError.forbidden(AppText.t('请求来源与当前服务不同源')),
+        context,
+      );
+      return;
+    }
+    const auth = this.browserAuth;
+    if (auth !== undefined) {
+      const sessionId = auth.sessionIdOf(request);
+      if (sessionId !== null) auth.revokeSession(sessionId);
+      const secure = ServerAuthGuard.secureCookies(
+        this.options.host ?? ServerAuthGuard.DEFAULT_HOST,
+      );
+      response.writeHead(204, {
+        [HEADER.cacheControl]: CACHE_CONTROL.noStore,
+        'Set-Cookie': auth.clearCookieHeader(secure),
+      });
+      response.end();
+      return;
+    }
+    response.writeHead(204, { [HEADER.cacheControl]: CACHE_CONTROL.noStore });
+    response.end();
   }
 
   /**
@@ -403,11 +639,14 @@ export class HttpServer {
       metrics: this.options.metrics !== undefined,
     };
     const ok = mode === 'live' || Object.values(core).every(Boolean);
+    const ownership = this.options.app.ownershipStatus();
     const body: HealthStatusBody = {
       status: ok ? 'ok' : 'degraded',
       uptimeSeconds: Math.round((Date.now() - this.startedAt) / 1000),
       // PID 供"端口占用者是谁"的诊断与显式接管用（见 HealthStatus.pid 的说明）。
       pid: process.pid,
+      runtimeRole: ownership.role,
+      workspaceOwner: ownership.role === 'owner' ? ownership.held : false,
       checks,
       // 预览源端口只回给已认证调用方：`/healthz` 是公开探针，匿名请求能读到端口就等于
       // 把「无令牌的整工作区静态源」地址交给任意网页（DNS rebinding 的第一步）。
@@ -462,16 +701,32 @@ export class HttpServer {
    * @param response 响应对象（JSON 序列化的 RPC 结果）
    * @returns 响应写出完成后 resolve，无载荷
    */
-  private async handleRpc(request: IncomingMessage, response: ServerResponse): Promise<void> {
+  private async handleRpc(
+    request: IncomingMessage,
+    response: ServerResponse,
+    context: AppRequestContext,
+  ): Promise<void> {
     const body = await this.readBody(request);
     const authHeader =
       typeof request.headers['authorization'] === 'string'
         ? request.headers['authorization']
         : undefined;
-    const result = await this.options.bridge.handlePost(body, authHeader, (subject) => {
-      // 已验签主体写入签名 cookie：SSE/文件请求由浏览器自动携带，无法伪造（HMAC 用 serve token）。
-      response.setHeader('Set-Cookie', this.enterpriseCookie(subject));
-    });
+    const result = await this.options.bridge.handlePost(
+      body,
+      authHeader,
+      (subject) => {
+        // 已验签主体写入签名 cookie：SSE/文件请求由浏览器自动携带，无法伪造（HMAC 用 serve token）。
+        response.setHeader('Set-Cookie', this.enterpriseCookie(subject));
+      },
+      {
+        requestId: context.requestId,
+        traceId: context.traceId,
+        traceparent: context.traceparent,
+        signal: context.signal,
+        ...(context.deadlineAt === undefined ? {} : { deadlineAt: context.deadlineAt }),
+      },
+    );
+    if (response.destroyed || response.writableEnded) return;
     response.writeHead(200, { [HEADER.contentType]: MIME.jsonPlain });
     response.end(JSON.stringify(result));
   }
@@ -547,20 +802,11 @@ export class HttpServer {
           : CACHE_CONTROL.noCache,
         ETag: asset.etag,
       };
-      // 首屏 HTML 命中时下发 HttpOnly 会话 cookie，让后续静态资源/下载/WS 自动带鉴权；
-      // 仅当本次请求已通过 guard（query token 或已有 cookie）才会走到这里。
+      // 静态工作台壳可公开加载；真正的数据面由 /auth/session 换取 HttpOnly 会话后访问。
       // 防点击劫持：审批 UI 可被任意站点用 iframe 叠层诱导点击（尤其鉴权关闭的嵌入形态）。
-      // 只对 HTML 入口下发，不影响静态资源/下载。
       if (relativePath === 'index.html') {
         headers[HEADER.frameOptions] = 'DENY';
         headers['Content-Security-Policy'] = "frame-ancestors 'none'";
-      }
-      if (relativePath === 'index.html' && this.options.authToken !== undefined) {
-        headers['Set-Cookie'] = ServerAuthGuard.cookieHeader(
-          this.options.authToken,
-          ServerAuthGuard.secureCookies(this.options.host ?? ServerAuthGuard.DEFAULT_HOST),
-        );
-        // URL 里带过 ?token=；禁止 Referer 把它带给外部站点。
         headers['Referrer-Policy'] = 'no-referrer';
       }
       if (HttpServer.compressible(asset)) headers.Vary = 'Accept-Encoding';
@@ -748,34 +994,61 @@ export class HttpServer {
    * @param response 响应对象（以附件形式返回文件内容）
    * @returns 响应写出完成后 resolve，无载荷
    */
-  private async serveWorkspaceFile(url: string, response: ServerResponse): Promise<void> {
+  private async serveWorkspaceFile(
+    url: string,
+    response: ServerResponse,
+    context: AppRequestContext,
+  ): Promise<void> {
     const ws = this.options.workspaceRoot?.();
     if (ws === undefined || ws === '') {
-      response.writeHead(503).end(AppText.t('工作区未配置'));
+      this.writeHttpError(
+        response,
+        new AppError({ code: 'unavailable', message: AppText.t('工作区未配置') }),
+        context,
+      );
       return;
     }
     const queryStart = url.indexOf('?');
     if (queryStart === -1) {
-      response.writeHead(400).end(AppText.t('缺少 path 查询参数'));
+      this.writeHttpError(
+        response,
+        AppError.validation(AppText.t('缺少 path 查询参数')),
+        context,
+      );
       return;
     }
     const params = new URLSearchParams(url.slice(queryStart + 1));
     const rel = params.get('path');
     if (rel === null || rel === '') {
-      response.writeHead(400).end(AppText.t('缺少 path 查询参数'));
+      this.writeHttpError(
+        response,
+        AppError.validation(AppText.t('缺少 path 查询参数')),
+        context,
+      );
       return;
     }
     // URLSearchParams 已按查询参数规则解码；再次解码会改变合法文件名中的百分号。
     const resolved = SafeFs.safeResolve(ws, rel);
     if (!resolved.ok) {
-      // 越界/缺失：403/404 区分；其他错误统一 500。
-      const status =
-        resolved.error === AppText.t('路径越界工作区')
-          ? 403
-          : resolved.error.startsWith(AppText.t('读取失败'))
-            ? 404
-            : 500;
-      response.writeHead(status).end(resolved.error);
+      if (resolved.reason === 'too_large') {
+        this.writeHttpError(
+          response,
+          AppError.validation(resolved.error, { reason: resolved.reason }),
+          context,
+          {},
+          413,
+        );
+        return;
+      }
+      const error =
+        resolved.reason === 'outside_workspace'
+          ? AppError.forbidden(resolved.error)
+          : resolved.reason === 'workspace_unconfigured'
+            ? new AppError({ code: 'unavailable', message: resolved.error })
+            : resolved.reason === 'not_found' || resolved.reason === 'not_file'
+              ? new AppError({ code: 'not_found', message: resolved.error })
+              : AppError.validation(resolved.error, { reason: resolved.reason });
+      this.writeHttpError(response, error, context);
       return;
     }
     const fileName = rel.split(/[\\/]/).pop() || 'download';
@@ -820,7 +1093,14 @@ export class HttpServer {
         if (size > this.limits.http.maxBodyBytes) {
           // 先拒后断：让调用方拿到明确的「请求体过大」，而不是一个连接重置。
           request.destroy();
-          reject(new Error(`请求体超过上限 ${String(this.limits.http.maxBodyBytes)} 字节`));
+          reject(
+            AppError.validation(
+              AppText.t('请求体超过上限 {limit} 字节', {
+                limit: this.limits.http.maxBodyBytes,
+              }),
+              { limitBytes: this.limits.http.maxBodyBytes },
+            ),
+          );
           return;
         }
         chunks.push(chunk);

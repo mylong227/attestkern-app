@@ -2,13 +2,18 @@ import { AppText } from '../../i18n/AppText.ts';
 import { jsonRpc, type RpcMessage } from '../../../host/kernel/runtime.ts';
 import { validateRpcParams } from '@attestkern/app-contracts';
 import type { AppServerOptions } from './AppServerState.ts';
-import { rpcErrorCodeFor } from './RpcErrorCodes.ts';
 import { registerModules, type RpcHandler } from './ServerModule.ts';
 import { ServerServices } from './ServerServices.ts';
 import { coreModules } from '../modules/index.ts';
 import type { ServerAutomations } from '../services/ServerAutomations.ts';
 import { providerPresets } from '../services/ProviderPresets.ts';
 import type { PluginProfile, ApplyProfileResult } from '../../../host/kernel/plugin.ts';
+import { WorkspaceOwnership } from '../runtime/WorkspaceOwnership.ts';
+import { assertRpcAccess } from './RpcAccessPolicy.ts';
+import { AppError } from '../runtime/AppError.ts';
+import { RequestContext, type AppRequestContext } from '../runtime/RequestContext.ts';
+import { asRpcMessage, rpcErrorResponse } from './RpcResponses.ts';
+import { log } from '../../../host/kernel/util.ts';
 
 export type { AppServerOptions } from './AppServerState.ts';
 
@@ -31,6 +36,8 @@ export type { AppServerOptions } from './AppServerState.ts';
 export class AppServer {
   /** 共享服务门面（协作者 + 运行态 + 跨域操作）。 */
   private readonly services: ServerServices;
+  /** 本进程工作区角色与所有权租约。 */
+  private readonly ownership: WorkspaceOwnership;
   /** RPC 方法表（模块注册产出；分发唯一事实源）。 */
   private readonly handlers: Map<string, RpcHandler>;
   /** 自动化调度器（仅注入 automations 存储时启用）。 */
@@ -41,33 +48,58 @@ export class AppServer {
    * @param options app-server 选项（transport、config、workspaceRoot、audit、modules 等）
    */
   public constructor(options: AppServerOptions) {
-    this.services = new ServerServices(options);
-    // 应用层文案目录的语言随启动配置（显式传入，不在此处读盘）；运行期 update 由 store 同步。
-    AppText.setLocale(options.locale ?? 'zh');
-    const registered = registerModules(
-      [...coreModules(), ...(options.modules ?? [])],
-      this.services,
-      options,
-    );
-    this.handlers = registered.handlers;
-    // 台账交给共享服务（rpc.list 内省模块在请求期读取）。
-    this.services.rpcOwners = registered.owners;
-    // 插件 RPC 面（2026-11 能力开放）：内置方法表为保留面——插件注册同名即加载失败；
-    // 分发顺序：内置模块 → 插件贡献 → 404。提供器是惰性的（插件在 listen 后才加载）。
-    this.services.plugins.setReservedRpcProvider(() => new Set(this.handlers.keys()));
-    if (options.automations !== undefined) {
-      // M30 双定时器统一：注入的 ServerAutomations 自带调度核心（RoutineScheduler，
-      // scope='server'）与执行语义（先落 lastRun / 单条失败可观测 / 防重入）。
-      this.automationScheduler = options.automations;
-      this.automationScheduler.start(async (automation) => {
-        await this.services.turns.createThread({ prompt: automation.prompt });
+    const ownership = new WorkspaceOwnership({
+      root: options.config.workspaceRoot,
+      role: options.runtimeRole ?? 'owner',
+      ...(options.runtimeHome !== undefined ? { home: options.runtimeHome } : {}),
+    });
+    ownership.acquire();
+    try {
+      this.services = new ServerServices(options, ownership);
+      ownership.setLostHandler(() => {
+        this.services.runtime.cancelAll('shutdown');
+        this.services.graphRuns.abortMatching('');
       });
+      // 应用层文案目录的语言随启动配置（显式传入，不在此处读盘）；运行期 update 由 store 同步。
+      AppText.setLocale(options.locale ?? 'zh');
+      const registered = registerModules(
+        [...coreModules(), ...(options.modules ?? [])],
+        this.services,
+        options,
+      );
+      this.handlers = registered.handlers;
+      // 台账交给共享服务（rpc.list 内省模块在请求期读取）。
+      this.services.rpcOwners = registered.owners;
+      // 插件 RPC 面（2026-11 能力开放）：内置方法表为保留面——插件注册同名即加载失败；
+      // 分发顺序：内置模块 → 插件贡献 → 404。提供器是惰性的（插件在 listen 后才加载）。
+      this.services.plugins.setReservedRpcProvider(() => new Set(this.handlers.keys()));
+      if (options.automations !== undefined && ownership.role === 'owner') {
+        // M30 双定时器统一：注入的 ServerAutomations 自带调度核心（RoutineScheduler，
+        // scope='server'）与执行语义（先落 lastRun / 单条失败可观测 / 防重入）。
+        this.automationScheduler = options.automations;
+        this.automationScheduler.start(async (automation) => {
+          await this.services.turns.createThread({ prompt: automation.prompt });
+        });
+      }
+      const contextual = options.transport as typeof options.transport & {
+        onMessageWithContext?: (
+          callback: (message: RpcMessage, context?: AppRequestContext) => void,
+        ) => void;
+      };
+      if (contextual.onMessageWithContext !== undefined) {
+        contextual.onMessageWithContext((message, context) => void this.handle(message, context));
+      } else {
+        options.transport.onMessage((message) => void this.handle(message));
+      }
+      this.ownership = ownership;
+      // 启动时异步探测一次当前 active 厂商（fire-and-forget，不阻塞 listen）。
+      // 解决「页面刷新时模型下拉只有当前选中那一个」#OBS-4：探测拿到真实 /v1/models 后
+      // 注入 probeCache，UI 重新拉 model.catalog 就能列出厂商全部模型。
+      void this.warmActiveProvider();
+    } catch (error) {
+      ownership.release();
+      throw error;
     }
-    options.transport.onMessage((message) => void this.handle(message));
-    // 启动时异步探测一次当前 active 厂商（fire-and-forget，不阻塞 listen）。
-    // 解决「页面刷新时模型下拉只有当前选中那一个」#OBS-4：探测拿到真实 /v1/models 后
-    // 注入 probeCache，UI 重新拉 model.catalog 就能列出厂商全部模型。
-    void this.warmActiveProvider();
   }
 
   /**
@@ -75,39 +107,71 @@ export class AppServer {
    * @param message 入站 RPC 消息（非请求或未知方法按协议回错误响应）。
    * @returns 处理完成（响应已写回传输层）后 resolve，无载荷。
    */
-  protected async handle(message: RpcMessage): Promise<void> {
+  protected async handle(message: RpcMessage, supplied?: AppRequestContext): Promise<void> {
     if (!jsonRpc.isRequest(message)) {
       return;
     }
-    // 分发顺序：内置模块 → 插件贡献（rpc.register 面）→ 404。
-    const handler = this.handlers.get(message.method) ?? this.pluginHandlerOf(message.method);
-    if (handler === undefined) {
-      this.services.options.transport.send(
-        jsonRpc.errorResponse(message.id, -32601, `方法不存在: ${message.method}`),
-      );
-      return;
-    }
-    const params = message.params ?? {};
-    const invalid = validateRpcParams(message.method, params);
-    if (invalid !== null) {
-      this.services.options.transport.send(
-        jsonRpc.errorResponse(message.id, -32602, `参数非法：${invalid.path} ${invalid.message}`),
-      );
-      return;
-    }
-    try {
-      const result = await handler(params);
-      this.services.options.transport.send(jsonRpc.response(message.id, result));
-    } catch (error) {
-      // 码位走共享分类器（core/rpcErrorCodes.ts）：调用方参数问题判 -32602（JSON-RPC 标准
-      // Invalid params），与 HTTP 路径（httpBridgeTransport）同源同码——排查时可区分
-      // 「调用方问题」与「服务端故障」；超时仍判 -32002（2026-11-19 遗留清偿）。
-      const text =
-        error instanceof Error ? error.message : String(error);
-      this.services.options.transport.send(
-        jsonRpc.errorResponse(message.id, rpcErrorCodeFor(text), this.services.messageOf(error)),
-      );
-    }
+    const context = supplied ?? RequestContext.create();
+    await RequestContext.run(context, () =>
+      log.withTrace(context.traceId, async () => {
+        const started = Date.now();
+        const sendError = (error: AppError): void => {
+          this.services.options.transport.send(
+            asRpcMessage(rpcErrorResponse(message.id, error, error.message, context)),
+          );
+          log.warn('rpc.request.end', {
+            requestId: context.requestId,
+            method: message.method,
+            outcome: 'error',
+            errorCode: error.appCode,
+            category: error.category,
+            effect: error.effect,
+            retryable: error.retryable,
+            ms: Date.now() - started,
+          });
+        };
+        try {
+          context.signal.throwIfAborted();
+          // 分发顺序：内置模块 → 插件贡献（rpc.register 面）→ 404。
+          const handler = this.handlers.get(message.method) ?? this.pluginHandlerOf(message.method);
+          if (handler === undefined) {
+            sendError(
+              new AppError({
+                code: 'method_not_found',
+                message: AppText.t('方法不存在: {method}', { method: message.method }),
+              }),
+            );
+            return;
+          }
+          const params = message.params ?? {};
+          const invalid = validateRpcParams(message.method, params);
+          if (invalid !== null) {
+            sendError(
+              AppError.validation(
+                AppText.t('参数非法：{path} {message}', {
+                  path: invalid.path,
+                  message: invalid.message,
+                }),
+                { path: invalid.path, reason: invalid.message },
+              ),
+            );
+            return;
+          }
+          assertRpcAccess(this.ownership.role, this.ownership, message.method);
+          const result = await handler(params, context);
+          this.services.options.transport.send(jsonRpc.response(message.id, result));
+          log.info('rpc.request.end', {
+            requestId: context.requestId,
+            method: message.method,
+            outcome: 'ok',
+            resultCategory: 'success',
+            ms: Date.now() - started,
+          });
+        } catch (error) {
+          sendError(AppError.fromUnknown(error));
+        }
+      }),
+    );
   }
 
   /** 插件贡献的 RPC 处理器（内置模块未命中时兜底；无插件面则 undefined）。 */
@@ -120,6 +184,7 @@ export class AppServer {
    * @returns 探测完成后 resolve，无载荷（结果写入 modelCatalog 的 probeCache）
    */
   private async warmActiveProvider(): Promise<void> {
+    if (this.isReadOnly()) return;
     try {
       // 只探测当前 active 厂商（按 baseUrl 严格匹配 → 否则按 modelAdapter 匹配第一个有 key 的预设），
       // 不全表扫 7 个厂商，避免启动慢、流量浪费。
@@ -149,6 +214,7 @@ export class AppServer {
    * @returns 加载完成后 resolve，无载荷。
    */
   public async loadPlugins(): Promise<void> {
+    if (this.isReadOnly()) return;
     await this.services.plugins.load();
   }
 
@@ -167,6 +233,7 @@ export class AppServer {
    * @returns 应用结果（成功 / 失败明细）。
    */
   public async applyPluginProfile(profile: PluginProfile): Promise<ApplyProfileResult> {
+    if (this.isReadOnly()) return { activated: [], deactivated: [], installed: [], missing: [] };
     return this.services.applyPluginProfile(profile);
   }
 
@@ -176,6 +243,16 @@ export class AppServer {
    */
   public effectiveWorkspace(): string {
     return this.services.effectiveWorkspace();
+  }
+
+  /** 当前实例运行角色与工作区所有权摘要（健康/诊断用）。 */
+  public ownershipStatus(): ReturnType<WorkspaceOwnership['status']> {
+    return this.ownership.status();
+  }
+
+  /** 当前实例是否只读。 */
+  public isReadOnly(): boolean {
+    return this.ownership.role === 'read-only';
   }
 
   /**
@@ -200,7 +277,9 @@ export class AppServer {
     ) {
       await new Promise((resolve) => setTimeout(resolve, 50));
     }
+    this.services.closeSessionLeases();
     await this.services.plugins.shutdown();
+    this.ownership.release();
   }
 }
 

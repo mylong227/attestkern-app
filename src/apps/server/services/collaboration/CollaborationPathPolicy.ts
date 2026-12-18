@@ -1,11 +1,12 @@
 import type { CollaborationDirectoryPermission } from '../../../../types/delivery/CollaborationDirectoryPermission.ts';
+import { AppError } from '../../runtime/AppError.ts';
 
 /** Directory scopes are relative to a repository and never accept absolute or traversing paths. */
 export class CollaborationPathPolicy {
   private constructor() {}
   public static normalize(value: string, label = 'path'): string {
     const path = value.trim().replaceAll('\\', '/').replace(/^\.\//, '');
-    if (!path || path.startsWith('/') || /^[A-Za-z]:/.test(path) || path.includes('\0') || path.split('/').some((part) => part === '..' || part === '.git')) throw new Error('Invalid ' + label);
+    if (!path || path.startsWith('/') || /^[A-Za-z]:/.test(path) || path.includes('\0') || path.split('/').some((part) => part === '..' || part === '.git')) throw AppError.validation('Invalid ' + label);
     return path.replace(/\/+$/, '');
   }
   public static allows(scopes: readonly CollaborationDirectoryPermission[], repositoryId: string, path: string, write: boolean): boolean {
@@ -16,7 +17,7 @@ export class CollaborationPathPolicy {
     return patterns.some((pattern) => this.matches(pattern, normalized));
   }
   public static assert(scopes: readonly CollaborationDirectoryPermission[], repositoryId: string, path: string, write: boolean): void {
-    if (!this.allows(scopes, repositoryId, path, write)) throw new Error((write ? 'Write' : 'Read') + ' path denied: ' + path);
+    if (!this.allows(scopes, repositoryId, path, write)) throw AppError.forbidden((write ? 'Write' : 'Read') + ' path denied: ' + path);
   }
   private static matches(pattern: string, path: string): boolean {
     const normalized = this.normalize(pattern, 'directory permission');

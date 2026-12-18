@@ -5,6 +5,7 @@ import { dirname } from 'node:path';
 import type { CollaborationState } from '../../../../types/delivery/CollaborationState.ts';
 import { CollaborationStateValidator } from './CollaborationStateValidator.ts';
 import { FileLock } from '../../../../host/kernel/util.ts';
+import { AppError } from '../../runtime/AppError.ts';
 
 /** SQLite serializes cross-account mutations; no transaction remains open across I/O. */
 export class CollaborationStore {
@@ -16,7 +17,7 @@ export class CollaborationStore {
   public constructor(file: string, hostLease = false) {
     mkdirSync(dirname(file), { recursive: true });
     this.lock = hostLease ? new FileLock(file, { leaseMs: 30000, waitMs: 0 }) : undefined;
-    if (this.lock && !this.lock.tryAcquire()) throw new Error('The collaboration workstation is already managed by another host process');
+    if (this.lock && !this.lock.tryAcquire()) throw AppError.conflict('The collaboration workstation is already managed by another host process');
     this.heartbeat = this.lock ? setInterval(() => { try { if (!this.lock?.renew()) this.compromised = true; } catch { this.compromised = true; } }, 5000) : undefined;
     this.heartbeat?.unref();
     let database: DatabaseSync | undefined;
@@ -28,18 +29,18 @@ export class CollaborationStore {
     } catch (error) { this.closed = true; clearInterval(this.heartbeat); database?.close(); this.lock?.release(); throw error; }
   }
   public read(): CollaborationState {
-    if (this.closed) throw new Error('Collaboration store is closed');
-    if (this.compromised) throw new Error('Workstation lease was lost; stop and recover before continuing');
+    if (this.closed) throw AppError.unavailable('Collaboration store is closed');
+    if (this.compromised) throw AppError.conflict('Workstation lease was lost; stop and recover before continuing');
     this.lock?.assertHeld();
     const row = this.db.prepare('SELECT document FROM collaboration WHERE id=1').get();
     return CollaborationStateValidator.validate(JSON.parse(String(row?.['document'])) as unknown);
   }
   public change<T>(mutate: (state: CollaborationState) => T, expectedVersion?: number): T {
-    if (this.closed) throw new Error('Collaboration store is closed');
+    if (this.closed) throw AppError.unavailable('Collaboration store is closed');
     this.db.exec('BEGIN IMMEDIATE');
     try {
       const state = this.read();
-      if (expectedVersion !== undefined && state.version !== expectedVersion) throw new Error('Version conflict; refresh before saving');
+      if (expectedVersion !== undefined && state.version !== expectedVersion) throw AppError.conflict('Version conflict; refresh before saving');
       const result = mutate(state);
       // 幂等台账无界增长会撑大每次全量 JSON 读写；保留最近 1000 条足够去重与排障。
       if (state.operations.length > 1000) state.operations = state.operations.slice(-1000);

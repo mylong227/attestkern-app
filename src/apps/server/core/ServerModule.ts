@@ -1,9 +1,13 @@
 import { jsonRpc } from '../../../host/kernel/runtime.ts';
 import type { AppServerOptions } from './AppServerState.ts';
 import type { ServerServices } from './ServerServices.ts';
+import type { AppRequestContext } from '../runtime/RequestContext.ts';
 
 /** RPC 处理器签名（与 handlers 表同形）。 */
-export type RpcHandler = (params: Record<string, unknown>) => Promise<unknown>;
+export type RpcHandler = (
+  params: Record<string, unknown>,
+  context: AppRequestContext,
+) => unknown | Promise<unknown>;
 
 /**
  * 服务端能力模块契约 —— 「加一个能力 = 新建一个模块文件」的唯一入口。

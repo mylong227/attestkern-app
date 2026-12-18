@@ -22,6 +22,7 @@ import { CollaborationRepositories } from './CollaborationRepositories.ts';
 import { CollaborationInput } from './CollaborationInput.ts';
 import { MeteredDeliveryModel } from './MeteredDeliveryModel.ts';
 import { GIT } from '../GitCommand.ts';
+import { AppError } from '../../runtime/AppError.ts';
 
 /** Admission happens before entering the existing engine, so cross-repo waiters own no slots. */
 export class CollaborationExecution {
@@ -39,11 +40,11 @@ export class CollaborationExecution {
   private readonly actors = new Map<string, string>();
   private readonly diagnosing = new Map<string, AbortController>();
   public constructor(private readonly store: CollaborationStore, private readonly access: CollaborationAccess, private readonly budget: CollaborationBudget, private readonly repositories: CollaborationRepositories, private readonly git: DeliveryGit, private readonly runtime: (model?: ModelPort) => DeliveryRuntimeFactory, private readonly project: (repo: string, scope: string, factory: () => DeliveryRuntimeFactory) => Promise<DeliveryProject>, private readonly projectId: string, private readonly checksCapacity = new DeliveryCapacity(1), private readonly directory = '') {}
-  public order(id: string): CollaborationOrder { const item = this.store.read().orders.find((row) => row.id === id && row.projectId === this.projectId); if (!item) throw new Error('Delivery not found'); return item; }
+  public order(id: string): CollaborationOrder { const item = this.store.read().orders.find((row) => row.id === id && row.projectId === this.projectId); if (!item) throw AppError.notFound('Delivery not found'); return item; }
   public start(actor: string, id: string, version: number): CollaborationOrder {
     const order = this.order(id); this.access.assert(actor, 'run', order.tasks.map((item) => item.repositoryId)); CollaborationInput.mutable(order.status);
     this.access.assert(actor, 'read', order.readRepositoryIds); this.actors.set(id, actor);
-    if (order.version !== version) throw new Error('Delivery version changed');
+    if (order.version !== version) throw AppError.conflict('Delivery version changed');
     if (this.active.has(id)) { this.update(id, (row) => { row.status = STATUS.running; }); return this.order(id); }
     this.update(id, (row) => { row.status = STATUS.running; delete row.error; for (const task of row.tasks) if (!([STATUS.ready, STATUS.running] as readonly string[]).includes(task.status)) { task.status = STATUS.pending; delete task.error; } });
     this.launch(actor, id, (signal) => this.run(actor, id, signal));
@@ -69,13 +70,13 @@ export class CollaborationExecution {
       try {
         const project = await this.unit(order.createdBy, id, task);
         const child = await project.get(task.childId!);
-        if (!['ready', 'integrated'].includes(child.tasks[0]?.status ?? '')) throw new Error('Code changed; previous evidence expired');
+        if (!['ready', 'integrated'].includes(child.tasks[0]?.status ?? '')) throw AppError.conflict('Code changed; previous evidence expired');
       } catch (error) { this.update(id, (row) => { const changed = row.tasks.find((item) => item.id === task.id)!; changed.status = STATUS.interrupted; changed.error = this.message(error); this.expire(row); row.status = STATUS.needsAttention; }); }
     }
   }
   public integrate(actor: string, id: string, version: number): CollaborationOrder {
     const order = this.order(id); this.access.assert(actor, 'run', order.tasks.map((item) => item.repositoryId)); CollaborationInput.mutable(order.status);
-    if (this.active.has(id) || order.version !== version || order.tasks.some((item) => item.status !== STATUS.ready)) throw new Error('Complete and verify every task before integration');
+    if (this.active.has(id) || order.version !== version || order.tasks.some((item) => item.status !== STATUS.ready)) throw AppError.conflict('Complete and verify every task before integration');
     this.actors.set(id, actor);
     this.update(id, (row) => { this.expire(row); row.status = STATUS.running; });
     this.launch(actor, id, (signal) => this.candidates(actor, id, signal)); return this.order(id);
@@ -83,8 +84,8 @@ export class CollaborationExecution {
   public async accept(actor: string, id: string, snapshot: string): Promise<void> {
     const order = this.order(id); this.access.assert(actor, 'approve', [...order.tasks.map((item) => item.repositoryId), ...order.readRepositoryIds]);
     const settings = this.store.read().settings;
-    if (settings.team.enabled && this.access.authorCannotApprove() && actor === order.createdBy) throw new Error('Author cannot approve their own delivery');
-    if (this.active.has(id) || order.status !== STATUS.awaitingAcceptance || this.snapshot(order) !== snapshot || !order.candidates.length) throw new Error('Candidate changed or is not ready for acceptance');
+    if (settings.team.enabled && this.access.authorCannotApprove() && actor === order.createdBy) throw AppError.forbidden('Author cannot approve their own delivery');
+    if (this.active.has(id) || order.status !== STATUS.awaitingAcceptance || this.snapshot(order) !== snapshot || !order.candidates.length) throw AppError.conflict('Candidate changed or is not ready for acceptance');
     this.assertJoint(order);
     // 先对**全部**候选完成校验（子交付单/证据/目标分支），全部通过后再逐个 accept：
     // 否则第 2 个仓校验失败时，第 1 个仓已 accepted（不可变），协作单仍 awaiting_acceptance，
@@ -101,7 +102,7 @@ export class CollaborationExecution {
     }
     this.store.change((state) => {
       const row = state.orders.find((item) => item.id === id)!;
-      if (this.snapshot(row) !== snapshot || row.status !== STATUS.awaitingAcceptance) throw new Error('Candidate changed');
+      if (this.snapshot(row) !== snapshot || row.status !== STATUS.awaitingAcceptance) throw AppError.conflict('Candidate changed');
       row.status = STATUS.accepted; row.approvals.push({ actorId: actor, snapshot, time: new Date().toISOString() }); row.version++;
       this.access.audit(state, actor, COLLAB_AUDIT_OP.deliveryAccept, id, snapshot);
     });
@@ -111,7 +112,7 @@ export class CollaborationExecution {
     const order = this.order(id), fingerprint = CollaborationInput.hash([this.snapshot(order), order.tasks.map((item) => item.commit ?? ''), evidence]);
     const previous = order.diagnoses.find((item) => item.fingerprint === fingerprint); if (previous) return previous;
     this.access.assert(actor, 'run', order.tasks.map((item) => item.repositoryId));
-    if (this.diagnosing.has(id)) throw new Error('Failure analysis is already running');
+    if (this.diagnosing.has(id)) throw AppError.conflict('Failure analysis is already running');
     const controller = new AbortController(); this.diagnosing.set(id, controller);
     const diagnosisSignal = AbortSignal.any([controller.signal, AbortSignal.timeout(120000), ...(signal ? [signal] : [])]);
     // 权限看门狗：每 200ms 全量读一次台账会把 CPU 打满（read() 是完整校验）。
@@ -137,12 +138,12 @@ export class CollaborationExecution {
       tools: [], maxOutputTokens: 1024, signal: diagnosisSignal,
     });
     diagnosisSignal.throwIfAborted();
-    if (typeof output.text !== 'string') throw new Error('Diagnosis returned no text; hand off for analysis');
+    if (typeof output.text !== 'string') throw AppError.internal('Diagnosis returned no text; hand off for analysis', 'none');
     const value = CollaborationInput.record(JSON.parse(output.text.trim().replace(/^```(?:json)?\s*|\s*```$/g, '')) as unknown);
     const category = String(value['category']);
-    if (!['code', 'check', 'environment', 'permission', 'service', 'requirement', 'unknown'].includes(category)) throw new Error('Diagnosis is incomplete; hand off for analysis');
+    if (!['code', 'check', 'environment', 'permission', 'service', 'requirement', 'unknown'].includes(category)) throw AppError.internal('Diagnosis is incomplete; hand off for analysis', 'none');
     const files = CollaborationInput.strings(value['files'], 'diagnosis files', 20);
-    if (files.some((path) => /^[/.\\]|:/.test(path) || path.split(/[\\/]/).includes('..'))) throw new Error('Diagnosis requested paths outside the approved scope');
+    if (files.some((path) => /^[/.\\]|:/.test(path) || path.split(/[\\/]/).includes('..'))) throw AppError.internal('Diagnosis requested paths outside the approved scope', 'none');
     const diagnosis: CollaborationDiagnosis = { fingerprint, time: new Date().toISOString(), category: category as CollaborationDiagnosis['category'], hypothesis: CollaborationInput.text(value['hypothesis'], 'root cause', 1500), observation: CollaborationInput.text(value['observation'], 'falsifiable observation', 1500), files, verification: CollaborationInput.text(value['verification'], 'verification', 1500) };
     this.update(id, (row) => { row.diagnoses.push(diagnosis); });
     this.store.change((state) => this.access.audit(state, actor, COLLAB_AUDIT_OP.repairDiagnosis, id, category + ': ' + diagnosis.hypothesis));
@@ -151,21 +152,21 @@ export class CollaborationExecution {
   }
   public async validateCandidate(id: string, repositoryId: string, allowRunning = false): Promise<NonNullable<DeliveryOrder['candidate']>> {
     const order = this.order(id), candidate = order.candidates.find((item) => item.repositoryId === repositoryId);
-    if (!candidate || !([ORDER_STATUS.awaitingAcceptance, ORDER_STATUS.accepted, ...(allowRunning && this.active.has(id) ? [ORDER_STATUS.running] : [])] as readonly OrderStatus[]).includes(order.status)) throw new Error('No current verified candidate');
+    if (!candidate || !([ORDER_STATUS.awaitingAcceptance, ORDER_STATUS.accepted, ...(allowRunning && this.active.has(id) ? [ORDER_STATUS.running] : [])] as readonly OrderStatus[]).includes(order.status)) throw AppError.notFound('No current verified candidate');
     if (!allowRunning) this.assertJoint(order);
     const child = await (await this.candidateProject(order.createdBy, id, candidate)).get(candidate.childId);
     const value = child.candidate;
-    if (!value || value.commit !== candidate.commit || await this.git.run(value.workspace, [GIT.revParse, 'HEAD']) !== value.commit || await this.git.revision(value.workspace) !== value.reviewedRevision || value.evidence.some((item) => item.status !== STATUS.passed || item.revision !== value.reviewedRevision) || value.evidence.length !== child.checks.length) throw new Error('Candidate evidence expired; integrate and verify again');
-    if (child.target && await this.git.run(child.repo, [GIT.revParse, child.target.ref]) !== child.target.commit) throw new Error('Target branch changed; revalidate before publication');
+    if (!value || value.commit !== candidate.commit || await this.git.run(value.workspace, [GIT.revParse, 'HEAD']) !== value.commit || await this.git.revision(value.workspace) !== value.reviewedRevision || value.evidence.some((item) => item.status !== STATUS.passed || item.revision !== value.reviewedRevision) || value.evidence.length !== child.checks.length) throw AppError.conflict('Candidate evidence expired; integrate and verify again');
+    if (child.target && await this.git.run(child.repo, [GIT.revParse, child.target.ref]) !== child.target.commit) throw AppError.conflict('Target branch changed; revalidate before publication');
     return value;
   }
   public async inspect(actor: string, id: string, taskId: string): Promise<unknown> {
-    const order = this.order(id), task = order.tasks.find((item) => item.id === taskId); if (!task?.childId) throw new Error('Task has no execution');
+    const order = this.order(id), task = order.tasks.find((item) => item.id === taskId); if (!task?.childId) throw AppError.notFound('Task has no execution');
     this.access.assert(actor, 'read', [...order.repositories.map((item) => item.id), ...order.readRepositoryIds]); const project = await this.unit(order.createdBy, id, task);
     return { execution: await project.get(task.childId), inspection: await project.inspect(task.childId, 'work') };
   }
   public async archive(actor: string, id: string, discard: boolean): Promise<void> {
-    this.access.assert(actor, 'run', this.order(id).repositories.map((item) => item.id)); if (this.active.has(id)) throw new Error('Stop the delivery before cleanup');
+    this.access.assert(actor, 'run', this.order(id).repositories.map((item) => item.id)); if (this.active.has(id)) throw AppError.conflict('Stop the delivery before cleanup');
     for (const task of [...this.order(id).tasks, ...this.order(id).taskHistory]) if (task.childId) await (await this.unit(this.order(id).createdBy, id, task)).archive(task.childId, discard);
     const order = this.order(id);
     for (const candidate of [...order.candidates, ...order.candidateHistory.flatMap((item) => item.artifacts)]) await (await this.candidateProject(order.createdBy, id, candidate)).archive(candidate.childId, discard);
@@ -217,7 +218,7 @@ export class CollaborationExecution {
       if (!['code', 'check'].includes(diagnosis.category)) { this.update(id, (row) => { row.error = 'Repair blocked: ' + diagnosis.category + '; ' + diagnosis.hypothesis; }); return; }
       this.store.change((state) => {
         const policy = state.orders.find((item) => item.id === root.id)!.repair;
-        if (policy.rounds >= policy.maxRounds) throw new Error('Repair round limit reached');
+        if (policy.rounds >= policy.maxRounds) throw AppError.conflict('Repair round limit reached');
         policy.rounds++; policy.repeated = policy.lastFailure === fingerprint ? policy.repeated + 1 : 1; policy.lastFailure = fingerprint;
         const row = state.orders.find((item) => item.id === id)!;
         row.repair = structuredClone(policy); row.status = STATUS.running; row.version++;
@@ -271,7 +272,7 @@ export class CollaborationExecution {
       if (workspace && branch && this.order(id).tasks.find((item) => item.id === taskId)?.workspace !== workspace) this.update(id, (row) => { const item = row.tasks.find((entry) => entry.id === taskId)!; item.workspace = workspace; item.branch = branch; });
     });
     const work = child.tasks[0]!, artifact = work.attempts.at(-1)?.artifact;
-    if (!artifact || work.status !== STATUS.ready || !work.workspace || !work.branch) throw new Error(work.reason ?? child.error ?? work.attempts.at(-1)?.error ?? 'Task verification failed');
+    if (!artifact || work.status !== STATUS.ready || !work.workspace || !work.branch) throw new AppError({ code: 'conflict', effect: 'possible', message: work.reason ?? child.error ?? work.attempts.at(-1)?.error ?? 'Task verification failed' });
     const workspace = work.workspace, branch = work.branch;
     const changedPaths = await this.git.run(workspace, [GIT.diff, '--name-only', artifact + '^', artifact]);
     this.access.assertPaths(actor, task.repositoryId, changedPaths.split('\n').filter(Boolean), true);
@@ -289,9 +290,9 @@ export class CollaborationExecution {
         const references: { repository: string; commit: string; contract: string }[] = [];
         for (const edge of item.dependencies) {
           const upstream = current.tasks.find((row) => row.id === edge.taskId)!;
-          if (upstream.status !== STATUS.ready || !upstream.commit) throw new Error('Upstream is no longer valid');
+          if (upstream.status !== STATUS.ready || !upstream.commit) throw AppError.conflict('Upstream is no longer valid');
           if (edge.kind === 'commit') {
-            if (upstream.repositoryId !== item.repositoryId || !/^[a-f0-9]{40,64}$/.test(upstream.commit)) throw new Error('Invalid same-repository artifact');
+            if (upstream.repositoryId !== item.repositoryId || !/^[a-f0-9]{40,64}$/.test(upstream.commit)) throw AppError.internal('Invalid same-repository artifact', 'none');
             await this.git.run(workspace, ['-c', 'user.name=AttestKernel', '-c', 'user.email=attestkern@localhost', 'merge', '--no-edit', upstream.commit], signal);
           } else if (edge.kind === 'contract') references.push({ repository: upstream.repositoryId, commit: upstream.commit, contract: upstream.contract });
         }
@@ -310,7 +311,7 @@ export class CollaborationExecution {
       const project = await this.project(repo.path, scope, () => {
         const factory = this.factory(actor, id, order.repair.rounds ? COLLAB_AUDIT_OP.repairIntegration : COLLAB_AUDIT_OP.integration);
         return { ...factory, execute: async (workspace, sessionId, _prompt, executionSignal) => {
-          for (const task of tasks) { if (!task.commit || !/^[a-f0-9]{40,64}$/.test(task.commit)) throw new Error('Invalid integration artifact'); await this.git.run(workspace, ['-c', 'user.name=AttestKernel', '-c', 'user.email=attestkern@localhost', 'merge', '--no-edit', task.commit], executionSignal); }
+          for (const task of tasks) { if (!task.commit || !/^[a-f0-9]{40,64}$/.test(task.commit)) throw AppError.internal('Invalid integration artifact', 'none'); await this.git.run(workspace, ['-c', 'user.name=AttestKernel', '-c', 'user.email=attestkern@localhost', 'merge', '--no-edit', task.commit], executionSignal); }
           return { sessionId, steps: 0, events: [], finalText: 'Repository artifacts integrated; checks and independent review follow.' };
         } };
       });
@@ -319,7 +320,7 @@ export class CollaborationExecution {
       this.children.set(id + ':candidate:' + child.id, project);
       child = project.savePlan(child.id, { planVersion: 1, tasks: [{ id: 'work', title: order.goal.slice(0, 100), prompt: 'Integrate only this repository', acceptance: order.acceptance, dependsOn: [], checkNames: [] }] });
       await project.start(child.id, 1); await this.wait(project, child.id, signal); child = await project.integrate(child.id);
-      if (!child.candidate?.commit || child.status !== STATUS.awaitingAcceptance) throw new Error('Integration did not produce a verified candidate');
+      if (!child.candidate?.commit || child.status !== STATUS.awaitingAcceptance) throw new AppError({ code: 'conflict', effect: 'possible', message: 'Integration did not produce a verified candidate' });
       const candidate = child.candidate;
       this.update(id, (row) => { row.candidates.push({ repositoryId, childId: child.id, scope, commit: candidate.commit, workspace: candidate.workspace, branch: candidate.branch }); });
     }
@@ -327,11 +328,11 @@ export class CollaborationExecution {
     this.update(id, (row) => { row.status = STATUS.awaitingAcceptance; delete row.error; });
   }
   private assertJoint(order: CollaborationOrder): void {
-    if (order.jointChecks.length && (order.jointSnapshot !== this.snapshot(order) || order.jointEvidence.length !== order.jointChecks.length || order.jointEvidence.some((item) => item.status !== STATUS.passed))) throw new Error('Required joint checks have not passed for this repository combination');
+    if (order.jointChecks.length && (order.jointSnapshot !== this.snapshot(order) || order.jointEvidence.length !== order.jointChecks.length || order.jointEvidence.some((item) => item.status !== STATUS.passed))) throw AppError.conflict('Required joint checks have not passed for this repository combination');
   }
   private async joint(actor: string, id: string, signal: AbortSignal): Promise<void> {
     const order = this.order(id); if (!order.jointChecks.length) return;
-    if (!this.directory) throw new Error('Joint-check workspace is not configured');
+    if (!this.directory) throw AppError.unavailable('Joint-check workspace is not configured');
     const snapshot = this.snapshot(order);
     this.update(id, (row) => { row.jointEvidence = []; row.jointSnapshot = snapshot; });
     for (const candidate of order.candidates) await this.validateCandidate(id, candidate.repositoryId, true);
@@ -352,7 +353,7 @@ export class CollaborationExecution {
   }
   private repository(id: string, repositoryId: string, active = true): import('../../../../types/delivery/CollaborationRepository.ts').CollaborationRepository {
     const current = this.repositories.get(repositoryId, active), pinned = this.order(id).repositories.find((item) => item.id === repositoryId);
-    if (!pinned || current.path !== pinned.path) throw new Error('Repository identity changed; review before continuing');
+    if (!pinned || current.path !== pinned.path) throw AppError.conflict('Repository identity changed; review before continuing');
     return pinned;
   }
   private async candidateProject(actor: string, id: string, candidate: CollaborationOrder['candidates'][number]): Promise<DeliveryProject> {
@@ -367,12 +368,12 @@ export class CollaborationExecution {
       const row = await project.get(id);
       progress(row);
       if (row.tasks.every((task) => task.status === STATUS.ready || task.status === STATUS.integrated)) return row;
-      if (row.tasks.some((task) => ([STATUS.failed, STATUS.canceled, STATUS.interrupted] as readonly string[]).includes(task.status))) throw new Error(row.error ?? row.tasks.find((task) => task.reason)?.reason ?? row.tasks[0]?.attempts.at(-1)?.error ?? 'Task checks failed');
+      if (row.tasks.some((task) => ([STATUS.failed, STATUS.canceled, STATUS.interrupted] as readonly string[]).includes(task.status))) throw new AppError({ code: 'conflict', effect: 'possible', message: row.error ?? row.tasks.find((task) => task.reason)?.reason ?? row.tasks[0]?.attempts.at(-1)?.error ?? 'Task checks failed' });
       await delay(100, undefined, { signal });
     }
   }
   private inputsMatch(order: CollaborationOrder, task: CollaborationTask): boolean { return task.dependencies.every((edge) => { const up = order.tasks.find((item) => item.id === edge.taskId); return up?.status === STATUS.ready && task.consumed[edge.taskId] === CollaborationInput.hash([up.repositoryId, up.commit, up.contract]); }); }
   private business(task: CollaborationTask): string { return CollaborationInput.hash([task.repositoryId, task.title, task.prompt, task.acceptance, task.dependencies, task.contract]); }
-  private update(id: string, change: (order: CollaborationOrder) => void): void { this.store.change((state) => { const row = state.orders.find((item) => item.id === id); if (!row) throw new Error('Delivery not found'); change(row); row.version++; row.updatedAt = new Date().toISOString(); }); }
+  private update(id: string, change: (order: CollaborationOrder) => void): void { this.store.change((state) => { const row = state.orders.find((item) => item.id === id); if (!row) throw AppError.notFound('Delivery not found'); change(row); row.version++; row.updatedAt = new Date().toISOString(); }); }
   private message(error: unknown): string { return SecretRedactor.redactText(error instanceof Error ? error.message : String(error)); }
 }

@@ -70,7 +70,7 @@ test('置顶写侧车，列表回传 pinned；换实例（跨设备）仍看到�
     const second = archiveOf(dir);
     assert.deepEqual(await pinsOf(second), { s1: false, s2: true }, '跨设备/跨进程必须共享置顶');
   } finally {
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   }
 });
 
@@ -92,7 +92,7 @@ test('取消置顶 / 重复置顶去重 / 多 id 保持登记顺序', async () =
     // 取消一个本来就没置顶的 id：幂等成功，不得报错。
     assert.deepEqual(archive.setPinned('s1', false), { ok: true });
   } finally {
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   }
 });
 
@@ -105,6 +105,6 @@ test('非法 sessionId 拒绝且不写侧车（与 reorder 同一校验口径）
     }
     assert.equal(existsSync(join(dir, 'sessions.pinned.json')), false, '被拒绝的请求不得创建侧车文件');
   } finally {
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   }
 });

@@ -33,7 +33,7 @@ export type { ServerModule };
  * ```ts
  * import { createAttestKernel } from '@attestkern/app';
  * const harness = await createAttestKernel({ transport: { http: { port: 0 } } });
- * console.log(harness.url);            // http://127.0.0.1:<port>/?token=…
+ * console.log(harness.url);            // http://127.0.0.1:<port>/#bootstrap=…（一次性交换码）
  * await harness.run();                 // 常驻（http 或 stdio）
  * ```
  *
@@ -83,6 +83,10 @@ export interface AttestKernelInput {
   readonly allowModelOverride?: boolean;
   /** 完整接管配置的高级口（给了则忽略上面各端口语）。 */
   readonly config?: ResolvedConfig;
+  /** 只读实例：不申请工作区写权，只允许查询 RPC。 */
+  readonly readOnly?: boolean;
+  /** 运行租约归属根（测试隔离；缺省 ATTESTKERN_HOME）。 */
+  readonly runtimeHome?: string;
 }
 
 /** createAttestKernel 的句柄：常驻与收尾。 */
@@ -185,6 +189,8 @@ export async function createAttestKernel(input: AttestKernelInput = {}): Promise
     const options: AppServerOptions = {
       config,
       transport: bridge,
+      runtimeRole: input.readOnly === true ? 'read-only' : 'owner',
+      ...(input.runtimeHome !== undefined ? { runtimeHome: input.runtimeHome } : {}),
       eventBridge,
       pluginsDir,
       workspaceRoot,
@@ -217,9 +223,14 @@ export async function createAttestKernel(input: AttestKernelInput = {}): Promise
       }),
     );
     const shownHost = mode.host === '0.0.0.0' ? '127.0.0.1' : mode.host;
+    const bootstrap = server.issueBootstrapTicket();
+    const baseUrl = `http://${shownHost}:${actualPort}/`;
     return {
       app,
-      url: `http://${shownHost}:${actualPort}/?token=${mode.token}`,
+      url:
+        bootstrap === undefined
+          ? baseUrl
+          : `${baseUrl}#bootstrap=${encodeURIComponent(bootstrap)}`,
       port: actualPort,
       run: () => new Promise(() => undefined),
       close: async () => {
@@ -244,6 +255,8 @@ export async function createAttestKernel(input: AttestKernelInput = {}): Promise
   const options: AppServerOptions = {
     config,
     transport,
+    runtimeRole: input.readOnly === true ? 'read-only' : 'owner',
+    ...(input.runtimeHome !== undefined ? { runtimeHome: input.runtimeHome } : {}),
     pluginsDir,
     workspaceRoot,
     displayConfig: { workspace: workspaceRoot },

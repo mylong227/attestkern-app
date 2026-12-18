@@ -2,10 +2,9 @@
  * 授权失效横幅（2026-11-06 审计 P2 引入；2026-11-08 升级为可就地换令牌）：监听
  * `attestkern:auth-required`（ApiClient 在 HTTP 401 时派发），在页面顶部挂一条不可关闭的提示。
  *
- * 就地换令牌（本升级）：服务端重启令牌轮换后，旧页面**没有任何**拿到新令牌的通道——
- * EventSource 会拿旧 `?token=` 无限重试、RPC 全线 401，用户只能整页重开。现在横幅内置一个
- * 令牌输入框：粘贴新令牌 → `authToken.set()` 覆盖 → 派发 `attestkern:token-updated`（AppController
- * 收到后用新令牌重建 SSE 流）→ 横幅收起。RPC 侧无需重载：下一次请求 resolve() 即取新令牌。
+ * 就地换会话：服务端重启后内存会话失效。横幅输入访问令牌后只 POST 一次到
+ * `/auth/session` 换取 HttpOnly Cookie，令牌不写入 URL 或浏览器存储；成功后派发
+ * `attestkern:token-updated`，AppController 重建 SSE 流（Cookie 自动随请求携带）。
  *
  * 为什么放 ui/ 而不是 core/：core 无 DOM 是既定约定（Router 都做了 `typeof window` 守卫）；
  * 本模块创建元素、挂载表单——是 UI 呈现，不属于服务层。事件协议不变：core 派发
@@ -15,7 +14,7 @@
  * DOM 级单例最简单且幂等（重复事件只挂一次横幅）；样式内联对齐 minimal 主题的警示色。
  */
 
-import { authToken } from '../core/AuthToken.ts';
+import { exchangeBrowserCredential } from '../core/AuthSession.ts';
 import { t } from './i18n/I18n.ts';
 import { DOM_EVENT } from '../core/DomEvents.ts';
 
@@ -75,23 +74,30 @@ export function installAuthRequiredBanner(): void {
     submit.style.cssText =
       'font:inherit;color:#8a3a12;background:#fff;border:none;border-radius:4px;padding:2px 12px;cursor:pointer';
 
-    const applyToken = (): void => {
+    let applying = false;
+    const applyToken = async (): Promise<void> => {
       const token = (tokenInput?.value ?? '').trim();
-      if (token === '') return;
-      authToken.set(token);
+      if (token === '' || applying) return;
+      applying = true;
+      submit.disabled = true;
+      const accepted = await exchangeBrowserCredential(token);
+      applying = false;
+      submit.disabled = false;
+      if (!accepted) return;
+      if (tokenInput !== null) tokenInput.value = '';
       banner.remove();
       tokenInput = null;
-      // AppController 收到后重建 SSE 流（新令牌）；RPC 侧下一次请求即用新令牌。
+      // Cookie 已由响应 Set-Cookie 保存；AppController 收到后重建 SSE 流。
       window.dispatchEvent(new CustomEvent(DOM_EVENT.tokenUpdated));
     };
-    submit.addEventListener('click', applyToken);
+    submit.addEventListener('click', () => void applyToken());
     tokenInput.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') applyToken();
+      if (e.key === 'Enter') void applyToken();
     });
 
     const hint = document.createElement('span');
     hint.style.cssText = 'opacity:.72';
-    hint.textContent = t('（或用带 token 的地址重新打开本页）');
+    hint.textContent = t('（或用服务端打印的新地址重新打开本页）');
 
     banner.append(text, tokenInput, submit, hint);
     document.body.appendChild(banner);

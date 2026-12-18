@@ -1,5 +1,6 @@
 import { STATUS } from '@attestkern/app-contracts';
 import { AppText } from '../../../i18n/AppText.ts';
+import { AppError } from '../../runtime/AppError.ts';
 import type { DeliveryOrder } from '../../../../types/delivery/DeliveryOrder.ts';
 import type { DeliveryTask } from '../../../../types/delivery/DeliveryTask.ts';
 import { DeliveryInput } from './DeliveryInput.ts';
@@ -15,12 +16,12 @@ export class DeliveryPlanService {
 
   public save(id: string, params: Record<string, unknown>, running: boolean): DeliveryOrder {
     const current = this.repository.get(id);
-    if (params['planVersion'] !== current.planVersion) throw new Error(AppText.t('计划已变化，请刷新后保存'));
+    if (params['planVersion'] !== current.planVersion) throw AppError.conflict(AppText.t('计划已变化，请刷新后保存'));
     DeliveryOrderState.assertMutable(current);
     const tasks = Array.isArray(params['tasks']) && params['tasks'].length === 0 && current.tasks.length === 0 ? [] : DeliveryInput.tasks(params['tasks']);
     const acceptance = params['acceptance'] === undefined ? current.acceptance : DeliveryInput.strings(params['acceptance'], AppText.t('验收项'));
-    if (acceptance.length === 0) throw new Error(AppText.t('至少需要一项交付验收要求'));
-    for (const task of tasks) if (task.checkNames.some((name) => !current.checks.some((check) => check.name === name))) throw new Error(AppText.t('任务引用了不存在的验证项'));
+    if (acceptance.length === 0) throw AppError.validation(AppText.t('至少需要一项交付验收要求'));
+    for (const task of tasks) if (task.checkNames.some((name) => !current.checks.some((check) => check.name === name))) throw AppError.validation(AppText.t('任务引用了不存在的验证项'));
     return this.repository.change(id, (order) => {
       if (running) {
         order.pendingPlan = { sourceVersion: order.planVersion, version: order.planVersion + 1, createdAt: new Date().toISOString(), tasks, acceptance, affectedTaskIds: this.affected(order.tasks, tasks, JSON.stringify(acceptance) !== JSON.stringify(order.acceptance)) };
@@ -31,7 +32,7 @@ export class DeliveryPlanService {
   public applyDraft(id: string): DeliveryOrder {
     const order = this.repository.get(id);
     DeliveryOrderState.assertMutable(order);
-    if (order.pendingPlan === undefined || order.pendingPlan.sourceVersion !== order.planVersion) throw new Error(AppText.t('没有可应用的下一版计划'));
+    if (order.pendingPlan === undefined || order.pendingPlan.sourceVersion !== order.planVersion) throw AppError.conflict(AppText.t('没有可应用的下一版计划'));
     return this.repository.change(id, (record) => { this.replace(record, order.pendingPlan!.tasks, order.pendingPlan!.acceptance); });
   }
 

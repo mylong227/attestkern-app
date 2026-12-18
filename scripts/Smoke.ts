@@ -3,14 +3,15 @@
  * 端到端冒烟：**真起 serve，真发 HTTP**。
  *
  * 判据（任一不满足即退出码 1，且打印实际拿到的东西，不粉饰）：
- *   1. `serve` 启动横幅里的 UI URL 含一次性 token；
+ *   1. `serve` 启动横幅里的 UI URL 只含 fragment 一次性 bootstrap（查询串无 token）；
  *   2. `GET /healthz` → 200 + JSON（公开，免鉴权）；
  *   3. `GET /readyz` → 200（公开，免鉴权）；
- *   4. `GET /?token=…` → 200 + HTML 含 `id="root"`（说明静态托管指到 `web/dist`）；
- *   5. `POST /rpc config.get`（Bearer）→ JSON-RPC `result` 对象（说明 RPC 分发与会话装配可用）；
- *   6. `POST /rpc sessions.list`（Bearer）→ `result.sessions` 是数组（会话存储/工作区作用域可用）；
- *   7. `POST /rpc kernel.health`（Bearer）→ `result.sections` 是七分区数组（健康桥已接线）；
- *   8. `@attestkern/kernel` 的 `NativeKernel.available()` 为真且 `ping()` 通过（原生内核随包可加载）。
+ *   4. 公开静态工作台壳 → 200 + HTML 含 `id="root"`；
+ *   5. bootstrap 只交换一次 → 204 + HttpOnly 会话 Cookie，重放拒绝；
+ *   6. `POST /rpc config.get`（Cookie）→ JSON-RPC `result` 对象（RPC 分发与会话装配可用）；
+ *   7. `POST /rpc sessions.list`（Cookie）→ `result.sessions` 是数组；
+ *   8. `POST /rpc kernel.health`（Cookie）→ `result.sections` 是七分区数组；
+ *   9. `@attestkern/kernel` 的 `NativeKernel.available()` 为真且 `ping()` 通过（原生内核随包可加载）。
  *
  * 用法：`npm run smoke`（可选 `--keep` 保留工作区目录便于排查）。
  * 退出码：0 全过 / 1 断言失败 / 2 启动超时。
@@ -20,7 +21,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { JSONRPC_VERSION, RPC } from '@attestkern/app-contracts';
+import { AUTH, ENV, HEADER, JSONRPC_VERSION, RPC, ROUTE } from '@attestkern/app-contracts';
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const ENTRY = join(ROOT, 'dist', 'src', 'apps', 'cli', 'exec.js');
@@ -55,7 +56,16 @@ const child = spawn(
     '--model-router',
     '{"strategy":"round-robin","entries":[{"model":"mock","adapter":"mock"}]}',
   ],
-  { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, ATTESTKERN_NO_OPEN: '1' } },
+  {
+    cwd: ROOT,
+    stdio: ['ignore', 'pipe', 'pipe'],
+    env: {
+      ...process.env,
+      [ENV.noOpen]: '1',
+      [ENV.home]: join(workspace, '.home'),
+      [ENV.maintenance]: 'off',
+    },
+  },
 );
 
 let banner = '';
@@ -69,22 +79,22 @@ child.stderr.on('data', (chunk) => process.stderr.write(chunk.toString('utf8')))
 // 顶层 reject 直接终止脚本，serve 子进程与临时工作区双双泄漏（孤儿进程 + attestkern-app-smoke-* 残目录）。
 // 现在整段收纳进 try/finally，任何失败路径都会走同一份清理。
 try {
-  /** 横幅解析出的 UI 地址与一次性 token。 */
+  /** 横幅解析出的 UI 地址与一次性 bootstrap。 */
   interface BannerInfo {
-    /** UI 地址（含 token）。 */
+    /** UI 地址（fragment 含一次性 bootstrap）。 */
     url: string;
-    /** 一次性 token。 */
-    token: string;
+    /** 一次性 bootstrap 交换码。 */
+    bootstrap: string;
   }
   /** 等横幅出现（最多 90s；serve 首次启动要读默认策略表）。 */
   const uiUrl = await new Promise<BannerInfo>((resolvePromise, rejectPromise) => {
     const timer = setTimeout(() => rejectPromise(new Error('等待 serve 启动横幅超时')), 90_000);
     const tick = setInterval(() => {
-      const match = banner.match(/AttestKernel UI:\s*(https?:\/\/\S+\?token=([0-9a-fA-F]+))/u);
+      const match = banner.match(/AttestKernel UI:\s*(https?:\/\/\S+#bootstrap=([A-Za-z0-9_-]+))/u);
       if (match !== null) {
         clearTimeout(timer);
         clearInterval(tick);
-        resolvePromise({ url: match[1]!, token: match[2]! });
+        resolvePromise({ url: match[1]!, bootstrap: match[2]! });
       }
     }, 100);
     child.on('exit', (code) => {
@@ -95,7 +105,12 @@ try {
   });
 
   const origin = new URL(uiUrl.url).origin;
-  check('启动横幅含 token', uiUrl.token.length >= 16, `token 长度 ${String(uiUrl.token.length)}`);
+  const fragmented = new URL(uiUrl.url);
+  check(
+    '启动横幅只含 fragment bootstrap',
+    fragmented.searchParams.get('token') === null && uiUrl.bootstrap.length >= 32,
+    `bootstrap 长度 ${String(uiUrl.bootstrap.length)}`,
+  );
 
   // 全局 deadline：任何一次探测卡住都不能让冒烟无限挂起（CI 60 分钟超时会掩盖真实结论）。
   const deadline = AbortSignal.timeout(120_000);
@@ -103,17 +118,48 @@ try {
   const healthBody = await health.text();
   check('GET /healthz 200', health.status === 200, `HTTP ${String(health.status)}`);
   check('healthz 是 JSON', healthBody.trimStart().startsWith('{'), healthBody.slice(0, 80));
+  const healthJson = JSON.parse(healthBody) as {
+    runtimeRole?: unknown;
+    workspaceOwner?: unknown;
+  };
+  check(
+    'serve 默认持有工作区写权',
+    healthJson.runtimeRole === 'owner' && healthJson.workspaceOwner === true,
+    `role=${String(healthJson.runtimeRole)} owner=${String(healthJson.workspaceOwner)}`,
+  );
 
   const ready = await fetch(`${origin}/readyz`, { signal: deadline });
   check('GET /readyz 200', ready.status === 200, `HTTP ${String(ready.status)}`);
 
-  const page = await fetch(uiUrl.url, { signal: deadline });
+  const page = await fetch(origin, { signal: deadline });
   const html = await page.text();
   check('GET / 返回工作台 HTML', page.status === 200 && html.includes('id="root"'), `HTTP ${String(page.status)}`);
 
+  const exchange = await fetch(`${origin}${ROUTE.authSession}`, {
+    method: 'POST',
+    headers: { [AUTH.bootstrapHeader]: uiUrl.bootstrap },
+    signal: deadline,
+  });
+  const cookie = exchange.headers.get('set-cookie')?.split(';')[0] ?? '';
+  check(
+    'bootstrap 交换 HttpOnly 会话',
+    exchange.status === 204 && cookie.startsWith(`${AUTH.sessionCookieName}=`),
+    `HTTP ${String(exchange.status)}`,
+  );
+  const replay = await fetch(`${origin}${ROUTE.authSession}`, {
+    method: 'POST',
+    headers: { [AUTH.bootstrapHeader]: uiUrl.bootstrap },
+    signal: deadline,
+  });
+  check('bootstrap 重放被拒绝', replay.status === 401, `HTTP ${String(replay.status)}`);
+
   const rpc = await fetch(`${origin}/rpc`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${uiUrl.token}` },
+    headers: {
+      'Content-Type': 'application/json',
+      Cookie: cookie,
+      [HEADER.requestId]: 'smoke-rpc-1',
+    },
     body: JSON.stringify({ jsonrpc: JSONRPC_VERSION, id: 1, method: RPC.config.get, params: {} }),
     signal: deadline,
   });
@@ -122,6 +168,12 @@ try {
     'POST /rpc config.get 有 result',
     rpc.status === 200 && rpcBody !== null && typeof rpcBody === 'object' && 'result' in rpcBody,
     `HTTP ${String(rpc.status)}${typeof rpcBody === 'object' && rpcBody !== null && 'error' in rpcBody ? ` error=${JSON.stringify(rpcBody.error)}` : ''}`,
+  );
+  check(
+    'POST /rpc 回传 X-Request-Id 与 X-Trace-Id',
+    rpc.headers.get(HEADER.requestId) === 'smoke-rpc-1' &&
+      (rpc.headers.get(HEADER.traceId)?.length ?? 0) >= 16,
+    `requestId=${String(rpc.headers.get(HEADER.requestId))} traceId=${String(rpc.headers.get(HEADER.traceId))}`,
   );
 
   /** JSON-RPC 响应的宽松形状（冒烟只判形状，不判语义）。 */
@@ -135,7 +187,7 @@ try {
   }
   const sessionsRpc = await fetch(`${origin}/rpc`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${uiUrl.token}` },
+    headers: { 'Content-Type': 'application/json', Cookie: cookie },
     body: JSON.stringify({ jsonrpc: JSONRPC_VERSION, id: 2, method: RPC.sessions.list, params: {} }),
     signal: deadline,
   });
@@ -149,7 +201,7 @@ try {
 
   const healthRpc = await fetch(`${origin}/rpc`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${uiUrl.token}` },
+    headers: { 'Content-Type': 'application/json', Cookie: cookie },
     body: JSON.stringify({ jsonrpc: JSONRPC_VERSION, id: 3, method: RPC.kernel.health, params: {} }),
     signal: deadline,
   });
@@ -162,6 +214,28 @@ try {
       sections.length === 7 &&
       typeof healthBodyJson?.result?.summary === 'string',
     `HTTP ${String(healthRpc.status)} sections=${String(Array.isArray(sections) ? sections.length : '?')}`,
+  );
+
+  const unknownRpc = await fetch(`${origin}/rpc`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Cookie: cookie },
+    body: JSON.stringify({ jsonrpc: JSONRPC_VERSION, id: 4, method: 'smoke.unknown', params: {} }),
+    signal: deadline,
+  });
+  const unknownBody = (await unknownRpc.json().catch(() => ({}))) as {
+    error?: {
+      code?: number;
+      data?: { appError?: { code?: string; category?: string; effect?: string } };
+    };
+  };
+  check(
+    '未知 RPC 回结构化 method_not_found',
+    unknownRpc.status === 200 &&
+      unknownBody.error?.code === -32601 &&
+      unknownBody.error.data?.appError?.code === 'method_not_found' &&
+      unknownBody.error.data.appError.category === 'protocol' &&
+      unknownBody.error.data.appError.effect === 'none',
+    JSON.stringify(unknownBody.error ?? {}),
   );
 
   const { NativeKernel } = await import('@attestkern/kernel/runtime');

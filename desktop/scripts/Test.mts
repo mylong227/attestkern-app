@@ -103,6 +103,7 @@ bundle('src/main/app/SmokeHarness.ts', 'smokeHarness');
 bundle('src/main/app/AppIcon.ts', 'appIcon');
 bundle('src/main/app/AppUserModel.ts', 'appUserModel');
 bundle('src/main/app/HarnessStartFailure.ts', 'harnessFailure');
+bundle('src/main/security.ts', 'security', [], { electron: './scripts/fakeElectron.cjs' });
 // 打包载荷门禁：纯 JS 模块，直接 import（不经过 esbuild）。
 const { PackagedPayloadCheck } = await import('./lib/PayloadCheck.mts');
 // 托盘：用假 electron 打包，busy 态切换/去重/回退/复位都在 node 里可测（不启动 GUI）。
@@ -118,6 +119,34 @@ const { DesktopStateStore } = await import(pathToFileURL(join(out, 'desktopState
 const { DEFAULT_DESKTOP_CONFIG, loadDesktopConfig, formatCsp, CONFIG_WARNING_CODES } = await import(
   pathToFileURL(join(out, 'config.cjs')).href
 );
+const { installHarnessRequestAuth } = await import(pathToFileURL(join(out, 'security.cjs')).href);
+
+test('Security：harness 认证头由主进程按 origin 注入，跨 origin 不泄露且重启复用同一监听器', () => {
+  let registered = 0;
+  let listener: ((details: { url: string; requestHeaders: Record<string, string> }, callback: (value: { requestHeaders: Record<string, string> }) => void) => void) | null = null;
+  const session = {
+    webRequest: {
+      onBeforeSendHeaders: (_filter: unknown, callback: typeof listener) => {
+        registered += 1;
+        listener = callback;
+      },
+      onHeadersReceived: () => undefined,
+    },
+    setPermissionRequestHandler: () => undefined,
+    setPermissionCheckHandler: () => undefined,
+  };
+  installHarnessRequestAuth(session as never, 51234, 'secret-1', '127.0.0.1');
+  installHarnessRequestAuth(session as never, 51235, 'secret-2', '127.0.0.1');
+  assert.equal(registered, 1, '同一 session 只能注册一次 webRequest 监听器');
+  const send = (url: string): Record<string, string> => {
+    let out: Record<string, string> = {};
+    listener!({ url, requestHeaders: {} }, (value) => { out = value.requestHeaders; });
+    return out;
+  };
+  assert.equal(send('http://127.0.0.1:51235/rpc')['Authorization'], 'Bearer secret-2');
+  assert.equal(send('http://127.0.0.1:51234/rpc')['Authorization'], undefined, '旧端口规则应已替换');
+  assert.equal(send('https://evil.example/rpc')['Authorization'], undefined, '跨 origin 不注入');
+});
 
 test('HarnessOperationQueue：事务串行且失败后仍可执行下一项', async () => {
   const queue = new HarnessOperationQueue();
@@ -484,7 +513,7 @@ function smokeFacts(overrides: Record<string, unknown> = {}): Record<string, unk
     hiddenLaunch: false,
     harnessState: 'ready',
     harnessEndpoint: '127.0.0.1:51234',
-    loadedUrl: 'http://127.0.0.1:51234/?token=x',
+    loadedUrl: 'http://127.0.0.1:51234/',
     dom: { root: true, bridgeVersion: 3 },
     trayCreated: true,
     notificationsSupported: true,
@@ -1106,7 +1135,7 @@ test('ipcGuards.trustRejection：sender / 主 frame / origin 三重校验（2026
   const main = { id: 'main' };
   const other = { id: 'other' };
   const origin = 'http://127.0.0.1:8787';
-  const frame = { url: `${origin}/?token=secret`, parent: null };
+  const frame = { url: `${origin}/`, parent: null };
   const deps = { mainContents: () => main };
   const eventFrom = (sender: unknown, senderFrame: unknown = frame) => ({ sender, senderFrame });
   assert.equal(trustRejection(eventFrom(main), deps, origin), null, '主窗口主 frame 同 origin = 可信');

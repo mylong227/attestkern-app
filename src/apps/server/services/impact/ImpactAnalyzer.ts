@@ -7,6 +7,7 @@ import type {
   ImpactWarning,
 } from '@attestkern/app-contracts';
 import { AppText } from '../../../i18n/AppText.ts';
+import { AppError } from '../../runtime/AppError.ts';
 import { ImpactClassifier } from './ImpactClassifier.ts';
 import { ImpactCollaborationMatcher } from './ImpactCollaborationMatcher.ts';
 import { ImpactDeliveryMatcher } from './ImpactDeliveryMatcher.ts';
@@ -45,7 +46,7 @@ export class ImpactAnalyzer {
     const headInput = request.head ?? 'HEAD';
     const diff = await this.deps.git.diff(root, request.base, headInput);
     if (diff.entries.length > ImpactPolicy.MAX_CHANGED_FILES) {
-      throw new Error(AppText.t('变更文件数 {count} 超过影响分析上限 {limit}', {
+      throw AppError.validation(AppText.t('变更文件数 {count} 超过影响分析上限 {limit}', {
         count: String(diff.entries.length),
         limit: String(ImpactPolicy.MAX_CHANGED_FILES),
       }));
@@ -76,7 +77,7 @@ export class ImpactAnalyzer {
     }
     const affected: ImpactAffected[] = [...deliveryAffected, ...collabAffected];
     if (affected.length > ImpactPolicy.MAX_AFFECTED) {
-      throw new Error(AppText.t('受影响对象数 {count} 超过上限 {limit}', {
+      throw AppError.validation(AppText.t('受影响对象数 {count} 超过上限 {limit}', {
         count: String(affected.length),
         limit: String(ImpactPolicy.MAX_AFFECTED),
       }));

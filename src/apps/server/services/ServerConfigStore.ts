@@ -8,6 +8,8 @@ import { PERSISTABLE_KEYS, SECTION_REPLACE_KEYS, MODEL_IDENTITY_KEYS } from './C
 import { ProviderPresets, type ProviderPreset } from './ProviderPresets.ts';
 import { ProviderConfigService } from './ProviderConfigService.ts';
 import { UserLevelConfigStore } from './UserLevelConfigStore.ts';
+import { normalizeReasoningEffort } from '@attestkern/app-contracts';
+import { AppError } from '../runtime/AppError.ts';
 
 /**
  * 由 config.update 特殊动作**整段构造**的凭据/实例段：按段替换而非深合并。
@@ -309,11 +311,11 @@ export class ServerConfigStore {
   public requireDirectory(raw: unknown): string {
     const candidate = typeof raw === 'string' ? raw.trim() : '';
     if (candidate === '') {
-      throw new Error(AppText.t('路径不能为空'));
+      throw AppError.validation(AppText.t('路径不能为空'));
     }
     const root = resolve(candidate);
     if (!existsSync(root) || !statSync(root).isDirectory()) {
-      throw new Error(AppText.t('目录不存在或不是文件夹: ') + root);
+      throw AppError.notFound(AppText.t('目录不存在或不是文件夹: ') + root);
     }
     return root;
   }
@@ -591,7 +593,7 @@ export class ServerConfigStore {
     const keys = this.fileConfig().providerKeys ?? {};
     const key = keys[enable];
     if (preset.needsKey && key === undefined) {
-      throw new Error(`厂商 ${preset.label} 尚未保存 API Key，请先填写并保存`);
+      throw AppError.conflict(`厂商 ${preset.label} 尚未保存 API Key，请先填写并保存`);
     }
     patch.modelAdapter = preset.adapter;
     patch.baseUrl = preset.baseUrl;

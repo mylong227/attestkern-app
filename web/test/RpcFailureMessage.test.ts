@@ -15,6 +15,7 @@
 // [互链] 同一契约的服务端：tests/rpcErrorCodes.test.ts（-32002/-32602 码位真源）。
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
+import { HEADER } from '@attestkern/app-contracts';
 import { t } from '../src/ui/i18n/I18n.ts';
 import { setLocalizer } from '../src/core/Localize.ts';
 
@@ -78,6 +79,57 @@ test('②b error 对象缺 message ⇒ 带上错误码，仍不留白', async ()
     json: async () => ({ jsonrpc: '2.0', id: 1, error: { code: -32000 } }),
   });
   assert.match(String(msg), /-32000/);
+});
+
+test('②e error.data.appError ⇒ 保留稳定码、类别、副作用与关联 ID，并发送 X-Request-Id', async () => {
+  let sentRequestId = '';
+  global.fetch = async (_input, init) => {
+    sentRequestId = (init?.headers as Record<string, string>)[HEADER.requestId] ?? '';
+    return {
+      ok: true,
+      status: 200,
+      headers: new Headers({ [HEADER.requestId]: 'server-request-456' }),
+      json: async () => ({
+        jsonrpc: '2.0',
+        id: 1,
+        error: {
+          code: -32002,
+          message: 'RPC timed out',
+          data: {
+            appError: {
+              code: 'timeout',
+              category: 'availability',
+              messageKey: 'error.availability.timeout',
+              retryable: true,
+              effect: 'possible',
+              requestId: 'server-request-456',
+              traceId: 'a'.repeat(32),
+              operationId: 'op-1',
+              details: { timeoutMs: 25 },
+            },
+          },
+        },
+      }),
+    } as unknown as Response;
+  };
+  const api = new ApiClient();
+  let thrown: unknown = null;
+  try {
+    await api.rpc('turns.run', { prompt: 'probe' });
+  } catch (e) {
+    thrown = e;
+  }
+  assert.ok(thrown instanceof RpcError);
+  const rpc = thrown as RpcErrorInstance;
+  assert.match(sentRequestId, /^[0-9a-f-]{20,}$|^web-/u);
+  assert.equal(rpc.appCode, 'timeout');
+  assert.equal(rpc.category, 'availability');
+  assert.equal(rpc.retryable, true);
+  assert.equal(rpc.effect, 'possible');
+  assert.equal(rpc.requestId, 'server-request-456');
+  assert.equal(rpc.traceId, 'a'.repeat(32));
+  assert.equal(rpc.operationId, 'op-1');
+  assert.deepEqual(rpc.details, { timeoutMs: 25 });
 });
 
 test('②c fetch 拒答（网络不可达）⇒ RpcError kind=network，文案含原因', async () => {
@@ -157,6 +209,27 @@ test('③ 建议语按稳定分类分流（kind/status/code 驱动，不再匹�
   // 其它协议错误（鉴权/模型报错）仍保留通用建议。
   const otherHint = ComposerController.failureHint(new RpcError('rpc-error', 'model rejected'));
   assert.match(otherHint, /API Key/u);
+});
+
+test('③a 结构化 category 单独即可驱动建议，不依赖历史数字码', () => {
+  const validationHint = ComposerController.failureHint(
+    new RpcError('rpc-error', 'invalid input', undefined, undefined, {
+      appCode: 'validation_failed',
+      category: 'validation',
+      retryable: false,
+      effect: 'none',
+    }),
+  );
+  assert.match(validationHint, /参数|parameter/u);
+  const timeoutHint = ComposerController.failureHint(
+    new RpcError('rpc-error', 'timed out', undefined, undefined, {
+      appCode: 'timeout',
+      category: 'availability',
+      retryable: true,
+      effect: 'possible',
+    }),
+  );
+  assert.match(timeoutHint, /后台|background/u);
 });
 
 test('③b 文案兜底（非 RpcError 的旧式字符串/Error）：中止不提示、HTTP 5xx 判后台、未知给通用', () => {
