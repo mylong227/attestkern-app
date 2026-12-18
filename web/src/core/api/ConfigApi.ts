@@ -48,7 +48,7 @@ export class ConfigApi {
       models: string[];
       /** 当前厂商合法 reasoning_effort 档位（#B6 扩展，2026-09-08）：undefined/[] 用 UI 兜底。 */
       reasoningEffort?: string[];
-      /** 每模型推理档位（adaptive-reasoning）：模型级 `[]` = 确证不支持；缺字段回落 reasoningEffort。 */
+      /** 每模型推理档位：优先于厂商档；空数组/缺字段由 UI 兜底为四档，不隐藏强度。 */
       effortsByModel?: Record<string, string[]>;
     };
   }> {

@@ -6,9 +6,9 @@
 //   合并后输入行少一个控件，且"模型 + 它的强度"在同一个面板里一次看完。
 //
 // 为什么档位改成进度条（而不是继续用列表）：
-//   强度是一维的**有序量**，列表却把它表达成并列的 5 个词（极简/弱/中/强/极强），
+//   强度是一维的**有序量**，列表却把它表达成并列的四个词（弱/中/强/极强），
 //   读数要靠把词翻译成序。进度条把这个序直接画出来——填充比例就是强度，
-//   一眼可读、可盲点（点第 4 段就是"强"），且与单色体系天然相容（只用明度表达）。
+//   一眼可读、可盲点（点第 4 段就是"极强"），且与单色体系天然相容（只用明度表达）。
 //
 // 无障碍口径：模型是 `listbox + option`（点击即选），档位是 `radiogroup + radio`
 // （每段是可聚焦的 radio，方向键切换）。两处都不靠颜色区分，符合 DESIGN_SYSTEM §2.4。
@@ -38,7 +38,7 @@ export interface ModelPickerProps {
   reasoning: string;
   /** 该厂商合法的强度档位（决定进度条有几段）。 */
   reasoningOptions?: readonly string[];
-  /** 每模型推理档位表（adaptive-reasoning）：优先于厂商档，模型级 [] = 确证不支持。 */
+  /** 每模型推理档位表：优先于厂商档；空数组按内置四档兜底，不隐藏强度。 */
   effortsByModel?: Record<string, string[]>;
   /** 厂商展示名（可选，用于标题后缀）。 */
   providerLabel?: string;
@@ -194,23 +194,16 @@ function ModelTrigger(props: {
 /**
  * 触发按钮上的两段文案。
  *
- * 强度只在"该**模型**确实有档位"且"当前值非空"时才显示（adaptive-reasoning 起按模型判定：
- * hasLadder 已含"模型级确证不支持 ⇒ 隐藏"的分支）：本地/未知厂商的 `reasoningEffort`
- * 可能是空数组（providers.json 里 Ollama 就是"空数组让 UI 显示无推理档位"），
- * 那时显示一个空强度会让按钮读起来像坏了。模型名缺失（未接入）则回落到「模型」占位。
+ * 强度只在该值已设置（非空串）时显示。2026-12-18 起任何模型都可调节强度，
+ * 不再按"模型是否有档位"隐藏副文案。模型名缺失（未接入）回落到「模型」占位。
  * @param model 当前模型值
  * @param reasoning 当前强度值
- * @param hasLadder 该模型是否渲染档位进度条
  * @returns 触发按钮文案
  */
-function triggerTexts(
-  model: string,
-  reasoning: string,
-  hasLadder: boolean,
-): { label: string; reasoningLabel: string } {
+function triggerTexts(model: string, reasoning: string): { label: string; reasoningLabel: string } {
   return {
     label: model !== '' ? model : t('模型'),
-    reasoningLabel: reasoning !== '' && hasLadder ? ComposerOptions.reasoningLabel(reasoning) : '',
+    reasoningLabel: reasoning !== '' ? ComposerOptions.reasoningLabel(reasoning) : '',
   };
 }
 
@@ -228,22 +221,19 @@ export function ModelPicker(props: ModelPickerProps): ReactElement {
   // （夹具 2 个、真实厂商 3–10 个），而筛选框让"打开弹窗"多出一次"要么忽略它、要么先输字"的
   // 决策成本，还占掉列表上方一整行高度。清单长到需要筛选时再加回来（那时它才有存在理由）。
   const models = ComposerOptions.models(model, modelOptions);
-  // 档位源按**当前模型**解析（2026-12-17 起以模型身份为真源）：服务端下发的空数组一律
-  // 表示“该模型没有可选强度”，进度条整条隐藏；未下发（旧服务端）才回落内置兜底。
-  // 模型只显示它实际能设置的档位——越界的旧值不占一段，而是钳到最近合法档显示。
+  // 档位源按**当前模型**解析（2026-12-18 统一 4 档口径）：任何模型都渲染四段进度条，
+  // 服务端下发空数组/旧服务端未下发都由 ladder() 回落内置四档——强度始终可直接调节。
+  // 越界的旧值不占一段，而是钳到最近合法档显示。
   const efforts = ComposerOptions.effortsFor(model, effortsByModel, reasoningOptions);
-  const ladder = efforts !== undefined && efforts.length === 0 ? [] : ComposerOptions.ladder(efforts);
+  const ladder = ComposerOptions.ladder(efforts);
   const allowed = ladder.map((o) => o.value);
   const shown =
-    allowed.length === 0 || reasoning === ''
-      ? ''
-      : allowed.includes(reasoning)
-        ? reasoning
-        : ComposerOptions.closestLevel(allowed, reasoning);
+    reasoning !== '' && !allowed.includes(reasoning)
+      ? ComposerOptions.closestLevel(allowed, reasoning)
+      : reasoning;
   const step = Math.max(0, allowed.indexOf(shown));
   const currentLabel = shown !== '' ? ComposerOptions.reasoningLabel(shown) : '';
-  const hasLadder = ladder.length > 0;
-  const { label, reasoningLabel } = triggerTexts(model, shown, hasLadder);
+  const { label, reasoningLabel } = triggerTexts(model, shown);
 
   return (
     <ModelTrigger
@@ -281,15 +271,13 @@ export function ModelPicker(props: ModelPickerProps): ReactElement {
             }}
           />
 
-          {hasLadder ? (
-            <ModelPickerLadder
-              ladder={ladder}
-              step={step}
-              currentLabel={currentLabel}
-              current={shown}
-              onReasoningChange={onReasoningChange}
-            />
-          ) : null}
+          <ModelPickerLadder
+            ladder={ladder}
+            step={step}
+            currentLabel={currentLabel}
+            current={shown}
+            onReasoningChange={onReasoningChange}
+          />
         </div>
       ) : null}
     </ModelTrigger>

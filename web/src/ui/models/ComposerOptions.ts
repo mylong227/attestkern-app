@@ -14,8 +14,10 @@ export interface OptionItem {
   label: string;
 }
 
-// 推理强度兜底档位：model.catalog 未下发 reasoningEffort 时使用。
-const REASONING_LEVELS: readonly string[] = ['minimal', 'low', 'medium', 'high', 'xhigh'];
+// 推理强度兜底档位：model.catalog 未下发（或下发空数组）时使用。
+// 2026-12-18 统一 4 档：与服务端 ModelEffortTable.STANDARD_EFFORTS 同口径
+// （弱/中/强/极强）。任何模型都可调节，空数组不再是“隐藏强度”的信号。
+const REASONING_LEVELS: readonly string[] = ['low', 'medium', 'high', 'xhigh'];
 
 /**
  * 推理档位中文标签键：**只存键不存译文**（2026-11-14 i18n 修正）。
@@ -75,7 +77,7 @@ export class ComposerOptions {
    * 推理档位：
    * - 服务端下发非空清单 → 用之；
    * - 下发空数组 → 无档位可挑（只留占位项由调用方添加）；
-   * - 未下发（undefined）→ 用内置 5 档兜底；
+   * - 未下发（undefined）→ 用内置 4 档兜底（弱/中/强/极强）；
    * 当前值不在清单里时补到最前，防止换厂商后用户已选值丢失。
    */
   public static reasoning(current: string, levels?: readonly string[]): OptionItem[] {
@@ -110,14 +112,17 @@ export class ComposerOptions {
    *      不猜它的强度）。
    *   3. 不再追加“当前值但模型不支持”的额外档位（2026-12-17 用户要求）：那是模型
    *      用不了的无用强度，留在刻度里只会多出一段假读数；越界值由调用方钳到合法集合。
-   *      空数组是“该模型无档位”的确证（不是回落兜底的开关），返回空阶梯让 UI 隐藏强度。
    *
-   * @param levels 服务端下发的档位（空数组 = 无档位；undefined = 旧服务端走兜底）
+   * 2026-12-18 变更：**任何模型都不隐藏强度**。服务端下发空数组时按内置 4 档兜底，
+   * 不再返回空阶梯（空阶梯会让进度条整条消失，用户无法直接调节）。
+   *
+   * @param levels 服务端下发的档位（空数组 / undefined 均走内置 4 档兜底）
    * @param _current 兼容旧签名；当前值不再参与阶梯构建
    * @returns 由弱到强的档位清单
    */
   public static ladder(levels?: readonly string[], _current?: string): OptionItem[] {
-    const source = levels !== undefined ? Array.from(levels) : Array.from(REASONING_LEVELS);
+    const source =
+      levels !== undefined && levels.length > 0 ? Array.from(levels) : Array.from(REASONING_LEVELS);
     // 1) 稳定排序：已知档位按强度序，未知档位整体排后并保持下发顺序。
     const ordered = source
       .map((v, i) => ({ v, i }))
@@ -153,10 +158,10 @@ export class ComposerOptions {
   /**
    * 按模型解析档位集合（adaptive-reasoning，2026-11-14）：进度条与钳制的**档位源**。
    *
-   * 优先级：模型级真值（含空数组）> 厂商级档位。两级语义刻意不相通：
-   *   - 模型级 `[]` = 服务端确证该模型不接收 effort ⇒ 调用方据此隐藏进度条；
-   *   - 厂商级 `[]`/undefined = 旧语义 ⇒ `ladder()` 回落内置兜底。
-   * 模型不在表里（服务端未下发该模型，或缓存清单滞后）→ 回落厂商档，不瞎猜。
+   * 优先级：模型级真值 > 厂商级档位。2026-12-18 起不再有"隐藏"语义：
+   *   - 模型级 `[]` 原样返回，由 `ladder()` 按内置 4 档兜底（强度始终可调）；
+   *   - 厂商级 `[]`/undefined 同样由 `ladder()` 兜底。
+   * 模型不在表里（服务端未下发该模型，或缓存清单滞后）→ 回落厂商档。
    * @param model 当前模型 id
    * @param effortsByModel 服务端下发的模型级档位表（undefined = 旧服务端）
    * @param providerEffort 厂商级档位（回落源）

@@ -2,8 +2,8 @@ import { flatApiStub } from './RtlHarness.ts';
 // 切模型即钳强度判据（2026-11-14，docs/design/adaptive-reasoning/ §5 交互面）：
 //  越界值 → 钳到最近支持档并随**同一次** config.update 写回；
 //  合法值 → patch 不带 reasoning 字段（不产生多余写回）；
-//  模型级 []（确证不接收 effort）→ patch 不写 reasoning（空串是非法配置值，内核枚举
-//    fail-closed；保留原值让切回支持模型时偏好恢复）；
+//  档位源为空（服务端脏数据）→ patch 不写 reasoning（空串是非法配置值，内核枚举
+//    fail-closed；保留原值，界面仍渲染四档可调节）；
 //  旧服务端（档位源完全未知）→ 保持现状不钳制；
 //  未设置值（''）→ 不视为越界（钳到最强档等于替用户悄悄开启推理）。
 import assert from 'node:assert/strict';
@@ -41,12 +41,12 @@ test('changeModel：越界档位钳到最近支持档，且与 model 合并进�
   const rig = rigOf({
     model: 'gpt-5',
     reasoning: 'xhigh',
-    effortsByModel: { 'gpt-5': ['minimal', 'low', 'medium', 'high', 'xhigh'], o3: ['low', 'medium', 'high'] },
-    reasoningOptions: ['minimal', 'low', 'medium', 'high', 'xhigh'],
+    effortsByModel: { 'gpt-5': ['low', 'medium', 'high', 'xhigh'], o3: ['low', 'medium', 'high'] },
+    reasoningOptions: ['low', 'medium', 'high', 'xhigh'],
   });
   await rig.ctrl.changeModel('o3');
   assert.strictEqual(rig.state.model, 'o3');
-  assert.strictEqual(rig.state.reasoning, 'high', 'xhigh 越界 → 钳到 max 端 high');
+  assert.strictEqual(rig.state.reasoning, 'high', 'xhigh 越界 → 钳到最近合法档 high');
   assert.deepStrictEqual(rig.calls[0], ['updateConfig', { model: 'o3', reasoning: 'high' }], '合并写回，不产生第二个请求');
 });
 
@@ -54,8 +54,8 @@ test('changeModel：当前档位合法时不写 reasoning（patch 只含 model�
   const rig = rigOf({
     model: 'gpt-5',
     reasoning: 'medium',
-    effortsByModel: { 'gpt-5': ['minimal', 'low', 'medium', 'high', 'xhigh'] },
-    reasoningOptions: ['minimal', 'low', 'medium', 'high', 'xhigh'],
+    effortsByModel: { 'gpt-5': ['low', 'medium', 'high', 'xhigh'] },
+    reasoningOptions: ['low', 'medium', 'high', 'xhigh'],
   });
   await rig.ctrl.changeModel('gpt-5.1'); // 未命中表 → 回落厂商档（合法集合含 medium）
   assert.strictEqual(rig.state.model, 'gpt-5.1');
@@ -63,16 +63,15 @@ test('changeModel：当前档位合法时不写 reasoning（patch 只含 model�
   assert.deepStrictEqual(rig.calls[0], ['updateConfig', { model: 'gpt-5.1' }]);
 });
 
-test('changeModel：模型确证不接收 effort（模型级 []）→ 保留原值、不写 reasoning 字段', async () => {
+test('changeModel：档位源为空数组（服务端脏数据）→ 保留原值、不写 reasoning 字段', async () => {
   const rig = rigOf({
     model: 'gpt-5',
     reasoning: 'high',
-    effortsByModel: { 'gpt-5': ['minimal', 'low', 'medium', 'high', 'xhigh'], 'gpt-4o': [] },
-    reasoningOptions: ['minimal', 'low', 'medium', 'high', 'xhigh'],
+    effortsByModel: { 'gpt-5': ['low', 'medium', 'high', 'xhigh'], 'gpt-4o': [] },
+    reasoningOptions: ['low', 'medium', 'high', 'xhigh'],
   });
   await rig.ctrl.changeModel('gpt-4o');
-  // 空串是非法配置值（内核枚举拒绝）：不支持只是"当前模型不显示强度"，偏好保留在配置里，
-  // 切回 gpt-5 时 high 原样恢复。
+  // 空串是非法配置值（内核枚举拒绝）；界面仍渲染四档，此处只是不把偏好清掉。
   assert.strictEqual(rig.state.reasoning, 'high', '偏好不得被清掉');
   assert.deepStrictEqual(rig.calls[0], ['updateConfig', { model: 'gpt-4o' }], 'patch 不含 reasoning 键');
 });

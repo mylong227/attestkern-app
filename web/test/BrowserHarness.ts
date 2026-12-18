@@ -153,7 +153,7 @@ function injectedBody() {
     '  var SOURCES = []; window.__SOURCES__ = SOURCES;',
     '  var json = function(o){ return { ok:true, status:200, json:function(){ return Promise.resolve(o); }, text:function(){ return Promise.resolve(JSON.stringify(o)); } }; };',
     '  var results = {',
-    "    'model.catalog': { providers: [], active: { id:'mock', label:'Mock 厂商', defaultModel:'mock-e2e', model:'mock-e2e', models:['mock-e2e'], reasoningEffort:['low','medium','high'], effortsByModel:{'mock-e2e':['low','medium','high']} } },",
+    "    'model.catalog': { providers: [], active: { id:'mock', label:'Mock 厂商', defaultModel:'mock-e2e', model:'mock-e2e', models:['mock-e2e'], reasoningEffort:['low','medium','high','xhigh'], effortsByModel:{'mock-e2e':['low','medium','high','xhigh']} } },",
     // 夹具口径（2026-12-17 更新）：reasoning 属于档位集合是常态；越界值现在会钳到
     // 最近合法档显示，不再追加“当前值”段，故不靠夹具自洽来规避刻度乱序。
     // reasoningEffort 的真实形状见 ApiClient.ModelCatalog.reasoningEffort。

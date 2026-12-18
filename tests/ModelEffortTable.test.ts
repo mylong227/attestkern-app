@@ -1,94 +1,97 @@
-// 每模型推理档位判据（2026-11-14，docs/design/adaptive-reasoning/ §6）：
-// 解析优先级（精确 > 最长前缀 > 厂商档）/ 模型级空数组语义 / 大小写不敏感 /
-// 未知厂商与未知模型回落 / catalog() 的 effortsByModel 批量合成。
+// 每模型推理档位判据（2026-12-18「统一 4 档」口径）：
+//   用户拍板——任何模型一律 low/medium/high/xhigh（弱/中/强/极强）四档，
+//   不按模型身份隐藏，不照搬厂商实测集合（deepseek 7 档 / openai 5 档）。
+//   服务端所有解析入口（effortsFor / mapFor / mapForModels / downstreamVendorEfforts）
+//   都必须返回同一份四档集合。
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { ModelEffortTable } from '../src/apps/server/services/ModelEffortTable.ts';
 import { ModelCatalogService } from '../src/apps/server/services/ModelCatalogService.ts';
 
-test('effortsFor：openai o 系列收窄到 low–high（比厂商 5 档窄）', () => {
-  const provider = ['minimal', 'low', 'medium', 'high', 'xhigh'];
-  assert.deepStrictEqual(ModelEffortTable.effortsFor('openai', 'o3', provider), ['low', 'medium', 'high']);
-  assert.deepStrictEqual(ModelEffortTable.effortsFor('openai', 'o3-mini', provider), ['low', 'medium', 'high']);
-  assert.deepStrictEqual(ModelEffortTable.effortsFor('openai', 'o4-mini-2025-04-16', provider), ['low', 'medium', 'high']);
-  assert.deepStrictEqual(ModelEffortTable.effortsFor('openai', 'o1-preview', provider), ['low', 'medium', 'high']);
+const FOUR = ['low', 'medium', 'high', 'xhigh'];
+const SEVEN = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
+const FIVE = ['minimal', 'low', 'medium', 'high', 'xhigh'];
+
+/** 全模型族清单（覆盖内建 8 厂商 + 模板实例 + 本地模型）。 */
+const ALL_MODELS = [
+  'deepseek-v4-flash',
+  'deepseek-v4-pro',
+  'deepseek-reasoner',
+  'deepseek-chat',
+  'o3',
+  'o3-mini',
+  'o4-mini-2025-04-16',
+  'gpt-5.1',
+  'gpt-4o-mini-2024-07-18',
+  'chatgpt-4o-latest',
+  'kimi-k3',
+  'glm-4.5',
+  'gemini-2.5-pro',
+  'claude-sonnet-4',
+  'qwen3-coder-plus',
+  'qwen3:8b',
+  'my-private-llm',
+];
+
+test('effortsFor：所有模型一律四档，厂商多档不照搬', () => {
+  for (const model of ALL_MODELS) {
+    assert.deepStrictEqual(
+      ModelEffortTable.effortsFor('openai', model, FIVE),
+      FOUR,
+      `${model} 必须是统一四档`,
+    );
+  }
+  // 跨厂商身份：挂到 pc-* 实例照样四档。
+  assert.deepStrictEqual(ModelEffortTable.effortsFor('pc-openai-1', 'kimi-k3', []), FOUR);
+  assert.deepStrictEqual(ModelEffortTable.effortsFor('deepseek', 'deepseek-v4-pro', SEVEN), FOUR);
 });
 
-test('effortsFor：确证不接收 effort 的模型返回空数组（模型级语义）', () => {
-  const provider = ['minimal', 'low', 'medium', 'high', 'xhigh'];
-  // 空数组必须**原样返回**而不是回落厂商档——UI 靠它区分"不支持"与"未下发"。
-  assert.deepStrictEqual(ModelEffortTable.effortsFor('openai', 'gpt-4o', provider), []);
-  assert.deepStrictEqual(ModelEffortTable.effortsFor('openai', 'gpt-4o-mini-2024-07-18', provider), []);
-  assert.deepStrictEqual(ModelEffortTable.effortsFor('openai', 'gpt-4.1', provider), []);
-  assert.deepStrictEqual(ModelEffortTable.effortsFor('openai', 'chatgpt-4o-latest', provider), []);
-  assert.deepStrictEqual(ModelEffortTable.effortsFor('deepseek', 'deepseek-chat', ['none', 'max']), []);
+test('effortsFor：大小写不敏感模型、空厂商档也一律四档', () => {
+  assert.deepStrictEqual(ModelEffortTable.effortsFor('openai', 'GPT-5', FIVE), FOUR);
+  assert.deepStrictEqual(ModelEffortTable.effortsFor('openai', 'O3-Mini', FIVE), FOUR);
+  assert.deepStrictEqual(ModelEffortTable.effortsFor('ollama', 'qwen3:8b', []), FOUR);
+  assert.deepStrictEqual(ModelEffortTable.effortsFor('pc-custom-1', 'my-private-llm', undefined), FOUR);
 });
 
-test('effortsFor：未命中的模型回落厂商档（保守原则：不瞎收窄）', () => {
-  const provider = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
-  // deepseek-reasoner 与 gpt-5 的档位恰为厂商档，故不登记——改厂商档即跟随。
-  assert.deepStrictEqual(ModelEffortTable.effortsFor('deepseek', 'deepseek-reasoner', provider), provider);
-  assert.deepStrictEqual(ModelEffortTable.effortsFor('openai', 'gpt-5.1', provider.slice(1)), provider.slice(1));
-  // 完全陌生的厂商/模型：原样透传（undefined 时 UI 走内置兜底）。
-  assert.deepStrictEqual(ModelEffortTable.effortsFor('acme', 'acme-1', provider), provider);
-  assert.strictEqual(ModelEffortTable.effortsFor('acme', 'acme-1', undefined), undefined);
+test('downstreamVendorEfforts：厂商原始多档/空档都收敛为四档（杜绝 fallback 缝漏出）', () => {
+  assert.deepStrictEqual(ModelEffortTable.downstreamVendorEfforts(SEVEN), FOUR, 'deepseek 7 档 → 4 档');
+  assert.deepStrictEqual(ModelEffortTable.downstreamVendorEfforts(FIVE), FOUR, 'openai 5 档 → 4 档');
+  assert.deepStrictEqual(ModelEffortTable.downstreamVendorEfforts([]), FOUR, '空档也下发四档，不隐藏');
+  assert.deepStrictEqual(ModelEffortTable.downstreamVendorEfforts(undefined), FOUR, '旧服务端同样兜底四档');
 });
 
-test('effortsFor：精确命中优先于前缀，大小写不敏感', () => {
-  // deepseek-chat 是 exact 规则：deepseek-chat-v2 之类前缀变体**不**继承 []（保守回落厂商档）。
-  assert.deepStrictEqual(ModelEffortTable.effortsFor('deepseek', 'deepseek-chat', ['none']), []);
-  assert.deepStrictEqual(
-    ModelEffortTable.effortsFor('deepseek', 'deepseek-chat-v2', ['none', 'low']),
-    ['none', 'low'],
-  );
-  // 模型 id 大小写混写（用户手填自定义端点时常见）也必须命中。
-  assert.deepStrictEqual(ModelEffortTable.effortsFor('openai', 'GPT-4O', ['low']), []);
-  assert.deepStrictEqual(ModelEffortTable.effortsFor('openai', 'O3-Mini', ['low']), ['low', 'medium', 'high']);
+test('mapFor：每个模型都写四档（含未登记模型）', () => {
+  const out = ModelEffortTable.mapFor('openai', [...ALL_MODELS, 'acme-1']);
+  for (const model of [...ALL_MODELS, 'acme-1']) {
+    assert.deepStrictEqual(out[model], FOUR, `${model} 必须在表里且为四档`);
+  }
+  assert.deepStrictEqual(ModelEffortTable.mapFor('openai', ['gpt-5'])['gpt-5'], FOUR);
 });
 
-test('mapFor：批量合成 effortsByModel（空数组进表、未命中不进表）', () => {
-  const out = ModelEffortTable.mapFor('openai', ['gpt-4o', 'gpt-5', 'o3']);
-  assert.deepStrictEqual(out['gpt-4o'], [], '确证不支持的模型必须显式出现在表里');
-  assert.deepStrictEqual(out['o3'], ['low', 'medium', 'high']);
-  // 未命中规则（gpt-5 等与厂商档相同的模型）不进 map：UI 据缺字段回落厂商档。
-  assert.strictEqual('gpt-5' in out, false);
-  assert.strictEqual('deepseek-reasoner' in ModelEffortTable.mapFor('deepseek', ['deepseek-reasoner']), false);
-  // 陌生厂商全不进 map。
-  assert.deepStrictEqual(ModelEffortTable.mapFor('acme', ['acme-1']), {});
-});
-
-test('mapFor：厂商级 [] 不得升格为模型级 []（review P0-1，anthropic/dashscope/ollama 回归防线）', () => {
-  // anthropic 等厂商的预设 reasoningEffort 就是 []——若写进模型级 map，UI 会读成
-  // "该模型确证不支持"而把整条进度条藏掉。厂商兜底一律不进 map。
-  assert.deepStrictEqual(ModelEffortTable.mapFor('anthropic', ['claude-sonnet-4']), {});
-});
-
-test('mapForModels：模板化实例（pc-* id）仍按模型身份命中真实档位', () => {
+test('mapForModels：模板化实例（pc-*）所有模型都写四档，不隐藏', () => {
   const out = ModelEffortTable.mapForModels(
-    ['deepseek-v4-flash', 'deepseek-chat', 'o3', 'gpt-5', 'claude-sonnet-4'],
+    ALL_MODELS,
     'pc-openai-compatible-1',
-    [], // 新实例预设的 reasoningEffort 为空——旧实现会让 UI 回落内置 5 档
+    [], // 新实例预设的 reasoningEffort 为空
   );
-  assert.deepStrictEqual(out['deepseek-v4-flash'], [
-    'none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max',
-  ]);
-  assert.deepStrictEqual(out['deepseek-chat'], []);
-  assert.deepStrictEqual(out['o3'], ['low', 'medium', 'high']);
-  assert.deepStrictEqual(out['gpt-5'], ['minimal', 'low', 'medium', 'high', 'xhigh']);
-  assert.deepStrictEqual(out['claude-sonnet-4'], []);
+  for (const model of ALL_MODELS) {
+    assert.deepStrictEqual(out[model], FOUR, `${model} 必须可直接调节四档`);
+  }
 });
 
-test('mapForModels：厂商档为空时未知模型显式 []，不留内置兜底的无用强度', () => {
-  const out = ModelEffortTable.mapForModels(['my-private-llm'], 'pc-custom-1', []);
-  assert.deepStrictEqual(out, { 'my-private-llm': [] });
+test('mapForModels：厂商档是 7 档/空/undefined 都不改变四档口径', () => {
+  assert.deepStrictEqual(ModelEffortTable.mapForModels(['my-private-llm'], 'pc-custom-1', []), {
+    'my-private-llm': FOUR,
+  });
+  assert.deepStrictEqual(ModelEffortTable.mapForModels(['my-private-llm'], 'deepseek', SEVEN), {
+    'my-private-llm': FOUR,
+  });
+  assert.deepStrictEqual(ModelEffortTable.mapForModels(['my-private-llm'], 'legacy', undefined), {
+    'my-private-llm': FOUR,
+  });
 });
 
-test('mapForModels：厂商档非空时未知模型缺字段（回落厂商档，保守原则）', () => {
-  const out = ModelEffortTable.mapForModels(['kimi-k2.6'], 'moonshot', ['low', 'medium', 'high']);
-  assert.strictEqual('kimi-k2.6' in out, false);
-});
-
-test('catalog()：模板化新实例按模型身份下发真实档位（不再回落内置 5 档）', () => {
+test('catalog()：模板化新实例下发统一四档（不再出现 7 档，也不隐藏）', () => {
   const preset = {
     id: 'pc-openai-compatible-1',
     label: '我的 DeepSeek',
@@ -120,10 +123,37 @@ test('catalog()：模板化新实例按模型身份下发真实档位（不再�
     };
   };
   assert.strictEqual(cat.active?.id, preset.id);
-  assert.deepStrictEqual(cat.active?.reasoningEffort, [], '新实例的厂商档为空');
-  assert.deepStrictEqual(cat.active?.effortsByModel?.['deepseek-v4-flash'], [
-    'none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max',
-  ]);
+  assert.deepStrictEqual(cat.active?.reasoningEffort, FOUR, '新实例下发四档，而非空的厂商档');
+  assert.deepStrictEqual(
+    cat.active?.effortsByModel?.['deepseek-v4-flash'],
+    FOUR,
+    '7 档厂商档不再漏到新实例——只有弱/中/强/极强四档',
+  );
+});
+
+test('catalog()：active 下发 effortsByModel 覆盖当前值，且所有模型都四档', () => {
+  const service = new ModelCatalogService({
+    fileConfig: () =>
+      ({
+        modelAdapter: 'openai',
+        baseUrl: 'https://api.openai.com/v1',
+        model: 'o3',
+        providerKeys: { openai: 'sk-test' },
+      }) as never,
+    adapterOverride: () => undefined,
+  });
+  const cat = service.catalog() as {
+    active?: { id: string; models: string[]; reasoningEffort?: string[]; effortsByModel?: Record<string, string[]> };
+  };
+  assert.ok(cat.active !== undefined);
+  assert.strictEqual(cat.active.id, 'openai');
+  assert.ok(cat.active.models.includes('o3'));
+  assert.deepStrictEqual(cat.active.effortsByModel?.['o3'], FOUR);
+  assert.deepStrictEqual(cat.active.reasoningEffort, FOUR, '下发厂商档已收敛为四档');
+  assert.ok(cat.active.effortsByModel !== undefined);
+  for (const value of Object.values(cat.active.effortsByModel)) {
+    assert.deepStrictEqual(value, FOUR, '任何模型都不得超过四档，也不得隐藏');
+  }
 });
 
 test('resolveOverride：模型身份未改时返回 undefined（保留启动装配的重试/熔断/预算装饰链）', () => {
@@ -160,27 +190,4 @@ test('resolveOverride：模型身份改过才返回裸适配器（UI 热切模�
   const model = service.resolveOverride();
   assert.ok(model !== undefined, '改过模型身份必须能热切到新模型');
   assert.equal(model.name, 'gpt-4o-mini');
-});
-
-test('catalog()：active 下发 effortsByModel（与 models 同一清单口径）', () => {
-  const service = new ModelCatalogService({
-    // baseUrl 必须精确匹配 openai 预设：openai 兼容适配器下 deepseek 排在前面，
-    // 只给 modelAdapter='openai' 会按 adapter 匹配命中 deepseek。
-    fileConfig: () =>
-      ({
-        modelAdapter: 'openai',
-        baseUrl: 'https://api.openai.com/v1',
-        model: 'o3',
-        providerKeys: { openai: 'sk-test' },
-      }) as never,
-    adapterOverride: () => undefined,
-  });
-  const cat = service.catalog() as {
-    active?: { id: string; models: string[]; reasoningEffort?: string[]; effortsByModel?: Record<string, string[]> };
-  };
-  assert.ok(cat.active !== undefined);
-  assert.strictEqual(cat.active.id, 'openai');
-  // 当前值 o3 一定在 models 里（catalog 契约），effortsByModel 必须覆盖它。
-  assert.ok(cat.active.models.includes('o3'));
-  assert.deepStrictEqual(cat.active.effortsByModel?.['o3'], ['low', 'medium', 'high']);
 });

@@ -116,10 +116,10 @@ function probeResults() {
     // 业务形状，否则设置态截图里只有"读取厂商目录…"空态——那是夹具缺失，不是渲染缺陷。
     'model.catalog': {
       providers: [
-        { id: 'probe', label: 'Probe 厂商', adapter: 'probe', baseUrl: 'https://api.probe.test/v1', defaultModel: 'probe-large', needsKey: true, models: ['probe-large', 'probe-small'], reasoningEffort: ['low', 'medium', 'high'] },
+        { id: 'probe', label: 'Probe 厂商', adapter: 'probe', baseUrl: 'https://api.probe.test/v1', defaultModel: 'probe-large', needsKey: true, models: ['probe-large', 'probe-small'], reasoningEffort: ['low', 'medium', 'high', 'xhigh'] },
         { id: 'other', label: '未配置厂商', adapter: 'openai', baseUrl: 'https://api.other.test/v1', defaultModel: 'other-mini', needsKey: true, models: [], reasoningEffort: ['minimal', 'low', 'medium'] },
       ],
-      active: { id: 'probe', label: 'Probe 厂商', defaultModel: 'probe-large', model: 'probe-large', models: ['probe-large', 'probe-small'], reasoningEffort: ['low', 'medium', 'high'] },
+      active: { id: 'probe', label: 'Probe 厂商', defaultModel: 'probe-large', model: 'probe-large', models: ['probe-large', 'probe-small'], reasoningEffort: ['low', 'medium', 'high', 'xhigh'] },
     },
     'model.probe': {
       providers: [

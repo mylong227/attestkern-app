@@ -680,16 +680,14 @@ export class ComposerController {
     // 都带着（上游报错才暴露）。越界时钳到新模型最近的支持档，并**合并进同一次**
     // config.update（不新增请求窗口）。档位源与 ModelPicker 同口径（effortsFor）。
     //
-    // 模型级确证不支持（effortsByModel 命中且为空）时**不写 reasoning 字段**（review P0-2）：
-    // 空串不是合法配置值（内核枚举 fail-closed），且保留原值意味着切回支持模型时用户
-    // 之前选的档位原样恢复——不支持只是"当前模型不显示强度"，不是"删掉用户的偏好"。
+    // 档位源为空/未知时保留原值不钳制：空串不是合法配置值（内核枚举 fail-closed），
+    // 且 closestLevel([]) 会返回 ''（清空用户偏好）。2026-12-18 起任何模型都渲染四档、
+    // 强度始终可调；这条守卫只防"服务端突发空集合"的脏数据，不代表隐藏模型强度。
     const state = this.host.getState();
-    const modelEfforts = state.effortsByModel?.[v];
-    const unsupported = modelEfforts !== undefined && modelEfforts.length === 0;
     const efforts = ComposerOptions.effortsFor(v, state.effortsByModel, state.reasoningOptions);
     const clamped =
-      unsupported || efforts === undefined
-        ? state.reasoning // 确证不支持 / 档位源未知（旧服务端）：保留原值不钳制
+      efforts === undefined || efforts.length === 0
+        ? state.reasoning
         : ComposerOptions.closestLevel(efforts, state.reasoning);
     // 界面补丁与落盘补丁分开：AppState.reasoning 是 string，config 补丁里是枚举联合（含 null）。
     const level = clamped !== state.reasoning ? ConfigEnums.reasoning(clamped) : undefined;

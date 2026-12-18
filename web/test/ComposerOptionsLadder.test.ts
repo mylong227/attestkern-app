@@ -40,18 +40,21 @@ test('ladder：厂商词表顺序与内置强度序一致时，结果不变（�
   );
 });
 
-test('ladder：未下发时用内置兜底阶梯', () => {
+test('ladder：未下发时用内置兜底阶梯（统一 4 档：弱/中/强/极强）', () => {
   const out = ComposerOptions.ladder(undefined);
   assert.deepStrictEqual(
     out.map((o) => o.value),
-    ['minimal', 'low', 'medium', 'high', 'xhigh'],
+    ['low', 'medium', 'high', 'xhigh'],
   );
 });
 
-test('ladder：空数组 = 该模型确证无档位（返回空阶梯，UI 隐藏强度）', () => {
-  // 2026-12-17 用户口径：档次不能多出模型用不到的强度。服务端已按模型身份下发真实
-  // 档位集合，空集合就是"没有可选强度"，不能再回落内置 5 档冒充模型能力。
-  assert.deepStrictEqual(ComposerOptions.ladder([]), []);
+test('ladder：空数组不再隐藏强度（回落内置 4 档，任何模型都可直接调节）', () => {
+  // 2026-12-18 用户口径：不隐藏思考强度。服务端下发空数组属于脏数据/旧实例，
+  // UI 必须仍给出四档进度条，不能让模型弹窗的强度控件整条消失。
+  assert.deepStrictEqual(
+    ComposerOptions.ladder([]).map((o) => o.value),
+    ['low', 'medium', 'high', 'xhigh'],
+  );
 });
 
 test('ladder：未知档位排到已知档位之后，且保持彼此相对顺序', () => {
@@ -117,12 +120,15 @@ test('progress 口径：下标即填充段数（前端据此判断"第几段高�
 
 // ---- adaptive-reasoning（2026-11-14，docs/design/adaptive-reasoning/ §5）----
 
-test('effortsFor：模型级真值优先（含确证的空数组）', () => {
-  const byModel = { 'gpt-4o': [], o3: ['low', 'medium', 'high'] };
-  // 空数组必须**原样返回**：它是"该模型确证不接收 effort"的真值，
-  // 回落厂商档会让不支持 effort 的模型重新渲染出假进度条。
+test('effortsFor：模型级真值优先；空数组原样返回由 ladder 兜底为四档', () => {
+  const byModel = { 'gpt-4o': [], o3: ['low', 'medium', 'high', 'xhigh'] };
   assert.deepStrictEqual(ComposerOptions.effortsFor('gpt-4o', byModel, ['minimal', 'high']), []);
-  assert.deepStrictEqual(ComposerOptions.effortsFor('o3', byModel, ['minimal', 'high']), ['low', 'medium', 'high']);
+  assert.deepStrictEqual(
+    ComposerOptions.ladder(ComposerOptions.effortsFor('gpt-4o', byModel, ['minimal', 'high'])).map((o) => o.value),
+    ['low', 'medium', 'high', 'xhigh'],
+    '空数组不得让强度控件消失',
+  );
+  assert.deepStrictEqual(ComposerOptions.effortsFor('o3', byModel, ['minimal', 'high']), ['low', 'medium', 'high', 'xhigh']);
 });
 
 test('effortsFor：模型不在表里回落厂商档；表整体未下发（旧服务端）同', () => {
@@ -133,7 +139,8 @@ test('effortsFor：模型不在表里回落厂商档；表整体未下发（旧�
 });
 
 test('closestLevel：越界值钳到最近的强度档（序数距离）', () => {
-  assert.strictEqual(ComposerOptions.closestLevel(['low', 'medium', 'high'], 'xhigh'), 'high', '超上限 → 钳到 max 端');
+  assert.strictEqual(ComposerOptions.closestLevel(['low', 'medium', 'high', 'xhigh'], 'max'), 'xhigh', '超上限 → 钳到极强');
+  assert.strictEqual(ComposerOptions.closestLevel(['low', 'medium', 'high'], 'xhigh'), 'high', '四档集合不含极强时仍可钳到 high');
   assert.strictEqual(ComposerOptions.closestLevel(['low', 'medium', 'high'], 'minimal'), 'low', '低于下限 → 钳到 min 端');
   assert.strictEqual(ComposerOptions.closestLevel(['low', 'high'], 'medium'), 'high', '居中 → 距离相同取更强（用户要强的意图）');
   assert.strictEqual(ComposerOptions.closestLevel(['none', 'low', 'medium'], 'max'), 'medium');
@@ -141,7 +148,7 @@ test('closestLevel：越界值钳到最近的强度档（序数距离）', () =>
 
 test('closestLevel：值已在集合内原样返回；空集合与未设置值都返回空串（守卫）', () => {
   assert.strictEqual(ComposerOptions.closestLevel(['low', 'medium', 'high'], 'medium'), 'medium');
-  // changeModel 对"确证不支持"的模型根本不调 closestLevel（保留原值偏好）；
+  // changeModel 对空档位源根本不调 closestLevel（保留原值偏好）；
   // 这两条是防御性守卫：空集合/未设置值都不产生钳制结果。
   assert.strictEqual(ComposerOptions.closestLevel([], 'xhigh'), '');
   assert.strictEqual(ComposerOptions.closestLevel(['low', 'medium', 'high'], ''), '');

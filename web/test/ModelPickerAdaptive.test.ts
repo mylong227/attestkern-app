@@ -1,10 +1,7 @@
-// 真机判据（adaptive-reasoning，2026-11-14）：「模型与推理强度」弹窗的档位进度条
-// **按当前模型**渲染——切模型即变段数；确证不支持 effort 的模型整条隐藏；
-// 越界档位在切换时被钳制并随同一次 config.update 写回。
-//
-// 与 node 单测（modelSwitchClamp.test.ts）的分工：这里验证的是**真 DOM 里**的
-// ladder 段数/标签/隐藏分支（stub 注入多模型目录），以及浅/深两主题下的观感截图
-// （存档 web/archive/，供肉眼复核——单测看不见颜色以外的观感）。
+// 真机判据（adaptive-reasoning，2026-12-18「统一 4 档」口径）：
+// 「模型与推理强度」弹窗的档位进度条对**任何模型**都渲染四段（弱/中/强/极强），
+// 不再有"确证不支持 ⇒ 整条隐藏"的分支；越界档位在切换时钳到四档内并随同一次
+// config.update 写回。与 node 单测分工：这里验证真 DOM 里的段数/标签与观感截图。
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { writeFileSync, mkdirSync, existsSync } from 'node:fs';
@@ -15,7 +12,11 @@ import { openStubSession, stubHtmlCdp, type CdpSession } from './BrowserHarness.
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ARCHIVE = join(HERE, '..', 'archive');
 
-/** 多模型目录 stub：三档形状——3 档 / 4 档 / 确证无档位。 */
+/**
+ * 多模型目录 stub（2026-12-18 统一 4 档口径）：
+ * 三个模型都给四档——其中 mock-chat 故意保留"旧实现会下发空档"的形状注释，
+ * 验证新口径下任何模型都可直接调节，不再隐藏强度控件。
+ */
 const CATALOG = {
   providers: [],
   active: {
@@ -26,10 +27,10 @@ const CATALOG = {
     models: ['mock-e2e', 'mock-mini', 'mock-chat'],
     reasoningEffort: ['low', 'medium', 'high', 'xhigh'],
     effortsByModel: {
-      'mock-e2e': ['low', 'medium', 'high'],
+      'mock-e2e': ['low', 'medium', 'high', 'xhigh'],
       'mock-mini': ['low', 'medium', 'high', 'xhigh'],
-      // 模型级 [] = 确证不接收 effort（与厂商级 [] 的"回落兜底"语义不同）。
-      'mock-chat': [],
+      // 旧实现这里是 []（确证不接收 effort ⇒ 整条隐藏）；现在同样四档可调节。
+      'mock-chat': ['low', 'medium', 'high', 'xhigh'],
     },
   },
 };
@@ -86,95 +87,75 @@ async function pickModel(cdp: CdpSession, model: string): Promise<void> {
   assert.strictEqual(picked, true, `找不到模型行 ${model}`);
 }
 
-test('真机：进度条按当前模型渲染段数，切模型即变', { timeout: 120_000 }, async (t) => {
+test('真机：任何模型都渲染统一 4 档，不再隐藏强度', { timeout: 120_000 }, async (t) => {
   const page = await openStubSession(t, { width: 1440, height: 900, stub: '_adaptive-stub.html', html: stubWithCatalog() });
   if (page === null) return;
   try {
     const { cdp } = page;
     await openPicker(cdp);
-    // 当前模型 mock-e2e（模型级 3 档）：进度条 3 段，而不是厂商档的 4 段。
     const first = await readLadder(cdp);
-    assert.deepStrictEqual(first.values, ['弱', '中', '强']);
+    assert.deepStrictEqual(first.values, ['弱', '中', '强', '极强']);
     assert.strictEqual(first.current, '中', 'stub config.get reasoning=medium');
 
-    // 切到 mock-mini（4 档）：同弹窗段数变 4。
+    // 切到 mock-mini：仍是统一四档，合法值跨模型保留。
     await pickModel(cdp, 'mock-mini');
     await openPicker(cdp);
     const second = await readLadder(cdp);
     assert.deepStrictEqual(second.values, ['弱', '中', '强', '极强']);
     assert.strictEqual(second.current, '中', '合法档位跨模型保留');
+
+    // 切到 mock-chat（旧实现是空档隐藏）：现在同样四档、进度条仍在、副文案仍在。
+    await pickModel(cdp, 'mock-chat');
+    await openPicker(cdp);
+    const restored = await readLadder(cdp);
+    assert.deepStrictEqual(restored.values, ['弱', '中', '强', '极强'], '任何模型都可直接调节');
+    assert.strictEqual(restored.hasLadder, true, '强度控件不得整条消失');
+    assert.strictEqual(restored.sub, '中', '触发按钮副文案与刻度同源');
   } finally {
     await page.close();
   }
 });
 
-test('真机：配置里的越界强度不占档位，只按模型实际档位渲染', { timeout: 120_000 }, async (t) => {
-  const page = await openStubSession(t, { width: 1440, height: 900, stub: '_adaptive-stub.html', html: stubWithCatalog('xhigh') });
+test('真机：配置里的越界强度不占档位，只按四档渲染', { timeout: 120_000 }, async (t) => {
+  const page = await openStubSession(t, { width: 1440, height: 900, stub: '_adaptive-stub.html', html: stubWithCatalog('max') });
   if (page === null) return;
   try {
     const { cdp } = page;
     await openPicker(cdp);
     const shown = await readLadder(cdp);
-    // 当前模型 mock-e2e 只支持 low/medium/high：配置里残留的 xhigh 不得变成第 4 段。
-    assert.deepStrictEqual(shown.values, ['弱', '中', '强']);
-    assert.strictEqual(shown.current, '强', '越界值显示钳到该模型的最强档');
-    assert.strictEqual(shown.sub, '强', '触发按钮副文案与刻度同源');
+    // max 是厂商原始七档里的值，不属于统一四档：不得变成第 5 段，钳到极强。
+    assert.deepStrictEqual(shown.values, ['弱', '中', '强', '极强']);
+    assert.strictEqual(shown.current, '极强', '越界值显示钳到该模型的最强档');
+    assert.strictEqual(shown.sub, '极强', '触发按钮副文案与刻度同源');
   } finally {
     await page.close();
   }
 });
 
-test('真机：确证不接收 effort 的模型整条隐藏；越界档位切换时钳制写回', { timeout: 120_000 }, async (t) => {
-  const page = await openStubSession(t, { width: 1440, height: 900, stub: '_adaptive-stub.html', html: stubWithCatalog() });
+test('真机：配置里的越界强度（max）切换模型时钳到四档内并写回', { timeout: 120_000 }, async (t) => {
+  const page = await openStubSession(t, { width: 1440, height: 900, stub: '_adaptive-stub.html', html: stubWithCatalog('max') });
   if (page === null) return;
   try {
     const { cdp } = page;
-    // 把当前值推到 mock-mini 的最强档 xhigh，为越界钳制造现场（先切到 4 档的模型）。
-    await openPicker(cdp);
-    await pickModel(cdp, 'mock-mini');
-    await openPicker(cdp);
-    const clicked = await cdp.evaluate(`(function(){
-      var hit = [].slice.call(document.querySelectorAll('.mp-ladder .mp-step')).filter(function(s){
-        return (s.textContent || '').indexOf('极强') >= 0;
-      })[0];
-      if (hit === undefined) return false;
-      hit.click();
-      return true;
-    })()`);
-    assert.strictEqual(clicked, true, '找不到「极强」段');
-    await openPicker(cdp);
-    // 切到 mock-chat（模型级 []）：进度条整条消失、触发按钮无强度副文案。
-    await pickModel(cdp, 'mock-chat');
-    await openPicker(cdp);
-    const hidden = await readLadder(cdp);
-    assert.strictEqual(hidden.hasLadder, false, '确证不支持的模型不得渲染进度条');
-    assert.strictEqual(hidden.sub, null, '触发按钮不得残留强度副文案');
-
-    // 切回 mock-mini：进度条回来，段数 = 4。
-    await pickModel(cdp, 'mock-mini');
-    await openPicker(cdp);
-    const back = await readLadder(cdp);
-    assert.deepStrictEqual(back.values, ['弱', '中', '强', '极强']);
-
-    // 切到 mock-e2e（3 档）：xhigh 越界 → 钳到 high，且与 model 合并进同一次 config.update。
-    await pickModel(cdp, 'mock-e2e');
     await openPicker(cdp);
     const clamped = await readLadder(cdp);
-    assert.strictEqual(clamped.current, '强', '越界值钳到最近支持档');
+    assert.strictEqual(clamped.current, '极强', '越界值钳到最近支持档（max → xhigh）');
+
+    await pickModel(cdp, 'mock-mini');
     const updates = (await cdp.evaluate(
       "window.__RPC_CALLS__.filter(function(c){ return c.method === 'config.update'; }).map(function(c){ return c.params; })",
     )) as Record<string, unknown>[];
     const last = updates[updates.length - 1];
     assert.ok(last !== undefined, '没有 config.update 调用');
-    assert.strictEqual(last['model'], 'mock-e2e');
-    assert.strictEqual(last['reasoning'], 'high', '钳制结果必须写回配置');
+    assert.strictEqual(last['model'], 'mock-mini');
+    assert.strictEqual(last['reasoning'], 'xhigh', '钳制结果必须写回配置');
   } finally {
     await page.close();
   }
 });
 
 for (const theme of ['light', 'dark'] as const) {
-  test(`真机观感：${theme} 主题下自适应进度条截图存档`, { timeout: 120_000 }, async (t) => {
+  test(`真机观感：${theme} 主题下四档进度条截图存档`, { timeout: 120_000 }, async (t) => {
     const page = await openStubSession(t, { width: 1440, height: 900, stub: '_adaptive-stub.html', html: stubWithCatalog() });
     if (page === null) return;
     try {

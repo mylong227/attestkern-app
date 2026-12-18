@@ -158,6 +158,127 @@ test('删除带 Key 的实例：config.get 视图不得回传已删凭据（深�
   }
 });
 
+test('删除当前生效的带 Key 实例：顶层身份字段清干净，重启不复活', async () => {
+  const { store, home } = storeOf();
+  try {
+    const id = 'pc-active-key';
+    const endpoint = 'https://active.example/v1';
+    await store.update({
+      addProviderConfig: {
+        id,
+        label: '生效实例',
+        templateId: 'openai-compatible',
+        adapter: 'openai',
+        baseUrl: endpoint,
+        needsKey: true,
+        key: 'sk-active-secret',
+      },
+    });
+    await store.update({ enableProvider: id, model: 'm-active' });
+    const before = store.fileConfig();
+    assert.equal(before.apiKey, 'sk-active-secret', '启用后 Key 提升到顶层');
+    assert.equal(before.baseUrl, endpoint, '启用后端点提升到顶层');
+    assert.equal(before.modelAdapter, 'openai');
+    assert.equal(before.model, 'm-active');
+    assert.equal(store.modelDirty(), true, '启用生效实例应置模型身份脏');
+
+    await store.update({ deleteProviderConfig: id });
+    const cleared = store.fileConfig();
+    assert.equal(cleared.apiKey, undefined, '已删实例 Key 不得留在顶层');
+    assert.notEqual(cleared.baseUrl, endpoint, '已删实例端点不得留在顶层');
+    assert.notEqual(cleared.model, 'm-active', '已删实例模型不得留在顶层');
+    assert.deepEqual(cleared.providerKeys ?? {}, {}, '实例凭据段也要删干净');
+
+    // 模拟重启：复用同一用户级家目录另起 store，确认幽灵配置不从落盘文件复活。
+    const restarted = new ServerConfigStore({
+      displayConfig: { workspace: store.workspace() },
+      autoApprove: false,
+      probeProvider: async () => undefined,
+      onChanged: () => undefined,
+      userHomedir: home,
+    });
+    const afterRestart = restarted.fileConfig();
+    assert.equal(afterRestart.apiKey, undefined, '重启后已删 Key 不得复活');
+    assert.notEqual(afterRestart.baseUrl, endpoint, '重启后已删端点不得复活');
+    assert.notEqual(afterRestart.model, 'm-active', '重启后已删模型不得复活');
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test('删除当前生效的免 Key 实例：端点/适配器/模型一并清除', async () => {
+  const { store, home } = storeOf();
+  try {
+    const id = 'pc-active-local';
+    const endpoint = 'http://localhost:11434/v1';
+    await store.update({
+      addProviderConfig: {
+        id,
+        label: '本地实例',
+        templateId: 'local',
+        adapter: 'openai',
+        baseUrl: endpoint,
+        needsKey: false,
+      },
+    });
+    await store.update({ enableProvider: id, model: 'local-model' });
+    assert.equal(store.fileConfig().baseUrl, endpoint, '免 Key 实例也应能生效');
+
+    await store.update({ deleteProviderConfig: id });
+    const cleared = store.fileConfig();
+    assert.notEqual(cleared.baseUrl, endpoint, '免 Key 实例的端点不得残留');
+    assert.notEqual(cleared.model, 'local-model', '免 Key 实例的模型不得残留');
+    assert.deepEqual(cleared.providerPresets ?? [], [], '实例本体也要删干净');
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test('删除非生效实例：不动当前生效配置的顶层字段', async () => {
+  const { store, home } = storeOf();
+  try {
+    const active = 'pc-active-a';
+    const other = 'pc-other-b';
+    const activeUrl = 'https://a.example/v1';
+    const otherUrl = 'https://b.example/v1';
+    await store.update({
+      addProviderConfig: {
+        id: active,
+        label: 'A',
+        templateId: 'openai-compatible',
+        adapter: 'openai',
+        baseUrl: activeUrl,
+        needsKey: true,
+        key: 'sk-a',
+      },
+    });
+    await store.update({ enableProvider: active, model: 'm-a' });
+    await store.update({
+      addProviderConfig: {
+        id: other,
+        label: 'B',
+        templateId: 'openai-compatible',
+        adapter: 'openai',
+        baseUrl: otherUrl,
+        needsKey: true,
+        key: 'sk-b',
+      },
+    });
+    await store.update({ deleteProviderConfig: other });
+
+    const live = store.fileConfig();
+    assert.equal(live.apiKey, 'sk-a', '删 B 不得清掉 A 的顶层 Key');
+    assert.equal(live.baseUrl, activeUrl, '删 B 不得改掉 A 的端点');
+    assert.equal(live.modelAdapter, 'openai');
+    assert.equal(live.model, 'm-a', '删 B 不得改掉 A 的模型');
+    const keys = live.providerKeys ?? {};
+    assert.equal(keys[active], 'sk-a', 'A 的凭据必须保留');
+    assert.equal(keys[other], undefined, 'B 的凭据必须删除');
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
 test('投影：只列带标记的实例，实测成功才有模型，未探测为 warn，失败为 err', () => {
   const file = {
     providerPresets: [

@@ -159,12 +159,12 @@ export class ModelCatalogService {
         model: file.model ?? active.defaultModel,
         // 只返回真实可用模型：有实测缓存用真实清单，否则只保留当前值（不 fallback 到预设兜底）。
         models,
-        // 推理强度档位（#B6 扩展，2026-09-08）：仅当下拉动态档位可用时下发；
-        // undefined 时 UI 退回内置兜底列表（向后兼容）。空数组表示该厂商无 effort 档位。
-        reasoningEffort: active.reasoningEffort,
-        // 每模型档位：按**模型身份**逐条收窄（2026-12-17，模板化配置后为主判据）。
-        // 同一批模型挂在用户新建的 pc-* 实例下也能命中真实档位；厂商档为空时未命中模型
-        // 显式写 []，UI 隐藏强度而不是回落内置 5 档（不多出模型用不了的无用强度）。
+        // 推理强度档位（#B6 扩展，2026-09-08；2026-12-18 统一 4 档）：厂商原始档
+        // （deepseek 7 档 / openai 5 档）先收敛为弱/中/强/极强四档，杜绝 none/minimal/max
+        // 从 reasoningOptions fallback 缝漏进聊天框。
+        reasoningEffort: ModelEffortTable.downstreamVendorEfforts(active.reasoningEffort),
+        // 每模型档位（2026-12-18「统一 4 档」口径）：任何模型都写同样四档，不按模型身份
+        // 隐藏强度——聊天框对所有模型都直接可调节。
         effortsByModel: ModelEffortTable.mapForModels(models, active.id, active.reasoningEffort),
       },
     };
