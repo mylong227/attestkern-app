@@ -53,6 +53,7 @@ export class AuthMiddleware {
     const authRoute = request.method === 'POST' && (path === ROUTE.authSession || path === ROUTE.authLogout);
     const publicStatic = request.method === 'GET'
       && path !== ROUTE.rpc && path !== ROUTE.events && path !== ROUTE.metrics
+      && path !== ROUTE.diagnostics
       && path !== ROUTE.healthz && path !== ROUTE.readyz && !isFilesPath(path);
     if (!authRoute && !publicStatic && !this.guard.verify(request)) {
       this.errors.write(response, AppError.unauthorized(AppText.t('需要授权：请用服务端新输出的一次性地址重新打开')), context, {

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, test } from 'vitest';
@@ -12,6 +12,8 @@ import { CorrelationContext } from '../src/apps/server/services/observability/Co
 import { RequestContext } from '../src/apps/server/runtime/RequestContext.ts';
 import { DiagnosticsService } from '../src/apps/server/services/observability/DiagnosticsService.ts';
 import { DiagnosticsMaterial } from '../src/apps/server/services/observability/DiagnosticsMaterial.ts';
+import { createAttestKernel } from '../src/apps/embed/CreateAttestKernel.ts';
+import { ROUTE } from '@attestkern/app-contracts';
 import type { SessionEvent } from '../src/host/kernel/contracts.ts';
 import type { FileConfig } from '../src/host/kernel/config.ts';
 
@@ -123,6 +125,20 @@ describe('W10 Metrics', () => {
 });
 
 describe('W10 LifecycleController and DrainController', () => {
+
+
+  test('drain timeout wakes without unref hiding timer and consumes late rejection', async () => {
+    let lateReject!: (reason: Error) => void;
+    const drain = new DrainController({
+      budgetMs: 20,
+      steps: [{ name: 'late', run: () => new Promise<void>((_resolve, reject) => { lateReject = reject; }) }],
+    });
+    const report = await drain.run();
+    assert.equal(report.timedOut, true);
+    assert.equal(report.steps[0]?.status, 'timed-out');
+    lateReject(new Error('late failure after timeout must be consumed'));
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+  });
   test('guards explicit lifecycle transitions and closes new work during drain', () => {
     const lifecycle = new LifecycleController();
     assert.equal(lifecycle.accepting, false);
@@ -275,6 +291,28 @@ describe('W10 structured logging and redaction', () => {
     }
   });
 
+  test('rotates stale active log on restart and rotates across UTC day changes', () => {
+    const dir = tempDir();
+    const stale = join(dir, 'runtime.log');
+    writeFileSync(stale, 'old\n', 'utf8');
+    const staleAt = Date.parse('2026-12-19T12:00:00Z') / 1000;
+    utimesSync(stale, staleAt, staleAt);
+    let now = Date.parse('2026-12-21T23:59:59Z');
+    const writer = new RuntimeLogWriter({ directory: dir, maxFiles: 3, maxBytes: 10_000, now: () => now });
+    try {
+      assert.equal(writer.log('info', 'restart').rotated, true, 'stale file must rotate before append');
+      now += 2000;
+      assert.equal(writer.log('info', 'next-day').rotated, true, 'UTC day change must rotate active log');
+      const files = readdirSync(dir).sort();
+      assert.equal(files.length, 3);
+      const active = readFileSync(writer.activePath, 'utf8');
+      assert.ok(active.includes('next-day'));
+      assert.equal(active.includes('restart'), false);
+    } finally {
+      writer.close();
+    }
+  });
+
   test('recent error buffer is bounded and redacts credentials', () => {
     const buffer = new RecentErrorBuffer({ maxEntries: 3 });
     for (let i = 0; i < 8; i += 1) {
@@ -289,6 +327,99 @@ describe('W10 structured logging and redaction', () => {
 });
 
 describe('W10 diagnostics', () => {
+  test('GET /diagnostics is authenticated, uncached and redacts configured credentials', async () => {
+    const root = tempDir();
+    const workspace = join(root, 'workspace');
+    const pluginsDir = join(root, 'plugins');
+    mkdirSync(workspace, { recursive: true });
+    mkdirSync(pluginsDir, { recursive: true });
+    mkdirSync(join(root, 'home', '.attestkern'), { recursive: true });
+    const secret = 'sk-w10-http-secret-value-1234567890';
+    writeFileSync(join(root, 'home', '.attestkern', 'attestkern.json'), JSON.stringify({
+      apiKey: secret, model: 'private-http-model-name', approval: 'auto', sandbox: 'policy',
+    }), 'utf8');
+    const token = 'w10-diagnostics-http-token';
+    let harness: Awaited<ReturnType<typeof createAttestKernel>> | undefined;
+    try {
+      harness = await createAttestKernel({
+        workspace, runtimeHome: join(root, 'home'), pluginsDir, transport: { http: { port: 0, token } },
+      });
+      const origin = new URL(harness.url!).origin;
+      const anonymous = await fetch(`${origin}${ROUTE.diagnostics}`);
+      assert.equal(anonymous.status, 401);
+      const queryToken = await fetch(`${origin}${ROUTE.diagnostics}?token=${token}`);
+      assert.equal(queryToken.status, 401, 'long-lived bearer is never accepted in a query string');
+      const foreignOrigin = await fetch(`${origin}${ROUTE.diagnostics}`, {
+        headers: { authorization: `Bearer ${token}`, origin: 'https://evil.example' },
+      });
+      assert.equal(foreignOrigin.status, 401, 'valid credential does not bypass same-origin policy');
+      const answer = await fetch(`${origin}${ROUTE.diagnostics}`, {
+        headers: { authorization: `Bearer ${token}` },
+      });
+      const body = await answer.text();
+      assert.equal(answer.status, 200);
+      assert.equal(answer.headers.get('cache-control'), 'no-store');
+      assert.ok(answer.headers.get('x-request-id'));
+      assert.equal(body.includes(secret), false);
+      const report = JSON.parse(body) as ReturnType<DiagnosticsService['generate']>;
+      assert.equal(report.schemaVersion, 1);
+      assert.equal(report.lifecycle.state, 'ready');
+      assert.equal(report.components.storage, true);
+      assert.equal(report.observability.otlp, 'disabled');
+      assert.equal(report.config.access.api, 'present');
+      assert.equal(report.config.model, 'private-http-model-name');
+      assert.deepEqual(report.config.sources, [join(root, 'home', '.attestkern', 'attestkern.json')]);
+      assert.equal(report.config.userConfigPresent, true);
+      assert.equal(report.storage.verify.ok, true);
+    } finally {
+      await harness?.close();
+    }
+  });
+
+  test('real embedded server marks pending drain timeout failed and still releases ownership', async () => {
+    const root = tempDir();
+    const workspace = join(root, 'workspace');
+    const home = join(root, 'home');
+    const pluginsDir = join(root, 'plugins');
+    mkdirSync(workspace, { recursive: true });
+    mkdirSync(home, { recursive: true });
+    mkdirSync(pluginsDir, { recursive: true });
+    let harness: Awaited<ReturnType<typeof createAttestKernel>> | undefined;
+    try {
+      harness = await createAttestKernel({
+        workspace, runtimeHome: home, pluginsDir, shutdownBudgetMs: 60,
+        transport: { http: { port: 0, token: 'w10-drain-real-token' } },
+        modules: [{
+          name: 'test.slow-close',
+          register() {},
+        }],
+      });
+      const app = harness.app;
+      const running = new Promise<void>((resolve) => { setTimeout(resolve, 200); });
+      const internal = app as unknown as {
+        services: {
+          runtime: { runningSessionIds(): readonly string[] };
+          closeOperations(): Promise<void>;
+        };
+      };
+      Reflect.set(internal.services.runtime, 'runningSessionIds', () => ['never-finishes']);
+      Reflect.set(internal.services, 'closeOperations', async () => { await running; });
+      await app.shutdown();
+      const report = app.lastDrainReport();
+      assert.ok(report !== undefined);
+      assert.equal(report.timedOut, true);
+      assert.equal(report.budgetMs, 60);
+      assert.equal(report.steps.find((step) => step.name === 'settle-operations')?.status, 'timed-out');
+      assert.equal(app.lifecycle.current, 'failed');
+      assert.equal(app.storage.closed, true);
+      assert.equal(app.ownershipStatus().held, false);
+      assert.equal(await app.shutdown(), undefined, 'shutdown settlement is idempotent');
+      assert.equal(app.storage.closed, true);
+    } finally {
+      await harness?.close();
+    }
+  });
+
   test('service reports only safe summaries and never emits configured credentials', () => {
     const home = tempDir();
     const userConfigPath = join(home, 'attestkern.json');

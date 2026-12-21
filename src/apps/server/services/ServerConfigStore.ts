@@ -196,6 +196,22 @@ export class ServerConfigStore {
     return merged;
   }
 
+  /** 用户配置路径与存在的项目层路径（只读摘要；不包含凭据或解析后的配置值）。 */
+  public sourcePaths(): { readonly sources: readonly string[]; readonly userConfigPath: string; readonly projectConfig?: string } {
+    const userConfigPath = this.userLevel.path();
+    const candidate = this.projectReadPath ?? this.deps.displayConfig['workspace'] ?? process.cwd();
+    const discovered = this.projectReadPath !== undefined
+      ? resolve(this.projectReadPath)
+      : existsSync(join(candidate, configFile.FILE_NAME)) ? resolve(candidate, configFile.FILE_NAME) : undefined;
+    const projectConfig = discovered !== undefined && existsSync(discovered) ? discovered : undefined;
+    const sources = [userConfigPath, ...(projectConfig === undefined ? [] : [projectConfig])];
+    return {
+      sources,
+      userConfigPath,
+      ...(projectConfig === undefined ? {} : { projectConfig }),
+    };
+  }
+
   /**
    * 当前生效工作区根目录（UI 覆盖优先，回退启动参数 → cwd）。
    * @returns 工作区根目录路径。

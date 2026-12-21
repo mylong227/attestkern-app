@@ -92,6 +92,7 @@ test('退出时取消所有实例并中止图任务，再执行插件收尾', as
     services: {
       runtime,
       activeTurns: new Set<string>(),
+      closeOperations: async () => {},
       closeDeliveries: async () => {},
       closeImpact: async () => {},
       closeStorage: () => { assert.equal(runtime.runningSessionIds().length, 0); storageClosed = true; },
@@ -106,11 +107,17 @@ test('退出时取消所有实例并中止图任务，再执行插件收尾', as
     performShutdown: (AppServer.prototype as unknown as {
       performShutdown: (this: AppServer) => Promise<void>;
     }).performShutdown,
+    waitForActiveTurns: (AppServer.prototype as unknown as {
+      waitForActiveTurns: (this: AppServer, signal: AbortSignal) => Promise<void>;
+    }).waitForActiveTurns,
   } as unknown as AppServer;
   await AppServer.prototype.shutdown.call(app);
   assert.deepEqual(old.cancelled, ['shutdown']);
   assert.deepEqual(current.cancelled, ['shutdown']);
   assert.equal(graphsStopped && pluginsClosed && ownershipReleased && storageClosed, true);
+  assert.equal(app.lifecycle.current, 'stopped', JSON.stringify(
+    (AppServer.prototype as unknown as { lastDrainReport(this: AppServer): unknown }).lastDrainReport.call(app),
+  ));
   // Late plugins cannot re-open the shut-down host.
   lifecycle.finishStopped();
   assert.equal(lifecycle.current, 'stopped');

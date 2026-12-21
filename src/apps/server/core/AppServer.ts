@@ -10,10 +10,10 @@ import { WorkspaceOwnership } from '../runtime/WorkspaceOwnership.ts';
 import type { AppRequestContext } from '../runtime/RequestContext.ts';
 import { StorageRuntime } from '../storage/StorageRuntime.ts';
 import { LifecycleController } from '../runtime/LifecycleController.ts';
+import { DrainController, type DrainReport } from '../runtime/DrainController.ts';
 import { RpcDispatcher } from './RpcDispatcher.ts';
 import { RpcProtocolGuard } from './RpcProtocolGuard.ts';
 import { join, resolve } from 'node:path';
-import { configFile } from '../../../host/kernel/config.ts';
 import { AttestHome } from '../../../host/kernel/util.ts';
 import { RecentErrorBuffer } from '../services/observability/RecentErrorBuffer.ts';
 import { RuntimeLogWriter } from '../services/observability/RuntimeLogWriter.ts';
@@ -55,6 +55,10 @@ export class AppServer {
   /** 结构化本地运行日志；初始化失败时为 undefined，不阻断服务。 */
   private runtimeLog: RuntimeLogWriter | undefined;
   private diagnosticService: DiagnosticsService | undefined;
+  /** 最近一次关闭编排的可公开摘要（只含阶段名、状态与耗时，不含失败正文）。 */
+  private drainReport: DrainReport | undefined;
+  /** 关闭阶段共享预算；由构造注入，非法值由 DrainController 回落安全默认。 */
+  private readonly shutdownBudgetMs: number | undefined;
   private shutdownPromise: Promise<void> | undefined;
 
   /**
@@ -62,6 +66,7 @@ export class AppServer {
    * @param options app-server 选项（transport、config、workspaceRoot、audit、modules 等）
    */
   public constructor(options: AppServerOptions) {
+    this.shutdownBudgetMs = options.shutdownBudgetMs;
     const ownership = new WorkspaceOwnership({
       root: options.config.workspaceRoot,
       role: options.runtimeRole ?? 'owner',
@@ -154,6 +159,8 @@ export class AppServer {
     } catch {
       this.runtimeLog = undefined;
     }
+    const configStore = this.services.configStore;
+    const configPaths = configStore.sourcePaths();
     this.diagnosticService = DiagnosticsService.forRuntime({
       lifecycle: this.lifecycle,
       storage: this.storage,
@@ -163,11 +170,9 @@ export class AppServer {
       runtimeHome: home,
       logsDirectory: join(home, 'logs'),
       config: {
-        sources: [resolve(home, configFile.FILE_NAME)],
-        userConfigPath: resolve(home, configFile.FILE_NAME),
-        ...(options.configPath === undefined ? {} : { projectConfig: resolve(options.configPath) }),
-        autoApprove: options.autoApprove === true,
-        load: () => this.services.configStore.fileConfig(),
+        ...configPaths,
+        autoApprove: configStore.autoApprove,
+        load: () => configStore.fileConfig(),
       },
     });
   }
@@ -191,6 +196,11 @@ export class AppServer {
   /** 当前进程诊断摘要（只读；未完成装配时返回 undefined）。 */
   public diagnostics(): ReturnType<DiagnosticsService['generate']> | undefined {
     return this.diagnosticService?.generate();
+  }
+
+  /** 最近一次关闭编排结果；尚未关闭时为 undefined。 */
+  public lastDrainReport(): DrainReport | undefined {
+    return this.drainReport;
   }
 
   /**
@@ -293,57 +303,68 @@ export class AppServer {
     return this.shutdownPromise;
   }
 
-  /** 分阶段关闭：摘流 → 停调度/取消 → 等待落盘 → 关插件与租约 → 关存储。 */
+  /**
+   * 分阶段关闭：停调度 → 摘流 → 取消并结算操作/交付/影响 → 等待回合落盘 → 关插件与租约 → 关存储。
+   * 各阶段由同一个 DrainController 共享总预算；超时或必要阶段失败如实标记 failed，存储仍必须关闭。
+   */
   private async performShutdown(): Promise<void> {
     this.lifecycle.beginDrain('shutdown');
-    const budgetMs = 8_000;
-    const deadline = Date.now() + budgetMs;
-    const remaining = (): number => Math.max(0, deadline - Date.now());
-    const bounded = async (action: () => Promise<void> | void): Promise<boolean> => {
-      const left = remaining();
-      if (left === 0) return false;
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      try {
-        const done = await Promise.race([
-          Promise.resolve().then(action).then(() => true),
-          new Promise<boolean>((resolve) => { timer = setTimeout(() => resolve(false), left); }),
-        ]);
-        return done;
-      } catch {
-        return false;
-      } finally {
-        if (timer !== undefined) clearTimeout(timer);
-      }
-    };
+    const budgetMs = this.shutdownBudgetMs;
+    const scheduler = this.automationScheduler;
+    const drain = new DrainController({
+      ...(budgetMs === undefined ? {} : { budgetMs }),
+      steps: [
+        { name: 'stop-scheduler', required: true, run: () => { scheduler?.stop(); } },
+        { name: 'mark-stopping', required: true, run: () => { this.lifecycle.markStopping(); } },
+        { name: 'cancel-runtime', required: true, run: () => { this.services.runtime.cancelAll('shutdown'); } },
+        { name: 'abort-graphs', required: true, run: () => { this.services.graphRuns.abortMatching(''); } },
+        { name: 'settle-operations', required: true, run: () => this.services.closeOperations() },
+        { name: 'settle-deliveries', required: true, run: () => this.services.closeDeliveries() },
+        { name: 'settle-impact', required: true, run: () => this.services.closeImpact() },
+        { name: 'wait-for-turns', required: true, run: (signal) => this.waitForActiveTurns(signal) },
+        { name: 'release-session-leases', required: true, run: () => { this.services.closeSessionLeases(); } },
+        { name: 'stop-plugins', required: true, run: () => this.services.plugins.shutdown() },
+      ],
+    });
     try {
-      if (!(await bounded(() => { this.automationScheduler?.stop(); }))) {
-        this.lifecycle.markFailed('shutdown_budget_exhausted');
-        return;
+      const report = await drain.run();
+      this.drainReport = report;
+      this.runtimeLog?.log(report.ok ? 'info' : 'warn', 'shutdown.drain', {
+        ok: report.ok,
+        timedOut: report.timedOut,
+        elapsedMs: report.elapsedMs,
+        budgetMs: report.budgetMs,
+        completed: report.steps.filter((step) => step.status === 'completed').length,
+        incomplete: report.steps.filter((step) => step.status !== 'completed').length,
+      });
+      if (!report.ok && this.lifecycle.current !== 'stopped' && this.lifecycle.current !== 'failed') {
+        this.lifecycle.markFailed('shutdown_incomplete');
       }
-      this.lifecycle.markStopping();
-      // 先记录取消意图，再中止底层请求；每一步共享同一关闭预算。
-      await bounded(() => { this.services.runtime.cancelAll('shutdown'); });
-      await bounded(() => { this.services.graphRuns.abortMatching(''); });
-      await bounded(() => this.services.closeOperations());
-      await bounded(() => this.services.closeDeliveries());
-      await bounded(() => this.services.closeImpact());
-      const waitForTurns = async (): Promise<void> => {
-        while (
-          (this.services.runtime.runningSessionIds().length > 0 || this.services.activeTurns.size > 0) &&
-          remaining() > 0
-        ) {
-          await new Promise<void>((resolve) => setTimeout(resolve, 50));
-        }
-      };
-      await bounded(waitForTurns);
-      await bounded(() => { this.services.closeSessionLeases(); });
-      await bounded(() => this.services.plugins.shutdown());
     } finally {
-      // 关闭存储不可被超时跳过；未完成的运行期操作已在上面写入取消/失败状态。
+      // 关闭存储不可被超时跳过；未完成的运行期操作已在 DrainController 各阶段尝试收尾。
       this.services.closeStorage();
       this.runtimeLog?.close();
       this.ownership.release();
       if (this.lifecycle.current === 'stopping' || this.lifecycle.current === 'draining') this.lifecycle.finishStopped();
+    }
+  }
+
+  /** 等待在飞回合落盘；共享预算耗尽中止 signal 后立即退出轮询。 */
+  private async waitForActiveTurns(signal: AbortSignal): Promise<void> {
+    while (
+      !signal.aborted &&
+      (this.services.runtime.runningSessionIds().length > 0 || this.services.activeTurns.size > 0)
+    ) {
+      await new Promise<void>((resolve) => {
+        const done = (): void => {
+          clearTimeout(timer);
+          signal.removeEventListener('abort', done);
+          resolve();
+        };
+        const timer = setTimeout(done, 50);
+        timer.unref?.();
+        signal.addEventListener('abort', done, { once: true });
+      });
     }
   }
 }

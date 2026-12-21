@@ -29,6 +29,8 @@ export interface AppServerOptions {
   readonly runtimeHome?: string | undefined;
   /** 持久化回合操作超过此时间后请求取消（缺省 30 分钟；测试可注入）。 */
   readonly operationTimeoutMs?: number | undefined;
+  /** 优雅关闭共享总预算（毫秒；缺省 8000，测试可注入更短值验证超时收尾）。 */
+  readonly shutdownBudgetMs?: number | undefined;
   readonly skills?: SkillRegistry | undefined;
   /** 自动化任务存储（缺省不启用调度；CLI serve 注入用户级文件）。 */
   readonly automations?: ServerAutomations | undefined;

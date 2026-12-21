@@ -5,6 +5,7 @@ import { AppText } from '../../i18n/AppText.ts';
 import { AppError } from '../runtime/AppError.ts';
 import { RequestContext, type AppRequestContext } from '../runtime/RequestContext.ts';
 import { AuthMiddleware } from './AuthMiddleware.ts';
+import { DiagnosticsEndpoint } from './DiagnosticsEndpoint.ts';
 import { HealthEndpoint } from './HealthEndpoint.ts';
 import { HttpErrorWriter } from './HttpErrorWriter.ts';
 import { RpcEndpoint } from './RpcEndpoint.ts';
@@ -13,6 +14,7 @@ import { StaticFiles } from './StaticFiles.ts';
 
 export interface RequestPipelineDeps {
   readonly auth: AuthMiddleware;
+  readonly diagnostics: DiagnosticsEndpoint;
   readonly health: HealthEndpoint;
   readonly staticFiles: StaticFiles;
   readonly sse: SseEndpoint;
@@ -66,6 +68,8 @@ export class RequestPipeline {
         this.deps.sse.open(request, response);
       } else if (method === 'GET' && path === ROUTE.metrics) {
         this.deps.health.serveMetrics(response);
+      } else if (method === 'GET' && path === ROUTE.diagnostics) {
+        this.deps.diagnostics.serve(response, context);
       } else if (method === 'GET' && path === ROUTE.healthz) {
         this.deps.health.serveHealth(request, response, 'live');
       } else if (method === 'GET' && path === ROUTE.readyz) {

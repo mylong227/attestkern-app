@@ -1,5 +1,6 @@
 import { HttpBridgeTransport } from './HttpBridgeTransport.ts';
 import { AuthMiddleware } from './AuthMiddleware.ts';
+import { DiagnosticsEndpoint } from './DiagnosticsEndpoint.ts';
 import { HealthEndpoint } from './HealthEndpoint.ts';
 import { HttpErrorWriter } from './HttpErrorWriter.ts';
 import { RequestPipeline } from './RequestPipeline.ts';
@@ -39,6 +40,7 @@ export class HttpServer {
     const bridge = options.bridge;
     this.pipeline = new RequestPipeline({
       auth: this.auth, health, staticFiles: this.staticFiles, errors: this.errors,
+      diagnostics: new DiagnosticsEndpoint(() => options.app.diagnostics(), this.errors),
       sse: new SseEndpoint(bridge),
       rpc: new RpcEndpoint(bridge, this.auth, this.limits, this.errors, () => this.runtime.accepting),
     });

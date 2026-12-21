@@ -164,7 +164,6 @@ export class RuntimeLogWriter {
       const rotated = this.rotateIfNeeded(now, bytes);
       appendFileSync(this.options.activePath, line, { encoding: 'utf8', mode: 0o600 });
       this.period = RuntimeLogWriter.dayKey(now);
-      this.period = RuntimeLogWriter.dayKey(now);
       return { written: true, rotated };
     } catch {
       this.droppedWrites += 1;
@@ -196,8 +195,10 @@ export class RuntimeLogWriter {
     let size = this.currentSize();
     let existingPeriod: string | undefined;
     if (existsSync(this.options.activePath)) {
-      size = statSync(this.options.activePath).size;
-      existingPeriod = RuntimeLogWriter.dayKey(this.now());
+      const active = statSync(this.options.activePath);
+      size = active.size;
+      // An existing active file's last write identifies its period, so a fresh process rotates stale logs on its first write.
+      existingPeriod = RuntimeLogWriter.dayKey(active.mtimeMs);
     }
     this.period ??= existingPeriod;
     const dayChanged = this.period !== undefined && today !== this.period;

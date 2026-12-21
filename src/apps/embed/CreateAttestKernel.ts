@@ -87,6 +87,8 @@ export interface AttestKernelInput {
   readonly readOnly?: boolean;
   /** 运行租约归属根（测试隔离；缺省 ATTESTKERN_HOME）。 */
   readonly runtimeHome?: string;
+  /** 关闭阶段共享总预算（毫秒；缺省 8000，嵌入方/测试可注入短值）。 */
+  readonly shutdownBudgetMs?: number;
 }
 
 /** createAttestKernel 的句柄：常驻与收尾。 */
@@ -191,6 +193,7 @@ export async function createAttestKernel(input: AttestKernelInput = {}): Promise
       transport: bridge,
       runtimeRole: input.readOnly === true ? 'read-only' : 'owner',
       ...(input.runtimeHome !== undefined ? { runtimeHome: input.runtimeHome } : {}),
+      ...(input.shutdownBudgetMs !== undefined ? { shutdownBudgetMs: input.shutdownBudgetMs } : {}),
       eventBridge,
       pluginsDir,
       workspaceRoot,
@@ -257,6 +260,7 @@ export async function createAttestKernel(input: AttestKernelInput = {}): Promise
     transport,
     runtimeRole: input.readOnly === true ? 'read-only' : 'owner',
     ...(input.runtimeHome !== undefined ? { runtimeHome: input.runtimeHome } : {}),
+    ...(input.shutdownBudgetMs !== undefined ? { shutdownBudgetMs: input.shutdownBudgetMs } : {}),
     pluginsDir,
     workspaceRoot,
     displayConfig: { workspace: workspaceRoot },

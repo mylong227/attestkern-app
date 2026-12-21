@@ -95,9 +95,6 @@ export class DiagnosticsService {
     readonly sandbox: string;
     readonly policy: Readonly<Record<string, string | boolean | number>>;
   } {
-    const paths = [this.deps.config.userConfigPath, this.deps.config.projectConfig]
-      .filter((path): path is string => path !== undefined && path.trim() !== '')
-      .map((path) => resolve(path));
     const sources: string[] = [...this.deps.config.sources];
     const userConfigPresent = DiagnosticsService.exists(this.deps.config.userConfigPath);
     const projectConfigPresent =
@@ -112,10 +109,6 @@ export class DiagnosticsService {
         name: DiagnosticsService.safeLabel(vendor),
         status: hasKey(providerKeys[vendor]) ? ('present' as const) : ('missing' as const),
       }));
-    for (const path of paths) {
-      if (sources.length >= 16) break;
-      if (!sources.includes(path)) sources.push(path);
-    }
     return {
       sources,
       userConfigPresent,

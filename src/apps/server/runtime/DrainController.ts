@@ -114,10 +114,14 @@ export class DrainController {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const timeout = new Promise<typeof DRAIN_STATUS.timedOut>((resolve) => {
       timer = setTimeout(() => resolve(DRAIN_STATUS.timedOut), timeoutMs);
-      timer.unref?.();
     });
     const work = Promise.resolve()
-      .then(() => step.run(controller.signal))
+      .then(() => {
+        const started = step.run(controller.signal);
+        // A timed-out/failed late rejection is consumed; it must not become an unhandled rejection.
+        if (started instanceof Promise) started.catch(() => undefined);
+        return started;
+      })
       .then(
         (): typeof DRAIN_STATUS.completed => DRAIN_STATUS.completed,
         (): typeof DRAIN_STATUS.failed => DRAIN_STATUS.failed,

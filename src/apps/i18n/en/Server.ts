@@ -282,6 +282,7 @@ export const SERVER: Readonly<Record<string, string>> = {
   '未获取工作区所有权': 'Workspace ownership was not acquired',
   '运行租约已失效': 'The runtime lease is no longer valid',
   '服务正在关闭，不再接收新的变更操作': 'The service is shutting down and no longer accepts new mutating operations',
+  '诊断服务尚未就绪': 'Diagnostics service is not ready yet',
   '服务尚未就绪或已停止': 'The service is not ready yet or has stopped',
   '服务已停止或失败，不再接收新的变更操作': 'The service has stopped or failed and no longer accepts new mutating operations',
   '生命周期状态不允许从 {from} 转换为 {to}': 'Lifecycle state cannot transition from {from} to {to}',

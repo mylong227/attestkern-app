@@ -29,6 +29,8 @@ export const ROUTE = {
   authLogout: '/auth/logout',
   /** Prometheus 指标（GET）。 */
   metrics: '/metrics',
+  /** 脱敏本地诊断摘要（GET；需与 RPC 相同的鉴权，不公开）。 */
+  diagnostics: '/diagnostics',
 } as const;
 
 /** 路由名。 */
