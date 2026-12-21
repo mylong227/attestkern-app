@@ -70,6 +70,11 @@ export class DeliveryInput {
     const start = trimmed.indexOf('{');
     const end = trimmed.lastIndexOf('}');
     if (start < 0 || end < start) throw AppError.internal(AppText.t('模型未返回有效 JSON'), 'none');
-    return JSON.parse(trimmed.slice(start, end + 1)) as unknown;
+    try {
+      return JSON.parse(trimmed.slice(start, end + 1)) as unknown;
+    } catch {
+      // SyntaxError embeds raw model output; report only a fixed, effect-free boundary error.
+      throw AppError.internal(AppText.t('模型未返回有效 JSON'), 'none');
+    }
   }
 }

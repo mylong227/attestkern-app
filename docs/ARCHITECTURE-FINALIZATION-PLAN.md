@@ -17,6 +17,11 @@
 
 2026-12-18 验证收据：`npm run verify` 全链通过；前后端判据 278 文件 / 1314 用例通过，桌面 58 条通过，真实 `serve` 冒烟验证 fragment bootstrap、一次性交换、Cookie RPC、原生内核加载、`X-Request-Id`/`X-Trace-Id` 回传与结构化 `method_not_found`，并新增 W3 的 HTTP/嵌入错误 parity、超时/断连生命周期、受控子进程 trace 字段与 RPC 运行域裸 `Error` 白名单门禁。上述结果不等于真实桌面 GUI、签名安装包或发行后升级验收。
 
+### 2026-12-21 W8/W3 交付模型 JSON 响应解析失败不回显原文并保持结构化错误
+
+- `DeliveryInput.modelJson` 已把缺少 JSON 对象的输出转为固定 `AppError('internal', effect='none')`，但括号内文本非法时仍直接抛出 `JSON.parse` 的 `SyntaxError`。该错误不属于稳定应用错误，且消息包含模型原始输出片段（可能是凭据或业务正文）；任务独立评审与交付计划解析均经过此入口。现将解析失败统一为同一固定错误：保留原有文本提取、代码围栏和正常解析口径，合法 JSON 的语义和结果不变，不把无效结果解释为通过或无发现。
+- 验证：`tests/DeliveryModelOutput.test.ts` 3 条通过（多种语法错误与合法围栏输入、真实临时 Git 仓库和真实 `DeliveryGit` patch 评审、确认评审模型零工具调用且代码版本未被改写，错误分类/副作用/可重试标志稳定且消息与序列化数据不回显模型文本）；`DeliveryCenter` 的 DAG 输入校验和损坏交付状态保持原文件 2 条邻接通过。六工程 `typecheck`、`typecheck:tests`、`docs:check`、`arch:modules`、`check:exports` 通过；未重跑全量套件，不代表真实外部模型服务、交付端到端恢复或 W8 全量验收完成。
+
 ### 2026-12-21 W8/W10 交付用量收集器累计溢出不产生非有限 token 数
 
 - 交付用量 `DeliveryUsageCollector` 已拒绝单个负数或非有限字段，但直接对累计结果相加；同一已报/估算字段达到浮点上限后继续累计会产出 `Infinity`（估算输入合计也会如此），而 `DeliveryStoredState.usage` 只接受有限非负数，任务/集成评审保存用量时会导致整个交付状态校验失败，重开或继续记录都受影响。现将已报输入/输出、估算输入/输出逐字段累计改为先校验后相加；无效或会溢出的贡献不改变该字段已有合计，仍可接受同一样本中独立且合法的另一字段。已有被报/估算/未报状态及全部字段保持原口径，不将估算并入实际值，也不为未上报补零或制造「已上报」状态。
