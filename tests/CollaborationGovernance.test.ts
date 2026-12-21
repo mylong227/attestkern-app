@@ -129,6 +129,81 @@ test('signed GitHub failure events update only the current commit, deduplicate d
   } finally { store.close(); }
 });
 
+test('webhook delivery ids are scoped per repository and a reused id with altered signed bytes is rejected even after restart', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-webhook-scope-'));
+  const file = join(root, 'state.sqlite'), vaultDir = join(root, 'webhooks');
+  const setup = storeAt(root);
+  const pullA = pullRecord('order');
+  const pullB = { ...pullRecord('order'), id: 'pull-b', repositoryId: 'other-repo', number: 7, url: 'https://github.com/acme/other/pull/7' };
+  const secretA = 'a'.repeat(40), secretB = 'b'.repeat(40);
+  try {
+    addProjectRepository(setup, root);
+    const org = setup.read().organizations[0]!;
+    setup.change((state) => {
+      state.orders.push(orderRecord(org.id));
+      state.repositories.push({ ...state.repositories[0]!, id: 'other-repo', name: 'other', path: join(root, 'other'), remote: { owner: 'acme', repository: 'other' } });
+      state.organizations[0]!.repositoryIds.push('other-repo');
+      state.members[0]!.memberships[0]!.repositoryIds.push('other-repo');
+      state.pullRequests.push(pullA, pullB);
+    });
+    const makeReceiver = (store: CollaborationStore) => {
+      const access = new CollaborationAccess(store, 'project');
+      const repositories = new CollaborationRepositories(store, access, new DeliveryGit(join(root, 'indices')), 'project');
+      const execution = { order: (id: string) => id === 'order' ? orderRecord('default-organization') : (() => { throw new Error('unknown order'); })() } as unknown as CollaborationExecution;
+      let repairs = 0;
+      const repairer = { trigger: async () => { repairs += 1; return orderRecord('default-organization'); } } as unknown as CollaborationRepairs;
+      const webhooks = new CollaborationWebhooks(store, access, repositories, execution, repairer, vaultDir);
+      return { webhooks, repairs: () => repairs };
+    };
+    const first = makeReceiver(setup);
+    first.webhooks.configure(owner, { repositoryId: 'repo', secret: secretA, autoRepair: true, repairSources: ['checks'] }, setup.read().version);
+    first.webhooks.configure(owner, { repositoryId: 'other-repo', secret: secretB, autoRepair: true, repairSources: ['checks'] }, setup.read().version);
+    const signed = (secret: string, fullName: string, sha: string, output: string) => {
+      const body = Buffer.from(JSON.stringify({ repository: { full_name: fullName }, check_run: { head_sha: sha, conclusion: 'failure', pull_requests: [{ number: 7 }], output: { title: output } } }));
+      return { body, signature: 'sha256=' + createHmac('sha256', secret).update(body).digest('hex') };
+    };
+    const a = signed(secretA, 'acme/repo', pullA.head, 'A failed');
+    const b = signed(secretB, 'acme/other', pullB.head, 'B failed');
+    assert.equal((await first.webhooks.receive('check_run', 'shared-delivery', b.signature, b.body)).duplicate, false, 'another repository must not swallow the first receipt');
+    assert.equal((await first.webhooks.receive('check_run', 'shared-delivery', a.signature, a.body)).duplicate, false);
+    assert.equal((await first.webhooks.receive('check_run', 'shared-delivery', a.signature, a.body)).duplicate, true);
+    const altered = signed(secretA, 'acme/repo', pullA.head, 'A different payload');
+    await assert.rejects(() => first.webhooks.receive('check_run', 'shared-delivery', altered.signature, altered.body), /already used/);
+    const wrongSignature = signed(secretA, 'acme/repo', pullA.head, 'A failed');
+    wrongSignature.signature = 'sha256=' + '0'.repeat(64);
+    await assert.rejects(() => first.webhooks.receive('check_run', 'shared-delivery', wrongSignature.signature, wrongSignature.body), /signature rejected/);
+    await assert.rejects(() => first.webhooks.receive('check_run', 'shared-delivery', b.signature, a.body), /already used|signature rejected/);
+    await first.webhooks.close();
+
+    const reopened = new CollaborationStore(file);
+    try {
+      const restored = makeReceiver(reopened);
+      assert.equal((await restored.webhooks.receive('check_run', 'shared-delivery', b.signature, b.body)).duplicate, true);
+      assert.equal((await restored.webhooks.receive('check_run', 'shared-delivery', a.signature, a.body)).duplicate, true);
+      await assert.rejects(() => restored.webhooks.receive('check_run', 'shared-delivery', altered.signature, altered.body), /already used/);
+      await assert.rejects(() => restored.webhooks.receive('workflow_run', 'shared-delivery', a.signature, a.body), /already used/, 'receipt digest includes event type');
+      assert.equal(restored.repairs(), 0, 'a duplicate or rejected receipt does not queue another repair');
+      const saved = reopened.read();
+      const receipt = saved.operations.find((item) => item.key.startsWith('webhook:v2:') && item.repositoryId === 'repo')!;
+      assert.equal(receipt.result, 'repair queued');
+      assert.match(receipt.key, /^webhook:v2:[a-f0-9]{64}$/);
+      assert.match(receipt.digest ?? '', /^[a-f0-9]{64}$/);
+      assert.equal(JSON.stringify(saved.operations).includes('shared-delivery'), false, 'receipt keys/digests do not persist raw delivery ids or payloads');
+      const legacy = structuredClone(saved);
+      legacy.operations = [{ key: 'webhook:shared-delivery', result: 'tracked' }];
+      const validated = CollaborationStateValidator.validate(legacy);
+      assert.equal(validated.operations[0]?.key, 'webhook:shared-delivery');
+      legacy.operations[0]!.digest = 'f'.repeat(64);
+      assert.throws(() => CollaborationStateValidator.validate(legacy), /Malformed operation receipt/);
+      legacy.operations[0]!.repositoryId = 'repo';
+      legacy.operations[0]!.digest = 'not-a-digest';
+      assert.throws(() => CollaborationStateValidator.validate(legacy), /Malformed operation digest/);
+      await restored.webhooks.close();
+    } finally { reopened.close(); }
+    assert.equal(first.repairs(), 2);
+  } finally { setup.close(); rmSync(root, { recursive: true, force: true }); }
+});
+
 test('member gateway exposes only the signed webhook route without the workstation token', async () => {
   const root = mkdtempSync(join(tmpdir(), 'attestkern-webhook-gateway-')), store = storeAt(root), access = new CollaborationAccess(store, 'project');
   mkdirSync(join(root, 'web')); writeFileSync(join(root, 'web', 'index.html'), '<div id="root"></div>');

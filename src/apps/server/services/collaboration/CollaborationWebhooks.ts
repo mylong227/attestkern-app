@@ -81,12 +81,21 @@ export class CollaborationWebhooks {
     const expected = 'sha256=' + createHmac(DIGEST_ALGORITHM.sha256, secret).update(body).digest(DIGEST_ENCODING.hex);
     if (sig.length !== expected.length || !timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) throw AppError.unauthorized('Webhook signature rejected');
     this.access.assert(config.actorId, 'webhooks', [config.repositoryId]);
-    const duplicate = state.operations.find((item) => item.key === 'webhook:' + delivery);
-    if (duplicate) return { accepted: true, duplicate: true, repairQueued: false, result: duplicate.result };
+    const digest = createHash(DIGEST_ALGORITHM.sha256).update(normalizedEvent).update('\0').update(body).digest(DIGEST_ENCODING.hex);
+    // Receipts are per endpoint; retain the old unscoped key only for records written before scoping.
+    const duplicate = state.operations.find((item) => item.key === this.receiptKey(config.repositoryId, delivery))
+      ?? state.operations.find((item) => item.key === 'webhook:' + delivery && item.digest === undefined && item.repositoryId === undefined);
+    if (duplicate) {
+      // Legacy receipts lack scope/digest; keep replaying them, but never accept a new reused delivery for different bytes or repository.
+      if (duplicate.digest !== undefined && (duplicate.digest !== digest || duplicate.repositoryId !== config.repositoryId)) {
+        throw AppError.conflict('Webhook delivery id was already used for a different repository or event payload');
+      }
+      return { accepted: true, duplicate: true, repairQueued: false, result: duplicate.result };
+    }
     const interpretation = this.interpret(normalizedEvent, payload, config.repositoryId);
     if (!interpretation.row) throw AppError.notFound('Webhook event does not match a tracked pull request');
     if (interpretation.stale) {
-      this.store.change((state) => { this.access.audit(state, config.actorId, COLLAB_AUDIT_OP.webhookStale, delivery, interpretation.result); state.operations.push({ key: 'webhook:' + delivery, result: 'stale' }); });
+      this.store.change((state) => { this.access.audit(state, config.actorId, COLLAB_AUDIT_OP.webhookStale, delivery, interpretation.result); state.operations.push({ key: this.receiptKey(config.repositoryId, delivery), result: 'stale', repositoryId: config.repositoryId, digest }); });
       return { accepted: true, duplicate: false, repairQueued: false, result: 'stale' };
     }
     const repairSource = interpretation.checks === 'failed' ? REPAIR_SOURCE.checks : interpretation.review === PR_REVIEW_STATUS.changesRequested ? REPAIR_SOURCE.review : null;
@@ -100,13 +109,16 @@ export class CollaborationWebhooks {
       row.syncedAt = new Date().toISOString();
       const record = state.webhooks.find((item) => item.id === config.id)!;
       record.lastDeliveryId = delivery; record.lastDeliveryAt = new Date().toISOString(); record.lastResult = authorized ? 'repair queued' : 'tracked only';
-      state.operations.push({ key: 'webhook:' + delivery, result: authorized ? 'repair queued' : 'tracked' });
+      state.operations.push({ key: this.receiptKey(config.repositoryId, delivery), result: authorized ? 'repair queued' : 'tracked', repositoryId: config.repositoryId, digest });
       this.access.audit(state, config.actorId, COLLAB_AUDIT_OP.webhookReceive, interpretation.row!.id, normalizedEvent + ' ' + delivery);
     });
     if (authorized && repairSource) this.queueRepair(config, interpretation.row, interpretation.evidence, repairSource, delivery);
     return { accepted: true, duplicate: false, repairQueued: authorized, result: authorized ? 'repair queued' : 'tracked' };
   }
   public async close(): Promise<void> { await Promise.allSettled(this.pending); this.secrets.clearMemory(); }
+  private receiptKey(repositoryId: string, deliveryId: string): string {
+    return 'webhook:v2:' + createHash(DIGEST_ALGORITHM.sha256).update(JSON.stringify([repositoryId, deliveryId])).digest(DIGEST_ENCODING.hex);
+  }
   private queueRepair(config: CollaborationWebhook, row: CollaborationPullRequest, evidence: string, source: RepairSource, deliveryId: string): void {
     const work = Promise.resolve().then(async () => {
       try {

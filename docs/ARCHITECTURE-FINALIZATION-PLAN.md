@@ -17,6 +17,11 @@
 
 2026-12-18 验证收据：`npm run verify` 全链通过；前后端判据 278 文件 / 1314 用例通过，桌面 58 条通过，真实 `serve` 冒烟验证 fragment bootstrap、一次性交换、Cookie RPC、原生内核加载、`X-Request-Id`/`X-Trace-Id` 回传与结构化 `method_not_found`，并新增 W3 的 HTTP/嵌入错误 parity、超时/断连生命周期、受控子进程 trace 字段与 RPC 运行域裸 `Error` 白名单门禁。上述结果不等于真实桌面 GUI、签名安装包或发行后升级验收。
 
+### 2026-12-21 W8 webhook 回执按仓库作用域去重并校验摘要
+
+- 协作 webhook 收件原先只用 `webhook:<deliveryId>` 查找历史，所有仓库共用一个命名空间：第二个仓库的合法投递会直接被当作旧回执返回「重复」，同一投递 ID 的不同事件正文也能沿用旧回执。现新回执以仓库与投递 ID 的哈希作用域作键，并保存事件名/原始正文的 SHA-256 摘要及仓库 ID；同仓库、同摘要重放仍返回原结果且不新增审计/修复任务，跨仓库不碰撞，已记录 ID 被不同正文复用时报冲突。校验失败或冲突不会入操作台账；无摘要的历史回执键仍可按旧口径重放，但新回执不受其影响。状态校验只接受完整、合法的可选回执元数据，不把正文、投递 ID 或凭据写入新键。
+- 验证：`tests/CollaborationGovernance.test.ts` 8 条、`CollaborationRemote.test.ts` 2 条共 10 条通过（真实 SQLite 双仓库、同/异事件正文、重开数据库后的作用域哈希与摘要、无修复任务重复入队/持久化无原始 deliveryId 和摘要校验，原去重/修复及轮换失败闭合用例通过）；六工程 `typecheck`、`typecheck:contracts`、`typecheck:tests`、`docs:check`、`arch:modules`、`check:exports` 通过。两项邻接文件首次合跑 10 条在最终将键改为定长哈希及增加校验断言前通过；最终定长键与元数据改动后重跑新增回归 1 条及静态检查通过。未重跑全量 suite；不表示 webhook 修复意图跨重启恢复或外部 GitHub 验收完成。
+
 ### 2026-12-21 W10 最近错误缓冲的异常输入仍可收尾
 
 - `RecentErrorBuffer.record` 文档承诺异常值不会向调用方抛出；但读取 `Error.message/name`、上下文 getter 或生成时间戳仍在 try 外，带抛出 getter 的错误、不可用时钟、篡改的内建错误形状都可能让诊断缓冲自身抛错并掩盖原始失败。现将描述与入桶分离，描述失败时记录不含原错误正文的固定安全兜底 `unrecordable_error`，保留当前时间，仍通过同一个有界入桶且计数；普通错误及显式上下文字段保持原样。不从异常对象读取堆栈、payload 或凭据。

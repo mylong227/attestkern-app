@@ -126,6 +126,12 @@ export class CollaborationStateValidator {
       for (const source of webhook.repairSources) this.choice(source, ['checks', 'review'], 'webhook source');
       this.date(webhook.createdAt, 'webhook time'); if (webhook.lastDeliveryAt !== undefined) this.date(webhook.lastDeliveryAt, 'webhook delivery time');
     }
+    for (const operation of state.operations) {
+      CollaborationInput.text(operation.key, 'operation key'); CollaborationInput.text(operation.result, 'operation result');
+      if (operation.repositoryId !== undefined) CollaborationInput.text(operation.repositoryId, 'operation repository');
+      if (operation.digest !== undefined && !/^[a-f0-9]{64}$/u.test(operation.digest)) throw AppError.internal('Malformed operation digest');
+      if ((operation.repositoryId === undefined) !== (operation.digest === undefined)) throw AppError.internal('Malformed operation receipt');
+    }
     const team = CollaborationInput.record(settings['team']);
     if (typeof team['enabled'] !== 'boolean' || team['host'] !== '127.0.0.1') throw AppError.internal('Malformed team listener');
     CollaborationInput.integer(team['port'], 'team port', 0, 65535);

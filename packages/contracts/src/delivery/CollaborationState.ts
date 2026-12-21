@@ -22,7 +22,7 @@ export interface CollaborationState {
   charges: CollaborationCharge[];
   pullRequests: CollaborationPullRequest[];
   audit: { id: string; actorId: string; action: string; target: string; time: string; detail: string }[];
-  operations: { key: string; result: string }[];
+  operations: { key: string; result: string; repositoryId?: string; digest?: string }[];
   settings: {
     currency: string;
     timeZone: string;
