@@ -12,6 +12,8 @@ import { RuntimeLease } from '../src/apps/server/runtime/RuntimeLease.ts';
 import { WorkspaceOwnership } from '../src/apps/server/runtime/WorkspaceOwnership.ts';
 import { WorkspaceOwnershipConflict } from '../src/apps/server/runtime/WorkspaceOwnershipConflict.ts';
 import { AppError } from '../src/apps/server/runtime/AppError.ts';
+import { ServerServices } from '../src/apps/server/core/ServerServices.ts';
+import { AgentRuntimeHost } from '../src/apps/server/core/AgentRuntimeHost.ts';
 
 const PROBE = fileURLToPath(new URL('./helpers/WorkspaceOwnershipProbe.ts', import.meta.url));
 
@@ -239,17 +241,69 @@ test('throwing lease-lost observers are contained in heartbeat and fencing paths
       onLost: (sessionId) => { sessionLoss = sessionId; throw new Error('session observer failed'); },
       onConflict: () => { sessionConflictCalls += 1; },
     });
-    const held = sessions.acquire('heartbeat-loss')!;
-    assert.equal(sessions.acquire('heartbeat-loss'), null, 'the still-live lease refuses a second claim');
-    assert.equal(sessionConflictCalls, 1);
-    assert.equal(sessionLoss, '');
-    assert.equal(sessions.holder('heartbeat-loss')?.epoch, held.epoch);
-    // Refusing another claim is not evidence of loss: the first lease remains healthy.
-    assert.doesNotThrow(() => held.guard());
-    held.release();
+  const held = sessions.acquire('heartbeat-loss')!;
+  assert.equal(sessions.acquire('heartbeat-loss'), null, 'the still-live lease refuses a second claim');
+  assert.equal(sessionConflictCalls, 1);
+  assert.equal(sessionLoss, '');
+  assert.equal(sessions.holder('heartbeat-loss')?.epoch, held.epoch);
+  // Refusing another claim is not evidence of loss: the first lease remains healthy.
+  assert.doesNotThrow(() => held.guard());
+  held.release();
+
+  const conflictHolder = new SessionLeaseManager({ home });
+  const original = conflictHolder.acquire('conflict-callback')!;
+  let conflictAttempts = 0;
+  const conflicting = new SessionLeaseManager({
+    home,
+    onConflict: () => { conflictAttempts += 1; throw new Error('conflict observer secret'); },
+  });
+  // A contested acquire still reports null rather than propagating a raw observer exception.
+  let contested: ReturnType<SessionLeaseManager['acquire']> | undefined;
+  assert.doesNotThrow(() => { contested = conflicting.acquire('conflict-callback'); });
+  assert.equal(contested, null);
+  assert.equal(conflictAttempts, 1);
+  assert.equal(conflicting.acquire('conflict-callback'), null);
+  assert.equal(conflictAttempts, 2);
+  original.guard();
+  assert.equal(conflictHolder.acquire('conflict-callback'), null);
+  original.release();
+  const successor = conflicting.acquire('conflict-callback');
+  assert.equal(conflictAttempts, 2, 'successful acquisition must not notify conflict');
+  assert.notEqual(successor, null);
+  successor!.release();
+
+  // A locked session whose conflict observer throws must not strand local active-turn state.
+  const runtime = new AgentRuntimeHost({} as never);
+  const owner = Object.assign(Object.create(ServerServices.prototype), {
+    ownership: { role: 'owner' },
+    runtime,
+    activeTurns: new Set<string>(),
+    sessionLeaseHandles: new Map(),
+    sessionLeases: conflicting,
+  }) as ServerServices;
+  const blocker = conflictHolder.acquire('blocked-session')!;
+  try {
+    let thrown: unknown;
+    let admitted: boolean | undefined;
+    try { admitted = await owner.acquireSession('blocked-session'); } catch (error: unknown) { thrown = error; }
+    assert.equal(thrown, undefined, 'conflict observer failure must not escape session acquisition');
+    assert.equal(admitted, false);
+    assert.equal(owner.hasActiveSessionWork(), false, 'a refused or throwing acquire must roll back active-turn registration');
+    assert.equal(owner.tryAcquireSession('blocked-session'), true, 'the session remains available for a future retry');
+    owner.activeTurns.delete('blocked-session');
+    blocker.guard();
   } finally {
-    rmSync(home, { recursive: true, force: true });
+    blocker.release();
   }
+  // Unexpected lock acquisition failures also roll back the local active-turn marker before rethrowing.
+  (owner as unknown as { sessionLeases: unknown }).sessionLeases = { acquire: () => { throw new Error('unavailable lock directory'); } };
+  await assert.rejects(owner.acquireSession('failed-session'), /unavailable lock directory/);
+  assert.equal(owner.hasActiveSessionWork(), false);
+  assert.equal(owner.tryAcquireSession('failed-session'), true);
+  owner.activeTurns.delete('failed-session');
+} finally {
+  rmSync(home, { recursive: true, force: true });
+}
 });
 
 async function rpc(token: string, origin: string, method: string, params: Record<string, unknown> = {}): Promise<{

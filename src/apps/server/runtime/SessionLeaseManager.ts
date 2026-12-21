@@ -54,7 +54,11 @@ export class SessionLeaseManager {
     if (sessionId.trim() === '') return null;
     const lease = this.newLease(sessionId);
     if (!lease.acquire()) {
-      this.onConflict?.(sessionId);
+      try {
+        this.onConflict?.(sessionId);
+      } catch {
+        // 冲突观察者失败不能改变拒绝结果，也不能释放仍由其他持有者持有的会话锁。
+      }
       return null;
     }
     return {

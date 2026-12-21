@@ -671,13 +671,18 @@ export class ServerServices {
   /** 取得跨进程会话租约；先登记本地单飞，磁盘锁冲突时回滚本地登记。 */
   public async acquireSession(sessionId: string): Promise<boolean> {
     if (this.ownership.role !== 'owner' || !this.tryAcquireSession(sessionId)) return false;
-    const lease = this.sessionLeases.acquire(sessionId);
-    if (lease === null) {
-      this.activeTurns.delete(sessionId);
-      return false;
+    let acquired = false;
+    try {
+      const lease = this.sessionLeases.acquire(sessionId);
+      if (lease !== null) {
+        this.sessionLeaseHandles.set(sessionId, lease);
+        acquired = true;
+      }
+      return acquired;
+    } finally {
+      // 冲突或获取租约异常都不能留下无磁盘锁的本地活动登记。
+      if (!acquired) this.activeTurns.delete(sessionId);
     }
-    this.sessionLeaseHandles.set(sessionId, lease);
-    return true;
   }
 
   /** 写前核对工作区与会话 fencing；租约被接管即拒绝继续写。 */
