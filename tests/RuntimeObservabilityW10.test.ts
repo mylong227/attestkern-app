@@ -99,6 +99,74 @@ describe('W10 Metrics', () => {
     assert.ok((metrics.snapshot().expiredSessions ?? 0) >= 3);
   });
 
+  test('invalid measurements do not poison counters, quantiles or consume label capacity', () => {
+    const metrics = new Metrics({ maxModels: 2, maxTools: 2 });
+    metrics.recordTurn(100);
+    metrics.recordToolCall('read_file', 25);
+    metrics.recordTokens('deepseek-chat', 3, 2);
+    metrics.recordCost('deepseek-chat', 0.1, 0.2);
+    const before = metrics.snapshot();
+    const beforeText = metrics.toPrometheus();
+    for (const invalid of [-1, -100, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
+      metrics.recordTurn(invalid);
+      metrics.recordToolCall('never-seen-tool', invalid);
+      metrics.recordToolCall('read_file', invalid);
+      metrics.recordTokens('never-seen-model', invalid, 1);
+      metrics.recordTokens('never-seen-model', 1, invalid);
+      metrics.recordCost('never-seen-model', invalid, 1);
+      metrics.recordCost('never-seen-model', 1, invalid);
+    }
+    assert.deepEqual(metrics.snapshot(), before);
+    assert.equal(metrics.toPrometheus(), beforeText);
+    for (const [prompt, completion] of [[-7, 3], [7, -3], [Number.NaN, 3], [Number.POSITIVE_INFINITY, 3]]) {
+      metrics.recordEvent({
+        ...modelEvent('s1', 'deepseek-chat', 0, 0),
+        payload: { model: 'deepseek-chat', usage: { promptTokens: prompt, completionTokens: completion } },
+      });
+    }
+    const afterInvalidEvents = metrics.snapshot();
+    assert.equal(afterInvalidEvents.tokens['deepseek-chat']?.calls, before.tokens['deepseek-chat']!.calls + 4);
+    assert.equal(afterInvalidEvents.tokens['deepseek-chat']?.prompt, before.tokens['deepseek-chat']!.prompt);
+    assert.equal(afterInvalidEvents.tokens['deepseek-chat']?.completion, before.tokens['deepseek-chat']!.completion);
+    assert.equal(afterInvalidEvents.tokens['deepseek-chat']?.total, before.tokens['deepseek-chat']!.total);
+    assert.equal(afterInvalidEvents.foldedLabels, before.foldedLabels);
+    assert.equal(metrics.toPrometheus().includes('total="NaN"'), false);
+
+    // A valid event still uses the original admitted label; an invalid-only label has not filled the slot.
+    metrics.recordToolCall('never-seen-tool', 0);
+    assert.equal(metrics.snapshot().toolCalls.other?.calls, 1);
+    assert.equal(metrics.snapshot().toolCalls.other?.durationMs, 0);
+    metrics.recordTokens('deepseek-chat', 0, 0);
+    assert.equal(metrics.snapshot().tokens['deepseek-chat']?.calls, afterInvalidEvents.tokens['deepseek-chat']!.calls);
+    assert.equal(metrics.snapshot().tokens['deepseek-chat']?.total, 5);
+  });
+
+  test('overflowing cumulative sums are rejected without changing the prior snapshot', () => {
+    const metrics = new Metrics();
+    metrics.recordTurn(Number.MAX_VALUE);
+    metrics.recordToolCall('read_file', Number.MAX_VALUE);
+    metrics.recordTokens('deepseek-chat', Number.MAX_VALUE, 0);
+    metrics.recordCost('deepseek-chat', Number.MAX_VALUE, 0);
+    const before = metrics.snapshot();
+    const beforeText = metrics.toPrometheus();
+    metrics.recordTurn(Number.MAX_VALUE);
+    metrics.recordToolCall('read_file', Number.MAX_VALUE);
+    metrics.recordTokens('deepseek-chat', Number.MAX_VALUE, 1);
+    metrics.recordTokens('deepseek-chat', 1, Number.MAX_VALUE);
+    metrics.recordCost('deepseek-chat', Number.MAX_VALUE, 1);
+    assert.deepEqual(metrics.snapshot(), before);
+    assert.equal(metrics.toPrometheus(), beforeText);
+    assert.equal(Number.isFinite(metrics.snapshot().turns.sumMs), true);
+    const cost = new Metrics();
+    cost.recordCost('deepseek-chat', Number.MAX_VALUE, 0);
+    const costBefore = cost.snapshot();
+    const costText = cost.toPrometheus();
+    cost.recordCost('deepseek-chat', 0, Number.MAX_VALUE);
+    assert.deepEqual(cost.snapshot(), costBefore);
+    assert.equal(cost.toPrometheus(), costText);
+    assert.match(costText, /attestkern_cost_total\{model="deepseek-chat"\} 1\.7976931348623157e\+308\n/);
+  });
+
   test('Prometheus exposes single HELP/TYPE per family and compatible names', () => {
     const metrics = new Metrics();
     metrics.recordTurn(1200);

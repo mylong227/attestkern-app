@@ -17,6 +17,11 @@
 
 2026-12-18 验证收据：`npm run verify` 全链通过；前后端判据 278 文件 / 1314 用例通过，桌面 58 条通过，真实 `serve` 冒烟验证 fragment bootstrap、一次性交换、Cookie RPC、原生内核加载、`X-Request-Id`/`X-Trace-Id` 回传与结构化 `method_not_found`，并新增 W3 的 HTTP/嵌入错误 parity、超时/断连生命周期、受控子进程 trace 字段与 RPC 运行域裸 `Error` 白名单门禁。上述结果不等于真实桌面 GUI、签名安装包或发行后升级验收。
 
+### 2026-12-21 W10 指标拒绝非法与溢出的累计样本
+
+- `Metrics` 的延迟/费用/用量/工具耗时记录只过滤了非有限数；负数会降低累计值或进入分位草图，而超大有限值相加可让累计总和或费用汇总成为 `Infinity/NaN`。现以非负有限样本为入口，并在写入前检查每个受影响聚合及 Prometheus 实际读取的汇总不为非有限值；拒绝样本不创建标签、不消耗容量、不改变既有快照或 Prometheus 输出。仍接受 `0` 和合法超大值，已有模型事件计数不是测量值，非法 `usage` 时保留调用计数但不累加 token。
+- 验证：`tests/RuntimeObservabilityW10.test.ts` 18 条通过，新增负值/NaN/无穷、标签容量、累计溢出含费用 input+output 溢出判据；六工程 `typecheck`、`typecheck:tests`、`docs:check`、`arch:modules` 通过。未重跑全量 suite；未接入 OTLP，未声称 24 小时浸泡验收。
+
 ### 2026-12-21 W11 凭据清理故障不短路其余句柄与后端
 
 - `SecretProvider.clearMemory`/`close` 原先直接逐个调用句柄 `dispose` 和后端清理；单个异常会中断后续句柄或 OS/Vault 后端的释放，且可能原样传播底层含凭据的错误。现改为逐项捕获并继续处理全部句柄、OS 与 Vault，句柄集合仍清空；有失败时仅抛出固定文案的 `unavailable`，不覆盖原错误，停机 `close` 在清理失败后仍尝试关闭两个后端。

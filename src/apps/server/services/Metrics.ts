@@ -230,7 +230,7 @@ export class Metrics {
     const prompt = usage.promptTokens ?? 0;
     const completion = usage.completionTokens ?? 0;
     // 用量与调用次数分开累计：recordTokens 不改变 calls，这里一次发生只加一次 calls。
-    if (Number.isFinite(prompt) && Number.isFinite(completion)) {
+    if (Metrics.isMeasurement(prompt) && Metrics.isMeasurement(completion)) {
       this.addTokens(label, prompt, completion);
     }
     this.addModelCall(label);
@@ -244,7 +244,7 @@ export class Metrics {
   }
 
   public recordTurn(latencyMs: number): void {
-    if (!Number.isFinite(latencyMs)) return;
+    if (!Metrics.isMeasurement(latencyMs) || !Number.isFinite(this.turnSumMs + latencyMs)) return;
     this.turnCount += 1;
     this.turnSumMs += latencyMs;
     this.turnQuantiles.insert(latencyMs);
@@ -256,14 +256,16 @@ export class Metrics {
   }
 
   public recordToolCall(tool: string, durationMs: number): void {
-    if (!Number.isFinite(durationMs)) return;
+    if (!Metrics.isMeasurement(durationMs)) return;
     const key = this.resolveLabel(this.toolLabels, tool);
     const prev = this.toolCalls.get(key) ?? { calls: 0, durationMs: 0 };
-    this.toolCalls.set(key, { calls: prev.calls + 1, durationMs: prev.durationMs + durationMs });
+    const total = prev.durationMs + durationMs;
+    if (!Number.isFinite(total)) return;
+    this.toolCalls.set(key, { calls: prev.calls + 1, durationMs: total });
   }
 
   public recordTokens(model: string, prompt: number, completion: number): void {
-    if (!Number.isFinite(prompt) || !Number.isFinite(completion)) return;
+    if (!Metrics.isMeasurement(prompt) || !Metrics.isMeasurement(completion)) return;
     const key = this.resolveLabel(this.modelLabels, model);
     this.addTokens(key, prompt, completion);
   }
@@ -274,10 +276,12 @@ export class Metrics {
   }
 
   public recordCost(model: string, inputCost: number, outputCost: number): void {
-    if (!Number.isFinite(inputCost) || !Number.isFinite(outputCost)) return;
+    if (!Metrics.isMeasurement(inputCost) || !Metrics.isMeasurement(outputCost)) return;
     const key = this.resolveLabel(this.modelLabels, model);
     const prev = this.cost.get(key) ?? { input: 0, output: 0, currency: 'USD' };
-    this.cost.set(key, { input: prev.input + inputCost, output: prev.output + outputCost, currency: 'USD' });
+    const input = prev.input + inputCost, output = prev.output + outputCost;
+    if (!Number.isFinite(input) || !Number.isFinite(output) || !Number.isFinite(input + output)) return;
+    this.cost.set(key, { input, output, currency: 'USD' });
   }
 
   public snapshot(): MetricsSnapshot {
@@ -445,11 +449,14 @@ export class Metrics {
 
   private addTokens(key: string, prompt: number, completion: number): void {
     const prev = this.tokens.get(key) ?? { calls: 0, prompt: 0, completion: 0, total: 0 };
+    const promptTotal = prev.prompt + prompt, completionTotal = prev.completion + completion;
+    const total = prev.total + prompt + completion;
+    if (![promptTotal, completionTotal, total].every(Number.isFinite)) return;
     this.tokens.set(key, {
       calls: prev.calls,
-      prompt: prev.prompt + prompt,
-      completion: prev.completion + completion,
-      total: prev.total + prompt + completion,
+      prompt: promptTotal,
+      completion: completionTotal,
+      total,
     });
   }
 
@@ -523,6 +530,11 @@ export class Metrics {
 
   private static positiveNumber(value: number | undefined, fallback: number): number {
     return value !== undefined && Number.isFinite(value) && value > 0 ? value : fallback;
+  }
+
+  /** Measurements are non-negative finite numbers; invalid samples do not alter counters or label cardinality. */
+  private static isMeasurement(value: number): boolean {
+    return Number.isFinite(value) && value >= 0;
   }
 
   private static capacity(value: number | undefined, fallback: number): number {
