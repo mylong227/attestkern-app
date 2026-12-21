@@ -17,6 +17,11 @@
 
 2026-12-18 验证收据：`npm run verify` 全链通过；前后端判据 278 文件 / 1314 用例通过，桌面 58 条通过，真实 `serve` 冒烟验证 fragment bootstrap、一次性交换、Cookie RPC、原生内核加载、`X-Request-Id`/`X-Trace-Id` 回传与结构化 `method_not_found`，并新增 W3 的 HTTP/嵌入错误 parity、超时/断连生命周期、受控子进程 trace 字段与 RPC 运行域裸 `Error` 白名单门禁。上述结果不等于真实桌面 GUI、签名安装包或发行后升级验收。
 
+### 2026-12-21 W8 编队补丁预览拒绝非法 UTF-8 且截断不伪造尾字符
+
+- `FleetPatchReader` 文档约定 NUL 与非法 UTF-8 都不冒充 diff，但实际只用非严格 `Buffer.toString('utf8')` 并仅查 NUL：非法字节被替换成 U+FFFD 后仍返回成功预览；512 KB 截断恰好切在合法多字节字符中时也会伪造替换字符。现使用严格 UTF-8 解码，不合法或完整文件末尾的残缺码点统一 `patch_not_text`，不进入文本预览或补丁应用；真正超过上限的文件只允许舍弃读取边界处尚不完整的尾部码点，更早的残缺序列仍拒绝。合法中文/emoji、完整恰好达到上限的末尾字符、UTF-8 BOM 原样保留，NUL 拒绝、目录/符号链接限制、完整字节数与截断标志原口径不变。
+- 验证：`tests/FleetPatchPreview.test.ts` 3 条与 `ControlDelivery` 8 条、`ControlFleetControl` 2 条共 13 条通过（真实临时文件与真实 `FleetPatchApplier` 拒绝应用非法预览，覆盖非法标量/序列、代理区/越界码点、2/3/4 字节切分边界及假截断不豁免、合法 Unicode/BOM）；六工程 `typecheck`、`typecheck:tests`、`docs:check`、`arch:modules`、`check:exports` 通过。未重跑全量套件；不代表真实编队外部集成、所有传输层或完整 W8/W10 验收完成。
+
 ### 2026-12-21 W8/W3 交付任务预算拒绝非法上报值而不放行
 
 - `TaskContractEnforcer.assertWithinBudget` 原本仅比较数值大小，比较失败吞掉问题：对设有上限的步骤/工具调用/输出 token/墙钟，`NaN`、负值或无穷会静默通过，负值还能伪装未超预算。现在对已经设置上限且实际回报的维度先校验为有限非负数字；非法值以稳定 `conflict`（`effect: 'possible'`、不可重试）拒绝，不再把浮点错误文本作为诊断，并可与其它维度真实超限合并报告，仍然在任何验证取证之前失败。合法零值、未声明维度、缺省未上报以及无预算/无契约的原口径不变；不补 0、不猜测实际用量。

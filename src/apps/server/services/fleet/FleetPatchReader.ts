@@ -66,6 +66,9 @@ export class FleetPatchReader {
    * @returns 预览或判别失败；不抛异常。
    */
   public read(rawPath: string): FleetPatchResult {
+    if (rawPath.includes('\u0000')) {
+      return FleetPatchReader.fail(FLEET_PATCH_FAILURE.forbidden, AppText.t('补丁路径必须是工作区内的相对路径。'));
+    }
     const path = rawPath.replaceAll('\\', '/');
     if (path === '' || isAbsolute(path)) {
       return FleetPatchReader.fail(FLEET_PATCH_FAILURE.forbidden, AppText.t('补丁路径必须是工作区内的相对路径。'));
@@ -106,7 +109,11 @@ export class FleetPatchReader {
       } finally {
         closeSync(fd);
       }
-      const content = buf.subarray(0, offset).toString('utf8');
+      const preview = buf.subarray(0, offset);
+      const content = FleetPatchReader.decodePreview(preview, bytes > PATCH_MAX_BYTES);
+      if (content === undefined) {
+        return FleetPatchReader.fail(FLEET_PATCH_FAILURE.notText, AppText.t('补丁包含非法 UTF-8，无法作为文本预览。'));
+      }
       if (content.includes('\u0000')) {
         return FleetPatchReader.fail(FLEET_PATCH_FAILURE.notText, AppText.t('补丁包含 NUL 字节，无法作为文本预览。'));
       }
@@ -126,12 +133,49 @@ export class FleetPatchReader {
   }
 
   /**
+   * Strict UTF-8 decoding: reject malformed byte sequences rather than silently replacing them.
+   * Only a genuinely truncated preview may omit an incomplete trailing UTF-8 sequence; a complete file never can.
+   */
+  private static decodePreview(preview: Buffer, truncated: boolean): string | undefined {
+    let end = preview.length;
+    if (truncated && end > 0) {
+      let start = end - 1;
+      while (start > 0 && end - start < 4 && (preview[start]! & 0xc0) === 0x80) start -= 1;
+      if (FleetPatchReader.canCompleteTail(preview, start, end)) end = start;
+    }
+    try {
+      // ignoreBOM preserves a literal U+FEFF at the beginning just as Buffer.toString did.
+      return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(preview.subarray(0, end));
+    } catch {
+      return undefined;
+    }
+  }
+
+  /** Whether the trailing bytes are a strict prefix that can still become valid UTF-8 when the file continues. */
+  private static canCompleteTail(bytes: Buffer, start: number, end: number): boolean {
+    const lead = bytes[start]!;
+    const width = lead >= 0xf5 || lead < 0xc2 ? 0 : lead >= 0xf0 ? 4 : lead >= 0xe0 ? 3 : lead >= 0xc0 ? 2 : 0;
+    if (width === 0 || end - start >= width) return false;
+    for (let index = start + 1; index < end; index += 1) {
+      const byte = bytes[index]!;
+      if ((byte & 0xc0) !== 0x80) return false;
+      if (index === start + 1) {
+        if (lead === 0xe0 && byte < 0xa0) return false;
+        if (lead === 0xed && byte > 0x9f) return false;
+        if (lead === 0xf0 && byte < 0x90) return false;
+        if (lead === 0xf4 && byte > 0x8f) return false;
+      }
+    }
+    return true;
+  }
+
+  /**
    * 构造失败结果。
    * @param code 错误码。
    * @param message 可读原因。
    * @returns 失败。
    */
-  private static fail(code: FleetPatchFailure['code'], message: string): FleetPatchFailure {
+  private static fail(code: FleetPatchReadFailureCode, message: string): FleetPatchFailure {
     return { ok: false, code, message };
   }
 }
