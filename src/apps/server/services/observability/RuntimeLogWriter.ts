@@ -206,13 +206,21 @@ export class RuntimeLogWriter {
     let rotated = false;
     if (size > 0 && (dayChanged || sizeExceeded)) {
       mkdirSync(this.options.directory, { recursive: true });
-      const archiveName = `${this.options.archivePrefix}${new Date(now).toISOString().replace(/[:.]/gu, '-')}.log`;
-      let target = join(this.options.directory, archiveName);
-      let suffix = 0;
-      while (existsSync(target)) {
-        suffix += 1;
-        target = join(this.options.directory, `${archiveName.slice(0, -4)}-${String(suffix)}.log`);
+      const stamp = `${this.options.archivePrefix}${new Date(now).toISOString().replace(/[:.]/gu, '-')}`;
+      // Allocate monotonically: pruning frees old suffixes, so the lowest free suffix could be pruned as "oldest".
+      let lastSuffix = -1n;
+      for (const name of readdirSync(this.options.directory)) {
+        if (!name.startsWith(stamp) || !name.endsWith('.log')) continue;
+        const tail = name.slice(stamp.length, -4);
+        if (tail === '') lastSuffix = lastSuffix < 0n ? 0n : lastSuffix;
+        else if (/^-[1-9]\d*$/u.test(tail)) {
+          const value = BigInt(tail.slice(1));
+          if (value > lastSuffix) lastSuffix = value;
+        }
       }
+      const target = lastSuffix < 0n
+        ? join(this.options.directory, `${stamp}.log`)
+        : join(this.options.directory, `${stamp}-${String(lastSuffix + 1n)}.log`);
       renameSync(this.options.activePath, target);
       rotated = true;
       this.rotationCount += 1;
@@ -225,20 +233,20 @@ export class RuntimeLogWriter {
   }
 
   private pruneArchives(now: number): void {
-    const names = readdirSync(this.options.directory)
-      .filter((name) => name.startsWith(this.options.archivePrefix) && name.endsWith('.log'))
-      .sort()
-      .reverse();
+    const entries: { readonly name: string; readonly path: string; readonly mtimeMs: number }[] = [];
+    for (const name of readdirSync(this.options.directory)) {
+      if (!name.startsWith(this.options.archivePrefix) || !name.endsWith('.log')) continue;
+      const path = join(this.options.directory, name);
+      try { entries.push({ name, path, mtimeMs: statSync(path).mtimeMs }); } catch { /* concurrently removed */ }
+    }
+    // Old writers reused the lowest free suffix, so suffix alone cannot identify history's oldest same-stamp file.
+    entries.sort((left, right) => left.mtimeMs !== right.mtimeMs
+      ? right.mtimeMs - left.mtimeMs
+      : RuntimeLogWriter.compareArchives(left.name, right.name, this.options.archivePrefix));
     const allowedArchives = Math.max(0, this.options.maxFiles - 1);
     let kept = 0;
-    for (const name of names) {
-      const path = join(this.options.directory, name);
-      let tooOld = false;
-      try {
-        tooOld = now - statSync(path).mtimeMs > this.options.maxAgeMs;
-      } catch {
-        continue;
-      }
+    for (const { path, mtimeMs } of entries) {
+      const tooOld = now - mtimeMs > this.options.maxAgeMs;
       if (tooOld || kept >= allowedArchives) {
         try {
           unlinkSync(path);
@@ -249,6 +257,20 @@ export class RuntimeLogWriter {
         kept += 1;
       }
     }
+  }
+
+  /** Newest archive first: rotation timestamps sort chronologically, collisions use numeric (not lexical) suffixes. */
+  private static compareArchives(left: string, right: string, prefix: string): number {
+    const parse = (name: string): readonly [string, bigint | undefined] => {
+      const body = name.slice(prefix.length, -4);
+      const match = /^(.*Z)(?:-([1-9]\d*))?$/u.exec(body);
+      return match === null ? [body, undefined] : [match[1]!, match[2] === undefined ? 0n : BigInt(match[2])];
+    };
+    const [leftStamp, leftSuffix] = parse(left);
+    const [rightStamp, rightSuffix] = parse(right);
+    if (leftStamp !== rightStamp) return leftStamp < rightStamp ? 1 : -1;
+    if (leftSuffix === undefined || rightSuffix === undefined) return left.localeCompare(right);
+    return leftSuffix > rightSuffix ? -1 : leftSuffix < rightSuffix ? 1 : 0;
   }
 
   private static safeCorrelation(fields: CorrelationFields): CorrelationFields {

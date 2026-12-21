@@ -381,6 +381,52 @@ describe('W10 structured logging and redaction', () => {
     }
   });
 
+  test('same-millisecond and ten-plus rotations prune oldest collisions, not newest archives or insertion-suffix names', () => {
+    const dir = tempDir();
+    const now = Date.now();
+    const stamp = `runtime-${new Date(now).toISOString().replace(/[:.]/gu, '-')}`;
+    // Pre-existing colliding archive names are possible because same-instant rotations use numeric insertion suffixes.
+    for (const [suffix, age] of [[10, 3_000], [2, 2_000], ['', 1_000]] as const) {
+      const path = join(dir, `${stamp}${suffix === '' ? '' : '-' + String(suffix)}.log`);
+      writeFileSync(path, 'old\n');
+      utimesSync(path, new Date(now - age), new Date(now - age));
+    }
+    // Another writer's archive is outside this writer's namespaced timestamp namespace.
+    writeFileSync(join(dir, 'runtime-other.log'), 'keep\n');
+    const writer = new RuntimeLogWriter({ directory: dir, maxFiles: 3, maxBytes: 220, now: () => now });
+    try {
+      const archived: string[] = [];
+      for (let i = 0; i < 15; i += 1) {
+        const result = writer.log('info', 'archive-' + String(i), { detail: 'x'.repeat(40) });
+        assert.equal(result.written, true);
+        if (result.rotated) {
+          const newest = readdirSync(dir)
+            .filter((name) => name.startsWith(stamp) && !archived.includes(name))
+            .sort((a, b) => {
+              const suffix = (name: string): number => Number(name.slice(stamp.length).replace(/^-|\.log$/gu, '') || 0);
+              return suffix(a) - suffix(b);
+            })
+            .at(-1)!;
+          archived.push(newest);
+        }
+      }
+      assert.equal(archived.at(-1), `${stamp}-24.log`, 'insertion numbering passes 10 and does not reuse pruned suffixes');
+      assert.equal(archived[0], `${stamp}-11.log`, 'first collision rotates after the highest pre-existing suffix');
+      const logs = readdirSync(dir).filter((name) => /^runtime-.*\.log$/u.test(name)).sort();
+      assert.equal(logs.includes(`${stamp}.log`), false, 'the oldest same-instant archive is removed first');
+      assert.equal(logs.includes(`${stamp}-2.log`), false, 'a numeric suffix 2 is older than 10 and not misordered lexically');
+      assert.equal(logs.includes('runtime-other.log'), false, 'this bounded writer also bounds archives sharing its prefix');
+      assert.deepEqual(archived.slice(-2), [`${stamp}-23.log`, `${stamp}-24.log`]);
+      assert.ok(archived.slice(-2).every((name) => logs.includes(name)), 'retained archives are the newest rotations');
+      assert.equal(logs.length, 2, 'two retained archives plus the active log stay within maxFiles');
+      assert.equal(writer.activePath.endsWith('runtime.log'), true);
+      assert.equal(existsSync(writer.activePath), true);
+      assert.equal(readFileSync(writer.activePath, 'utf8').includes('"event":"archive-14"'), true);
+    } finally {
+      writer.close();
+    }
+  });
+
   test('recent error buffer is bounded and redacts credentials', () => {
     const buffer = new RecentErrorBuffer({ maxEntries: 3 });
     for (let i = 0; i < 8; i += 1) {
