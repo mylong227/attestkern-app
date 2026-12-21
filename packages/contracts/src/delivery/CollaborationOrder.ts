@@ -12,6 +12,8 @@ export interface CollaborationOrder {
   projectId: string;
   organizationId: string;
   requestId: string;
+  /** Digest of the original create intent; absent on records created before replay validation. */
+  createDigest?: string;
   version: number;
   createdBy: string;
   createdAt: string;

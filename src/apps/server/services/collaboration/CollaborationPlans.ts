@@ -17,12 +17,11 @@ export class CollaborationPlans {
     this.access.assert(actor, 'run');
     if (input['jointChecks'] !== undefined) this.access.assert(actor, 'repositories');
     const requestId = CollaborationInput.text(input['requestId'], 'request id', 100);
-    const duplicate = this.store.read().orders.find((item) => item.projectId === this.projectId && item.requestId === requestId && item.createdBy === actor);
-    if (duplicate) return duplicate;
     const tasks = this.tasks(input['tasks']);
     this.access.assert(actor, 'run', tasks.map((item) => item.repositoryId));
     const reads = CollaborationInput.strings(input['readRepositoryIds'] ?? [], 'reference repositories');
     this.access.assert(actor, 'read', reads);
+    const budgetMicros = CollaborationInput.integer(input['budgetMicros'], 'delivery budget', 1);
     const now = new Date().toISOString(), organizationId = this.access.organization().id;
     const order: CollaborationOrder = {
       id: randomUUID(), projectId: this.projectId, organizationId, requestId, version: 1, createdBy: actor, createdAt: now, updatedAt: now,
@@ -35,18 +34,34 @@ export class CollaborationPlans {
     };
     if (!order.acceptance.length || order.tasks.some((item) => !item.acceptance.length)) throw AppError.validation('Acceptance criteria are required');
     if (order.repair.enabled && order.repair.budgetMicros <= 0) throw AppError.validation('Repair requires an explicit budget');
+    const createDigest = CollaborationInput.hash({
+      goal: order.goal, acceptance: order.acceptance, tasks: order.tasks.map((task) => [task.id, task.repositoryId, task.title, task.prompt, task.acceptance, task.dependencies, task.contract, task.budgetMicros ?? null]),
+      reads: order.readRepositoryIds, references: order.references, checks: order.jointChecks, concurrency: order.concurrency,
+      dependencyPolicy: order.dependencyPolicy, repair: order.repair, budgetMicros,
+    });
+    order.createDigest = createDigest;
+    // Replays ignore the caller's now-stale expectedVersion, as before; verify digest before the commit path.
+    const earlier = this.store.read().orders.find((item) => item.projectId === this.projectId && item.requestId === requestId && item.createdBy === actor);
+    if (earlier) return this.replay(earlier, createDigest);
     return this.store.change((state) => {
       const duplicate = state.orders.find((item) => item.projectId === this.projectId && item.createdBy === actor && item.requestId === requestId);
-      if (duplicate) return duplicate;
+      if (duplicate) return this.replay(duplicate, createDigest);
       const organization = this.access.organization(state);
       if (!organization.active || organization.id !== order.organizationId) throw AppError.conflict('Organization is archived or changed');
       if ([...reads, ...tasks.map((task) => task.repositoryId)].some((id) => !state.repositories.some((repo) => repo.id === id && repo.projectId === this.projectId && repo.organizationId === organization.id && repo.active))) throw AppError.notFound('Repository missing or inactive');
       if (reads.some((id) => !references.some((item) => item.repositoryId === id))) throw AppError.notFound('Reference snapshots are missing');
       order.repositories = state.repositories.filter((repo) => [...reads, ...tasks.map((task) => task.repositoryId)].includes(repo.id));
       order.diagnoses = [];
-      state.orders.push(order); this.budget.addOrder(state, order.id, CollaborationInput.integer(input['budgetMicros'], 'delivery budget', 1));
+      state.orders.push(order); this.budget.addOrder(state, order.id, budgetMicros);
       this.access.audit(state, actor, COLLAB_AUDIT_OP.deliveryCreate, order.id, order.goal); return order;
     }, version);
+  }
+  /** Same requestId replays only identical intent; receipts predating digests keep their historical behavior. */
+  private replay(order: CollaborationOrder, createDigest: string): CollaborationOrder {
+    if (order.createDigest !== undefined && order.createDigest !== createDigest) {
+      throw AppError.conflict('requestId was already used for a different delivery.create intent');
+    }
+    return order;
   }
   public save(actor: string, id: string, input: Record<string, unknown>, orderVersion: number): CollaborationOrder {
     const tasks = this.tasks(input['tasks']);

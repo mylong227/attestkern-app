@@ -11,6 +11,7 @@ import { CollaborationAccess } from '../src/apps/server/services/collaboration/C
 import { CollaborationBudget } from '../src/apps/server/services/collaboration/CollaborationBudget.ts';
 import { CollaborationPlans } from '../src/apps/server/services/collaboration/CollaborationPlans.ts';
 import { CollaborationTeamGateway } from '../src/apps/server/services/collaboration/CollaborationTeamGateway.ts';
+import { CollaborationStateValidator } from '../src/apps/server/services/collaboration/CollaborationStateValidator.ts';
 import { MeteredDeliveryModel } from '../src/apps/server/services/collaboration/MeteredDeliveryModel.ts';
 import { GitHubDeliveryClient } from '../src/apps/server/services/collaboration/GitHubDeliveryClient.ts';
 import { DeliveryService } from '../src/apps/server/services/delivery/DeliveryService.ts';
@@ -32,6 +33,46 @@ function ledger() {
 function spec(id: string, repositoryId: string, dependencies: { taskId: string; kind: 'contract' | 'commit' | 'order' }[] = []) {
   return { id, repositoryId, title: id, prompt: 'IMPLEMENT_' + id, acceptance: ['write ' + id], dependencies, contract: id + ' contract v1' };
 }
+test('delivery.create replays matching intent across restart and rejects a reused requestId for altered intent without charging again', () => {
+  const { root, store, plans } = ledger();
+  const input = { requestId: 'create-replay', goal: 'make one change', acceptance: ['change is tested'], tasks: [spec('a', 'repo')], budgetMicros: 1000000 };
+  try {
+    const created = plans.create(owner, input, store.read().version);
+    const accounts = store.read().accounts.length, audit = store.read().audit.length, sequence = store.read().version;
+    const replay = plans.create(owner, structuredClone(input), store.read().version + 50);
+    assert.equal(replay.id, created.id);
+    assert.equal(store.read().accounts.length, accounts);
+    assert.equal(store.read().audit.length, audit);
+    assert.equal(store.read().version, sequence);
+    for (const changed of [
+      { ...input, goal: 'different work' },
+      { ...input, acceptance: ['new criteria'] },
+      { ...input, budgetMicros: 2000000 },
+      { ...input, tasks: [{ ...input.tasks[0]!, prompt: 'different prompt' }] },
+    ]) {
+      assert.throws(() => plans.create(owner, changed, store.read().version), /requestId was already used/);
+    }
+    assert.equal(store.read().orders.length, 2);
+    assert.equal(store.read().accounts.length, accounts);
+    assert.equal(store.read().version, sequence);
+    const file = join(root, 'state.sqlite');
+    store.close();
+    const reopened = new CollaborationStore(file);
+    try {
+      const persisted = reopened.read().orders.find((item) => item.id === created.id)!;
+      assert.match(persisted.createDigest ?? '', /^[a-f0-9]{64}$/);
+      const access = new CollaborationAccess(reopened), budget = new CollaborationBudget(reopened, access, 'project'), restoredPlans = new CollaborationPlans(reopened, access, budget, 'project');
+      assert.equal(restoredPlans.create(owner, input, reopened.read().version + 10).id, created.id);
+      assert.throws(() => restoredPlans.create(owner, { ...input, goal: 'changed after restart' }, reopened.read().version), /requestId was already used/);
+      const legacy = structuredClone(reopened.read());
+      const legacyOrder = legacy.orders.find((item) => item.id === created.id)!;
+      delete legacyOrder.createDigest;
+      assert.equal(CollaborationStateValidator.validate(legacy).orders.find((item) => item.id === created.id)!.id, created.id);
+      legacyOrder.createDigest = 'not-a-digest';
+      assert.throws(() => CollaborationStateValidator.validate(legacy), /Malformed delivery create digest/);
+    } finally { reopened.close(); }
+  } finally { store.close(); }
+});
 test('money reservations are atomic, unknown is retained, settlement is idempotent and versioned', () => {
   const { store, access, budget, order } = ledger();
   try {

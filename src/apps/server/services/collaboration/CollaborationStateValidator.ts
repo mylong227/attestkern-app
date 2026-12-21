@@ -107,6 +107,7 @@ export class CollaborationStateValidator {
     }
     for (const order of state.orders) {
       CollaborationInput.text(order.projectId, 'delivery project'); CollaborationInput.integer(order.version, 'delivery version', 1);
+      if (order.createDigest !== undefined && !/^[a-f0-9]{64}$/u.test(order.createDigest)) throw AppError.internal('Malformed delivery create digest');
       if (!state.organizations.some((item) => item.id === order.organizationId && item.projectIds.includes(order.projectId))) throw AppError.internal('Malformed delivery organization');
       this.choice(order.status, [...ORDER_STATUS_VALUES], 'delivery status');
       if (!Array.isArray(order.tasks) || order.tasks.length < 1 || order.tasks.length > 5 || !Array.isArray(order.candidates) || !Array.isArray(order.candidateHistory) || !Array.isArray(order.approvals) || !Array.isArray(order.readRepositoryIds) || !Array.isArray(order.acceptance)) throw AppError.internal('Malformed delivery');

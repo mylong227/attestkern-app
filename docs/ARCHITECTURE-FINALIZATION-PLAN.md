@@ -17,6 +17,11 @@
 
 2026-12-18 验证收据：`npm run verify` 全链通过；前后端判据 278 文件 / 1314 用例通过，桌面 58 条通过，真实 `serve` 冒烟验证 fragment bootstrap、一次性交换、Cookie RPC、原生内核加载、`X-Request-Id`/`X-Trace-Id` 回传与结构化 `method_not_found`，并新增 W3 的 HTTP/嵌入错误 parity、超时/断连生命周期、受控子进程 trace 字段与 RPC 运行域裸 `Error` 白名单门禁。上述结果不等于真实桌面 GUI、签名安装包或发行后升级验收。
 
+### 2026-12-21 W8 delivery.create 幂等重放核对原始意图
+
+- 协作 `delivery.create` 原先按 `(projectId, requestId, createdBy)` 找到历史订单便原样返回，调用方复用 `requestId` 却修改目标、验收项、预算或任务内容时仍得到「成功」，容易把新想法的回执误认成旧交付。现订单保存不可逆 `createDigest`（目标、验收、任务/预算、引用、检查、并发/依赖策略及修复策略的规范化摘要）；相同意图重放返回原单，不重复建单、扣预算或写审计；不同意图返回冲突，不创建新聚合。旧记录没有摘要字段仍可加载和按旧口径重放，不伪造历史 `requestId` 的事实。
+- 验证：`tests/CollaborativeDelivery.test.ts` 新增真实 SQLite 往返回归（相同重放不重复扣预算/建单，四类不同意图拒绝，重启后摘要仍可核对、损坏摘要 fail-closed、旧记录可加载），该新增用例及既有预算原子性用例各 1 条通过；`CollaborationRemote` 2、`CollaborationGovernance` 7 共 9 条邻接通过；六工程 `typecheck`、`docs:check`、`arch:modules`、`check:exports` 通过。中途测试暴露出 `create` 原语义允许重放携带陈旧 `expectedVersion`，最终在事务外先核对已有同请求的意图后重放、仅在创建分支进行版本提交，并重跑新增用例及邻接 9 条通过。未重跑全量 suite，不代表 W8 外部副作用恢复或全量迁移完成。
+
 ### 2026-12-21 W9 操作重连恢复清理陈旧错误与已消失跟踪项
 
 - `OperationStore.resync` 原先每轮把单个操作的读取错误直接写入持久 `lastError`，下一轮完整恢复成功后旧错误仍留在快照，界面无法区分本轮部分失败与历史失败；现按轮收集 `recoveryError`，整轮成功后只保留本轮仍存在的错误。另在服务端确认操作 `not_found` 时，除释放未决幂等键外同时移除 `tracked` 与已保存的取消意图，避免后续重连或 SSE 通知反复查找并驱动已不存在的操作。
