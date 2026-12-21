@@ -306,6 +306,7 @@ export class PluginHost {
         onInstall: (name) => this.notifyProfile('install', name),
         onLoad: (name) => this.notifyProfile('load', name),
         onUnload: (name) => this.notifyProfile('unload', name),
+        workspaceRoot: this.deps.baseConfig().workspaceRoot,
         onError: (name, error) =>
           this.deps.transport.send(
             jsonRpc.notify(NOTIFY.profile.error, { name, error: this.deps.messageOf(error) }),

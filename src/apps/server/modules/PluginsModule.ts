@@ -69,10 +69,7 @@ function registerProfileHandlers(
   });
   ctx.rpc(RPC.profile.apply, async (params) => {
     await s.plugins.ensure();
-    const registry = s.registry;
-    const manager = s.pluginManager;
-    const pluginsDir = s.pluginsDir;
-    if (registry === undefined || manager === undefined || pluginsDir === undefined) {
+    if (s.registry === undefined || s.pluginManager === undefined || s.pluginsDir === undefined) {
       throw AppError.unavailable(AppText.t('插件系统未初始化（serve 需注入 registry/pluginsDir）'));
     }
     // 解析 profile：优先 store 内按 id，其次内联 profile 对象
@@ -90,13 +87,9 @@ function registerProfileHandlers(
     if (profile === undefined) {
       throw AppError.validation(AppText.t('profile.apply 需要有效的 id 或内联 profile'));
     }
-    const result = await PluginProfileStore.applyProfile(manager, pluginsDir, registry, profile, {
-      onInstall: (name) => ctx.notify(NOTIFY.profile.event, { type: 'install', name }),
-      onLoad: (name) => ctx.notify(NOTIFY.profile.event, { type: 'load', name }),
-      onUnload: (name) => ctx.notify(NOTIFY.profile.event, { type: 'unload', name }),
-      onError: (name, error) =>
-        ctx.notify(NOTIFY.profile.error, { name, error: ctx.messageOf(error) }),
-    });
+    // 统一经 PluginHost：其 applyProfile 在成功/失败后对账运行时能力授予，
+    // 并复用宿主 profile.event / profile.error 通知格式。
+    const result = await s.plugins.applyProfile(profile);
     ctx.notify(NOTIFY.profile.applied, { name: profile.name, ...result });
     return result;
   });

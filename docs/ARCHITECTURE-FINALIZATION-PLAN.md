@@ -17,6 +17,11 @@
 
 2026-12-18 验证收据：`npm run verify` 全链通过；前后端判据 278 文件 / 1314 用例通过，桌面 58 条通过，真实 `serve` 冒烟验证 fragment bootstrap、一次性交换、Cookie RPC、原生内核加载、`X-Request-Id`/`X-Trace-Id` 回传与结构化 `method_not_found`，并新增 W3 的 HTTP/嵌入错误 parity、超时/断连生命周期、受控子进程 trace 字段与 RPC 运行域裸 `Error` 白名单门禁。上述结果不等于真实桌面 GUI、签名安装包或发行后升级验收。
 
+### 2026-12-21 W11 profile.apply 统一插件宿主能力生命周期
+
+- `profile.apply` 原先在 `PluginsModule` 里直接调用内核 `PluginProfileStore.applyProfile`，绕过 `PluginHost.applyProfile` 的 finally 能力对账；Profile 卸载插件后旧授予仍显示 installed。现模块窄依赖只增 `applyProfile`，由宿主统一处理 profile 切换并保留 `profile.event/profile.error/profile.applied` 通知语义；宿主把当前 `workspaceRoot` 传入内核 profile 装载器，避免自定义插件目录被误判为运维托管目录绕过信任记录。
+- 验证：`tests/W11PluginCapabilities.test.ts` 11 条通过，新增真实宿主 Profile 卸载→RPC handler 消失/注册表 uninstall/宿主 profile.event 通知，以及 `profile.apply` RPC 仅调用宿主方法的定向断言；`W7ModuleComposition.test.ts` 6 与 `ServerModulesParity.test.ts` 3 条通过，共 20 条；六工程 typecheck、模块图与 knip 通过。未声称真实第三方 Worker 隔离或 W11 全消费方迁移完成。
+
 ### 2026-12-21 W10 显式 runtimeHome 配置层定位修正
 
 - 上条收据把 `runtimeHome` 当 `userHomedir` 传给内核；内核还会追加 `.attestkern`，实际读到/写入 `<runtimeHome>/.attestkern/attestkern.json`，与存储、日志的完整归属根不一致。现增加应用侧 `RuntimeRootConfigLoader`：显式 runtimeHome 直接读 `<runtimeHome>/attestkern.json`，按内核同序加载 user/restricted project/profile/bundle/env；profile 与 trust 不读取宿主机用户目录；普通启动保持 kernel `loadLayered`、`userHomedir` 原有“父家目录再追加 .attestkern”兼容语义。

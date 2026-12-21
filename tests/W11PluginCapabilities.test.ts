@@ -19,8 +19,11 @@ import {
   type PluginCapabilityAuditRecord,
 } from '../src/apps/server/services/security/PluginCapabilityRegistry.ts';
 import { PluginHostPermissions } from '../src/apps/server/services/PluginHostPermissions.ts';
-import { PermissionGate } from '../src/host/kernel/plugin.ts';
+import { PermissionGate, type PluginRegistry } from '../src/host/kernel/plugin.ts';
 import { PluginHost } from '../src/apps/server/services/PluginHost.ts';
+import { pluginsModuleFor } from '../src/apps/server/modules/PluginsModule.ts';
+import type { PluginsModuleDependencies } from '../src/apps/server/core/ModuleDependencies.ts';
+import type { RpcHandler, ServerModuleContext } from '../src/apps/server/core/ServerModule.ts';
 
 /** 构造带固定时钟与审计收集器的注册表。 */
 function registryWithAudit(): {
@@ -329,4 +332,80 @@ test('W11 PluginHost.reloadInstalled registers capabilities for runtime-loaded p
     else process.env[ENV.pluginPermissions] = previousPermissions;
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+test('W11 profile.apply stays on PluginHost: transition unloads old grants and preserves host event envelope', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-plugin-profile-'));
+  const workspace = join(root, 'workspace');
+  const pluginsDir = join(root, 'plugins');
+  mkdirSync(workspace, { recursive: true });
+  mkdirSync(join(pluginsDir, 'installed-a'), { recursive: true });
+  writeFileSync(join(pluginsDir, 'installed-a', 'attestkern.plugin.json'), JSON.stringify({
+    name: 'installed-a', version: '1.0.0', source: 'local', entry: 'index.js', permissions: ['rpc.register'],
+  }), 'utf8');
+  writeFileSync(join(pluginsDir, 'installed-a', 'index.js'), [
+    'export default {',
+    '  meta: { name: "installed-a", permissions: ["rpc.register"] },',
+    '  apply(ctx) { ctx.registerRpc("test.profile.old", async () => ({ old: true })); },',
+    '};',
+    '',
+  ].join('\n'), 'utf8');
+  const sent: unknown[] = [];
+  const host = new PluginHost({
+    pluginsDir,
+    baseConfig: () => ({ workspaceRoot: workspace, model: {}, tools: {}, storage: {}, events: {}, sandbox: {}, approvals: {} } as never),
+    transport: { send: (message: unknown) => sent.push(message), onMessage: () => undefined } as never,
+    registry: {} as PluginRegistry,
+    messageOf: (error) => String(error),
+  });
+  const previousPermissions = process.env[ENV.pluginPermissions];
+  process.env[ENV.pluginPermissions] = 'rpc.register';
+  try {
+    await host.ensure();
+    assert.ok(host.pluginRpcMethods().some((entry) => entry.method === 'test.profile.old'));
+    const result = await host.applyProfile({ name: 'empty-target', plugins: [] });
+    assert.deepEqual(result.deactivated, ['installed-a']);
+    assert.equal(host.manager?.names().includes('installed-a'), false);
+    assert.equal(host.rpcHandlerOf('test.profile.old'), undefined);
+    assert.equal(host.capabilityRegistry.status('installed-a').installed, false);
+    assert.ok(sent.some((entry) => JSON.stringify(entry).includes('"method":"profile.event"') && JSON.stringify(entry).includes('"name":"installed-a"')));
+  } finally {
+    await host.shutdown();
+    if (previousPermissions === undefined) delete process.env[ENV.pluginPermissions];
+    else process.env[ENV.pluginPermissions] = previousPermissions;
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('W11 profile.apply RPC delegates transitions to PluginHost.applyProfile', async () => {
+  const calls: string[] = [];
+  const notifications: { method: string; params: unknown }[] = [];
+  const profile = { name: 'review-only', plugins: ['a'] };
+  const plugins: PluginsModuleDependencies['plugins'] = {
+    ensure: async () => undefined,
+    reloadInstalled: async () => [],
+    applyProfile: async (value) => {
+      calls.push(value.name);
+      return { activated: ['a'], deactivated: [], installed: [], missing: [] };
+    },
+  };
+  const deps = {
+    registry: {}, plugins, pluginManager: {}, pluginsDir: '/tmp/plugins',
+    displayConfig: { workspace: '/tmp/workspace' }, awaitPlugins: async () => undefined,
+  } as unknown as PluginsModuleDependencies;
+  const module = pluginsModuleFor(deps);
+  let handler: RpcHandler | undefined;
+  module.register({
+    rpc: (name: string, fn: RpcHandler) => { if (name === 'profile.apply') handler = fn; },
+    notify: (method: string, params: unknown) => { notifications.push({ method, params }); },
+    messageOf: (error: unknown) => String(error),
+  } as unknown as ServerModuleContext);
+  assert.ok(handler !== undefined);
+  const result = await handler!({ profile }, {} as never);
+  assert.deepEqual(calls, ['review-only']);
+  assert.deepEqual(result, { activated: ['a'], deactivated: [], installed: [], missing: [] });
+  assert.deepEqual(notifications, [{
+    method: 'profile.applied',
+    params: { name: 'review-only', activated: ['a'], deactivated: [], installed: [], missing: [] },
+  }]);
 });
