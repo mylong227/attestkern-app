@@ -8,6 +8,8 @@ import { SessionArchive } from '../src/apps/server/services/session/SessionArchi
 import { SessionTokenUsage } from '../src/apps/server/services/session/SessionTokenUsage.ts';
 import { QuotaService } from '../src/apps/server/services/QuotaService.ts';
 import { QuotaStore } from '../src/apps/server/services/QuotaStore.ts';
+import { DeliveryUsageCollector } from '../src/apps/server/services/delivery/DeliveryUsageCollector.ts';
+import type { SessionEvent } from '../src/host/kernel/contracts.ts';
 
 const MAX = Number.MAX_VALUE;
 const now = new Date();
@@ -139,4 +141,49 @@ test('invalid token sums cannot enter a validated accumulator or overflow its to
   assert.equal(first.plus(first), undefined);
   assert.equal(SessionTokenUsage.fromParts(0, 0)?.total, 0);
   assert.equal(SessionTokenUsage.add(MAX, MAX), undefined);
+});
+
+test('delivery usage keeps reported and estimated totals finite and preserves their status independently', () => {
+  const usage = (value: unknown): SessionEvent => ({ type: 'model', payload: { usage: value } }) as unknown as SessionEvent;
+  assert.deepEqual(DeliveryUsageCollector.from([]), { status: 'not_reported' });
+  assert.deepEqual(DeliveryUsageCollector.fromUsage({ promptTokens: 12 }), { status: 'reported', inputTokens: 12 });
+  assert.deepEqual(DeliveryUsageCollector.fromUsage({ promptTokens: 3, completionTokens: 4, estimated: true }), {
+    status: 'estimated', estimatedInputTokens: 3, estimatedOutputTokens: 4,
+  });
+  assert.deepEqual(DeliveryUsageCollector.from([usage({ promptTokens: 3, completionTokens: 4 }), usage({ estimated: true, promptTokens: 5, completionTokens: 6 })]), {
+    status: 'reported', inputTokens: 3, outputTokens: 4, estimatedInputTokens: 5, estimatedOutputTokens: 6,
+  });
+  // Strings, negative values, null entries, arrays and non-finite numbers are not measurements.
+  for (const bad of [-1, NaN, Infinity, -Infinity, '9', true, [], null]) {
+    assert.deepEqual(DeliveryUsageCollector.fromUsage({ promptTokens: bad, completionTokens: 3 }), {
+      status: 'reported', outputTokens: 3,
+    });
+  }
+  assert.deepEqual(DeliveryUsageCollector.fromUsage({ inputTokens: 4, outputTokens: 0, estimated: false }), {
+    status: 'reported', inputTokens: 4, outputTokens: 0,
+  });
+  const reported = { promptTokens: MAX, completionTokens: 0 };
+  // A large but finite first sample is retained. An overflowing input keeps its prior value,
+  // while an independently valid output in the same sample can still accumulate.
+  const combined = DeliveryUsageCollector.from([usage(reported), usage(reported)]);
+  assert.deepEqual(combined, { status: 'reported', inputTokens: MAX, outputTokens: 0 });
+  assert.deepEqual(DeliveryUsageCollector.fromUsage(reported), { status: 'reported', inputTokens: MAX, outputTokens: 0 });
+  assert.equal(Number.isFinite(combined.inputTokens), true);
+  assert.deepEqual(DeliveryUsageCollector.from([usage(reported), usage({ promptTokens: 1, completionTokens: 3 })]), {
+    status: 'reported', inputTokens: MAX, outputTokens: 3,
+  });
+  assert.deepEqual(DeliveryUsageCollector.from([usage({ promptTokens: 1, completionTokens: 2 }), usage({ promptTokens: MAX, completionTokens: 3 })]), {
+    status: 'reported', inputTokens: MAX, outputTokens: 5,
+  });
+  const estimate = { estimated: true, promptTokens: MAX - 1, completionTokens: 2 };
+  assert.deepEqual(DeliveryUsageCollector.from([usage(estimate), usage(estimate)]), {
+    status: 'estimated', estimatedInputTokens: MAX - 1, estimatedOutputTokens: 4,
+  });
+  // Invalid reported values do not suppress a valid estimate or fabricate a reported total.
+  assert.deepEqual(DeliveryUsageCollector.from([usage({ estimated: true, promptTokens: 4, completionTokens: 2 }), usage({ promptTokens: -1, completionTokens: NaN })]), {
+    status: 'estimated', estimatedInputTokens: 4, estimatedOutputTokens: 2,
+  });
+  assert.deepEqual(DeliveryUsageCollector.from([usage({ promptTokens: -1, completionTokens: NaN }), usage({ estimated: true, promptTokens: 4, completionTokens: 2 })]), {
+    status: 'estimated', estimatedInputTokens: 4, estimatedOutputTokens: 2,
+  });
 });

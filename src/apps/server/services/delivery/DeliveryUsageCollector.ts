@@ -16,12 +16,22 @@ export class DeliveryUsageCollector {
       if (typeof usage !== 'object' || usage === null) continue;
       const data = usage as Record<string, unknown>;
       const input = data['promptTokens'] ?? data['inputTokens']; const output = data['completionTokens'] ?? data['outputTokens'];
-      const inputKey = data['estimated'] === true ? 'estimatedInputTokens' : 'inputTokens';
-      const outputKey = data['estimated'] === true ? 'estimatedOutputTokens' : 'outputTokens';
-      if (typeof input === 'number' && Number.isFinite(input) && input >= 0) totals[inputKey] = (totals[inputKey] ?? 0) + input;
-      if (typeof output === 'number' && Number.isFinite(output) && output >= 0) totals[outputKey] = (totals[outputKey] ?? 0) + output;
+      const estimated = data['estimated'] === true;
+      this.add(totals, estimated ? 'estimatedInputTokens' : 'inputTokens', input);
+      this.add(totals, estimated ? 'estimatedOutputTokens' : 'outputTokens', output);
     }
     const status = totals.inputTokens !== undefined || totals.outputTokens !== undefined ? USAGE_STATUS.reported : totals.estimatedInputTokens !== undefined || totals.estimatedOutputTokens !== undefined ? USAGE_STATUS.estimated : USAGE_STATUS.notReported;
     return { status, ...totals };
+  }
+
+  /** Checked per-field accumulation: invalid or overflowing samples do not change prior totals. */
+  private static add(
+    totals: { inputTokens?: number; outputTokens?: number; estimatedInputTokens?: number; estimatedOutputTokens?: number },
+    key: 'inputTokens' | 'outputTokens' | 'estimatedInputTokens' | 'estimatedOutputTokens',
+    value: unknown,
+  ): void {
+    if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) return;
+    const sum = (totals[key] ?? 0) + value;
+    if (Number.isFinite(sum)) totals[key] = sum;
   }
 }

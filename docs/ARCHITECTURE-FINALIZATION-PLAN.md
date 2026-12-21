@@ -17,6 +17,11 @@
 
 2026-12-18 验证收据：`npm run verify` 全链通过；前后端判据 278 文件 / 1314 用例通过，桌面 58 条通过，真实 `serve` 冒烟验证 fragment bootstrap、一次性交换、Cookie RPC、原生内核加载、`X-Request-Id`/`X-Trace-Id` 回传与结构化 `method_not_found`，并新增 W3 的 HTTP/嵌入错误 parity、超时/断连生命周期、受控子进程 trace 字段与 RPC 运行域裸 `Error` 白名单门禁。上述结果不等于真实桌面 GUI、签名安装包或发行后升级验收。
 
+### 2026-12-21 W8/W10 交付用量收集器累计溢出不产生非有限 token 数
+
+- 交付用量 `DeliveryUsageCollector` 已拒绝单个负数或非有限字段，但直接对累计结果相加；同一已报/估算字段达到浮点上限后继续累计会产出 `Infinity`（估算输入合计也会如此），而 `DeliveryStoredState.usage` 只接受有限非负数，任务/集成评审保存用量时会导致整个交付状态校验失败，重开或继续记录都受影响。现将已报输入/输出、估算输入/输出逐字段累计改为先校验后相加；无效或会溢出的贡献不改变该字段已有合计，仍可接受同一样本中独立且合法的另一字段。已有被报/估算/未报状态及全部字段保持原口径，不将估算并入实际值，也不为未上报补零或制造「已上报」状态。
+- 验证：`tests/SessionTokenUsage.test.ts` 5 条与 `tests/DeliveryRequirements.test.ts` 16 条共 21 条通过（新增交付用量正常/混合已报与估算、零值、坏输入、单字段大值首次保留及随后溢出拒绝、独立输出仍累计、溢出不影响估算与状态判定；既有真实任务/集成交付邻接通过）；六工程 `typecheck`、`typecheck:tests`、`docs:check`、`arch:modules`、`check:exports` 通过。未重跑全量套件；该修复不等于外部模型账单校准、持久化交付恢复验收或完整 W8/W10 整包验收。
+
 ### 2026-12-21 W10 会话用量与本地配额拒绝非法和溢出的 token 样本
 
 - `SessionScanCache.parseUsage` 把 `promptTokens/completionTokens` 直接交给 `Number(...)`：数字字符串、负数会被记入用量，部分字段无效或累计溢出也会产生 `Infinity/NaN`，使 `usage.stats` 的数值不可信。当日配额扫描也做同样的宽松转换，负数甚至可拉低已用量、抵消真实消耗。现新增 `SessionTokenUsage` 作为两处共享的校验与有界累加规则：只接受非负有限数字，缺失的单侧仍兼容为零；非法样本不污染 token 数字，但模型事件的调用计数独立保留。跨事件/文件贡献或汇总若溢出则不加入聚合，原值及调用数保留，避免诊断/配额输出出现 `null` 或非有限用量；合法的零与现有正常累计口径不变。
