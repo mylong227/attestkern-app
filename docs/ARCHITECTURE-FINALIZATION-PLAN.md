@@ -27,6 +27,11 @@
 - 上条收据把 `runtimeHome` 当 `userHomedir` 传给内核；内核还会追加 `.attestkern`，实际读到/写入 `<runtimeHome>/.attestkern/attestkern.json`，与存储、日志的完整归属根不一致。现增加应用侧 `RuntimeRootConfigLoader`：显式 runtimeHome 直接读 `<runtimeHome>/attestkern.json`，按内核同序加载 user/restricted project/profile/bundle/env；profile 与 trust 不读取宿主机用户目录；普通启动保持 kernel `loadLayered`、`userHomedir` 原有“父家目录再追加 .attestkern”兼容语义。
 - 验证：`tests/RuntimeRootConfigIsolation.test.ts` 4 条通过（直接读、写入和重启往返且不建嵌套目录；旧 userHomedir 语义；不受信任项目权威键过滤；runtimeHome 内 profile 与缺失拒绝）；`tests/RuntimeObservabilityW10.test.ts` 16 条真实 HTTP 配置来源断言改到正确根；与现有配置/工作区/嵌入 6 文件共 42 条通过，`npm run typecheck` 六工程通过。未重跑全量套件，未改变 OTLP/24h 等缺口。
 
+### 2026-12-21 W11 市场移除插件经过已加载守卫
+
+- `plugins.remove` 原先调用 `registry.remove(name)` 未传内核的 `isLoaded` 判定，能删掉进程仍加载插件的磁盘目录，留下运行中 handler/工具和不可重载的陈旧状态。现按实时的 `pluginManager.names()` 提供守卫：已加载则返回内核冲突错误并保持目录/处理器；先卸载后再移除成功。
+- 验证：`tests/W11PluginCapabilities.test.ts` 新增真实加载插件→拒绝移除→卸载→移除成功判据（12 条），`W7ModuleComposition` 6、`ServerModulesParity` 3 合计 21 条通过；后端与测试 typecheck 通过。未声称市场远程下载、OS 隔离或 W11 全消费方迁移完成。
+
 ### 2026-12-21 显式 runtimeHome 隔离应用服务路径与插件视图实时读取
 
 - 承接上条配置层定位修正：应用自有用户态仍有两处回落宿主机 `AttestHome` / 默认目录。显式 `runtimeHome` 下，证明签名私钥改由 `ProofSignerService(runtimeHome)` 直接落在该根，决策审计设置 `decision-ledger.json`、交付台账 `deliveries`、影响报告 `impact` 与嵌入默认 `plugins` 目录同样落在该根；未传 `runtimeHome` 时保留原有 `AttestHome.dir()` 语义与构造参数兼容。

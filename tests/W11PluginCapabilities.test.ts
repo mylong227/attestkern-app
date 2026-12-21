@@ -8,7 +8,7 @@
  */
 import assert from 'node:assert/strict';
 import { ENV } from '@attestkern/app-contracts';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
@@ -19,7 +19,7 @@ import {
   type PluginCapabilityAuditRecord,
 } from '../src/apps/server/services/security/PluginCapabilityRegistry.ts';
 import { PluginHostPermissions } from '../src/apps/server/services/PluginHostPermissions.ts';
-import { PermissionGate, type PluginRegistry } from '../src/host/kernel/plugin.ts';
+import { PermissionGate, PluginRegistry } from '../src/host/kernel/plugin.ts';
 import { PluginHost } from '../src/apps/server/services/PluginHost.ts';
 import { pluginsModuleFor } from '../src/apps/server/modules/PluginsModule.ts';
 import type { PluginsModuleDependencies } from '../src/apps/server/core/ModuleDependencies.ts';
@@ -408,4 +408,70 @@ test('W11 profile.apply RPC delegates transitions to PluginHost.applyProfile', a
     method: 'profile.applied',
     params: { name: 'review-only', activated: ['a'], deactivated: [], installed: [], missing: [] },
   }]);
+});
+
+test('W11 plugins.remove refuses a loaded plugin and allows removal only after it is unloaded', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-plugin-remove-'));
+  const workspace = join(root, 'workspace');
+  const pluginsDir = join(root, 'plugins');
+  mkdirSync(workspace, { recursive: true });
+  mkdirSync(join(pluginsDir, 'loaded-remove'), { recursive: true });
+  writeFileSync(join(pluginsDir, 'loaded-remove', 'attestkern.plugin.json'), JSON.stringify({
+    name: 'loaded-remove', version: '1.0.0', source: 'local', entry: 'index.js', permissions: ['rpc.register'],
+  }), 'utf8');
+  writeFileSync(join(pluginsDir, 'loaded-remove', 'index.js'), [
+    'export default {',
+    '  meta: { name: "loaded-remove", permissions: ["rpc.register"] },',
+    '  apply(ctx) { ctx.registerRpc("test.remove.stays", async () => ({ loaded: true })); },',
+    '};',
+    '',
+  ].join('\n'), 'utf8');
+  const registry = new PluginRegistry({ pluginsDir, bundledBaseDir: root });
+  const host = new PluginHost({
+    pluginsDir,
+    baseConfig: () => ({ workspaceRoot: workspace, model: {}, tools: {}, storage: {}, events: {}, sandbox: {}, approvals: {} } as never),
+    transport: { send: () => undefined, onMessage: () => undefined } as never,
+    registry,
+    messageOf: (error) => String(error),
+  });
+  const previousPermissions = process.env[ENV.pluginPermissions];
+  process.env[ENV.pluginPermissions] = 'rpc.register';
+  try {
+    await host.ensure();
+    assert.ok(host.rpcHandlerOf('test.remove.stays') !== undefined);
+    let removeHandler: RpcHandler | undefined;
+    const deps = {
+      registry,
+      plugins: {
+        ensure: () => host.ensure(),
+        reloadInstalled: (onError?: (name: string, error: unknown) => void) => host.reloadInstalled(onError),
+        applyProfile: (profile: Parameters<typeof host.applyProfile>[0]) => host.applyProfile(profile),
+      },
+      get pluginManager() { return host.manager; },
+      get pluginsDir() { return pluginsDir; },
+      displayConfig: { workspace },
+      awaitPlugins: async () => undefined,
+    } as PluginsModuleDependencies;
+    pluginsModuleFor(deps).register({
+      rpc: (method: string, handler: RpcHandler) => { if (method === 'plugins.remove') removeHandler = handler; },
+      notify: () => undefined,
+      messageOf: (error: unknown) => String(error),
+    } as unknown as ServerModuleContext);
+    assert.ok(removeHandler !== undefined);
+    const remove = removeHandler!;
+    await assert.rejects(
+      async () => await remove({ name: 'loaded-remove' }, {} as never),
+      /当前已加载/u,
+    );
+    assert.equal(existsSync(join(pluginsDir, 'loaded-remove', 'attestkern.plugin.json')), true);
+    assert.ok(host.rpcHandlerOf('test.remove.stays') !== undefined);
+    await host.manager!.uninstall('loaded-remove');
+    assert.deepEqual(await remove({ name: 'loaded-remove' }, {} as never), { ok: true, name: 'loaded-remove' });
+    assert.equal(existsSync(join(pluginsDir, 'loaded-remove')), false);
+  } finally {
+    await host.shutdown();
+    if (previousPermissions === undefined) delete process.env[ENV.pluginPermissions];
+    else process.env[ENV.pluginPermissions] = previousPermissions;
+    rmSync(root, { recursive: true, force: true });
+  }
 });
