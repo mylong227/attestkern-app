@@ -1,9 +1,9 @@
 // 真机判据（真 Chrome + stub 后端）：队列模式的端到端行为。
 //
-// stub 的 `turns.run` 挂起不返回（`__RESOLVE_TURN__` 才收尾），正好复现「任务执行中」：
+// stub 的 `operations.start` 挂起不返回（`__RESOLVE_TURN__` 才收尾），正好复现「任务执行中」：
 //   ① 第一条发出后回合在飞；
 //   ② 第二条发送 → 输入区上方出现队列坞（只显示下一条 + 条数）；
-//   ③ 第一条收尾 → 队列自动续发第二条（RPC 记录出现第二次 turns.run），坞随队列清空消失。
+//   ③ 第一条收尾 → 队列自动续发第二条（RPC 记录出现第二次 operations.start），坞随队列清空消失。
 // 这钉的是用户需求 A 的核心闭环，而不是组件单测里的桩语义。
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
@@ -51,17 +51,17 @@ test(
       await cdp.waitFor("!!document.querySelector('.composer-input textarea')", 8000);
       assert.ok(await cdp.waitFor("!!document.querySelector('button.send')", 4000), '输入区未就绪');
 
-      // ① 第一条：stub 的 turns.run 挂起 ⇒ 进入「任务执行中」。
+      // ① 第一条：stub 的 operations.start 挂起 ⇒ 进入「任务执行中」。
       await cdp.type('.composer-input textarea', '第一条任务');
       await cdp.evaluate(
         "(function(){ document.querySelector('button.send').click(); return true; })()",
       );
       assert.ok(
         await cdp.waitFor(
-          "window.__RPC_CALLS__.filter(function(c){ return c.method === 'turns.run'; }).length === 1",
+          "window.__RPC_CALLS__.filter(function(c){ return c.method === 'operations.start'; }).length === 1",
           5000,
         ),
-        '第一条任务没有发出 turns.run',
+        '第一条任务没有发出 operations.start',
       );
       const idleDock = await readDock(cdp);
       assert.strictEqual(idleDock.present, false, '只有一条在飞任务时不应出现队列坞');
@@ -78,7 +78,7 @@ test(
       assert.strictEqual(queued.rows, 0, '收起态不得铺开列表');
       assert.strictEqual(
         await cdp.evaluate(
-          "window.__RPC_CALLS__.filter(function(c){ return c.method === 'turns.run'; }).length",
+          "window.__RPC_CALLS__.filter(function(c){ return c.method === 'operations.start'; }).length",
         ),
         1,
         '回合没结束前不得起第二轮',
@@ -93,11 +93,11 @@ test(
 
       // ③ 第一条收尾 ⇒ 队列自动续发第二条。
       await cdp.evaluate(
-        "window.__RESOLVE_TURN__({ threadId:window.__RPC_CALLS__.find(function(call){ return call.method === 'turns.run'; }).params.threadId, finalText:'第一条完成', steps:1 }); true",
+        "(function(){ var r=window.__RESOLVE_TURN__({ threadId:window.__RPC_CALLS__.find(function(call){ return call.method === 'operations.start'; }).params.input.threadId, finalText:'第一条完成', steps:1 }); window.__RESOLVE_TURN__ = undefined; return r; })()",
       );
       assert.ok(
         await cdp.waitFor(
-          "window.__RPC_CALLS__.filter(function(c){ return c.method === 'turns.run'; }).length === 2",
+          "window.__RPC_CALLS__.filter(function(c){ return c.method === 'operations.start'; }).length === 2",
           6000,
         ),
         '收尾后没有自动续发第二条',
@@ -137,7 +137,7 @@ test(
       );
       assert.ok(
         await cdp.waitFor(
-          "window.__RPC_CALLS__.filter(function(c){ return c.method === 'turns.run'; }).length === 1",
+          "window.__RPC_CALLS__.filter(function(c){ return c.method === 'operations.start'; }).length === 1",
           5000,
         ),
       );
@@ -145,7 +145,7 @@ test(
       // 没有它，插话没有可投递的目标（`turns.interject` 需要 threadId）。stub 不会自动推事件，
       // 这里补一条与真实流同形的事件，复现「首回合进行中插话」的真实前置条件。
       await cdp.evaluate(
-        "window.__PUSH__({ method:'thread.event', params:{ event:{ id:'e0', sessionId:window.__RPC_CALLS__.find(function(call){ return call.method === 'turns.run'; }).params.threadId, type:'user', timestamp:0, payload:{ content:'第一条任务' } } } }); true",
+        "window.__PUSH__({ method:'thread.event', params:{ event:{ id:'e0', sessionId:window.__RPC_CALLS__.find(function(call){ return call.method === 'operations.start'; }).params.input.threadId, type:'user', timestamp:0, payload:{ content:'第一条任务' } } } }); true",
       );
       await new Promise((r) => setTimeout(r, 200));
 
@@ -162,7 +162,7 @@ test(
       );
       assert.strictEqual(
         await cdp.evaluate(
-          "window.__RPC_CALLS__.filter(function(c){ return c.method === 'turns.run'; }).length",
+          "window.__RPC_CALLS__.filter(function(c){ return c.method === 'operations.start'; }).length",
         ),
         1,
         '插话不得另起回合（相关时应并入当前回合）',

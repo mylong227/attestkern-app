@@ -1,7 +1,19 @@
 export { RPC, RPC_METHODS, RPC_OWNERS } from './RpcMethods.ts';
 export type { RpcMethod } from './RpcMethods.ts';
+export {
+  OPERATION_STATE_VALUES,
+  OPERATION_STATES,
+  OPERATION_TERMINAL_STATES,
+  OPERATION_TRANSITIONS,
+  OPERATION_KIND_TURN,
+} from './operations/OperationState.ts';
+export type { OperationState, OperationView, OperationEventView } from './operations/OperationState.ts';
+export { ProtocolValidator, diffProtocol } from './protocol/ProtocolValidator.ts';
+export { protocolDocument, buildProtocolDocument } from './protocol/ProtocolCatalog.ts';
+export type { ProtocolDocument, RpcContract, JsonSchema, ProtocolValidationIssue, ProtocolBreakingChange } from './protocol/ProtocolTypes.ts';
 export { createAppRpcClient } from './Client.ts';
 export type { AppRpcClient, RpcCall, RpcParams, TypedRpcCall } from './Client.ts';
+export type { ApprovalRequest, QuestionRequest } from './ui/Models.ts';
 export type { RpcParamsOf } from './RpcParamsOf.ts';
 export {
   APP_ERROR_CATALOG,

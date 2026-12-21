@@ -5,7 +5,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { join } from 'node:path';
 import type { AgentResult } from '../../../../host/kernel/core.ts';
 import type { DeliveryOrder } from '../../../../types/delivery/DeliveryOrder.ts';
-import { DeliveryRepository } from './DeliveryRepository.ts';
+import type { DeliveryOrderStore } from './DeliveryOrderStore.ts';
 import { DeliveryGit } from './DeliveryGit.ts';
 import { DeliveryCapacity } from './DeliveryCapacity.ts';
 import { DeliveryOrderState } from './DeliveryOrderState.ts';
@@ -24,7 +24,7 @@ export class TaskExecutionService {
   private readonly contractEnforcer = new TaskContractEnforcer();
 
   public constructor(
-    private readonly repository: DeliveryRepository,
+    private readonly repository: DeliveryOrderStore,
     private readonly git: DeliveryGit,
     private readonly capacity: DeliveryCapacity,
     private readonly verification: VerificationService,

@@ -123,6 +123,8 @@ export const EN_COMPOSER: Record<string, string> = {
   '未知错误': 'Unknown error',
   '运行失败：{msg}': 'Run failed: {msg}',
   '运行失败：{msg}{hint}': 'Run failed: {msg}{hint}',
+  '操作成功但缺少回合结果': 'The operation succeeded but has no turn result',
+  '操作未完成：{state}': 'Operation did not finish: {state}',
   '已中止（用户中断）。': 'Aborted (interrupted by user).',
   '正在生成，请先停止后再重生成': 'Still generating; stop the current turn before regenerating',
   '正在生成，请先停止': 'Still generating; stop the current turn first',

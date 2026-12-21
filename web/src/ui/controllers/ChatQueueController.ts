@@ -14,10 +14,11 @@
 import type { AppHost } from './AppController.ts';
 import type { ConfigApi } from '../../core/api/ConfigApi.ts';
 import { t } from '../i18n/I18n.ts';
-import { ChatMessageQueue, type ImageAttachment, type QueuedMessage } from '../models/ChatMessageQueue.ts';
+import type { ImageAttachment, QueuedMessage } from '../models/ChatMessageQueue.ts';
 import { ChatModePreference, type ChatMode } from '../models/ChatModePreference.ts';
 import type { FileAttachment } from '../../types/Models.ts';
 import type { ToastKind } from '@attestkern/app-contracts';
+import { ComposerStore, type ComposerStoreSnapshot } from '../stores/ComposerStore.ts';
 
 /** ChatQueueController 的依赖（构造注入，测试可全桩）。 */
 export interface ChatQueueControllerDeps {
@@ -35,6 +36,8 @@ export interface ChatQueueControllerDeps {
   readonly threadId: () => string | null;
   /** 真正把一条排队消息交给回合执行体（由 ComposerController 注入）。 */
   readonly sendQueued: (message: QueuedMessage) => void;
+  /** W9 输入区队列域 store；未注入时构造本地实例（旧测试/旧宿主兼容）。 */
+  readonly store?: ComposerStore | undefined;
 }
 
 /** 队列坞操作。 */
@@ -44,21 +47,30 @@ export type ChatQueueAction = 'remove' | 'promote' | 'clear';
 export class ChatQueueController {
   /** 构造期注入的依赖（宿主、落盘、提示、在飞判定、续发回调）。 */
   private readonly deps: ChatQueueControllerDeps;
-  /** 待发消息（纯逻辑见 models/ChatMessageQueue.ts）。 */
-  private readonly queue = new ChatMessageQueue();
-  /**
-   * 队列是否暂停（用户点「停止」时置位）。
-   *
-   * 为什么需要：停止后若仍按队列自动续发，用户会看到「刚停下又自己跑起来」——
-   * 那等于停止按钮骗人。暂停后由队列坞的「继续」或下一次空闲发送显式恢复。
-   */
-  private paused = false;
+  /** W9 队列域 store（队列真相与暂停态归它，控制器只决定何时调用）。 */
+  private readonly store: ComposerStore;
 
   /**
    * @param deps 宿主 / 落盘 / 提示 / 在飞判定 / 续发回调
    */
   public constructor(deps: ChatQueueControllerDeps) {
     this.deps = deps;
+    this.store = deps.store ?? new ComposerStore();
+  }
+
+  /** 队列域 store，供 React 经 useSyncExternalStore 订阅（稳定引用）。 */
+  public get composer(): ComposerStore {
+    return this.store;
+  }
+
+  /** 当前队列快照（稳定引用，可经 useSyncExternalStore 订阅）。 */
+  public getSnapshot(): ComposerStoreSnapshot {
+    return this.store.getSnapshot();
+  }
+
+  /** 订阅队列/暂停态变化。 */
+  public subscribe(listener: () => void): () => void {
+    return this.store.subscribe(listener);
   }
 
   /**
@@ -81,8 +93,8 @@ export class ChatQueueController {
     const draftEpoch = owner?.draftEpoch ?? this.deps.viewEpoch();
     const ownsView = threadId === this.threadId() && draftEpoch === this.deps.viewEpoch();
     // 用户主动再发一条 = 重新开工：解除「停止」造成的暂停，避免新消息也跟着静默停住。
-    if (ownsView) this.paused = false;
-    this.queue.enqueue({ prompt, images, files, threadId, priority, draftEpoch });
+    if (ownsView) this.store.resume();
+    this.store.enqueue({ prompt, images, files, threadId, priority, draftEpoch });
     this.sync();
     if (ownsView) {
       this.deps.toast(t('已加入队列（{n} 条待发）', { n: this.messagesForThread(threadId).length }), 'info');
@@ -94,8 +106,8 @@ export class ChatQueueController {
    * @returns 无
    */
   public drain(): void {
-    if (this.deps.isBusy() || this.paused) return;
-    const next = this.queue.takeNext(this.threadId(), this.deps.viewEpoch());
+    if (this.deps.isBusy() || this.store.getSnapshot().paused) return;
+    const next = this.store.takeNext(this.threadId(), this.deps.viewEpoch());
     if (next === null) return;
     this.sync();
     this.deps.sendQueued(next);
@@ -106,7 +118,7 @@ export class ChatQueueController {
    * @returns 无
    */
   public resume(): void {
-    this.paused = false;
+    this.store.resume();
     this.sync();
     this.drain();
   }
@@ -119,11 +131,9 @@ export class ChatQueueController {
    */
   public action(action: ChatQueueAction, id?: string): void {
     const threadId = this.threadId();
-    if (action === 'clear') this.queue.clear(threadId, this.deps.viewEpoch());
-    else if (id !== undefined && action === 'remove') this.queue.remove(id);
-    else if (id !== undefined) this.queue.promote(id);
-    // 队列被清空后暂停态必须复位：否则下一次入队会「静静地不发」，用户查不出原因。
-    if (this.queue.size() === 0) this.paused = false;
+    if (action === 'clear') this.store.clear(threadId, this.deps.viewEpoch());
+    else if (id !== undefined && action === 'remove') this.store.remove(id);
+    else if (id !== undefined) this.store.promote(id);
     this.sync();
   }
 
@@ -137,19 +147,19 @@ export class ChatQueueController {
 
   /** 当前会话的队列快照：UI 和续发使用同一归属规则。 */
   public messagesForThread(threadId: string | null): readonly QueuedMessage[] {
-    return this.queue.forThread(threadId, this.deps.viewEpoch());
+    return this.store.forThread(threadId, this.deps.viewEpoch());
   }
 
   /** 新会话收到正式 id 后，连同后台待发消息一起绑定到该会话。 */
   public bindDraft(draftEpoch: number, threadId: string): void {
-    this.queue.bindDraft(draftEpoch, threadId);
+    this.store.bindDraft(draftEpoch, threadId);
     this.sync();
   }
 
   /** 开始同一会话的下一回合：已知 id 时绑定，否则延续未绑定消息的归属。 */
   public onRoundStarted(previousEpoch: number, epoch: number, threadId: string | null): void {
-    if (threadId === null) this.queue.rebaseDraft(previousEpoch, epoch);
-    else this.queue.bindDraft(previousEpoch, threadId);
+    if (threadId === null) this.store.rebaseDraft(previousEpoch, epoch);
+    else this.store.bindDraft(previousEpoch, threadId);
     this.sync();
   }
 
@@ -160,7 +170,7 @@ export class ChatQueueController {
    */
   public pauseIfPending(threadId: string | null): void {
     if (this.messagesForThread(threadId).length === 0) return;
-    this.paused = true;
+    this.store.pause();
     this.sync();
   }
 
@@ -185,9 +195,10 @@ export class ChatQueueController {
    * @returns 无
    */
   public sync(): void {
+    const snapshot = this.store.getSnapshot();
     this.deps.host.patch({
-      queuedMessages: [...this.queue.all()],
-      queuePaused: this.paused,
+      queuedMessages: [...snapshot.items],
+      queuePaused: snapshot.paused,
     });
   }
 

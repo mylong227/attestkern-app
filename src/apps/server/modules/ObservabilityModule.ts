@@ -1,6 +1,6 @@
 import { RPC } from '@attestkern/app-contracts';
 import { AppText } from '../../i18n/AppText.ts';
-import { DaemonController } from '../../daemon/DaemonController.ts';
+import { DaemonStatusProbe } from '../services/DaemonStatusProbe.ts';
 import { AuditExporter, type AuditQuery } from '../services/AuditExporter.ts';
 import type { AuditEvent } from '../services/AuditSink.ts';
 import type {
@@ -8,23 +8,26 @@ import type {
   TraceReadResult,
 } from '../../../host/kernel/contracts.ts';
 import type { ServerModule, ServerModuleContext } from '../core/ServerModule.ts';
+import type { ObservabilityModuleDependencies } from '../core/ModuleDependencies.ts';
+import { unresolvedModuleDependencies } from '../core/ModuleDependencies.ts';
 
 /**
  * 只读可观测模块（Web 交付项，2026-10-11；2026-11-20 批次三并入 quota.* 日预算读写）：`daemon.status`、`doctor.report`、`audit.query`
  * 与只读 trace 自省 `trace.read`（T4.5）。
  *
  * 两条纪律（都在钉"没有就是没有"）：
- * 1. `daemon.status` 与 `attestkern daemon status` **同一事实源**：同一个 `DaemonController`、
+ * 1. `daemon.status` 与 `attestkern daemon status` **同一事实源**：同一套 PID 文件探针（DaemonStatusProbe，daemon 外观委托给它）、
  *    同一默认 pid 文件（`~/.attestkern/daemon.pid`）⇒ 面板与命令行不会互相打脸；
  * 2. `doctor.report` / `audit.query` 未注入实现时**显式报错**（`ok:false` + 原因），
  *    绝不返回空报告/空数组冒充"体检通过/无审计记录"。
  */
-class ObservabilityModule implements ServerModule {
+export class ObservabilityModule implements ServerModule {
   public readonly name = 'observability';
+  public constructor(private readonly s: ObservabilityModuleDependencies) {}
 
   public register(ctx: ServerModuleContext): void {
-    const s = ctx.services;
-    ctx.rpc(RPC.daemon.status, () => Promise.resolve(new DaemonController().status()));
+    const s = this.s;
+    ctx.rpc(RPC.daemon.status, () => Promise.resolve(new DaemonStatusProbe().status()));
     // 日预算读写（2026-11-20 批次三从 surface.ts 按域归位）：与 usage/metrics 同属可观测面。
     ctx.rpc(RPC.quota.get, async () => s.quota.status());
     ctx.rpc(RPC.quota.set, async (params) => {
@@ -46,8 +49,8 @@ class ObservabilityModule implements ServerModule {
       return { ok: true, report };
     });
     // T4.5：只读 trace 自省 RPC（agent 自查「我刚做了什么」，无写方法，不可借道改历史）。
-    ctx.rpc(RPC.trace.read, async (params) => readTraceRpc(s, params));
-    ctx.rpc(RPC.audit.query, (params) => Promise.resolve(queryAuditRpc(s, params)));
+    ctx.rpc(RPC.trace.read, async (params) => readTraceRpc(s.trace, params));
+    ctx.rpc(RPC.audit.query, (params) => Promise.resolve(queryAuditRpc(s.options.audit, params)));
     // 内核健康桥（2026-11-15，alpha.19 哨兵对接）：只读聚合，absent ≠ degraded。
     ctx.rpc(RPC.kernel.health, () => Promise.resolve(s.kernelHealth.report()));
   }
@@ -55,7 +58,12 @@ class ObservabilityModule implements ServerModule {
 
 /** 便捷注册入口（与 `new ObservabilityModule()` 等价）。 */
 export function observabilityModule(): ServerModule {
-  return new ObservabilityModule();
+  return observabilityModuleFor(unresolvedModuleDependencies<'observability'>());
+}
+
+/** W7 explicit-dependency factory used by the composition root. */
+export function observabilityModuleFor(deps: ObservabilityModuleDependencies): ServerModule {
+  return new ObservabilityModule(deps);
 }
 
 
@@ -86,12 +94,12 @@ function traceRequest(params: Record<string, unknown>): TraceReadRequest {
  * @returns 冻结 trace 条目快照（新在前）+ 计数 + 失败原因
  */
 async function readTraceRpc(
-  s: import('../core/ServerServices.ts').ServerServices,
+  trace: ObservabilityModuleDependencies['trace'],
   params: Record<string, unknown>,
 ): Promise<TraceReadResult> {
   const request = traceRequest(params);
-  await s.trace.load(request.session);
-  return s.trace.read(request);
+  await trace.load(request.session);
+  return trace.read(request);
 }
 
 /**
@@ -105,12 +113,11 @@ async function readTraceRpc(
  * @returns `{ok:true, events}` 或 `{ok:false, reason}`。
  */
 function queryAuditRpc(
-  s: import('../core/ServerServices.ts').ServerServices,
+  sink: ObservabilityModuleDependencies['options']['audit'],
   params: Record<string, unknown>,
 ):
   | { readonly ok: true; readonly events: AuditEvent[] }
   | { readonly ok: false; readonly reason: string } {
-  const sink = s.options.audit;
   if (sink === undefined) {
     return { ok: false, reason: AppText.t('audit 未接线（serve 组合根未注入 audit sink）') };
   }

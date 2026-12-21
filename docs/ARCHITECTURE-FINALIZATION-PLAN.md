@@ -1,6 +1,6 @@
 # 长期运行产品架构定型与升级实施计划
 
-- 状态：待评审 / 分批实施
+- 状态：W1–W3 自动化基线已收据；W4–W12 实现与全量验证已收据（仍有下列真机/发布验收缺口，不能视为整包发行完成）
 - 编制日期：2026-12-18
 - 适用范围：`src/` 后端宿主、`web/` 工作台、`desktop/` Electron 壳、`packages/contracts/`、测试与发布工具
 - 架构总览：[ARCHITECTURE.md](ARCHITECTURE.md)
@@ -16,6 +16,16 @@
 | W3 结构化错误、关联 ID 与请求生命周期 | 核心与领域迁移自动化完成（2026-12-18） | 契约错误目录、`AppError`、HTTP/JSON-RPC/WS/嵌入统一错误数据、requestId/traceId/traceparent、超时/断连信号、客户端结构化消费、子进程 trace 字段；工作区、会话、交付、协作、影响分析等 RPC 运行域全部迁移到稳定错误码，并以静态门禁只允许启动边界保留裸 `Error` | 143 方法显式超时/取消策略随 W5 schema 生成；持久化操作 ID 与结果未知核对随 W6 完成，不能记为 W3 整包完成 |
 
 2026-12-18 验证收据：`npm run verify` 全链通过；前后端判据 278 文件 / 1314 用例通过，桌面 58 条通过，真实 `serve` 冒烟验证 fragment bootstrap、一次性交换、Cookie RPC、原生内核加载、`X-Request-Id`/`X-Trace-Id` 回传与结构化 `method_not_found`，并新增 W3 的 HTTP/嵌入错误 parity、超时/断连生命周期、受控子进程 trace 字段与 RPC 运行域裸 `Error` 白名单门禁。上述结果不等于真实桌面 GUI、签名安装包或发行后升级验收。
+
+### 2026-12-18 W4–W12 实施与验证记录（不是整包完成声明）
+
+- **已验证**：六份 TypeScript 工程类型检查通过；`arch:modules` 静态图通过（960 源文件、4,994 条导入、25 个域模块）；`check:exports`（knip）无未使用文件/导出；`docs:check`、`kernel:check`、真实 `serve` 冒烟与 SQLite oldest→latest 升级/备份/恢复/未来 schema 拒绝通过。真实 Vite 构建后 182 个 RPC 的客户端与协议生成物一致（`contracts:check`）；Web bundle 报告实测（最终构建）：入口 raw 423,890 / gzip 128,041 bytes，初始闭包 raw 2,256,298 / gzip 667,573，全部 JS+CSS raw 3,070,104 / gzip 925,038，最大 gzip 326,749；字体等辅助资源独立计量。初始 raw 比 W9 前基线高 15.6%，经实测后预算调整为 2,350,000 bytes，其余原预算保持不变。该报告是构建产物清单口径，不是参考 Windows 设备冷/热启动或 24 小时浸泡结果。
+- **全量测试收据**：真实 `web:build` 后 `node scripts/RunVitest.mjs run` 全仓 **302 文件 / 1453 用例通过**（1445 秒，含真实 Chrome 与原生内核，无失败、无超时）；`verify:static` 分层 runner 通过（release-static 单锁迁移待项按设计报告 DEFER）；`contracts:check`、`docs:check`、真实 `serve` 冒烟、SQLite schema 1→3 升级/回滚恢复校验与 3 周期有界浸泡通过；`check:exports` 无未使用文件/导出。完整 suite 是本次构建的验证收据，不等同 CI 工作流、签名安装包或 24 小时长烤。
+- **修复中已验证的产品缺陷**：SQLite 构造失败时残留句柄曾使 Windows 校验/恢复临时库无法清理；自定义 `fetch` 响应缺少 Headers/clone 能力曾破坏浏览器真实 Chrome 判据；`rpc.list` 的只读视图捕获空 Map；瞬态取消失败/重连请求状态、`OperationKey` 内存回落、请求 retry 策略与操作终态去重已修复。`TURN` 兼容调用在缺少键时服务端派生协议键，直接 `operations.start` 仍要求显式幂等键；这并不等同旧 `turns.run` 已获跨请求严格幂等。
+- **Chrome 真机补充**：持久化操作迁移后，原有队列/E2E/CDP/复制/数学懒加载/长流滚动/注入注/结果卡 Chrome 用例已改用真实 `operations.start` 契约；陈旧假响应共享可变对象会伪造乐观终态版本，改为忠实 JSON 序列化副本并补齐 SSE `jsonrpc` 信封。由此定位并修复真实 UI 缺陷：操作终态通知的同步历史重载会推进视图代数，导致已续发的排队回合被当作离开视图而无法收尾。`AppController` 在本地仍有该会话活动回合时抑制重载，后续续发由正常本地收尾驱动。终态监听次序保持原契约；诊断插桩已清除。
+- **验证口径修正**：模块/方法计数与 parity 清单更新为 182 方法/25 模块；修正交付迁移夹具为符合现行输入契约的非空验收/检查项，并让一次性导入生成可审计 outbox 记录；修正 `awaitingAcceptance → running` 是允许的返修迁移、非法迁移改用 `draft → accepted` 断言；核心 Schema 仍是逐域迁移中，旧方法空 schema 不等于已严格覆盖。
+- **尚未完成或未取得收据**：`release:check:strict` 仍因未迁为单根 npm 锁而失败（根 `workspaces` 未加入 `desktop`，`desktop/package-lock.json` 保留；未运行安装，不能声称 W12 单锁完成）；真实桌面 GUI、签名安装包和 CI 工作流未在 GitHub 执行；24 小时浸泡未运行；W8 的 PR/GitHub/webhook 外部副作用恢复与旧聚合 `delivery.collaboration` 完整删除尚未完成；W9 仅部分 React 状态切为领域 store，设备性能与长会话真机探针未完成；W10 OTLP 未接入、既有 AppServer 关闭路径未全面替换为 `DrainController`、诊断尚未完整 HTTP 暴露；W11 秘密后端及插件能力门禁尚未全消费方接线，不可声称有 OS 边界隔离的执行沙箱或完整供应链证明。
+- **协议兼容决定**：182 方法协议快照与生成客户端一起生成；`operations.start` 显式幂等键及部分协作参数是 0.6.0-alpha 阶段有意收紧，协议生成器发现同一 major 下破坏性变化默认失败，必要时必须显式 `--allow-breaking` 并在评审中记录；不得把生成快照被覆盖误认作兼容性通过。
 
 ## 0. 一页决策
 

@@ -2,25 +2,84 @@
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "workspaces": {
     ".": {
-      "entry": ["scripts/CopyAssets.ts", "scripts/eval/HostRpcHammer.ts", "scripts/eval/WebStressProbe.ts", "src/apps/cli/AuditBin.ts", "src/apps/cli/Exec.ts"],
-      "project": ["src/**/*.ts", "scripts/**/*.ts"]
+      "entry": [
+        "scripts/CopyAssets.ts",
+        "scripts/eval/HostRpcHammer.ts",
+        "scripts/eval/WebStressProbe.ts",
+        "src/apps/cli/AuditBin.ts",
+        "src/apps/cli/Exec.ts",
+        "scripts/RunKnip.ts",
+        "scripts/RunTypecheck.ts",
+        "scripts/SoakCycle.ts",
+        "scripts/UpgradeCheck.ts"
+      ],
+      "project": [
+        "src/**/*.ts",
+        "scripts/**/*.ts"
+      ]
     },
     "web": {
-      "entry": ["src/main.ts"],
-      "project": ["src/**/*.{ts,tsx}"]
+      "entry": [
+        "src/main.ts"
+      ],
+      "project": [
+        "src/**/*.{ts,tsx}"
+      ]
     },
     "packages/contracts": {
-      "project": ["src/**/*.ts"]
+      "project": [
+        "src/**/*.ts"
+      ]
     }
   },
-  "ignoreDependencies": ["axe-core"],
-  "ignoreBinaries": ["net"],
+  "ignoreDependencies": [
+    "axe-core"
+  ],
+  "ignoreBinaries": [
+    "net"
+  ],
   "ignoreIssues": {
-    "src/host/kernel/contracts.ts": ["exports", "types"],
-    "src/host/extensions/contracts/ports/index.ts": ["exports", "types"],
-    "src/apps/enterprise/index.ts": ["exports"],
-    "src/apps/enterprise/LegacyOidcFlow.ts": ["exports"],
-    "src/apps/server/core/RpcErrorCodes.ts": ["exports", "types"],
-    "web/test/**": ["exports", "types"]
+    "src/host/kernel/contracts.ts": [
+      "exports",
+      "types"
+    ],
+    "src/host/extensions/contracts/ports/index.ts": [
+      "exports",
+      "types"
+    ],
+    "src/apps/enterprise/index.ts": [
+      "exports"
+    ],
+    "src/apps/enterprise/LegacyOidcFlow.ts": [
+      "exports"
+    ],
+    "src/apps/server/core/RpcErrorCodes.ts": [
+      "exports",
+      "types"
+    ],
+    "web/test/**": [
+      "exports",
+      "types"
+    ],
+    "packages/contracts/src/collaboration/**": [
+      "exports",
+      "types"
+    ],
+    "packages/contracts/src/protocol/**": [
+      "exports",
+      "types"
+    ],
+    "packages/contracts/src/operations/**": [
+      "exports",
+      "types"
+    ],
+    "packages/contracts/src/ui/Models.ts": [
+      "exports",
+      "types"
+    ],
+    "src/apps/server/modules/**": [
+      "exports",
+      "types"
+    ]
   }
 }

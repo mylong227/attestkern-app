@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * 生成 139 个 RPC 方法的**参数 schema 基线**。
+ * 生成全部 RPC 方法的参数 schema：从 Web 客户端调用推断旧方法，协作方法直接读取严格的运行时校验元数据。
  *
  * 数据来源（只做保守推断，不猜）：
  *  - Web 域客户端里 `this.rpc('method', { ... })` 的字面量对象：字段名与简单字面量类型；
@@ -18,6 +18,8 @@ import { fileURLToPath } from 'node:url';
 import { RPC, RPC_METHODS } from '../packages/contracts/src/RpcMethods.ts';
 import { CONFIG_ENUMS } from '../packages/contracts/src/ConfigEnums.ts';
 import { DEPENDENCY_POLICY_VALUES, FINDING_RESOLUTION_VALUES } from '../packages/contracts/src/Vocabulary.ts';
+import { CollaborationCommandValidator } from '../packages/contracts/src/collaboration/CollaborationCommandValidator.ts';
+import { CollaborationRpcMethods } from '../packages/contracts/src/collaboration/CollaborationRpcMethods.ts';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const API_DIR = join(ROOT, 'web', 'src', 'core', 'api');
@@ -421,6 +423,13 @@ const OVERRIDES: Readonly<Record<string, Readonly<Record<string, FieldOverride>>
   [RPC.impact.get]: { repo: text(false), id: id() },
   [RPC.impact.list]: { repo: text(false), limit: number(false) },
   [RPC.impact.dismiss]: { repo: text(false), id: id(), findingId: id(), reason: text(), reportHash: text() },
+  // ---- 持久化操作资源（W6）----
+  [RPC.operations.start]: { kind: text(), input: { type: 'object', required: true }, idempotencyKey: text(false) },
+  [RPC.operations.get]: { id: id() },
+  [RPC.operations.list]: { sessionId: text(false), state: text(false), limit: number(false), cursor: text(false) },
+  [RPC.operations.cancel]: { id: id(), expectedVersion: number(false) },
+  [RPC.operations.retry]: { id: id() },
+  [RPC.operations.events]: { id: id(), after: number(false), limit: number(false) },
   [RPC.workspace.list]: {},
 };
 
@@ -576,10 +585,23 @@ for (const file of files) scanFile(file, schemas);
 const missing = RPC_METHODS.filter((method) => !schemas.has(method));
 for (const method of missing) schemas.set(method, {});
 
+const COLLAB_SCHEMAS = new Map<string, Record<string, FieldOverride>>(CollaborationRpcMethods.all().map((definition) => {
+  const rows: Record<string, FieldOverride> = {};
+  for (const field of CollaborationCommandValidator.fieldsOf(definition.method)) {
+    const base: FieldOverride = field.rule === 'boolean' ? bool(field.required)
+      : ['integer', 'nonnegative'].includes(field.rule) ? number(field.required)
+        : ['strings', 'tasks', 'checks', 'directories', 'repairSourceList'].includes(field.rule) ? { type: 'array', required: field.required, items: { type: field.rule === 'strings' ? 'string' : 'object', required: false } }
+          : field.rule === 'readFiles' ? { type: 'object', required: field.required, additionalProperties: true }
+            : field.rule === 'role' ? { type: 'string', required: field.required, enum: ['admin', 'developer', 'reviewer', 'observer', 'budget'] }
+              : { type: 'string', required: field.required };
+    rows[field.name] = base;
+  }
+  return [definition.method, rows];
+}));
 const mergedSchemaOf = (method: string): Readonly<Record<string, FieldOverride>> => {
-  const inferred = schemas.get(method) ?? {};
-  const schema: Record<string, FieldOverride> = Object.fromEntries(
-    Object.entries(inferred).map(([name, type]) => [name, { type }]),
+  const collaboration = COLLAB_SCHEMAS.get(method);
+  const schema: Record<string, FieldOverride> = collaboration !== undefined ? { ...collaboration } : Object.fromEntries(
+    Object.entries(schemas.get(method) ?? {}).map(([name, type]) => [name, { type }]),
   );
   Object.assign(schema, OVERRIDES[method] ?? {});
   return schema;

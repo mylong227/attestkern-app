@@ -15,6 +15,7 @@
 import type { FileConfig } from '../../../host/kernel/config.ts';
 import { PROVIDER_CONFIG_STATUS, type ProviderConfigStatus } from '@attestkern/app-contracts';
 import { AppText } from '../../i18n/AppText.ts';
+import { AppError } from '../runtime/AppError.ts';
 
 /**
  * 标准模板的 UI 投影（与 contracts `ProviderTemplate` 逐字段同形；后端不跨 workbench
@@ -154,17 +155,17 @@ export class ProviderConfigService {
   public add(file: FileConfig, input: ProviderConfigInput): ProviderConfigPatch {
     const tpl = this.templateOf(input.templateId);
     if (tpl === undefined) {
-      throw new Error(AppText.t('未知接入模板：{id}', { id: input.templateId }));
+      throw AppError.validation(AppText.t('未知接入模板：{id}', { id: input.templateId }));
     }
     const id = input.id.trim();
-    if (id === '') throw new Error(AppText.t('配置 id 不能为空'));
+    if (id === '') throw AppError.validation(AppText.t('配置 id 不能为空'));
     const baseUrl = input.baseUrl.trim();
     if (baseUrl === '' || (!baseUrl.startsWith('http://') && !baseUrl.startsWith('https://'))) {
-      throw new Error(AppText.t('端点必须是 http(s) 地址'));
+      throw AppError.validation(AppText.t('端点必须是 http(s) 地址'));
     }
     const presets = this.allPresets(file);
     if (presets.some((p) => p['id'] === id)) {
-      throw new Error(AppText.t('配置 id 已存在：{id}', { id }));
+      throw AppError.validation(AppText.t('配置 id 已存在：{id}', { id }));
     }
 
     const nextPresets = [

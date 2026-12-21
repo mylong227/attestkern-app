@@ -631,6 +631,7 @@ export interface QuestionAnswerSubmission {
 }
 
 export interface SseEnvelope {
+  jsonrpc?: string;
   method: string;
   params: unknown;
 }

@@ -1,5 +1,7 @@
 import { RPC } from '@attestkern/app-contracts';
 import type { ServerModule, ServerModuleContext } from '../core/ServerModule.ts';
+import type { FleetModuleDependencies } from '../core/ModuleDependencies.ts';
+import { unresolvedModuleDependencies } from '../core/ModuleDependencies.ts';
 import { stringOf } from './RpcParams.ts';
 
 /**
@@ -9,11 +11,12 @@ import { stringOf } from './RpcParams.ts';
  * （git apply 主工作区）。入参校验在模块层（服务层保持纯数据）；会话 id 一律原样透传给
  * 服务，由服务 fail-soft 返回空快照，**绝不抛 JSON-RPC 错误打断面板**。
  */
-class FleetModule implements ServerModule {
+export class FleetModule implements ServerModule {
   public readonly name = 'fleet';
+  public constructor(private readonly s: FleetModuleDependencies) {}
 
   public register(ctx: ServerModuleContext): void {
-    const s = ctx.services;
+    const s = this.s;
     ctx.rpc(RPC.fleet.list, async (params) => {
       const threadId = stringOf(params['threadId']);
       const traceExists = async (sessionId: string): Promise<boolean> =>
@@ -36,6 +39,10 @@ class FleetModule implements ServerModule {
 
 /** 便捷注册入口（与 `new FleetModule()` 等价）。 */
 export function fleetModule(): ServerModule {
-  return new FleetModule();
+  return fleetModuleFor(unresolvedModuleDependencies<'fleet'>());
 }
 
+/** W7 explicit-dependency factory used by the composition root. */
+export function fleetModuleFor(deps: FleetModuleDependencies): ServerModule {
+  return new FleetModule(deps);
+}

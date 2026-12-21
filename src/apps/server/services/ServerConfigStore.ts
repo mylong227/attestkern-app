@@ -8,7 +8,6 @@ import { PERSISTABLE_KEYS, SECTION_REPLACE_KEYS, MODEL_IDENTITY_KEYS } from './C
 import { ProviderPresets, type ProviderPreset } from './ProviderPresets.ts';
 import { ProviderConfigService } from './ProviderConfigService.ts';
 import { UserLevelConfigStore } from './UserLevelConfigStore.ts';
-import { normalizeReasoningEffort } from '@attestkern/app-contracts';
 import { AppError } from '../runtime/AppError.ts';
 
 /**

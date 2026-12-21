@@ -67,6 +67,9 @@ import { ENV } from '@attestkern/app-contracts';
 import type { WorkspaceOwnership } from '../runtime/WorkspaceOwnership.ts';
 import { SessionLeaseManager, type SessionLease } from '../runtime/SessionLeaseManager.ts';
 import { AppError } from '../runtime/AppError.ts';
+import { StorageRuntime } from '../storage/StorageRuntime.ts';
+import { OperationsRepository } from '../operations/OperationsRepository.ts';
+import { OperationService } from '../operations/OperationService.ts';
 
 /**
  * AppServer 共享服务门面 —— 原 6 层继承链（Base/Handlers/Surface/Governance/Observability/Vault）
@@ -77,18 +80,33 @@ import { AppError } from '../runtime/AppError.ts';
  * 且存在刻意的构造顺序。模块化后若把这些闭包摊到各模块，顺序语义会散落；集中装配保住
  * 「顺序即语义」并让依赖关系在一屏内可读。
  *
- * 模块经 `ctx.services` 只读取本门面；模块自身不做装配、不做分发。
+ * 模块不再接收本门面：ComposeServer 只在构造期把窄依赖视图交给工厂。
+ * 本类保留共享协作者与跨域编排（turn/operation），供组合根接线。
  */
 export class ServerServices {
+  /** 应用自有持久化底座：元数据事务、outbox 与对象存储的唯一入口。 */
+  readonly storage: StorageRuntime;
+  /** 持久化操作账本：异步意图、状态快照、取消与安全重试。 */
+  readonly operations: OperationService;
+  /** 持久化底座的关闭状态（可在组合根失败清理阶段安全调用）。 */
+  private storageClosed = false;
   private deliveryCache: DeliveryService | undefined;
 
   public get delivery(): DeliveryService {
-    this.deliveryCache ??= new DeliveryService(() => this.configStore.workspace(), () => this.runtime.graphPorts(), (model) => this.deliveryFactory(model), (event, params) => this.options.transport.send(jsonRpc.notify(event, params)));
+    this.deliveryCache ??= new DeliveryService(() => this.configStore.workspace(), () => this.runtime.graphPorts(), (model) => this.deliveryFactory(model), (event, params) => this.options.transport.send(jsonRpc.notify(event, params)), undefined, this.storage.metadata);
     return this.deliveryCache;
   }
 
   public async closeDeliveries(): Promise<void> { await this.deliveryCache?.close(); }
+  public async closeOperations(): Promise<void> { await this.operations.close(); }
   public async closeImpact(): Promise<void> { await this.impact.close(); }
+
+  /** 关闭最后阶段：CHECKPOINT 后关闭 StorageKit；必须在业务服务停止后调用。 */
+  public closeStorage(): void {
+    if (this.storageClosed) return;
+    this.storageClosed = true;
+    this.storage.close();
+  }
 
   private deliveryFactory(override?: import('../../../host/kernel/contracts.ts').ModelPort): DeliveryRuntimeFactory {
     const config = this.liveRuntimeConfig();
@@ -105,6 +123,11 @@ export class ServerServices {
       try { signal.throwIfAborted(); return await handle.agent.resume(sessionId, prompt); }
       finally { signal.removeEventListener('abort', abort); this.events.cancelSessionRequests(sessionId); await handle.dispose(); }
     } };
+  }
+
+  /** 启动期操作恢复：在存储就绪后、派发任何 RPC 之前运行，只转换遗留状态，不重放副作用。 */
+  public recoverOperations(): void {
+    if (this.ownership.role === 'owner') this.operations.recover();
   }
 
   /** 服务端选项（配置、传输、技能、指标、审计、插件目录等；switchWorkspace 会原地替换其中 config）。 */
@@ -233,9 +256,22 @@ export class ServerServices {
    * 按原 6 层构造器的顺序装配全部协作者。
    * @param options 服务端选项（配置、传输、技能、指标、审计、插件目录/注册表等）
    */
-  public constructor(options: AppServerOptions, ownership: WorkspaceOwnership) {
+  public constructor(options: AppServerOptions, ownership: WorkspaceOwnership, storage: StorageRuntime) {
     this.options = options;
     this.ownership = ownership;
+    this.storage = storage;
+    this.operations = new OperationService({
+      repository: new OperationsRepository(storage.database, storage.metadata),
+      workspaceId: () => storage.metadata.workspaceId(this.effectiveWorkspace()),
+      workspaceRoot: () => this.effectiveWorkspace(),
+      ownerEpoch: () => this.ownership.status().epoch ?? 0,
+      execute: (operation, signal) => this.turns.executeOperation(operation, signal),
+      cancelExecution: (operation) => {
+        if (operation.sessionId !== undefined) this.runtime.cancelAll('user', operation.sessionId);
+      },
+      notify: (event, params) => this.options.transport.send(jsonRpc.notify(event, params)),
+      maxTurnMs: options.operationTimeoutMs,
+    });
     // ── 原 AppServerBase ──
     // 工作区根以 getter 注入各协作者：支持运行时 workspace.switch 后仍取到最新根。
     const workspaceRoot = (): string => this.configStore.workspace();
@@ -376,13 +412,13 @@ export class ServerServices {
       model: () => this.options.config.model.name,
     });
     this.quota = new QuotaService({
-      store: new QuotaStore(workspaceRoot),
+      store: new QuotaStore(workspaceRoot, this.storage.metadata),
       usage: this.sessionArchive,
       models: () => this.activeModels(),
       // 档位由当前模型识别（2026-10-17）：给"正在用的那个"，识别不出来再回落到清单最高档。
       activeModel: () => this.activeConfigModel(),
     });
-    this.modes = new SessionModeStore(workspaceRoot);
+    this.modes = new SessionModeStore(workspaceRoot, this.storage.metadata);
     this.directives = new TurnDirectiveComposer();
     this.approvalTiers = new ApprovalTierCatalog();
     this.agents = new AgentCatalogService({
@@ -418,7 +454,7 @@ export class ServerServices {
     const effectiveRoot = (): string => this.configStore.workspace();
     const guard = new RepoPathGuard(effectiveRoot);
     this.diffReview = new DiffReview({ workspaceRoot: effectiveRoot, guard });
-    this.diffComments = new DiffCommentStore({ workspaceRoot: effectiveRoot, guard });
+    this.diffComments = new DiffCommentStore({ workspaceRoot: effectiveRoot, guard, metadata: this.storage.metadata });
     this.checkpoints = new SessionCheckpoints({
       storage: options.config.storage,
       // getter：切换项目后检查点/回滚必须对新根生效（选项里的启动快照会跨项目写错文件）。

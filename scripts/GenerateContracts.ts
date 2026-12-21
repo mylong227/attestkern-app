@@ -19,17 +19,18 @@ const OUT_DIR = join(ROOT, 'packages', 'contracts', 'src');
 
 const methods: { name: string; owner: string }[] = [];
 const seen = new Map<string, string>();
-for (const module of coreModules()) {
+// 只运行真实模块注册，不从 handler 源码猜测方法。新方法必须先声明 RPC 清单（生成器
+// 读的是显式 method registry，不是实现文本）；缺声明会在启动时明确失败。
+const inventory = coreModules();
+for (const module of inventory) {
   const ctx = {
     rpc: (name: string): void => {
       const previous = seen.get(name);
-      if (previous !== undefined) {
-        throw new Error(`重复 RPC 方法 ${name}：${previous} 与 ${module.name}`);
-      }
+      if (previous !== undefined) throw new Error(`重复 RPC 方法 ${name}：${previous} 与 ${module.name}`);
       seen.set(name, module.name);
       methods.push({ name, owner: module.name });
     },
-    services: { options: { registry: {} } },
+    services: new Proxy({}, { get: () => () => { throw new Error('contracts generation only registers methods'); } }),
     notify: (): void => undefined,
     messageOf: (error: unknown): string => String(error),
   } as unknown as ServerModuleContext;

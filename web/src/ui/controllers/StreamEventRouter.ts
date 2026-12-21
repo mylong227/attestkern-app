@@ -36,6 +36,8 @@ export interface StreamEventHandlers {
   /** graph.progress / graph.done：图运行进度（实现侧自行收窄为 GraphProgress/GraphDone）。 */
   graphProgress(params: unknown): void;
   graphDone(params: unknown): void;
+  /** operation.*：持久化操作快照增量（以版本去重）。 */
+  operationChanged?(params: Record<string, unknown>): void;
 }
 
 /**
@@ -91,6 +93,17 @@ export function routeStreamMessage(msg: SseEnvelope, h: StreamEventHandlers): vo
       break;
     case NOTIFY.graph.done:
       h.graphDone(params);
+      break;
+    case NOTIFY.operation.queued:
+    case NOTIFY.operation.running:
+    case NOTIFY.operation.progress:
+    case NOTIFY.operation.succeeded:
+    case NOTIFY.operation.failed:
+    case NOTIFY.operation.canceled:
+    case NOTIFY.operation.canceling:
+    case NOTIFY.operation.recovered:
+      // 畸形通知（缺 params / 非对象）在入口静默丢弃，不让旧或坏的服务端消息打断 SSE 分发。
+      if (msg.params !== undefined && msg.params !== null && typeof params === 'object' && !Array.isArray(params)) h.operationChanged?.(params);
       break;
   }
 }

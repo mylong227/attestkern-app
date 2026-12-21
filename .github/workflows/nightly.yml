@@ -1,0 +1,66 @@
+# Nightly uses the same real layer runner as on-demand validation. No publishing or secret uploads.
+name: nightly
+
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+    inputs:
+      run_24h_soak:
+        description: Queue the 24-hour soak on a self-hosted Windows runner labelled attestkern-soak
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  nightly:
+    runs-on: windows-latest
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.18.0'
+          cache: npm
+      - name: Install dependencies (legacy separate lock until migration)
+        timeout-minutes: 12
+        shell: pwsh
+        run: |
+          npm ci
+          if (Test-Path -LiteralPath 'desktop/package-lock.json') { npm --prefix desktop ci --no-audit --no-fund }
+      - name: Process and upgrade layer checks
+        timeout-minutes: 55
+        env:
+          ATTESTKERN_REQUIRE_BROWSER: '1'
+          ATTESTKERN_REQUIRE_NATIVE: '1'
+        run: node scripts/RunVerificationLayer.ts process
+      - name: Upgrade fixture layer
+        timeout-minutes: 20
+        run: node scripts/RunVerificationLayer.ts upgrade
+      - name: Bounded regular soak cycle
+        timeout-minutes: 20
+        run: node scripts/RunVerificationLayer.ts soak
+  soak-24h:
+    if: github.event_name == 'workflow_dispatch' && inputs.run_24h_soak == true
+    runs-on: [self-hosted, Windows, X64, attestkern-soak]
+    timeout-minutes: 1560
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.18.0'
+      - name: Install dependencies on the dedicated runner
+        timeout-minutes: 15
+        shell: pwsh
+        run: npm ci
+      - name: Real 24-hour opt-in soak (not a substitute for release upgrade acceptance)
+        timeout-minutes: 1510
+        env:
+          W12_SOAK: '1'
+        run: node scripts/RunVerificationLayer.ts soak

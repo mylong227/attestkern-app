@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://attestkern.local/schemas/verification-layers-v1.json",
+  "title": "Layered verification step catalog",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["$schema", "schemaVersion", "reader", "layers"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "schemaVersion": { "const": 1 },
+    "reader": { "const": "scripts/RunVerificationLayer.ts" },
+    "layers": {
+      "type": "object",
+      "additionalProperties": { "$ref": "#/$defs/layer" }
+    }
+  },
+  "$defs": {
+    "layer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["description", "steps"],
+      "properties": {
+        "description": { "type": "string", "minLength": 10 },
+        "steps": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/step" } }
+      }
+    },
+    "step": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "timeoutMinutes"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]+$" },
+        "timeoutMinutes": { "type": "number", "exclusiveMinimum": 0, "maximum": 1560 },
+        "runner": { "const": "vitest" },
+        "config": { "type": "string", "pattern": "^config/verification/[A-Za-z0-9.-]+$" },
+        "script": { "type": "string", "minLength": 1 },
+        "env": { "type": "object", "additionalProperties": { "type": "string" } },
+        "requiresBuild": { "type": "boolean" },
+        "requiresDesktopBuild": { "type": "boolean" },
+        "requiresDesktopDependencies": { "type": "boolean" },
+        "formalRelease": { "type": "boolean" },
+        "optInEnv": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]+$" },
+        "deferWhenSingleLockPending": { "type": "boolean" }
+      }
+    }
+  }
+}

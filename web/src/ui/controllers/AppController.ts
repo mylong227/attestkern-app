@@ -39,6 +39,9 @@ import { KeyboardShortcuts } from '../models/KeyboardShortcuts.ts';
 import type { BrowserView, FileView, LiveInput, SessionEntry, ToolResultView, ToastState } from '../Shared.ts';
 import type { ComposerSeed } from '../Shared.ts';
 import { AppReducers } from './AppReducers.ts';
+import { OperationStore } from '../../core/OperationStore.ts';
+import { ConnectionStore } from '../stores/ConnectionStore.ts';
+import { ApprovalStore, QuestionStore } from '../stores/ApprovalStore.ts';
 import { routeStreamMessage } from './StreamEventRouter.ts';
 import { formatProfilePluginToast } from '../Notify.ts';
 import { desktopBridge, notifyDesktop } from '../../core/desktop/DesktopBridge.ts';
@@ -213,6 +216,14 @@ export interface AppHost {
 /** 控制器共享的服务与纯归约器集合（组合根注入）。 */
 export interface AppServices {
   api: ApiClient;
+  /** 持久化操作订阅（页面刷新后可按快照恢复；测试可注入替身）。 */
+  operations?: OperationStore | undefined;
+  /** W9 连接域 store（SSE 三态；未注入时组合根创建本地实例）。 */
+  connections?: ConnectionStore | undefined;
+  /** W9 审批单槽域 store。 */
+  approvals?: ApprovalStore | undefined;
+  /** W9 提问单槽域 store。 */
+  questions?: QuestionStore | undefined;
   stream: EventStream;
   toastSvc: ToastService;
   /** 应用内对话框服务（confirm / prompt）。 */
@@ -231,6 +242,13 @@ export interface AppServices {
 
 /** 应用根状态容器：门面 + 组合根，驱动 App 的渲染所需全部状态与回调。 */
 export class AppController {
+  /** 操作流恢复入口：只接受完整领域快照，不读取旧请求闭包。 */
+  private readonly operations: OperationStore | undefined;
+  /** W9 连接域 store：快照和既有 AppState 镜像同步更新。 */
+  private readonly connections: ConnectionStore;
+  /** W9 审批 / 提问单槽 store。 */
+  private readonly approvals: ApprovalStore;
+  private readonly questions: QuestionStore;
   /** 状态宿主（App class 组件）。 */
   private readonly host: AppHost;
   /** 共享服务与纯归约器集合（组合根注入）。 */
@@ -343,18 +361,45 @@ export class AppController {
     this.host = host;
     // 从既有状态续号：重挂后不回退到 1，避免与尚未被替换的历史 toast 序号撞号。
     this.toastSeq = host.getState().toastState.seq;
+    const api = new ApiClient();
     this.services = {
-      api: new ApiClient(),
+      api,
       stream: new EventStream(),
       toastSvc: new ToastService(),
       dialogSvc: new DialogService(),
       reducers: new AppReducers(),
       toast: (message: string, kind?: ToastKind) => this.showToast(message, kind),
       navigate: (partial: Partial<AppRoute>) => this.routeBinding.navigate(partial),
+      operations: new OperationStore(api.operations),
+      connections: new ConnectionStore(),
+      approvals: new ApprovalStore(),
+      questions: new QuestionStore(),
     };
+    this.connections = this.services.connections ?? new ConnectionStore();
+    this.approvals = this.services.approvals ?? new ApprovalStore();
+    this.questions = this.services.questions ?? new QuestionStore();
     const sessions = new SessionController(this.host, this.services);
     const graph = new GraphController(this.host, this.services);
     const composer = new ComposerController(this.host, this.services, sessions);
+    this.operations = this.services.operations;
+    if (this.operations !== undefined) {
+      this.operations.onTerminal((operation) => {
+        // 迟到终态只补当前视图仍所属的会话；用户已切走时不把旧会话拽回视图。
+        const attachment = this.children.sessions.viewAttachment;
+        const viewed = attachment.detached
+          ? null
+          : attachment.expectedThreadId ?? this.host.getState().currentThreadId;
+        // A terminal notification also wakes the composer's waiter and its queue.
+        // Reloading that same session here would bump the view epoch and orphan the
+        // drained round before its completion can be applied. Only refresh history
+        // when this page has no local turn for the session (e.g. another tab/process).
+        if (operation.sessionId !== undefined && operation.sessionId === viewed
+            && !this.children.composer.hasActiveRunFor(operation.sessionId)) {
+          void this.children.sessions.loadThread(operation.sessionId);
+        }
+        void this.children.sessions.refreshSessions();
+      });
+    }
     // 远端回合收尾联动：打开「正在运行」的会话后，其回合不在本页面跑，自然收尾时由
     // SessionController 在 refreshSessions 里解除 busy，这里接上队列续发（与本地回合
     // finally 的 drain 同一口径）。
@@ -552,6 +597,7 @@ export class AppController {
       textDelta: (params) => this.children.sessions.appendTextDelta(params),
       graphProgress: (params) => this.children.graph.applyGraphProgress(params as unknown as GraphProgress),
       graphDone: (params) => this.children.graph.applyGraphDone(params as unknown as GraphDone),
+      operationChanged: (params) => this.operations?.receive(params),
     });
   }
 
@@ -563,8 +609,11 @@ export class AppController {
    */
   private onApprovalRequest(params: Record<string, unknown>): void {
     const incoming = params as unknown as ApprovalRequest;
+    // 宿主镜像可能由旧测试/旧组件直接设置：以可见状态为前态，store 执行单槽纪律。
     const queued = this.host.getState().approval !== null;
-    this.host.patch((s) => (s.approval ? {} : { approval: incoming }));
+    if (queued) this.approvals.restore(this.host.getState().approval ?? undefined);
+    this.approvals.arrive(incoming);
+    if (!queued) this.host.patch({ approval: incoming });
     if (queued) {
       this.services.toast(t('已有一条审批在等待：新请求已排队，处理完当前卡片后自动接续'), 'info');
     }
@@ -581,8 +630,16 @@ export class AppController {
    * @returns 无返回值
    */
   private onQuestionRequest(params: Record<string, unknown>): void {
+    const incoming = params as unknown as QuestionRequest;
     const queuedQuestion = this.host.getState().question !== null;
-    this.host.patch((s) => (s.question ? {} : { question: params as unknown as QuestionRequest }));
+    if (queuedQuestion) {
+      this.questions.restore(this.host.getState().question ?? undefined);
+      this.questions.arrive(incoming);
+    }
+    else {
+      this.questions.restore(incoming);
+      this.host.patch({ question: incoming });
+    }
     if (queuedQuestion) {
       this.services.toast(t('已有一个提问在等待：新提问已排队，回答完当前后自动接续'), 'info');
     }
@@ -618,9 +675,11 @@ export class AppController {
     // 「显示断开」的假故障。宽限期内重连成功则完全无感。
     stream.onOpen = () => {
       this.clearStreamGrace();
+      this.connections.opened();
       this.host.patch({ connected: true, streamState: 'open' });
       if (this.streamDropped) {
         this.streamDropped = false;
+        void this.operations?.resync();
         const currentThreadId = this.host.getState().currentThreadId;
         // 服务端重启会清空 SSE 重放历史；仅靠 lastEventId 仍有缺口，重连后强制补读当前会话。
         if (currentThreadId) void this.children.sessions.loadThread(currentThreadId);
@@ -636,13 +695,16 @@ export class AppController {
     };
     stream.onClose = () => {
       this.streamDropped = true;
+      this.connections.interrupted();
       this.host.patch({ connected: true, streamState: CONNECTION_STATE.connecting });
       this.clearStreamGrace();
       this.streamGraceTimer = setTimeout(() => {
         this.streamGraceTimer = null;
+        this.connections.closed();
         this.host.patch({ connected: false, streamState: 'closed' });
         // 宽限期满仍连不上：close 后显式重建。EventSource 的自动重连会复用旧连接配置；
         // 这里是唯一确定性自愈入口，401 横幅换取新 Cookie 后由同一入口重建 SSE。
+        this.connections.reconnecting();
         this.services.stream.reconnect();
       }, AppController.STREAM_DISCONNECT_GRACE_MS);
     };
@@ -697,7 +759,10 @@ export class AppController {
       .control.pendingApprovals()
       .then((list) => {
         const first = list[0];
-        if (first !== undefined) this.host.patch((s) => (s.approval ? {} : { approval: first }));
+        if (first !== undefined) {
+          this.approvals.restore(first);
+          this.host.patch((s) => (s.approval ? {} : { approval: first }));
+        }
       })
       .catch(() => {
         // 恢复失败不再静默（2026-11-08 审计）：用户看到的是「重连成功但没有卡片」，而服务端
@@ -710,8 +775,10 @@ export class AppController {
         const first = list[0];
         if (first !== undefined) {
           const { threadId, ...rest } = first;
+          const request = { ...rest, sessionId: threadId ?? null } as QuestionRequest;
+          this.questions.restore(request);
           this.host.patch((s) =>
-            s.question ? {} : { question: { ...rest, sessionId: threadId ?? null } },
+            s.question ? {} : { question: request },
           );
         }
       })
@@ -885,8 +952,10 @@ export class AppController {
    * @returns 异步完成
    */
   public async respondApproval(decision: ApprovalDecision, always: boolean): Promise<void> {
-    const req = this.host.getState().approval;
+    const req = this.host.getState().approval ?? this.approvals.getSnapshot().current;
     if (!req) return;
+    this.approvals.restore(req);
+    if (!this.approvals.beginSubmit(req.requestId)) return;
     try {
       if (always) {
         await this.services.api.config.updateConfig({ autoApprove: true });
@@ -895,9 +964,11 @@ export class AppController {
       await this.services.api.control.respondApproval(req.requestId, decision);
       // **成功后才收卡片**：与 answerQuestion 同一纪律。先收卡片再发 RPC 会在失败时
       // 丢掉挂起（回合永久等待），而用户只看到一行 toast。
+      this.approvals.settled(req.requestId);
       this.host.patch({ approval: null });
       this.restorePendingCards(); // 处理完一条，接续重建下一条挂起（如有）
     } catch (e) {
+      this.approvals.submitFailed();
       this.services.toast(t('审批响应失败：{msg}', { msg: (e as Error).message }), 'err');
     }
   }
@@ -915,23 +986,29 @@ export class AppController {
    * @returns 无
    */
   public async answerQuestion(answers: QuestionAnswerSubmission[]): Promise<void> {
-    const request = this.host.getState().question;
+    const request = this.host.getState().question ?? this.questions.getSnapshot().current;
     if (!request) return;
+    this.questions.restore(request);
+    if (!this.questions.beginSubmit(request.requestId)) return;
     try {
       const ack = await this.services.api.control.respondQuestion(request.requestId, answers);
       if (!ack.ok) {
         if (ack.error === 'unknown_request') {
+          this.questions.settled(request.requestId);
           this.host.patch({ question: null });
           this.showToast(t('这次提问已经结束（超时或已作答），作答未送达'), 'err');
           return;
         }
         this.showToast(t('作答未被接受：{msg}', { msg: ack.error ?? t('未知原因') }), 'err');
+        this.questions.submitFailed();
         return;
       }
+      this.questions.settled(request.requestId);
       this.host.patch({ question: null });
       this.restorePendingCards(); // 同上：接续下一条挂起提问
       this.showToast(t('回答已提交'), 'ok');
     } catch (e) {
+      this.questions.submitFailed();
       this.showToast(t('作答提交失败：{msg}', { msg: (e as Error).message }), 'err');
     }
   }
@@ -944,6 +1021,7 @@ export class AppController {
    */
   public expireQuestion(requestId: string): void {
     if (this.host.getState().question?.requestId !== requestId) return;
+    this.questions.expire(requestId);
     this.host.patch({ question: null });
     this.restorePendingCards(); // 同上：接续下一条挂起提问
     this.showToast(t('提问等待超时，已按「未作答」继续'), 'info');

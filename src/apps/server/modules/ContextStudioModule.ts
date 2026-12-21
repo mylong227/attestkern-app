@@ -1,6 +1,8 @@
 import { COMPACTION_FAILURE, RPC } from '@attestkern/app-contracts';
 import { AppText } from '../../i18n/AppText.ts';
 import type { ServerModule, ServerModuleContext } from '../core/ServerModule.ts';
+import type { ContextStudioModuleDependencies } from '../core/ModuleDependencies.ts';
+import { unresolvedModuleDependencies } from '../core/ModuleDependencies.ts';
 import { stringOf, tagsOf } from './RpcParams.ts';
 
 /**
@@ -11,11 +13,12 @@ import { stringOf, tagsOf } from './RpcParams.ts';
  * （写回压缩游标）。入参校验在模块层；会话 id 原样透传给服务，由服务 fail-soft 返回
  * 空快照，**绝不抛 JSON-RPC 错误打断面板**。
  */
-class ContextStudioModule implements ServerModule {
+export class ContextStudioModule implements ServerModule {
   public readonly name = 'contextStudio';
+  public constructor(private readonly s: ContextStudioModuleDependencies) {}
 
   public register(ctx: ServerModuleContext): void {
-    const s = ctx.services;
+    const s = this.s;
     ctx.rpc(RPC.context.usage, async (params) =>
       s.contextUsage.usage(s.usageThreadId(stringOf(params['threadId']))),
     );
@@ -46,6 +49,10 @@ class ContextStudioModule implements ServerModule {
 
 /** 便捷注册入口（与 `new ContextStudioModule()` 等价）。 */
 export function contextStudioModule(): ServerModule {
-  return new ContextStudioModule();
+  return contextStudioModuleFor(unresolvedModuleDependencies<'contextStudio'>());
 }
 
+/** W7 explicit-dependency factory used by the composition root. */
+export function contextStudioModuleFor(deps: ContextStudioModuleDependencies): ServerModule {
+  return new ContextStudioModule(deps);
+}

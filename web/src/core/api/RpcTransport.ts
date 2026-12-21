@@ -5,7 +5,9 @@
  * P1-3 收紧（2026-12-14）：入参形状受 `RpcParamsOf` 按方法约束（传错字段名/类型 tsc 红）；
  * 返回值经泛型 `T` 由域 API 方法标注——`Promise<unknown>` 逐域清零。 */
 import type { RpcMethod, RpcParamsOf } from '@attestkern/app-contracts';
+import type { RequestOptions } from '../RequestManager.ts';
 export type ApiTransport = <M extends RpcMethod, T = unknown>(
   method: M,
   params?: RpcParamsOf[M],
+  options?: RequestOptions,
 ) => Promise<T>;

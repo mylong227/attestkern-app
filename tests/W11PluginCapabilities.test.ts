@@ -1,0 +1,272 @@
+/**
+ * W11 插件能力的行为判据（静态/纯内存，不加载真实插件代码）：
+ * - manifest 权限/网络域/文件范围/资源上限 fail-closed 解析；
+ * - 未声明或未安装的能力一律被宿主拒绝；
+ * - `revoke` 之后下一次调用立即失败；仅撤销单项不影响其它已声明能力；
+ * - 安装升级的权限变更必须显式确认，未确认保留旧授予；
+ * - 网络/文件白名单真正参与裁决（通配符子域、路径前缀边界、穿越拒绝）。
+ */
+import assert from 'node:assert/strict';
+import { test } from 'vitest';
+import { AppError } from '../src/apps/server/runtime/AppError.ts';
+import { PluginCapabilityManifest } from '../src/apps/server/services/security/PluginCapabilityManifest.ts';
+import {
+  PluginCapabilityRegistry,
+  type PluginCapabilityAuditRecord,
+} from '../src/apps/server/services/security/PluginCapabilityRegistry.ts';
+import { PluginHostPermissions } from '../src/apps/server/services/PluginHostPermissions.ts';
+import { PermissionGate } from '../src/host/kernel/plugin.ts';
+
+/** 构造带固定时钟与审计收集器的注册表。 */
+function registryWithAudit(): {
+  registry: PluginCapabilityRegistry;
+  audit: PluginCapabilityAuditRecord[];
+} {
+  const audit: PluginCapabilityAuditRecord[] = [];
+  return {
+    audit,
+    registry: new PluginCapabilityRegistry({
+      onAudit: (record) => audit.push(record),
+      now: () => '2026-12-18T00:00:00.000Z',
+    }),
+  };
+}
+
+test('W11 插件能力：manifest 解析权限/网络域/文件范围/资源上限并去重排序', () => {
+  const manifest = PluginCapabilityManifest.parse({
+    name: 'github-tools',
+    permissions: ['net.connect', 'fs.read', 'net.connect'],
+    network: ['*.github.com', 'api.github.com', '*.github.com'],
+    fileScopes: ['src/docs', 'src/docs', 'README.md'],
+    limits: { memoryMb: 64, wallMs: 1000 },
+  });
+  assert.deepEqual(manifest.permissions, ['fs.read', 'net.connect']);
+  assert.deepEqual(manifest.networkDomains, ['*.github.com', 'api.github.com']);
+  assert.deepEqual(manifest.fileScopes, ['README.md', 'src/docs']);
+  assert.deepEqual(manifest.limits, { memoryMb: 64, wallMs: 1000 });
+  assert.equal(manifest.has('net.connect'), true);
+  assert.equal(manifest.has('fs.write'), false);
+  const empty = PluginCapabilityManifest.parse({ name: 'noop' });
+  assert.deepEqual(empty.permissions, []);
+  assert.equal(empty.has('fs.read'), false);
+  assert.equal(Object.isFrozen(empty.permissions), true);
+});
+
+test('W11 插件能力：非法 manifest 声明一律 fail-closed', () => {
+  const bad: unknown[] = [
+    null,
+    'string',
+    { name: 'x', permissions: 'fs.read' },
+    { name: 'x', permissions: ['fs.read.execute'] },
+    { name: 'x', permissions: ['nope'] },
+    { name: 'x', network: ['https://github.com'] },
+    { name: 'x', network: ['127.0.0.1'] },
+    { name: 'x', network: ['*.github.com'] }, // 没有 net.connect
+    { name: 'x', fileScopes: ['../secret'] },
+    { name: 'x', fileScopes: ['/etc/passwd'] },
+    { name: 'x', fileScopes: ['src\\docs'] },
+    { name: 'x', fileScopes: ['src'] }, // 没有 fs.*
+    { name: 'x', limits: { memoryMb: 0 } },
+    { name: 'x', limits: { network: 1 } },
+    { name: 'x', limits: [] },
+  ];
+  for (const raw of bad) {
+    assert.throws(
+      () => PluginCapabilityManifest.parse(raw),
+      (error: unknown) => error instanceof AppError && error.appCode === 'validation_failed',
+    );
+  }
+});
+
+test('W11 插件能力：未安装/未声明/未授予的调用被拒绝并审计', () => {
+  const { registry, audit } = registryWithAudit();
+  assert.equal(registry.check('ghost', 'fs.read').reason, 'not_installed');
+  assert.throws(
+    () => registry.authorize('ghost', 'fs.read'),
+    (error: unknown) => error instanceof AppError && error.appCode === 'forbidden',
+  );
+  assert.deepEqual(registry.status('ghost'), {
+    pluginId: 'ghost',
+    installed: false,
+    disabled: false,
+    declared: [],
+    granted: [],
+    revoked: [],
+    networkDomains: [],
+    fileScopes: [],
+  });
+  const declaration = PluginCapabilityManifest.parse({ name: 'reader', permissions: ['fs.read'] });
+  registry.install('reader', declaration);
+  // 只声明了 fs.read，其余能力一律拒绝。
+  for (const permission of ['fs.write', 'fs.delete', 'net.connect', 'env.read', 'rpc.register'] as const) {
+    assert.throws(
+      () => registry.authorize('reader', permission),
+      (error: unknown) => error instanceof AppError && error.appCode === 'forbidden',
+    );
+  }
+  registry.authorize('reader', 'fs.read');
+  assert.equal(registry.check('reader', 'fs.write').reason, 'not_declared');
+  assert.ok(audit.some((record) => record.pluginId === 'reader' && record.action === 'deny'));
+});
+
+test('W11 插件能力：撤销后下一次调用立即失败，且重装同声明不会洗白', () => {
+  const { registry, audit } = registryWithAudit();
+  const manifest = PluginCapabilityManifest.parse({
+    name: 'writer',
+    permissions: ['fs.read', 'fs.write', 'net.connect'],
+    network: ['api.example.com'],
+  });
+  registry.install('writer', manifest);
+  registry.authorize('writer', 'fs.write');
+  const afterRevoke = registry.revoke('writer', 'fs.write');
+  assert.deepEqual(afterRevoke.revoked, ['fs.write']);
+  assert.deepEqual(afterRevoke.granted, ['fs.read', 'net.connect']);
+  assert.throws(
+    () => registry.authorize('writer', 'fs.write'),
+    (error: unknown) => error instanceof AppError && error.appCode === 'forbidden',
+  );
+  assert.equal(registry.check('writer', 'fs.write').reason, 'revoked');
+  // 同一声明重新 install 不清除撤销标记。
+  const reinstalled = registry.install('writer', manifest);
+  assert.deepEqual(reinstalled.revoked, ['fs.write']);
+  assert.throws(
+    () => registry.authorize('writer', 'fs.write'),
+    (error: unknown) => error instanceof AppError && error.appCode === 'forbidden',
+  );
+  // 其它已声明能力不受影响。
+  registry.authorize('writer', 'fs.read');
+  // 整插件停用后全部拒绝。
+  const disabled = registry.revoke('writer');
+  assert.equal(disabled.disabled, true);
+  assert.deepEqual(disabled.granted, []);
+  assert.throws(
+    () => registry.authorize('writer', 'fs.read'),
+    (error: unknown) => error instanceof AppError && error.appCode === 'forbidden',
+  );
+  assert.ok(audit.some((record) => record.pluginId === 'writer' && record.action === 'revoke'));
+  // 卸载后拒绝。
+  registry.uninstall('writer');
+  assert.equal(registry.check('writer', 'fs.read').reason, 'not_installed');
+});
+
+test('W11 插件能力：权限/白名单变更需显式确认，未确认保留旧授予', () => {
+  const { registry } = registryWithAudit();
+  const v1 = PluginCapabilityManifest.parse({
+    name: 'tool',
+    permissions: ['fs.read'],
+    fileScopes: ['docs'],
+  });
+  registry.install('tool', v1);
+  const v2 = PluginCapabilityManifest.parse({
+    name: 'tool',
+    permissions: ['fs.read', 'net.connect', 'fs.write'],
+    network: ['api.example.com'],
+    fileScopes: ['docs', 'src'],
+  });
+  const preview = registry.previewChange('tool', v2);
+  assert.deepEqual(preview.addedPermissions, ['fs.write', 'net.connect']);
+  assert.deepEqual(preview.removedPermissions, []);
+  assert.deepEqual(preview.addedNetworkDomains, ['api.example.com']);
+  assert.deepEqual(preview.addedFileScopes, ['src']);
+  assert.throws(
+    () => registry.install('tool', v2),
+    (error: unknown) => error instanceof AppError && error.appCode === 'conflict',
+  );
+  // 未确认：仍是旧授予，新增能力被拒。
+  assert.deepEqual(registry.status('tool').granted, ['fs.read']);
+  assert.throws(
+    () => registry.authorize('tool', 'fs.write'),
+    (error: unknown) => error instanceof AppError && error.appCode === 'forbidden',
+  );
+  // 显式确认后才升级。
+  const accepted = registry.install('tool', v2, { confirmCapabilityChange: true });
+  assert.deepEqual(accepted.granted, ['fs.read', 'fs.write', 'net.connect']);
+});
+
+test('W11 插件能力：网络域白名单精确/通配/路径注入判定', () => {
+  const { registry } = registryWithAudit();
+  registry.install(
+    'net',
+    PluginCapabilityManifest.parse({
+      name: 'net',
+      permissions: ['net.connect'],
+      network: ['api.github.com', '*.example.com'],
+    }),
+  );
+  registry.authorizeNetwork('net', 'api.github.com');
+  registry.authorizeNetwork('net', 'API.GITHUB.COM.');
+  registry.authorizeNetwork('net', 'sub.example.com');
+  registry.authorizeNetwork('net', 'a.b.example.com');
+  for (const host of [
+    'evil.com',
+    'example.com',
+    'notexample.com',
+    'api.github.com.evil.com',
+    'api.github.com:443',
+    'https://api.github.com',
+    'api.github.com/path',
+    '127.0.0.1',
+    '*.example.com',
+    '',
+  ]) {
+    assert.throws(
+      () => registry.authorizeNetwork('net', host),
+      (error: unknown) => error instanceof AppError && error.appCode === 'forbidden',
+    );
+  }
+  // 未声明 net.connect 的插件即便伪造 domain 参数也拒绝。
+  registry.install('nonet', PluginCapabilityManifest.parse({ name: 'nonet' }));
+  assert.throws(
+    () => registry.authorizeNetwork('nonet', 'api.github.com'),
+    (error: unknown) => error instanceof AppError && error.appCode === 'forbidden',
+  );
+});
+
+test('W11 插件能力：文件范围前缀边界与路径穿越拒绝', () => {
+  const { registry } = registryWithAudit();
+  registry.install(
+    'reader',
+    PluginCapabilityManifest.parse({
+      name: 'reader',
+      permissions: ['fs.read', 'fs.write'],
+      fileScopes: ['src/docs', 'README.md'],
+    }),
+  );
+  registry.authorizeFile('reader', 'fs.read', 'src/docs/guide.md');
+  registry.authorizeFile('reader', 'fs.read', 'src/docs');
+  registry.authorizeFile('reader', 'fs.write', 'src/docs/guide.md');
+  registry.authorizeFile('reader', 'fs.read', 'README.md');
+  for (const path of [
+    'src/docs-other/guide.md',
+    'src/docs/../secret',
+    '../src/docs/guide.md',
+    'src/docs//guide.md',
+    '/src/docs/guide.md',
+    'src\\docs\\guide.md',
+    'C:/src/docs/guide.md',
+    '',
+  ]) {
+    assert.throws(
+      () => registry.authorizeFile('reader', 'fs.read', path),
+      (error: unknown) => error instanceof AppError && error.appCode === 'forbidden',
+    );
+  }
+  // 未声明 fs.delete：即便路径在范围内也拒绝。
+  assert.throws(
+    () => registry.authorizeFile('reader', 'fs.delete', 'src/docs/guide.md'),
+    (error: unknown) => error instanceof AppError && error.appCode === 'forbidden',
+  );
+});
+
+test('W11 插件能力：宿主 PermissionGate 默认仍拒绝危险与出网权限（现有边界不变）', () => {
+  const defaultGate = PluginHostPermissions.resolve({});
+  assert.equal(defaultGate.check(['fs.read']).allowed, true);
+  assert.equal(defaultGate.check(['fs.write']).allowed, false);
+  assert.equal(defaultGate.check(['net.connect']).allowed, false);
+  assert.equal(defaultGate.check(['env.read']).allowed, false);
+  assert.equal(defaultGate.check(['proc.exec']).allowed, false);
+  assert.equal(defaultGate.check(undefined).allowed, true);
+  const explicitGate = PermissionGate.fromList(['net.connect']);
+  assert.equal(explicitGate.check(['net.connect']).allowed, true);
+  assert.equal(explicitGate.check(['net.connect', 'env.read']).allowed, false);
+});

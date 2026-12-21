@@ -98,6 +98,138 @@
       "owner": "checkpoints"
     },
     {
+      "name": "collaboration.budget.configure",
+      "owner": "collaboration"
+    },
+    {
+      "name": "collaboration.budget.estimate",
+      "owner": "collaboration"
+    },
+    {
+      "name": "collaboration.budget.reconcile",
+      "owner": "collaboration"
+    },
+    {
+      "name": "collaboration.github.connect",
+      "owner": "collaboration"
+    },
+    {
+      "name": "collaboration.github.disconnect",
+      "owner": "collaboration"
+    },
+    {
+      "name": "collaboration.member.invite",
+      "owner": "collaboration"
+    },
+    {
+      "name": "collaboration.member.revoke",
+      "owner": "collaboration"
+    },
+    {
+      "name": "collaboration.order.accept",
+      "owner": "collaboration"
+    },
+    {
+      "name": "collaboration.order.archive",
+      "owner": "collaboration"
+    },
+    {
+      "name": "collaboration.order.create",
+      "owner": "collaboration"
+    },
+    {
+      "name": "collaboration.order.inspect",
+      "owner": "collaboration"
+    },
+    {
+      "name": "collaboration.order.integrate",
+      "owner": "collaboration"
+    },
+    {
+      "name": "collaboration.order.pause",
+      "owner": "collaboration"
+    },
+    {
+      "name": "collaboration.order.plan",
+      "owner": "collaboration"
+    },
+    {
+      "name": "collaboration.order.start",
+      "owner": "collaboration"
+    },
+    {
+      "name": "collaboration.order.stop",
+      "owner": "collaboration"
+    },
+    {
+      "name": "collaboration.organization.create",
+      "owner": "collaboration"
+    },
+    {
+      "name": "collaboration.organization.delete",
+      "owner": "collaboration"
+    },
+    {
+      "name": "collaboration.organization.rename",
+      "owner": "collaboration"
+    },
+    {
+      "name": "collaboration.organization.transfer",
+      "owner": "collaboration"
+    },
+    {
+      "name": "collaboration.pr.merge",
+      "owner": "collaboration"
+    },
+    {
+      "name": "collaboration.pr.preview",
+      "owner": "collaboration"
+    },
+    {
+      "name": "collaboration.pr.publish",
+      "owner": "collaboration"
+    },
+    {
+      "name": "collaboration.pr.sync",
+      "owner": "collaboration"
+    },
+    {
+      "name": "collaboration.repair.trigger",
+      "owner": "collaboration"
+    },
+    {
+      "name": "collaboration.repository.add",
+      "owner": "collaboration"
+    },
+    {
+      "name": "collaboration.repository.deactivate",
+      "owner": "collaboration"
+    },
+    {
+      "name": "collaboration.repository.update",
+      "owner": "collaboration"
+    },
+    {
+      "name": "collaboration.snapshot",
+      "owner": "collaboration"
+    },
+    {
+      "name": "collaboration.team.start",
+      "owner": "collaboration"
+    },
+    {
+      "name": "collaboration.team.stop",
+      "owner": "collaboration"
+    },
+    {
+      "name": "collaboration.webhook.configure",
+      "owner": "collaboration"
+    },
+    {
+      "name": "collaboration.webhook.disable",
+      "owner": "collaboration"
+    },
+    {
       "name": "config.get",
       "owner": "config"
     },
@@ -368,6 +500,30 @@
     {
       "name": "modes.set",
       "owner": "threads"
+    },
+    {
+      "name": "operations.cancel",
+      "owner": "operations"
+    },
+    {
+      "name": "operations.events",
+      "owner": "operations"
+    },
+    {
+      "name": "operations.get",
+      "owner": "operations"
+    },
+    {
+      "name": "operations.list",
+      "owner": "operations"
+    },
+    {
+      "name": "operations.retry",
+      "owner": "operations"
+    },
+    {
+      "name": "operations.start",
+      "owner": "operations"
     },
     {
       "name": "plugins.install",

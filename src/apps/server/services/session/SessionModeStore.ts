@@ -1,6 +1,10 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { JsonObjectFile } from '../../../../host/kernel/util.ts';
+import { AppError } from '../../runtime/AppError.ts';
+import type { WorkspaceMetadataStore } from '../../storage/WorkspaceMetadataStore.ts';
+import { AtomicJsonFile } from '../../storage/AtomicJsonFile.ts';
 
 /**
  * 会话级模式（UI「+」菜单里的三个开关）。
@@ -42,7 +46,10 @@ export class SessionModeStore {
   /**
    * @param workspaceRoot 当前生效工作区根（getter 注入，切换项目后自动指向新工作区）
    */
-  public constructor(private readonly workspaceRoot: () => string) {}
+  public constructor(
+    private readonly workspaceRoot: () => string,
+    private readonly metadata?: WorkspaceMetadataStore,
+  ) {}
 
   /**
    * 读某会话的模式。
@@ -51,7 +58,7 @@ export class SessionModeStore {
    */
   public get(sessionId: string): SessionModes {
     if (sessionId === '') return EMPTY_SESSION_MODES;
-    const entry = this.readAll()[sessionId];
+    const entry = this.readSessionEntry(sessionId);
     if (entry === null || typeof entry !== 'object') return EMPTY_SESSION_MODES;
     const raw = entry as Record<string, unknown>;
     return {
@@ -79,14 +86,8 @@ export class SessionModeStore {
       planMode: patch.planMode !== undefined ? patch.planMode : current.planMode,
       sketchMode: patch.sketchMode !== undefined ? patch.sketchMode : current.sketchMode,
     };
-    const all = this.readAll();
-    if (next.goal === '' && !next.planMode && !next.sketchMode) {
-      // 全空即删除条目：不给空壳条目留下无限增长的机会。
-      delete all[sessionId];
-    } else {
-      all[sessionId] = next;
-    }
-    this.writeAll(all);
+    // 全空即删除条目：不给空壳条目留下无限增长的机会。
+    this.writeSession(sessionId, next.goal === '' && !next.planMode && !next.sketchMode ? undefined : next);
     return next;
   }
 
@@ -97,11 +98,7 @@ export class SessionModeStore {
    */
   public clear(sessionId: string): SessionModes {
     if (sessionId === '') return EMPTY_SESSION_MODES;
-    const all = this.readAll();
-    if (all[sessionId] !== undefined) {
-      delete all[sessionId];
-      this.writeAll(all);
-    }
+    if (this.readSessionEntry(sessionId) !== undefined) this.writeSession(sessionId, undefined);
     return EMPTY_SESSION_MODES;
   }
 
@@ -121,15 +118,58 @@ export class SessionModeStore {
     return JsonObjectFile.readRecord(this.filePath());
   }
 
-  /**
-   * 原子写全量映射（目录不存在则创建）。
-   * @param all 全量映射（含全部会话条目）
-   * @returns 无返回值。
-   * @throws 写盘失败时原样上抛（用户明确点了开关，结果必须可见）
-   */
-  private writeAll(all: Record<string, unknown>): void {
-    const file = this.filePath();
-    mkdirSync(dirname(file), { recursive: true });
-    writeFileSync(file, JSON.stringify(all, null, 2) + '\n', 'utf8');
+  /** 每次只读写一个会话条目，避免大工作区下模式写入随会话总数放大为整文件重写。 */
+  private readSessionEntry(sessionId: string): unknown {
+    if (this.metadata !== undefined) {
+      this.importLegacy(this.metadata);
+      try {
+        // undefined 表示“键已删除/不存在”；保留 null 作为合法旧 JSON 值。
+        return this.metadata.read<unknown>(this.workspaceRoot(), 'session-mode', sessionId);
+      } catch (error) {
+        if (!this.metadata.isReadOnly) throw error;
+      }
+    }
+    return this.readAll()[sessionId];
+  }
+
+  /** 旧 session-modes.json 首次按工作区导入；旧文件只读，SQLite 是之后的唯一写入方。 */
+  private importLegacy(metadata: WorkspaceMetadataStore): void {
+    if (metadata.isReadOnly) return;
+    const root = this.workspaceRoot();
+    const source = '.attestkern/session-modes.json';
+    if (metadata.legacyImportDigest(root, source) !== undefined) return;
+    let bytes: Buffer;
+    try {
+      bytes = readFileSync(this.filePath());
+    } catch {
+      return;
+    }
+    const all = JsonObjectFile.readRecord(this.filePath());
+    metadata.importLegacyValues(
+      root,
+      source,
+      createHash('sha256').update(bytes).digest('hex'),
+      'session-mode',
+      Object.entries(all),
+    );
+  }
+
+  private writeSession(sessionId: string, value: SessionModes | undefined): void {
+    if (this.metadata !== undefined) {
+      if (this.metadata.isReadOnly) throw AppError.unavailable('存储为只读模式，不能修改会话模式');
+      this.importLegacy(this.metadata);
+      if (value === undefined) this.metadata.remove(this.workspaceRoot(), 'session-mode', sessionId);
+      else this.metadata.write(this.workspaceRoot(), 'session-mode', sessionId, value);
+      return;
+    }
+    const all = this.readAll();
+    if (value === undefined) delete all[sessionId];
+    else all[sessionId] = value;
+    this.writeLegacyProjection(all);
+  }
+
+  /** 无 StorageKit 的独立使用（CLI/单测）仍写原 JSON：临时文件+fsync+原子替换。 */
+  private writeLegacyProjection(all: Record<string, unknown>): void {
+    AtomicJsonFile.write(this.filePath(), all);
   }
 }

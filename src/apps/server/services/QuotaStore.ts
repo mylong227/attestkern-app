@@ -1,8 +1,11 @@
 import { AppText } from '../../i18n/AppText.ts';
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { JsonObjectFile } from '../../../host/kernel/util.ts';
 import { AppError } from '../runtime/AppError.ts';
+import type { WorkspaceMetadataStore } from '../storage/WorkspaceMetadataStore.ts';
+import { AtomicJsonFile } from '../storage/AtomicJsonFile.ts';
 
 /**
  * 配额设置（落盘字段，全部可选——缺失即用缺省值）。
@@ -41,7 +44,10 @@ export class QuotaStore {
   /**
    * @param workspaceRoot 当前生效工作区根（getter 注入，支持运行时切换项目）
    */
-  public constructor(private readonly workspaceRoot: () => string) {}
+  public constructor(
+    private readonly workspaceRoot: () => string,
+    private readonly metadata?: WorkspaceMetadataStore,
+  ) {}
 
   /**
    * 读取设置（缺省值兜底）。
@@ -66,6 +72,9 @@ export class QuotaStore {
    */
   public write(patch: Partial<QuotaSettings>): QuotaSettings {
     const current = this.read();
+    if (this.metadata?.isReadOnly === true) {
+      throw AppError.unavailable('Storage metadata is read-only in this runtime');
+    }
     let dailyTokens = current.dailyTokens;
     if (patch.dailyTokens !== undefined) {
       if (!Number.isFinite(patch.dailyTokens) || patch.dailyTokens <= 0) {
@@ -74,9 +83,11 @@ export class QuotaStore {
       dailyTokens = Math.floor(patch.dailyTokens);
     }
     const next: QuotaSettings = { dailyTokens };
-    const file = this.filePath();
-    mkdirSync(dirname(file), { recursive: true });
-    writeFileSync(file, JSON.stringify(next, null, 2) + '\n', 'utf8');
+    if (this.metadata !== undefined) {
+      this.metadata.write(this.workspaceRoot(), 'quota', 'settings', next);
+    } else {
+      AtomicJsonFile.write(this.filePath(), next);
+    }
     return next;
   }
 
@@ -93,6 +104,36 @@ export class QuotaStore {
    * @returns 原始键值映射（字段级校验与缺省兜底在 {@link QuotaStore.read} 完成）
    */
   private readRaw(): Record<string, unknown> {
+    if (this.metadata !== undefined) {
+      this.importLegacy(this.metadata);
+      const stored = this.metadata.read<Record<string, unknown>>(this.workspaceRoot(), 'quota', 'settings');
+      if (stored !== undefined && stored !== null && typeof stored === 'object' && !Array.isArray(stored)) {
+        return stored;
+      }
+    }
     return JsonObjectFile.readRecord(this.filePath());
+  }
+
+  /** 旧 quota.json 首次被 SQLite 读取时单次导入；此后 SQLite 是唯一权威源。 */
+  private importLegacy(metadata: WorkspaceMetadataStore): void {
+    if (metadata.isReadOnly) return;
+    const root = this.workspaceRoot();
+    const source = '.attestkern/quota.json';
+    if (metadata.legacyImportDigest(root, source) !== undefined) return;
+    let bytes: Buffer;
+    try {
+      bytes = readFileSync(this.filePath());
+    } catch {
+      return;
+    }
+    let value: Record<string, unknown>;
+    try {
+      const parsed: unknown = JSON.parse(bytes.toString('utf8'));
+      if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return;
+      value = parsed as Record<string, unknown>;
+    } catch {
+      return;
+    }
+    metadata.importLegacyValues(root, source, createHash('sha256').update(bytes).digest('hex'), 'quota', [['settings', value]]);
   }
 }

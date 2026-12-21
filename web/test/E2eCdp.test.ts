@@ -6,7 +6,7 @@
 //   2. 以 `--remote-debugging-port` 起 headless Chrome，直连 page target 的 CDP WebSocket；
 //   3. 截图（Page.captureScreenshot）作为「视觉核对」首帧；
 //   4. 视觉核对：用 Runtime.evaluate 读取关键 DOM 结构（React 已挂载 / composer / send / #root 内容量）；
-//   5. 操作回环：真实 CDP 键入 + 点击 send（Input.dispatchMouseEvent）→ 断言 clicks 触达 app（RPC turns.run）；
+//   5. 操作回环：真实 CDP 键入 + 点击 send（Input.dispatchMouseEvent）→ 断言 clicks 触达 app（RPC operations.start）；
 //      再推假后端 SSE 事件驱动流式 → 断言 app 对回环产生反应（流式卡片出现）；
 //   6. 回环后再截图，断言状态已变（流式文本合入）。
 // 无浏览器时显式 skip（不伪装通过）；可用 ATTESTKERN_CHROME_PATH 指定浏览器。调试：ATTESTKERN_E2E_VERBOSE=1。
@@ -89,12 +89,12 @@ test('E1 CDP：截图 → 视觉核对 → 操作回环（本机 Chrome，无第
     await cdp.type('.composer-input textarea', '给我写一个文件');
     await cdp.click('button.send');
     const dispatched = await cdp.waitFor(
-      "window.__RPC_CALLS__ && window.__RPC_CALLS__.some(function(c){ return c.method === 'turns.run'; })",
+      "window.__RPC_CALLS__ && window.__RPC_CALLS__.some(function(c){ return c.method === 'operations.start'; })",
     );
-    assert.ok(dispatched, 'E1 失败：CDP 点击 send 未触达 turns.run（输入未真正到达 app）');
+    assert.ok(dispatched, 'E1 失败：CDP 点击 send 未触达 operations.start（输入未真正到达 app）');
 
     // 驱动流式（假后端事件），验证 app 对回环产生反应
-    const sessionId = await cdp.evaluate("window.__RPC_CALLS__.find((call) => call.method === 'turns.run').params.threadId");
+    const sessionId = await cdp.evaluate("window.__RPC_CALLS__.find((call) => call.method === 'operations.start').params.input.threadId");
     assert.equal(typeof sessionId, 'string');
     await cdp.push({ method: 'thread.text_delta', params: { text: '正在分析…', sessionId } });
     const streaming = await cdp.waitFor("!!document.querySelector('.streaming-assistant .content')");

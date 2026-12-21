@@ -7,10 +7,12 @@ import type { WorkflowDef } from '../../../host/kernel/autonomy.ts';
 import type { GraphRunRegistry } from '../core/GraphRunRegistry.ts';
 import type { ServerModule, ServerModuleContext } from '../core/ServerModule.ts';
 import type { AgentRuntimeHost } from '../core/AgentRuntimeHost.ts';
+import type { GraphsModuleDependencies } from '../core/ModuleDependencies.ts';
+import { unresolvedModuleDependencies } from '../core/ModuleDependencies.ts';
 
 /** 图运行落地管道的最小依赖面（从 ctx 提取，便于函数签名收窄）。 */
 interface GraphDeps {
-  readonly runtime: AgentRuntimeHost;
+  readonly runtime: Pick<AgentRuntimeHost, 'graphStore' | 'graphPorts'>;
   readonly graphRuns: GraphRunRegistry;
   notify(event: string, params: Record<string, unknown>): void;
   messageOf(error: unknown): string;
@@ -20,11 +22,12 @@ interface GraphDeps {
  * 多 Agent 编排模块（G-C，多 Agent 图存储）：图增删查 + 运行 + 实时状态。
  * 运行落地管道（`startGraphRun`）随本模块搬移：建态、登记、装配 `WorkflowRunner` 并接线通知。
  */
-class GraphsModule implements ServerModule {
+export class GraphsModule implements ServerModule {
   public readonly name = 'graphs';
+  public constructor(private readonly s: GraphsModuleDependencies) {}
 
   public register(ctx: ServerModuleContext): void {
-    const s = ctx.services;
+    const s = this.s;
     const deps: GraphDeps = {
       runtime: s.runtime,
       graphRuns: s.graphRuns,
@@ -88,7 +91,12 @@ class GraphsModule implements ServerModule {
 
 /** 便捷注册入口（与 `new GraphsModule()` 等价）。 */
 export function graphsModule(): ServerModule {
-  return new GraphsModule();
+  return graphsModuleFor(unresolvedModuleDependencies<'graphs'>());
+}
+
+/** W7 explicit-dependency factory used by the composition root. */
+export function graphsModuleFor(deps: GraphsModuleDependencies): ServerModule {
+  return new GraphsModule(deps);
 }
 
 

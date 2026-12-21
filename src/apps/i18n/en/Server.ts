@@ -281,6 +281,10 @@ export const SERVER: Readonly<Record<string, string>> = {
     'The workspace ownership lease is no longer valid; restart the service',
   '未获取工作区所有权': 'Workspace ownership was not acquired',
   '运行租约已失效': 'The runtime lease is no longer valid',
+  '服务正在关闭，不再接收新的变更操作': 'The service is shutting down and no longer accepts new mutating operations',
+  '服务尚未就绪或已停止': 'The service is not ready yet or has stopped',
+  '服务已停止或失败，不再接收新的变更操作': 'The service has stopped or failed and no longer accepts new mutating operations',
+  '生命周期状态不允许从 {from} 转换为 {to}': 'Lifecycle state cannot transition from {from} to {to}',
   '当前实例为只读模式，不能执行变更操作：{method}':
     'This instance is read-only and cannot run a mutating operation: {method}',
   '会话运行租约不存在': 'The session runtime lease does not exist',

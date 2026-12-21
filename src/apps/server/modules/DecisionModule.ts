@@ -1,6 +1,8 @@
 import { DECISION_FAILURE, RPC } from '@attestkern/app-contracts';
 import { AppText } from '../../i18n/AppText.ts';
 import type { ServerModule, ServerModuleContext } from '../core/ServerModule.ts';
+import type { DecisionModuleDependencies } from '../core/ModuleDependencies.ts';
+import { unresolvedModuleDependencies } from '../core/ModuleDependencies.ts';
 
 /**
  * 决策账本模块（2026-11-11）：`decision.*` 四个 RPC。
@@ -10,11 +12,12 @@ import type { ServerModule, ServerModuleContext } from '../core/ServerModule.ts'
  *
  * 服务层保持纯数据，失败用判别联合返回，**不抛 JSON-RPC 错误打断面板**。
  */
-class DecisionModule implements ServerModule {
+export class DecisionModule implements ServerModule {
   public readonly name = 'decision';
+  public constructor(private readonly s: DecisionModuleDependencies) {}
 
   public register(ctx: ServerModuleContext): void {
-    const s = ctx.services;
+    const s = this.s;
     ctx.rpc(RPC.decision.session, async (params) => {
       return s.decision.sessionOf(stringOf(params['threadId']));
     });
@@ -58,7 +61,12 @@ class DecisionModule implements ServerModule {
 
 /** 便捷注册入口（与 `new DecisionModule()` 等价）。 */
 export function decisionModule(): ServerModule {
-  return new DecisionModule();
+  return decisionModuleFor(unresolvedModuleDependencies<'decision'>());
+}
+
+/** W7 explicit-dependency factory used by the composition root. */
+export function decisionModuleFor(deps: DecisionModuleDependencies): ServerModule {
+  return new DecisionModule(deps);
 }
 
 

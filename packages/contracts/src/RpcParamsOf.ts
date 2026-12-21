@@ -92,6 +92,39 @@ export interface RpcParamsOf {
     sessionId: string;
     label?: string;
   };
+  'collaboration.budget.configure': Record<string, never>;
+  'collaboration.budget.estimate': Record<string, never>;
+  'collaboration.budget.reconcile': Record<string, never>;
+  'collaboration.github.connect': Record<string, never>;
+  'collaboration.github.disconnect': Record<string, never>;
+  'collaboration.member.invite': Record<string, never>;
+  'collaboration.member.revoke': Record<string, never>;
+  'collaboration.order.accept': Record<string, never>;
+  'collaboration.order.archive': Record<string, never>;
+  'collaboration.order.create': Record<string, never>;
+  'collaboration.order.inspect': Record<string, never>;
+  'collaboration.order.integrate': Record<string, never>;
+  'collaboration.order.pause': Record<string, never>;
+  'collaboration.order.plan': Record<string, never>;
+  'collaboration.order.start': Record<string, never>;
+  'collaboration.order.stop': Record<string, never>;
+  'collaboration.organization.create': Record<string, never>;
+  'collaboration.organization.delete': Record<string, never>;
+  'collaboration.organization.rename': Record<string, never>;
+  'collaboration.organization.transfer': Record<string, never>;
+  'collaboration.pr.merge': Record<string, never>;
+  'collaboration.pr.preview': Record<string, never>;
+  'collaboration.pr.publish': Record<string, never>;
+  'collaboration.pr.sync': Record<string, never>;
+  'collaboration.repair.trigger': Record<string, never>;
+  'collaboration.repository.add': Record<string, never>;
+  'collaboration.repository.deactivate': Record<string, never>;
+  'collaboration.repository.update': Record<string, never>;
+  'collaboration.snapshot': Record<string, never>;
+  'collaboration.team.start': Record<string, never>;
+  'collaboration.team.stop': Record<string, never>;
+  'collaboration.webhook.configure': Record<string, never>;
+  'collaboration.webhook.disable': Record<string, never>;
   'config.get': Record<string, never>;
   'config.update': {
     modelAdapter?: ModelAdapterId | null;
@@ -391,6 +424,32 @@ export interface RpcParamsOf {
     goal?: string;
     planMode?: boolean;
     sketchMode?: boolean;
+  };
+  'operations.cancel': {
+    id: string;
+    expectedVersion?: number;
+  };
+  'operations.events': {
+    id: string;
+    after?: number;
+    limit?: number;
+  };
+  'operations.get': {
+    id: string;
+  };
+  'operations.list': {
+    sessionId?: string;
+    state?: string;
+    limit?: number;
+    cursor?: string;
+  };
+  'operations.retry': {
+    id: string;
+  };
+  'operations.start': {
+    kind: string;
+    input: Record<string, unknown>;
+    idempotencyKey?: string;
   };
   'plugins.install': {
     name: string;

@@ -729,7 +729,7 @@ export class CliServerCmds extends CliIdentityDaemonCmds {
       bootstrapTicket,
       manageInstance,
     );
-    const code = await ServeShutdown.wait(server, announced.instancePath, () => app.shutdown());
+    const code = await ServeShutdown.wait(server, announced.instancePath, () => app.shutdown(), app.lifecycle);
     if (announced.readyPath !== '') ServeReadyFile.remove(announced.readyPath);
     return code;
   }

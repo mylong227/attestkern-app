@@ -4,6 +4,8 @@ import { AppError } from '../runtime/AppError.ts';
 import type { LongTermMemoryPort, MemoryFact, MemoryFactPatch } from '../../../host/kernel/contracts.ts';
 import { Id } from '../../../host/kernel/util.ts';
 import type { ServerModule, ServerModuleContext } from '../core/ServerModule.ts';
+import type { MemoryModuleDependencies } from '../core/ModuleDependencies.ts';
+import { unresolvedModuleDependencies } from '../core/ModuleDependencies.ts';
 
 /**
  * 事实卡视图（内核 TemporalFactCard 的只读子集；text/trust/expiresAt 内核侧可缺省）。
@@ -56,11 +58,12 @@ export function factsSnapshot(longTermMemory: unknown, nowMs: number): MemoryFac
  * 长期记忆管理模块（#G-D / 4.3）：列表/查看/增/改/删/检索 + 事实时间图（memory.facts，只读）
  * + 变更实时通知（`memory.changed`）。
  */
-class MemoryModule implements ServerModule {
+export class MemoryModule implements ServerModule {
   public readonly name = 'memory';
+  public constructor(private readonly s: MemoryModuleDependencies) {}
 
   public register(ctx: ServerModuleContext): void {
-    const s = ctx.services;
+    const s = this.s;
     const store = (): LongTermMemoryPort => s.options.config.longTermMemory;
     ctx.rpc(RPC.memory.facts, async () => factsSnapshot(store(), Date.now()));
     ctx.rpc(RPC.memory.list, async () => {
@@ -120,7 +123,12 @@ class MemoryModule implements ServerModule {
 
 /** 便捷注册入口（与 `new MemoryModule()` 等价）。 */
 export function memoryModule(): ServerModule {
-  return new MemoryModule();
+  return memoryModuleFor(unresolvedModuleDependencies<'memory'>());
+}
+
+/** W7 explicit-dependency factory used by the composition root. */
+export function memoryModuleFor(deps: MemoryModuleDependencies): ServerModule {
+  return new MemoryModule(deps);
 }
 
 

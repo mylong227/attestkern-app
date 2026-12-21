@@ -1,5 +1,7 @@
 import { RPC } from '@attestkern/app-contracts';
 import type { ServerModule, ServerModuleContext } from '../core/ServerModule.ts';
+import type { SurfaceModuleDependencies } from '../core/ModuleDependencies.ts';
+import { unresolvedModuleDependencies } from '../core/ModuleDependencies.ts';
 import { stringOf } from './RpcParams.ts';
 
 /**
@@ -10,11 +12,12 @@ import { stringOf } from './RpcParams.ts';
  *
  * 本模块只做参数校验后转发；领域逻辑在协作者里（各自可单测）。
  */
-class SurfaceModule implements ServerModule {
+export class SurfaceModule implements ServerModule {
   public readonly name = 'surface';
+  public constructor(private readonly s: SurfaceModuleDependencies) {}
 
   public register(ctx: ServerModuleContext): void {
-    const s = ctx.services;
+    const s = this.s;
     ctx.rpc(RPC.approval.tiers, async () => ({ tiers: s.approvalTiers.all() }));
     ctx.rpc(RPC.agents.list, async () => s.agents.list());
     ctx.rpc(RPC.search.all, async (params) => {
@@ -27,6 +30,10 @@ class SurfaceModule implements ServerModule {
 
 /** 便捷注册入口（与 `new SurfaceModule()` 等价）。 */
 export function surfaceModule(): ServerModule {
-  return new SurfaceModule();
+  return surfaceModuleFor(unresolvedModuleDependencies<'surface'>());
 }
 
+/** W7 explicit-dependency factory used by the composition root. */
+export function surfaceModuleFor(deps: SurfaceModuleDependencies): ServerModule {
+  return new SurfaceModule(deps);
+}

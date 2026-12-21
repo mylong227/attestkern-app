@@ -1,14 +1,18 @@
 import { RPC } from '@attestkern/app-contracts';
 import type { ServerModule, ServerModuleContext } from '../core/ServerModule.ts';
+import type { DeliveryModuleDependencies } from '../core/ModuleDependencies.ts';
+import { unresolvedModuleDependencies } from '../core/ModuleDependencies.ts';
 import { DeliveryInput } from '../services/delivery/DeliveryInput.ts';
 
 /** Framework registration only; all delivery behavior belongs to the facade. */
-class DeliveryModule implements ServerModule {
+export class DeliveryModule implements ServerModule {
   public readonly name = 'delivery';
+  public constructor(private readonly delivery: DeliveryModuleDependencies['delivery']) {}
 
   public register(ctx: ServerModuleContext): void {
-    ctx.rpc(RPC.delivery.collaboration, async (params) => (await ctx.services.delivery.collaboration(params['repo'])).dispatch('local-owner', params));
-    const project = (params: Record<string, unknown>) => ctx.services.delivery.project(params['repo']);
+    const delivery = this.delivery;
+    ctx.rpc(RPC.delivery.collaboration, async (params) => (await delivery.collaboration(params['repo'])).dispatch('local-owner', params));
+    const project = (params: Record<string, unknown>) => delivery.project(params['repo']);
     const id = (params: Record<string, unknown>) => DeliveryInput.text(params['id'], '交付单 id', 100);
     ctx.rpc(RPC.delivery.list, async (params) => (await project(params)).list());
     ctx.rpc(RPC.delivery.get, async (params) => (await project(params)).get(id(params)));
@@ -35,6 +39,10 @@ class DeliveryModule implements ServerModule {
 
 /** 便捷注册入口（与 `new DeliveryModule()` 等价）。 */
 export function deliveryModule(): ServerModule {
-  return new DeliveryModule();
+  return deliveryModuleFor(unresolvedModuleDependencies<'delivery'>());
 }
 
+/** W7 explicit-dependency factory used by the composition root. */
+export function deliveryModuleFor(deps: DeliveryModuleDependencies): ServerModule {
+  return new DeliveryModule(deps.delivery);
+}

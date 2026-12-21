@@ -3,6 +3,8 @@ import { RPC } from '@attestkern/app-contracts';
 import { AppText } from '../../i18n/AppText.ts';
 import { AppError } from '../runtime/AppError.ts';
 import type { ServerModule, ServerModuleContext } from '../core/ServerModule.ts';
+import type { SkillsModuleDependencies } from '../core/ModuleDependencies.ts';
+import { unresolvedModuleDependencies } from '../core/ModuleDependencies.ts';
 import {
   applyDraft,
   deleteSkill,
@@ -21,11 +23,12 @@ import {
  * 写路径 = config.skills 整段替换（SECTION_REPLACE 语义），生效 = 下一会话
  * （registry 为 boot 装配，与设置页其余段同语义）。
  */
-class SkillsModule implements ServerModule {
+export class SkillsModule implements ServerModule {
   public readonly name = 'skills';
+  public constructor(private readonly s: SkillsModuleDependencies) {}
 
   public register(ctx: ServerModuleContext): void {
-    const s = ctx.services;
+    const s = this.s;
     /** registry 全量（boot 装配真值；端口恒有）。 */
     const registrySkills = (): readonly {
       name: string;
@@ -97,7 +100,12 @@ class SkillsModule implements ServerModule {
 
 /** 便捷注册入口（与 `new SkillsModule()` 等价）。 */
 export function skillsModule(): ServerModule {
-  return new SkillsModule();
+  return skillsModuleFor(unresolvedModuleDependencies<'skills'>());
+}
+
+/** W7 explicit-dependency factory used by the composition root. */
+export function skillsModuleFor(deps: SkillsModuleDependencies): ServerModule {
+  return new SkillsModule(deps);
 }
 
 

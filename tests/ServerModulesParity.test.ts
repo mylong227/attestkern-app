@@ -46,8 +46,8 @@ describe('RPC parity 快照（coreModules）', () => {
   const entries = collectMethods(coreModules());
   const methods = entries.map((e) => e.method).sort();
 
-  it('方法总数 == 143（含 impact 域 4 方法；有意识地增减并同步 Web 客户端）', () => {
-    expect(methods.length).toBe(143);
+  it('方法总数 == 182（含 impact 域 4 方法、持久化操作 6 方法与协作 33 个独立命令；同步 Web 客户端）', () => {
+    expect(methods.length).toBe(182);
   });
 
   it('全量方法清单（按域前缀分组快照）', () => {
@@ -77,6 +77,39 @@ describe('RPC parity 快照（coreModules）', () => {
         "checkpoint.create",
         "checkpoint.list",
         "checkpoint.rollback",
+        "collaboration.budget.configure",
+        "collaboration.budget.estimate",
+        "collaboration.budget.reconcile",
+        "collaboration.github.connect",
+        "collaboration.github.disconnect",
+        "collaboration.member.invite",
+        "collaboration.member.revoke",
+        "collaboration.order.accept",
+        "collaboration.order.archive",
+        "collaboration.order.create",
+        "collaboration.order.inspect",
+        "collaboration.order.integrate",
+        "collaboration.order.pause",
+        "collaboration.order.plan",
+        "collaboration.order.start",
+        "collaboration.order.stop",
+        "collaboration.organization.create",
+        "collaboration.organization.delete",
+        "collaboration.organization.rename",
+        "collaboration.organization.transfer",
+        "collaboration.pr.merge",
+        "collaboration.pr.preview",
+        "collaboration.pr.publish",
+        "collaboration.pr.sync",
+        "collaboration.repair.trigger",
+        "collaboration.repository.add",
+        "collaboration.repository.deactivate",
+        "collaboration.repository.update",
+        "collaboration.snapshot",
+        "collaboration.team.start",
+        "collaboration.team.stop",
+        "collaboration.webhook.configure",
+        "collaboration.webhook.disable",
         "config.get",
         "config.update",
         "context.compact",
@@ -145,6 +178,12 @@ describe('RPC parity 快照（coreModules）', () => {
         "model.probe",
         "modes.get",
         "modes.set",
+        "operations.cancel",
+        "operations.events",
+        "operations.get",
+        "operations.list",
+        "operations.retry",
+        "operations.start",
         "plugins.install",
         "plugins.list",
         "plugins.reload",

@@ -1,19 +1,23 @@
 import { AppText } from '../../i18n/AppText.ts';
 import { jsonRpc, type RpcMessage } from '../../../host/kernel/runtime.ts';
-import { validateRpcParams } from '@attestkern/app-contracts';
 import type { AppServerOptions } from './AppServerState.ts';
-import { registerModules, type RpcHandler } from './ServerModule.ts';
 import { ServerServices } from './ServerServices.ts';
-import { coreModules } from '../modules/index.ts';
+import { composeServer } from './ComposeServer.ts';
 import type { ServerAutomations } from '../services/ServerAutomations.ts';
 import { providerPresets } from '../services/ProviderPresets.ts';
 import type { PluginProfile, ApplyProfileResult } from '../../../host/kernel/plugin.ts';
 import { WorkspaceOwnership } from '../runtime/WorkspaceOwnership.ts';
-import { assertRpcAccess } from './RpcAccessPolicy.ts';
-import { AppError } from '../runtime/AppError.ts';
-import { RequestContext, type AppRequestContext } from '../runtime/RequestContext.ts';
-import { asRpcMessage, rpcErrorResponse } from './RpcResponses.ts';
-import { log } from '../../../host/kernel/util.ts';
+import type { AppRequestContext } from '../runtime/RequestContext.ts';
+import { StorageRuntime } from '../storage/StorageRuntime.ts';
+import { LifecycleController } from '../runtime/LifecycleController.ts';
+import { RpcDispatcher } from './RpcDispatcher.ts';
+import { RpcProtocolGuard } from './RpcProtocolGuard.ts';
+import { join, resolve } from 'node:path';
+import { configFile } from '../../../host/kernel/config.ts';
+import { AttestHome } from '../../../host/kernel/util.ts';
+import { RecentErrorBuffer } from '../services/observability/RecentErrorBuffer.ts';
+import { RuntimeLogWriter } from '../services/observability/RuntimeLogWriter.ts';
+import { DiagnosticsService } from '../services/observability/DiagnosticsService.ts';
 
 export type { AppServerOptions } from './AppServerState.ts';
 
@@ -26,8 +30,8 @@ export type { AppServerOptions } from './AppServerState.ts';
  * 是被「上帝类」行数门禁逼出来的分层，91 个 `handlers.set` 散布 6 个文件，加一个能力要改 6~9 个文件。
  * 现在的结构：
  *   - **装配**：全部协作者在 {@link ServerServices} 按原顺序构建（逐字节等价搬移）；
- *   - **注册**：92 个 RPC 方法按业务域拆进 `../modules/*`（每域一个模块文件，见 `coreModules()`）；
- *   - **本类**只剩三件事——组装（services + modules + 传输挂钩 + 调度器）、分发（`handle`）、
+ *   - **注册**：RPC 方法按业务域拆进 `../modules/*`，由 `composeServer()` 注入窄依赖；
+ *   - **本类**只剩三件事——组装（services + modules + 传输挂钩 + 调度器）、委托分发（`handle` → `RpcDispatcher`）、
  *     生命周期（`loadPlugins` / `setPluginsReady` / `applyPluginProfile` / `shutdown` / `effectiveWorkspace`）。
  *
  * 嵌入方追加自定义模块：`new AppServer({ ..., modules: [defineModule(...)] })`
@@ -38,10 +42,20 @@ export class AppServer {
   private readonly services: ServerServices;
   /** 本进程工作区角色与所有权租约。 */
   private readonly ownership: WorkspaceOwnership;
-  /** RPC 方法表（模块注册产出；分发唯一事实源）。 */
-  private readonly handlers: Map<string, RpcHandler>;
+  /** RPC boundary/dispatcher (validation, access, errors, completion logs). */
+  private readonly dispatcher: RpcDispatcher;
   /** 自动化调度器（仅注入 automations 存储时启用）。 */
   private readonly automationScheduler?: ServerAutomations;
+  /** 统一 StorageKit（W4）；只读实例以只读连接挂载。 */
+  public readonly storage: StorageRuntime;
+  /** draining/stopping 的唯一生命周期状态。 */
+  public readonly lifecycle = new LifecycleController();
+  /** 最近错误的脱敏摘要缓冲（有界；供诊断与 RPC 错误出口使用）。 */
+  public readonly recentErrors = new RecentErrorBuffer();
+  /** 结构化本地运行日志；初始化失败时为 undefined，不阻断服务。 */
+  private runtimeLog: RuntimeLogWriter | undefined;
+  private diagnosticService: DiagnosticsService | undefined;
+  private shutdownPromise: Promise<void> | undefined;
 
   /**
    * 装配共享服务与全部模块，注册传输层监听并启动可选调度器。
@@ -54,25 +68,44 @@ export class AppServer {
       ...(options.runtimeHome !== undefined ? { home: options.runtimeHome } : {}),
     });
     ownership.acquire();
+    let storage: StorageRuntime | undefined;
     try {
-      this.services = new ServerServices(options, ownership);
+      this.lifecycle.markStarting();
+      storage = StorageRuntime.open({
+        ...(options.runtimeHome !== undefined ? { home: options.runtimeHome } : {}),
+        readOnly: ownership.role === 'read-only',
+      });
+      this.storage = storage;
+      this.services = new ServerServices(options, ownership, this.storage);
       ownership.setLostHandler(() => {
         this.services.runtime.cancelAll('shutdown');
         this.services.graphRuns.abortMatching('');
       });
       // 应用层文案目录的语言随启动配置（显式传入，不在此处读盘）；运行期 update 由 store 同步。
       AppText.setLocale(options.locale ?? 'zh');
-      const registered = registerModules(
-        [...coreModules(), ...(options.modules ?? [])],
-        this.services,
-        options,
-      );
-      this.handlers = registered.handlers;
+      const registered = composeServer(this.services, options);
       // 台账交给共享服务（rpc.list 内省模块在请求期读取）。
       this.services.rpcOwners = registered.owners;
       // 插件 RPC 面（2026-11 能力开放）：内置方法表为保留面——插件注册同名即加载失败；
       // 分发顺序：内置模块 → 插件贡献 → 404。提供器是惰性的（插件在 listen 后才加载）。
-      this.services.plugins.setReservedRpcProvider(() => new Set(this.handlers.keys()));
+      this.services.plugins.setReservedRpcProvider(() => new Set(registered.handlers.keys()));
+      const protocol = new RpcProtocolGuard();
+      this.dispatcher = new RpcDispatcher({
+        handlers: registered.handlers,
+        notifier: {
+          send: (message) => {
+      if (!jsonRpc.isCall(message) || jsonRpc.isRequest(message)
+        || protocol.notification(message.method, message.params ?? {})) {
+              options.transport.send(message);
+            }
+          },
+        },
+        protocol,
+        ownership,
+        lifecycle: this.lifecycle,
+        pluginHandlerOf: (method) => this.services.plugins.rpcHandlerOf(method),
+        onError: (error) => this.recordFailure(error),
+      });
       if (options.automations !== undefined && ownership.role === 'owner') {
         // M30 双定时器统一：注入的 ServerAutomations 自带调度核心（RoutineScheduler，
         // scope='server'）与执行语义（先落 lastRun / 单条失败可观测 / 防重入）。
@@ -91,15 +124,73 @@ export class AppServer {
       } else {
         options.transport.onMessage((message) => void this.handle(message));
       }
-      this.ownership = ownership;
+    this.ownership = ownership;
+      this.lifecycle.registerComponent('operations', () => this.services.operations.isHealthy);
+      this.lifecycle.registerComponent('storage', () => !this.storage.closed);
+      this.lifecycle.registerComponent('workspaceOwner', () =>
+        ownership.role === 'read-only' ? true : ownership.status().held,
+      );
+      this.lifecycle.registerComponent('bridge', () => options.transport !== undefined);
+      this.lifecycle.markReady();
+      this.services.recoverOperations();
+      this.initializeObservability(options);
       // 启动时异步探测一次当前 active 厂商（fire-and-forget，不阻塞 listen）。
       // 解决「页面刷新时模型下拉只有当前选中那一个」#OBS-4：探测拿到真实 /v1/models 后
       // 注入 probeCache，UI 重新拉 model.catalog 就能列出厂商全部模型。
       void this.warmActiveProvider();
     } catch (error) {
+      storage?.close();
+      this.lifecycle.markFailed(error instanceof Error ? error.message : String(error));
       ownership.release();
       throw error;
     }
+  }
+
+  /** 可选本地观测装配：日志目录失败只降级，不阻断业务启动。 */
+  private initializeObservability(options: AppServerOptions): void {
+    const home = options.runtimeHome === undefined ? AttestHome.dir() : resolve(options.runtimeHome);
+    try {
+      this.runtimeLog = new RuntimeLogWriter({ directory: join(home, 'logs') });
+    } catch {
+      this.runtimeLog = undefined;
+    }
+    this.diagnosticService = DiagnosticsService.forRuntime({
+      lifecycle: this.lifecycle,
+      storage: this.storage,
+      metrics: options.metrics,
+      ...(this.runtimeLog === undefined ? {} : { logWriter: this.runtimeLog }),
+      errors: this.recentErrors,
+      runtimeHome: home,
+      logsDirectory: join(home, 'logs'),
+      config: {
+        sources: [resolve(home, configFile.FILE_NAME)],
+        userConfigPath: resolve(home, configFile.FILE_NAME),
+        ...(options.configPath === undefined ? {} : { projectConfig: resolve(options.configPath) }),
+        autoApprove: options.autoApprove === true,
+        load: () => this.services.configStore.fileConfig(),
+      },
+    });
+  }
+
+  /** 记录失败摘要与结构化错误日志（不含 payload/凭据；失败静默）。 */
+  private recordFailure(error: unknown): void {
+    let record: ReturnType<RecentErrorBuffer['record']>;
+    try {
+      record = this.recentErrors.record(error);
+    } catch {
+      return;
+    }
+    this.runtimeLog?.log('error', 'runtime.error', {
+      ...(record.code === undefined ? {} : { code: record.code }),
+      ...(record.category === undefined ? {} : { category: record.category }),
+      ...(record.retryable === undefined ? {} : { retryable: record.retryable }),
+      ...(record.name.length > 0 ? { errorName: record.name } : {}),
+    });
+  }
+
+  /** 当前进程诊断摘要（只读；未完成装配时返回 undefined）。 */
+  public diagnostics(): ReturnType<DiagnosticsService['generate']> | undefined {
+    return this.diagnosticService?.generate();
   }
 
   /**
@@ -108,75 +199,7 @@ export class AppServer {
    * @returns 处理完成（响应已写回传输层）后 resolve，无载荷。
    */
   protected async handle(message: RpcMessage, supplied?: AppRequestContext): Promise<void> {
-    if (!jsonRpc.isRequest(message)) {
-      return;
-    }
-    const context = supplied ?? RequestContext.create();
-    await RequestContext.run(context, () =>
-      log.withTrace(context.traceId, async () => {
-        const started = Date.now();
-        const sendError = (error: AppError): void => {
-          this.services.options.transport.send(
-            asRpcMessage(rpcErrorResponse(message.id, error, error.message, context)),
-          );
-          log.warn('rpc.request.end', {
-            requestId: context.requestId,
-            method: message.method,
-            outcome: 'error',
-            errorCode: error.appCode,
-            category: error.category,
-            effect: error.effect,
-            retryable: error.retryable,
-            ms: Date.now() - started,
-          });
-        };
-        try {
-          context.signal.throwIfAborted();
-          // 分发顺序：内置模块 → 插件贡献（rpc.register 面）→ 404。
-          const handler = this.handlers.get(message.method) ?? this.pluginHandlerOf(message.method);
-          if (handler === undefined) {
-            sendError(
-              new AppError({
-                code: 'method_not_found',
-                message: AppText.t('方法不存在: {method}', { method: message.method }),
-              }),
-            );
-            return;
-          }
-          const params = message.params ?? {};
-          const invalid = validateRpcParams(message.method, params);
-          if (invalid !== null) {
-            sendError(
-              AppError.validation(
-                AppText.t('参数非法：{path} {message}', {
-                  path: invalid.path,
-                  message: invalid.message,
-                }),
-                { path: invalid.path, reason: invalid.message },
-              ),
-            );
-            return;
-          }
-          assertRpcAccess(this.ownership.role, this.ownership, message.method);
-          const result = await handler(params, context);
-          this.services.options.transport.send(jsonRpc.response(message.id, result));
-          log.info('rpc.request.end', {
-            requestId: context.requestId,
-            method: message.method,
-            outcome: 'ok',
-            resultCategory: 'success',
-            ms: Date.now() - started,
-          });
-        } catch (error) {
-          sendError(AppError.fromUnknown(error));
-        }
-      }),
-    );
-  }
-
-  /** 插件贡献的 RPC 处理器（内置模块未命中时兜底；无插件面则 undefined）。 */
-  private pluginHandlerOf(method: string): RpcHandler | undefined {
-    return this.services.plugins.rpcHandlerOf(method);
+    await this.dispatcher.handle(message, supplied);
   }
 
   /**
@@ -265,21 +288,63 @@ export class AppServer {
    * @returns 等待结束（无论是否全部收尾）后 resolve。
    */
   public async shutdown(): Promise<void> {
-    this.automationScheduler?.stop();
-    await this.services.closeDeliveries();
-    await this.services.closeImpact();
-    this.services.runtime.cancelAll('shutdown');
-    this.services.graphRuns.abortMatching('');
-    const deadline = Date.now() + 5_000;
-    while (
-      (this.services.runtime.runningSessionIds().length > 0 || this.services.activeTurns.size > 0) &&
-      Date.now() < deadline
-    ) {
-      await new Promise((resolve) => setTimeout(resolve, 50));
+    if (this.shutdownPromise !== undefined) return this.shutdownPromise;
+    this.shutdownPromise = this.performShutdown();
+    return this.shutdownPromise;
+  }
+
+  /** 分阶段关闭：摘流 → 停调度/取消 → 等待落盘 → 关插件与租约 → 关存储。 */
+  private async performShutdown(): Promise<void> {
+    this.lifecycle.beginDrain('shutdown');
+    const budgetMs = 8_000;
+    const deadline = Date.now() + budgetMs;
+    const remaining = (): number => Math.max(0, deadline - Date.now());
+    const bounded = async (action: () => Promise<void> | void): Promise<boolean> => {
+      const left = remaining();
+      if (left === 0) return false;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      try {
+        const done = await Promise.race([
+          Promise.resolve().then(action).then(() => true),
+          new Promise<boolean>((resolve) => { timer = setTimeout(() => resolve(false), left); }),
+        ]);
+        return done;
+      } catch {
+        return false;
+      } finally {
+        if (timer !== undefined) clearTimeout(timer);
+      }
+    };
+    try {
+      if (!(await bounded(() => { this.automationScheduler?.stop(); }))) {
+        this.lifecycle.markFailed('shutdown_budget_exhausted');
+        return;
+      }
+      this.lifecycle.markStopping();
+      // 先记录取消意图，再中止底层请求；每一步共享同一关闭预算。
+      await bounded(() => { this.services.runtime.cancelAll('shutdown'); });
+      await bounded(() => { this.services.graphRuns.abortMatching(''); });
+      await bounded(() => this.services.closeOperations());
+      await bounded(() => this.services.closeDeliveries());
+      await bounded(() => this.services.closeImpact());
+      const waitForTurns = async (): Promise<void> => {
+        while (
+          (this.services.runtime.runningSessionIds().length > 0 || this.services.activeTurns.size > 0) &&
+          remaining() > 0
+        ) {
+          await new Promise<void>((resolve) => setTimeout(resolve, 50));
+        }
+      };
+      await bounded(waitForTurns);
+      await bounded(() => { this.services.closeSessionLeases(); });
+      await bounded(() => this.services.plugins.shutdown());
+    } finally {
+      // 关闭存储不可被超时跳过；未完成的运行期操作已在上面写入取消/失败状态。
+      this.services.closeStorage();
+      this.runtimeLog?.close();
+      this.ownership.release();
+      if (this.lifecycle.current === 'stopping' || this.lifecycle.current === 'draining') this.lifecycle.finishStopped();
     }
-    this.services.closeSessionLeases();
-    await this.services.plugins.shutdown();
-    this.ownership.release();
   }
 }
 

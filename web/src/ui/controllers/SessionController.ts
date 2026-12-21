@@ -20,6 +20,7 @@ import { EventFields } from '../models/EventFields.ts';
 import { RewindImpact } from '../models/RewindImpact.ts';
 import { CheckpointNamer } from '../models/CheckpointNamer.ts';
 import { t } from '../i18n/I18n.ts';
+import { SessionsStore } from '../stores/SessionsStore.ts';
 
 /** 历史分页页大小（首屏只取尾部；更早内容按需补拉）。 */
 const HISTORY_PAGE_SIZE = UI_TUNABLES.historyPageSize;
@@ -43,6 +44,8 @@ export class SessionController {
   private readonly ticker: SessionTicker;
   /** `loadThread` 的请求代际（后发请求递增；陈旧响应据此刻弃）。 */
   private loadGeneration = 0;
+  /** W9 会话域 store（同一快照镜像进 App 状态；项目代数随隐式/显式切换推进）。 */
+  public readonly sessionsStore: SessionsStore;
   /** 全局会话列表的请求代数，与单个对话的加载代数分开持有。 */
   private refreshGeneration = 0;
   /** 完整列表请求被新刷新替代时，保留归档读取意图，直到最新完整响应生效。 */
@@ -56,6 +59,8 @@ export class SessionController {
    * 与本地回合 finally 的 drain 同一口径）。
    */
   private remoteBusyThread: string | null = null;
+  /** 提交队列里最近一次等待落盘的会话列表（React 延迟提交时旧列表尚未反映 store，不能当基线）。 */
+  private pendingSessionsMirror: SessionEntry[] | null = null;
   /** 本页面生命周期里「见过在跑」的会话：只在它转停时提醒（避免首屏把历史停止当成刚完成）。 */
   private readonly runningSeen = new Set<string>();
   /** 远端回合（打开在跑会话）收尾后的联动钩子：组合根接 `ComposerController.queueDrain`。 */
@@ -91,6 +96,11 @@ export class SessionController {
   public constructor(host: AppHost, services: AppServices) {
     this.host = host;
     this.services = services;
+    this.sessionsStore = new SessionsStore({
+      sessions: host.getState().sessions ?? [],
+      workspaceEpoch: host.getState().workspaceEpoch ?? 0,
+    });
+    this.sessionsStore.useMergeReducer((prev, fromDisk) => this.services.reducers.mergeSessions([...prev], [...fromDisk]));
     this.modes = new DeferredModes((id, patch) => services.api.threads.modesSet(id, patch));
     // 默认**挂载**：刷新 / 深链 / 全新控制器都要能收流式事件，只有点「新建」才摘。
     this.viewAttachment = new ViewAttachment();
@@ -104,6 +114,26 @@ export class SessionController {
     });
     // 一次绑定**全部**原型方法（见 MethodBinder：手写清单曾漏掉 rename/delete/fork ⇒「删除无效」）。
     MethodBinder.bindAll(this);
+  }
+
+  /** 把 store 列表镜像进 App 状态（唯一写 sessions 的地方之一）。 */
+  private mirrorSessions(sessions: readonly SessionEntry[]): void {
+    const mirror = [...sessions];
+    this.pendingSessionsMirror = mirror;
+    this.host.patch({ sessions: mirror });
+  }
+
+  /** 当前视图可见的列表：若已提交镜像仍是同一引用则用宿主最新值，否则用等待提交的镜像。 */
+  private visibleSessions(): SessionEntry[] {
+    const hostSessions = this.host.getState().sessions;
+    if (this.pendingSessionsMirror !== null && hostSessions !== this.pendingSessionsMirror) return [...this.pendingSessionsMirror];
+    return [...hostSessions];
+  }
+
+  /** 推进工作区代数：以宿主当前代数 +1 同时写 store 与 App 状态。 */
+  private advanceWorkspaceEpoch(): void {
+    const next = this.sessionsStore.advanceFrom(this.host.getState().workspaceEpoch);
+    this.host.patch({ workspaceEpoch: next });
   }
 
   /**
@@ -255,8 +285,11 @@ export class SessionController {
         pinned: s.pinned === true,
       }));
       if (requestedArchived) this.archivedDelivery = fromDisk.filter((row) => row.archived);
-      this.host.patch((s) => generation === this.refreshGeneration
-        ? { sessions: this.services.reducers.mergeSessions(s.sessions, fromDisk) } : {});
+      if (generation === this.refreshGeneration) {
+        // mergeSessions 的第一个参数是旧视图的真实前态（含尚未落盘的行/归档行），不能换成 store 中旧的已提交快照。
+        const merged = this.sessionsStore.mergeDisk(this.visibleSessions(), fromDisk);
+        this.mirrorSessions(merged);
+      }
       // 后台回合完成提醒（2026-11-17 粘性批次）：运行态 true→false 的下降沿补一条站内 toast。
       // 桌面通知只覆盖本页面发起的回合（applySuccess）；浏览器端切到别的会话干活时，
       // 后台会话完成此前是无声的。当前会话的收尾不在此提醒（applySuccess / 远端解忙各自处理）。
@@ -339,7 +372,7 @@ export class SessionController {
       if (switched) {
         // 项目身份变了：通知界面重取项目清单与文件树（此前只 refreshSessions ⇒ 侧栏项目名、
         // 面包屑、文件树仍停在旧项目，点旧树里的文件会落到新工作区而失败）。
-        this.host.patch((s) => ({ workspaceEpoch: s.workspaceEpoch + 1 }));
+        this.advanceWorkspaceEpoch();
         await this.refreshSessions();
       }
       if (generation !== this.loadGeneration) return;
@@ -383,7 +416,7 @@ export class SessionController {
       this.remoteBusyThread = remoteRunning ? id : null;
       // #OBS-12：busy / activeTool 已在上面同一笔 patch 里复位；这里克隆 sessions 数组强制
       // 会话行重渲染，让刚加载会话的运行态徽标与行菜单立刻对齐（成本一次渲染，可接受）。
-      this.host.patch((s) => ({ sessions: s.sessions.map((x) => x) }));
+      this.mirrorSessions(this.sessionsStore.replace(this.visibleSessions()));
       this.ticker.now();
       // F8：把当前会话写进 hash，支持深链 / 浏览器前进后退。
       this.services.navigate({ threadId: id });
@@ -513,7 +546,7 @@ export class SessionController {
    */
   public onWorkspaceSwitched(): void {
     // 显式切项目同样要通知界面重取项目清单/文件树（与打开别家会话的隐式切换同一出口）。
-    this.host.patch((s) => ({ workspaceEpoch: s.workspaceEpoch + 1 }));
+    this.advanceWorkspaceEpoch();
     this.newSession();
     void this.refreshSessions();
   }
@@ -563,7 +596,7 @@ export class SessionController {
       // 刷新走 `mergeSessions(prev, fromDisk)`，而它的契约是「保留内存态中**未落盘**的会话」——
       // 删除成功后该 id 恰好「不在磁盘上」，于是被当成「未落盘的新会话」**原样留下**：文件删了、
       // 行还在；用户再点一次删除就是 `session_not_found`（文件真没了）。故本地先移除再刷新。
-      this.host.patch((s) => ({ sessions: s.sessions.filter((x) => x.id !== id) }));
+      this.mirrorSessions(this.sessionsStore.remove(id));
       if (this.host.getState().currentThreadId === id) this.newSession();
       await this.refreshSessions();
       this.services.toast(r.ok ? t('会话已删除') : t('该会话未落盘，已从列表移除'), 'ok');
@@ -580,17 +613,16 @@ export class SessionController {
    */
   public async setPinned(id: string, pinned: boolean): Promise<void> {
     const before = this.host.getState().sessions;
-    this.host.patch({
-      sessions: before.map((x) => (x.id === id ? { ...x, pinned } : x)),
-    });
+    this.mirrorSessions(this.sessionsStore.replace(before));
+    this.mirrorSessions(this.sessionsStore.patch(id, { pinned }));
     try {
       const r = await this.services.api.sessions.setSessionPinned(id, pinned);
       if (!r.ok) {
-        this.host.patch({ sessions: before });
+        this.mirrorSessions(this.sessionsStore.replace(before));
         this.services.toast(t('置顶失败：{msg}', { msg: r.error ?? '' }), 'err');
       }
     } catch (e) {
-      this.host.patch({ sessions: before });
+      this.mirrorSessions(this.sessionsStore.replace(before));
       this.services.toast(t('置顶失败：{msg}', { msg: (e as Error).message }), 'err');
     }
   }
@@ -621,7 +653,7 @@ export class SessionController {
    * @returns 异步完成
    */
   public async reorderSessions(ordered: SessionEntry[]): Promise<void> {
-    this.host.patch({ sessions: ordered });
+    this.mirrorSessions(this.sessionsStore.reorder(ordered));
     try {
       await this.services.api.sessions.reorderSessions(ordered.map((s) => s.id));
     } catch (e) {

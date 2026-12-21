@@ -4,9 +4,11 @@ import { jsonRpc, type RpcMessage, type RpcRequest } from '../../../host/kernel/
 import type { Transport } from '../../../host/kernel/runtime.ts';
 import { type WsConnection } from '../../../host/kernel/runtime.ts';
 import { SseFanout } from './SseFanout.ts';
-import { EnterpriseAuth } from '../../enterprise/index.ts';
+import type { Authenticator } from './AuthPort.ts';
+import { EnterpriseSubjectPolicy } from './EnterpriseSubjectPolicy.ts';
 import { PendingRequests } from '../../../host/kernel/util.ts';
-import { ENV, RPC } from '@attestkern/app-contracts';
+import { ENV } from '@attestkern/app-contracts';
+import { protocolDocument } from '@attestkern/app-contracts';
 import { AppError } from '../runtime/AppError.ts';
 import {
   RequestContext,
@@ -75,30 +77,18 @@ export class HttpBridgeTransport implements Transport {
   public static readonly LONG_REQUEST_TIMEOUT_MS = RuntimeConfig.server.httpLongRequestTimeoutMs;
 
   /** 走**长预算**的 RPC 方法（同步等待 agent / 编排跑完的那些）。 */
-  private static readonly LONG_RUNNING_METHODS: ReadonlySet<string> = new Set<string>([
-    RPC.turns.run,
-    RPC.threads.create,
-    RPC.threads.continue,
-    // fork 会复制历史并跑完整回合（`agent.fork()`）；60s 假超时会让客户端丢掉新会话 id，
-    // 用户重试即产生重复回合/孤儿会话。
-    RPC.threads.fork,
-    RPC.graph.run,
-    // 自动化「立即运行」走 `turns.createThread()`，同样是完整回合。
-    RPC.automations.run,
-    RPC.delivery.propose,
-    RPC.delivery.criteria,
-    RPC.delivery.integrate,
-  ]);
-
   /**
    * 取某个 RPC 方法的等待上限（纯函数，便于单测）。
    * @param method JSON-RPC 方法名（`turns.run` 等长任务走长预算）
    * @returns 等待上限（毫秒）
    */
   public static timeoutFor(method: string): number {
-    return HttpBridgeTransport.LONG_RUNNING_METHODS.has(method)
-      ? HttpBridgeTransport.LONG_REQUEST_TIMEOUT_MS
-      : HttpBridgeTransport.REQUEST_TIMEOUT_MS;
+    const contract = protocolDocument().methods[method];
+    if (contract === undefined) return HttpBridgeTransport.REQUEST_TIMEOUT_MS;
+    if (contract.timeoutMs >= 1_800_000) return HttpBridgeTransport.LONG_REQUEST_TIMEOUT_MS;
+    return contract.timeoutMs <= 60_000
+      ? HttpBridgeTransport.REQUEST_TIMEOUT_MS
+      : HttpBridgeTransport.LONG_REQUEST_TIMEOUT_MS;
   }
 
   /** 入站消息回调（AppServer 注册；第二参数携带关联 ID 与等待生命周期）。 */
@@ -126,7 +116,7 @@ export class HttpBridgeTransport implements Transport {
   /** 认证成功的主体回调（HTTP 路由据此下发企业会话 cookie，供 SSE/文件面复用）。 */
   private subjectSink: ((sub: string) => void) | undefined;
   /** 企业鉴权门禁（D2，opt-in）：设置后所有入站 RPC 调用需有效 Bearer 令牌，fail-closed。 */
-  private readonly auth?: EnterpriseAuth | undefined;
+  private readonly auth?: Authenticator | undefined;
   /** 超时预算覆写（单测注入；缺省用类常量）。 */
   private readonly timeouts: HttpBridgeTimeouts;
   /**
@@ -156,7 +146,7 @@ export class HttpBridgeTransport implements Transport {
    * @param auth 企业鉴权门禁（opt-in；缺省则不做 Bearer 校验）
    * @param timeouts 超时预算覆写（**仅供单测**把 60s / 30min / 宽限期缩到毫秒级；生产不传即用类常量）
    */
-  public constructor(auth?: EnterpriseAuth, timeouts?: HttpBridgeTimeouts) {
+  public constructor(auth?: Authenticator, timeouts?: HttpBridgeTimeouts) {
     this.auth = auth;
     this.timeouts = timeouts ?? {};
     this.clientsGoneGraceMs = timeouts?.clientsGoneGraceMs ?? resolveClientsGoneGraceMs();
@@ -288,7 +278,7 @@ export class HttpBridgeTransport implements Transport {
           context,
         );
       }
-      if (!EnterpriseAuth.subjectAllowed(subject.sub)) {
+      if (!EnterpriseSubjectPolicy.allowed(subject.sub)) {
         return rpcErrorResponse(
           message.id,
           AppError.forbidden(AppText.t('该主体无权访问本工作台')),
@@ -336,7 +326,7 @@ export class HttpBridgeTransport implements Transport {
               );
               return;
             }
-            if (!EnterpriseAuth.subjectAllowed(subject.sub)) {
+            if (!EnterpriseSubjectPolicy.allowed(subject.sub)) {
               connection.send(
                 JSON.stringify(
                   rpcErrorResponse(
@@ -388,7 +378,8 @@ export class HttpBridgeTransport implements Transport {
       // 预算**按方法**取：普通 RPC 60s（防悬挂/泄漏），长任务 RPC（turns.run 等同步等 agent 的）30min
       // —— 一刀切 60s 会在回合仍在正常推进时报错（详见 LONG_REQUEST_TIMEOUT_MS 的说明）。
       // 等待上限：长任务方法走长预算（实例级覆写供单测缩到毫秒级）。
-      const methodMs = HttpBridgeTransport.LONG_RUNNING_METHODS.has(message.method)
+      const longRequest = HttpBridgeTransport.timeoutFor(message.method) === HttpBridgeTransport.LONG_REQUEST_TIMEOUT_MS;
+      const methodMs = longRequest
         ? (this.timeouts.longMs ?? HttpBridgeTransport.LONG_REQUEST_TIMEOUT_MS)
         : (this.timeouts.normalMs ?? HttpBridgeTransport.REQUEST_TIMEOUT_MS);
       const remainingMs =

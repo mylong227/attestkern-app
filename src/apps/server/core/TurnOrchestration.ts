@@ -1,5 +1,7 @@
-import { INTERJECT_ACTION, NOTIFY, SESSION_FAILURE } from '@attestkern/app-contracts';
+import { APP_ERROR_CATALOG, INTERJECT_ACTION, NOTIFY, OPERATION_STATES as OPERATION_VIEW_STATES, SESSION_FAILURE, type AppErrorCode, type OperationView } from '@attestkern/app-contracts';
 import { AppText } from '../../i18n/AppText.ts';
+import { AppError } from '../runtime/AppError.ts';
+import { RequestContext } from '../runtime/RequestContext.ts';
 import { RuntimeConfig } from '../../config/RuntimeConfig.ts';
 import type { ImageContent, FileAttachment } from '../../../host/kernel/contracts.ts';
 import { Id } from '../../../host/kernel/util.ts';
@@ -138,6 +140,60 @@ export class TurnOrchestration {
    * @returns 线程结果（sessionId、事件与用量）
    */
   public async runTurn(params: Record<string, unknown>): Promise<unknown> {
+    const suppliedKey = typeof params['idempotencyKey'] === 'string' ? params['idempotencyKey'].trim() : '';
+    // Legacy `turns.run` callers predate durable commands and do not send a key. Keep that
+    // surface working while `operations.start` remains strict; callers that need cross-request
+    // replay protection use operations.start or supply a stable key here.
+    const idempotencyKey = suppliedKey !== ''
+      ? suppliedKey
+      : `legacy-turns-run:${RequestContext.current()?.requestId ?? Id.id('turn')}`;
+    const operation = await this.s.operations.start({
+      kind: 'turn',
+      input: { ...params },
+      idempotencyKey,
+    }, RequestContext.current());
+    if (operation.state === OPERATION_VIEW_STATES.queued || operation.state === OPERATION_VIEW_STATES.running || operation.state === OPERATION_VIEW_STATES.waitingInput || operation.state === OPERATION_VIEW_STATES.canceling) {
+      return this.turnResultOf(await this.s.operations.awaitTerminal(operation.id, RequestContext.current()?.signal));
+    }
+    if (operation.state !== OPERATION_VIEW_STATES.succeeded) throw this.operationFailure(operation);
+    return this.turnResultOf(operation);
+  }
+
+  /** 保留既有 `turns.run` 返回态势；新客户端使用 `operations.*` 获得持久视图。 */
+  private turnResultOf(operation: OperationView): unknown {
+    if (operation.state === OPERATION_VIEW_STATES.canceled || operation.state === OPERATION_VIEW_STATES.interrupted) {
+      return { ok: false, error: operation.state, operationId: operation.id };
+    }
+    if (operation.state !== OPERATION_VIEW_STATES.succeeded) throw this.operationFailure(operation);
+    const result = operation.result;
+    if (typeof result !== 'object' || result === null || Array.isArray(result)) {
+      throw AppError.internal('操作成功但缺少回合结果', 'none');
+    }
+    const record = result as Record<string, unknown>;
+    if (typeof record['threadId'] !== 'string' || record['threadId'] === '') {
+      throw AppError.internal('操作成功但缺少 threadId', 'none');
+    }
+    return { ...record, operationId: operation.id };
+  }
+
+  private operationFailure(operation: OperationView): AppError {
+    const error = operation.error;
+    const known = error !== undefined && Object.hasOwn(APP_ERROR_CATALOG, error.code);
+    if (known && error !== undefined) {
+      return new AppError({
+        code: error.code as AppErrorCode,
+        message: error.message,
+        operationId: operation.id,
+        ...(error.effect === undefined ? {} : { effect: error.effect }),
+        ...(error.retryable === undefined ? {} : { retryable: error.retryable }),
+      });
+    }
+    return AppError.unavailable(`操作未成功完成：${operation.state}`);
+  }
+
+  /** 持久化操作执行器：真实身份来自操作输入（不是第二个默认会话）。 */
+  public async executeOperation(operation: import('../operations/OperationsRepository.ts').OperationRecord, signal: AbortSignal): Promise<unknown> {
+    const params = operation.input;
     await this.s.awaitPlugins();
     const requestedThreadId = String(params['threadId'] ?? '');
     // 新会话由服务端预生成 id：否则 `activeTurns` 只能记在空串下，`sessions.delete` /
@@ -146,9 +202,15 @@ export class TurnOrchestration {
     // 单飞锁：同一 threadId 的第二个回合直接拒绝。没有它会两个回合各自 hydrate、
     // 各自在回合末全量覆盖写 ⇒ 后写者静默吃掉先写者的事件历史。
     if (!(await this.s.acquireSession(threadId))) {
-      return { ok: false, error: SESSION_FAILURE.running };
+      throw AppError.conflict(SESSION_FAILURE.running);
     }
+    const onAbort = (): void => {
+      this.s.runtime.cancelAll('user', threadId);
+      this.s.graphRuns.abortMatching(threadId);
+    };
+    signal.addEventListener('abort', onAbort, { once: true });
     try {
+      signal.throwIfAborted();
       this.s.guardSession(threadId);
       const prompt = String(params['prompt'] ?? '');
       const images = params['images'] as readonly ImageContent[] | undefined;
@@ -164,13 +226,13 @@ export class TurnOrchestration {
       // 显式给了 threadId 一律走 resume：服务端重启后 `threads` 缓存为空，但存档可能
       // 还在——若按「不在缓存就 runTask」处理，会用同一个 id 覆盖（清空）已有历史。
       // resume 空存档等价于新建（Agent 会补 session_meta），故两条路径都安全。
-      const result =
-        requestedThreadId !== '' || this.s.threads.has(threadId)
-          ? await (await this.s.runtime.agent()).resume(threadId, effective, images, files)
-          : await (await this.s.runtime.agent()).runTask(effective, images, files, threadId);
+      const result = requestedThreadId !== ''
+        ? await (await this.s.runtime.agent()).resume(threadId, effective, images, files)
+        : await (await this.s.runtime.agent()).runTask(effective, images, files, threadId);
       this.s.threads.set(result.sessionId, result.sessionId);
       return this.threadResult(result);
     } finally {
+      signal.removeEventListener('abort', onAbort);
       this.s.releaseSession(threadId);
       // B1：回合结束事件流落盘——读档缓存失效（下次翻页读新流）。
       invalidateEventsCache(threadId);

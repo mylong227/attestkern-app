@@ -135,4 +135,13 @@ export const DELIVERY: Record<string, string> = {
   '包管理器与项目声明不一致，请先准备匹配环境：': 'The installed package manager does not match the project declaration; prepare the matching environment first: ',
   '评审模型': 'Review model',
   '已验收或归档的交付单不可修改': 'Accepted or archived delivery orders are read-only',
+  '交付单版本已变化，请刷新后重试': 'The delivery order changed; refresh and retry',
+  '服务正在关闭，不再接收新的请求': 'The service is shutting down and no longer accepts new requests',
+  '服务关闭时执行仍未完成；外部副作用未知，须核对结果': 'Execution was still unfinished when the service closed; external effects are unknown and must be reconciled',
+  '等待连接已断开；操作仍独立执行，可通过 operations.get 恢复': 'The waiting connection closed; the operation continues independently and can be recovered through operations.get',
+  '操作在开始前已取消': 'The operation was canceled before it started',
+  '服务关闭前操作尚未开始，可显式重试': 'The operation had not started before the service closed and can be retried explicitly',
+  '操作仍在执行，当前状态：{state}': 'The operation is still running; current state: {state}',
+  '操作结果未知，需先核对外部副作用，不能直接取消': 'The operation result is unknown; reconcile external effects before canceling',
+  'restore 需要 --from PATH': 'restore requires --from PATH',
 };

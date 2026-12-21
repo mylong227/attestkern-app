@@ -9,7 +9,7 @@ import { AppError } from '../runtime/AppError.ts';
  * 默认拒绝未知方法与插件自定义方法：新增查询若要在只读实例暴露，必须在这里有意识地
  * 声明，不能因漏写 deny 分支而悄悄获得写权限。
  */
-const READ_ONLY_RPC_METHODS: ReadonlySet<string> = new Set([
+export const READ_ONLY_RPC_METHODS: ReadonlySet<string> = new Set([
   RPC.agents.list,
   RPC.approval.pending,
   RPC.approval.tiers,
@@ -67,6 +67,13 @@ const READ_ONLY_RPC_METHODS: ReadonlySet<string> = new Set([
   RPC.skills.get,
   RPC.skills.list,
   RPC.threads.get,
+  RPC.operations.get,
+  RPC.operations.list,
+  RPC.operations.events,
+  RPC.collaboration.budget.estimate,
+  RPC.collaboration.order.inspect,
+  RPC.collaboration.pr.sync,
+  RPC.collaboration.snapshot,
   RPC.trace.read,
   RPC.usage.stats,
   RPC.vault.list,
@@ -81,7 +88,7 @@ const READ_ONLY_RPC_METHODS: ReadonlySet<string> = new Set([
  */
 export function assertRpcAccess(
   role: RuntimeRole,
-  ownership: WorkspaceOwnership,
+  ownership: Pick<WorkspaceOwnership, 'assertHeld'>,
   method: string,
 ): void {
   if (role === 'owner') {

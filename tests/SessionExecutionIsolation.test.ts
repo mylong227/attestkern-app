@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { AgentRuntimeHost, type AgentRuntimeDeps } from '../src/apps/server/core/AgentRuntimeHost.ts';
 import { AppServer } from '../src/apps/server/core/AppServer.ts';
+import { LifecycleController } from '../src/apps/server/runtime/LifecycleController.ts';
 import { ServerServices } from '../src/apps/server/core/ServerServices.ts';
 import { TurnOrchestration } from '../src/apps/server/core/TurnOrchestration.ts';
 import { SessionRewindService } from '../src/apps/server/services/session/SessionRewindService.ts';
@@ -81,12 +82,19 @@ test('退出时取消所有实例并中止图任务，再执行插件收尾', as
   let graphsStopped = false;
   let pluginsClosed = false;
   let ownershipReleased = false;
+  const lifecycle = new LifecycleController();
+  lifecycle.markStarting();
+  lifecycle.markReady();
+  let storageClosed = false;
   const app = {
+    lifecycle,
+    runtimeLog: undefined,
     services: {
       runtime,
       activeTurns: new Set<string>(),
       closeDeliveries: async () => {},
       closeImpact: async () => {},
+      closeStorage: () => { assert.equal(runtime.runningSessionIds().length, 0); storageClosed = true; },
       closeSessionLeases: () => undefined,
       graphRuns: { abortMatching: (id: string) => { assert.equal(id, ''); graphsStopped = true; } },
       plugins: { shutdown: async () => {
@@ -95,11 +103,17 @@ test('退出时取消所有实例并中止图任务，再执行插件收尾', as
       } },
     },
     ownership: { release: () => { ownershipReleased = true; } },
+    performShutdown: (AppServer.prototype as unknown as {
+      performShutdown: (this: AppServer) => Promise<void>;
+    }).performShutdown,
   } as unknown as AppServer;
   await AppServer.prototype.shutdown.call(app);
   assert.deepEqual(old.cancelled, ['shutdown']);
   assert.deepEqual(current.cancelled, ['shutdown']);
-  assert.equal(graphsStopped && pluginsClosed && ownershipReleased, true);
+  assert.equal(graphsStopped && pluginsClosed && ownershipReleased && storageClosed, true);
+  // Late plugins cannot re-open the shut-down host.
+  lifecycle.finishStopped();
+  assert.equal(lifecycle.current, 'stopped');
 });
 
 test('回退等待历史期间持有会话锁，成功和异常均释放', async () => {

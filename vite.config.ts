@@ -30,6 +30,8 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     emptyOutDir: true,
+    // Vite 8 emits this through Rolldown's build; the report reads web/dist/.vite/manifest.json.
+    manifest: true,
     // `hidden`：生成 .map 但不写 sourceMappingURL 注释——浏览器不自动加载，
     // 报错上报方持有 map 时才可用；换来压榨后可诊断性。
     sourcemap: 'hidden',

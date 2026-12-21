@@ -1,3 +1,5 @@
+import type { Authenticator } from '../server/transport/AuthPort.ts';
+import { EnterpriseSubjectPolicy } from '../server/transport/EnterpriseSubjectPolicy.ts';
 import { AppText } from '../i18n/AppText.ts';
 import crypto from 'node:crypto';
 import { chmodSync, readFileSync, writeFileSync } from 'node:fs';
@@ -7,7 +9,6 @@ import type { OidcDiscovery } from './../../host/contracts/ports/enterprise/Oidc
 import type { AuthState } from './../../host/contracts/ports/enterprise/AuthState.ts';
 import type { IdTokenVerifierPort } from './../../host/contracts/ports/enterprise/IdTokenVerifier.ts';
 import type { PkcePair, TokenSet } from './../../host/contracts/ports/enterprise/OidcFlow.ts';
-import { ENV } from '@attestkern/app-contracts';
 import { DIGEST_ALGORITHM } from '../server/services/DigestAlgorithm.ts';
 
 /**
@@ -506,7 +507,7 @@ const oidcClient = new OidcClient();
  * @beta
  * 企业认证门禁：持有 discovery + 可重载 JWKS，校验 Bearer 令牌并返回主体。fail-closed。
  */
-export class EnterpriseAuth {
+export class EnterpriseAuth implements Authenticator {
   /**
    * JWKS 拉取超时（毫秒）：5 秒。
    *
@@ -546,13 +547,7 @@ export class EnterpriseAuth {
    * @returns 允许时为 true
    */
   public static subjectAllowed(sub: string): boolean {
-    const raw = (process.env[ENV.enterpriseSubjects] ?? '').trim();
-    if (raw === '') return true;
-    return raw
-      .split(',')
-      .map((item) => item.trim())
-      .filter((item) => item !== '')
-      .includes(sub);
+    return EnterpriseSubjectPolicy.allowed(sub);
   }
 
   /**

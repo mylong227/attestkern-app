@@ -12,6 +12,7 @@ import { SecretRedactor } from '../../../../host/kernel/util.ts';
 import type { DeliveryOrder } from '../../../../types/delivery/DeliveryOrder.ts';
 import type { DeliverySnapshot } from '../../../../types/delivery/DeliverySnapshot.ts';
 import { DeliveryInput } from './DeliveryInput.ts';
+import type { DeliveryOrderStore } from './DeliveryOrderStore.ts';
 import { DeliveryRepository } from './DeliveryRepository.ts';
 import { DeliveryGit } from './DeliveryGit.ts';
 import { DeliveryCapacity } from './DeliveryCapacity.ts';
@@ -28,7 +29,7 @@ import { GIT } from '../GitCommand.ts';
 
 /** Project-scoped facade. Its root never follows the currently selected workspace. */
 export class DeliveryProject {
-  private readonly repository: DeliveryRepository;
+  private readonly repository: DeliveryOrderStore;
   private readonly git: DeliveryGit;
   private readonly workspaces: TaskWorkspaceManager;
   private readonly execution: TaskExecutionService;
@@ -46,12 +47,14 @@ export class DeliveryProject {
     private readonly capacity: DeliveryCapacity,
     private readonly validationCapacity: DeliveryCapacity,
     private readonly notify: (params: Record<string, unknown>) => void,
+    repository?: DeliveryOrderStore,
   ) {
-    this.repository = new DeliveryRepository(directory, () => { this.orchestrator?.abortAll(); this.integration?.abortAll(); });
+    this.repository = repository ?? new DeliveryRepository(directory, () => { this.orchestrator?.abortAll(); this.integration?.abortAll(); });
     this.git = new DeliveryGit(join(directory, 'indices'));
     this.planService = new DeliveryPlanService(this.repository, this.git);
     this.workspaces = new TaskWorkspaceManager(this.git, directory);
     const changed = (order: DeliveryOrder): void => {
+      if (this.repository.durableNotifications === true) return;
       try { this.notify({ repo, orderId: order.id, sequence: this.repository.sequence() }); } catch { /* Persisted state remains authoritative. */ }
     };
     const verification = new VerificationService(this.git, validationCapacity);
@@ -59,6 +62,8 @@ export class DeliveryProject {
     this.execution = new TaskExecutionService(this.repository, this.git, capacity, verification, review, changed);
     this.orchestrator = new TaskOrchestrator(this.repository, this.workspaces, this.execution, ports, factory, changed);
     this.integration = new IntegrationService(this.repository, this.git, this.workspaces, verification, review, factory, changed, validationCapacity);
+    this.repository.setCompromiseHandler?.(() => { this.orchestrator.abortAll(); this.integration.abortAll(); });
+    this.repository.bindNotifier?.((event, params) => { void event; this.notify(params); });
     this.repository.recover();
   }
 
@@ -211,7 +216,14 @@ export class DeliveryProject {
     return this.operation(id, async () => {
     const order = this.repository.get(id);
     if (discard) await this.workspaces.discard(order);
-    return this.repository.change(id, (record) => { record.status = STATUS.archived; record.workspacesDiscarded = discard || record.workspacesDiscarded === true; });
+    return this.repository.change(id, (record) => {
+      if (record.status === STATUS.archived) {
+        if (discard && record.workspacesDiscarded !== true) throw AppError.conflict('已归档交付单不可修改');
+        return;
+      }
+      record.status = STATUS.archived;
+      record.workspacesDiscarded = discard || record.workspacesDiscarded === true;
+    });
     });
   }
 

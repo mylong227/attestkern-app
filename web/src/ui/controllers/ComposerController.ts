@@ -18,12 +18,16 @@ import { MessageQuote } from '../models/MessageQuote.ts';
 import { ComposerOptions } from '../models/ComposerOptions.ts';
 import { RpcError, INVALID_PARAMS_CODE, SERVER_WAIT_TIMEOUT_CODE } from '../../core/RpcError.ts';
 import { ConfigEnums } from '../../core/ConfigEnums.ts';
-import { INTERJECT_ACTION, RPC } from '@attestkern/app-contracts';
+import { INTERJECT_ACTION, OPERATION_STATES as OPERATION_VIEW_STATES, RPC } from '@attestkern/app-contracts';
 import type { RpcParamsOf } from '@attestkern/app-contracts';
 import { t } from '../i18n/I18n.ts';
 import { desktopBridge, notifyDesktop } from '../../core/desktop/DesktopBridge.ts';
 import { ChatQueueController } from './ChatQueueController.ts';
 import type { ImageAttachment } from '../models/ChatMessageQueue.ts';
+import { OperationKey } from '../../core/transport/OperationKey.ts';
+import { RequestPolicy } from '../../core/transport/RequestPolicy.ts';
+import type { OperationStore } from '../../core/OperationStore.ts';
+import type { OperationView } from '@attestkern/app-contracts';
 
 /**
  * 把「空会话」统一归一成 null。
@@ -51,6 +55,14 @@ interface ComposerRun {
   abortRequested: boolean;
   /** 本回合的「已中止」系统提示是否已写过（stop 与收尾只写一次）。 */
   abortNoted: boolean;
+  /** 持久化操作 ID（异步提交成功后由 start 回执补齐）。 */
+  operationId?: string;
+  /** 早期 start 回执前的取消意图：回执到达后按 operationId 取消，断连不可靠地依赖请求 abort。 */
+  cancelPending?: boolean;
+  /** 本回合的幂等键（首次提交直到观察到结果/显式拒绝前复用）。 */
+  operationKey?: string;
+  /** 终止本回合「等待操作终态」的循环；只结束等待/轮询，不取消已提交操作。 */
+  waitAbort?: AbortController;
 }
 
 /** 输入框 / 发送控制器：单一职责，仅供 App 组合使用。 */
@@ -313,6 +325,7 @@ export class ComposerController {
       epoch,
       abortRequested: false,
       abortNoted: false,
+      waitAbort: new AbortController(),
     };
     this.runs.set(key, run);
     // 新回合：开一份干净的流式缓冲（上一个回合的残留在 flushStream/discard 时已释放）。
@@ -325,7 +338,7 @@ export class ComposerController {
     this.host.patch({ activeTool: null });
     void desktopBridge()?.setProgress?.(2);
     try {
-      const res = await this.services.api.threads.runTurn(params);
+      const res = await this.startRound(params, run);
       // 将旧客户端兼容路径中尚未绑定的待发项归入该会话。
       this.queueController.bindDraft(run.epoch, res.threadId);
       // 用户已中止：即使后端以正常响应收尾（取消在飞请求后的回落），也不再补最终文本，
@@ -338,7 +351,7 @@ export class ComposerController {
     } catch (e) {
       // 用户主动中断已由 stop() 即时收口（含「已中止」提示），此处不再重复报错。
       // 视图已换掉时也不写错误提示：那条报错属于用户已离开的回合，写进去只会让新视图莫名多出一条 system 事件。
-      if (!run.abortRequested && this.sessions.viewAttachment.epoch() === run.epoch) {
+      if (!run.abortRequested && run.waitAbort?.signal.aborted !== true && this.sessions.viewAttachment.epoch() === run.epoch) {
         const msg = (e as Error).message || t('未知错误');
         // 错误不再弹窗阻断，而是写进对话流作为 system 提示 + toast，页面保持可用。
         this.services.toast(t('运行失败：{msg}', { msg }), 'err');
@@ -359,6 +372,160 @@ export class ComposerController {
       // 只在收口的是当前视图时续发，后台会话结束不替当前视图开跑）。
       if (ownsView) this.queueController.drain();
     }
+  }
+
+  /**
+   * 提交持久化操作并等待终态快照。请求断开不等于任务取消；终态未知时明确提示去查询操作，
+   * 不把网络错误伪装成模型失败。旧后端没有 operations.start 时仅在明确 method_not_found 才走兼容路径。
+   */
+  private async startRound(
+    params: { threadId?: string; prompt: string; images?: ImageAttachment[]; files?: FileAttachment[] },
+    run: ComposerRun,
+  ): Promise<TurnRunResult> {
+    const operations = this.operations();
+    if (typeof run.threadId !== 'string' || typeof this.services.api.operations?.startTurn !== 'function') {
+      return this.services.api.threads.runTurn(params);
+    }
+    // 同一逻辑提交（线程 + 内容摘要）在未决期间复用同一个幂等键：请求响应丢失后重发命中同一操作。
+    const { key } = OperationKey.reserve(
+      `turn:${run.threadId}`,
+      OperationKey.fingerprintOf({ prompt: params.prompt, images: params.images ?? [], files: params.files ?? [] }),
+    );
+    run.operationKey = key;
+    let submitted: OperationView;
+    try {
+      // 不把等待信号的取消传给 start 请求：用户点停止不等于服务端未受理；先拿到回执再取消操作。
+      submitted = await this.services.api.operations.startTurn(params, key);
+    } catch (error) {
+      if (error instanceof RpcError && error.kind === 'rpc-error' && error.code === -32601) {
+        OperationKey.release(key);
+        return this.services.api.threads.runTurn(params);
+      }
+      // 结果未知（断连/超时/进程崩溃）时保留键：用户重发相同内容将复用该键，不会重复执行。
+      if (!RequestPolicy.isTransientFailure(error)) OperationKey.release(key);
+      throw error;
+    }
+    run.operationId = submitted.id;
+    OperationKey.bind(key, submitted.id);
+    operations?.track(submitted.id);
+    operations?.apply(submitted);
+    return this.awaitOperation(submitted.id, run);
+  }
+
+  /**
+   * 等待操作终态：优先用 OperationStore 的实时通知/恢复等待；
+   * 旧测试/旧宿主没有注入 store 时，以有界退避轮询持久快照。
+   * 瞬时故障只影响等待，不把已提交任务报告成失败；鉴权/4xx/协议错误立即停止，由用户重新查询。
+   * run.waitAbort 只结束等待，不取消已提交操作（取消只经 stop 的显式意图）。
+   */
+  private async awaitOperation(operationId: string, run: ComposerRun): Promise<TurnRunResult> {
+    const signal = run.waitAbort?.signal;
+    // 回执前用户已点停止：拿到 operationId 后立刻按它发取消，不依赖 start 请求的中止语义。
+    if (run.cancelPending === true || run.abortRequested) {
+      run.cancelPending = false;
+      const known = this.operations()?.get(operationId);
+      this.requestOperationCancel(operationId, known?.version);
+    }
+    const store = this.operations();
+    let terminal: OperationView | undefined;
+    if (store !== undefined) {
+      store.track(operationId);
+      try {
+        terminal = await store.waitForTerminal(operationId, signal);
+      } catch (error) {
+        if (signal?.aborted) throw new Error(t('已中止（用户中断）。'));
+        throw error;
+      }
+    } else {
+      terminal = await this.pollOperation(operationId, signal);
+    }
+    // 用户已中止但等待先被终态解除：仍按中止收口（不再补最终正文）。
+    if (run.abortRequested || signal?.aborted) throw new Error(t('已中止（用户中断）。'));
+    return this.outcomeOf(terminal);
+  }
+
+  private outcomeOf(operation: OperationView): TurnRunResult {
+    // 观察到终态即释放幂等登记（含没有注入 OperationStore 的兼容轮询路径），下一回合用新键。
+    OperationKey.settle(operation.id);
+    if (operation.state === OPERATION_VIEW_STATES.succeeded) {
+      const result = operation.result as Partial<TurnRunResult> | undefined;
+      if (result !== undefined && typeof result === 'object' && typeof result.threadId === 'string') return result as TurnRunResult;
+      throw new Error(t('操作成功但缺少回合结果'));
+    }
+    throw new Error(operation.error?.message ?? t('操作未完成：{state}', { state: operation.state }));
+  }
+
+  /**
+   * 兼容旧测试/旧宿主：没有 OperationStore 时，按操作 ID 查询 ≥10s 内有界退避的持久快照。
+   * 被用户停止（waitAbort）或不可重试错误时停止；网络故障不伪装成操作失败。
+   */
+  private async pollOperation(operationId: string, signal: AbortSignal | undefined): Promise<OperationView> {
+    let operation: OperationView | undefined;
+    let delay = 300;
+    for (;;) {
+      if (operation !== undefined) {
+        this.operations()?.apply(operation);
+        if (this.isTerminalState(operation.state)) return operation;
+      }
+      if (signal?.aborted) throw new Error(t('已中止（用户中断）。'));
+      try {
+        operation = await this.services.api.operations.get(
+          operationId,
+          signal === undefined ? {} : { signal },
+        );
+        delay = 300;
+      } catch (error) {
+        if (signal?.aborted) throw new Error(t('已中止（用户中断）。'));
+        if (!RequestPolicy.isTransientFailure(error)) throw error;
+        delay = Math.min(5_000, delay * 2);
+      }
+      if (operation !== undefined && this.isTerminalState(operation.state)) continue;
+      await this.sleepForOperation(delay, signal);
+    }
+  }
+
+  /**
+   * 显式取消已提交操作：优先经 OperationStore 持久取消意图（刷新/断线后仍会续送）；
+   * 没有 store 的旧测试/宿主直接发 cancel。等待信号只用于取消请求本身，不影响服务端执行。
+   */
+  private requestOperationCancel(operationId: string, expectedVersion?: number): void {
+    const store = this.operations();
+    if (store !== undefined) {
+      void store.cancel(operationId).catch(() => { /* 失败不回滚为已取消，服务端事实为准 */ });
+      return;
+    }
+    void this.services.api.operations.cancel(
+      operationId,
+      expectedVersion,
+    ).catch(() => {});
+  }
+
+  /** 等待下一次查询或用户停止（中止等待不等于取消已提交操作）。 */
+  private sleepForOperation(ms: number, signal: AbortSignal | undefined): Promise<void> {
+    return new Promise<void>((resolve, reject) => {
+      if (signal?.aborted) {
+        reject(new Error(t('已中止（用户中断）。')));
+        return;
+      }
+      const onAbort = (): void => {
+        clearTimeout(timer);
+        reject(new Error(t('已中止（用户中断）。')));
+      };
+      const timer = setTimeout(() => {
+        signal?.removeEventListener('abort', onAbort);
+        resolve();
+      }, ms);
+      signal?.addEventListener('abort', onAbort, { once: true });
+    });
+  }
+
+  private isTerminalState(state: OperationView['state']): boolean {
+    return state === OPERATION_VIEW_STATES.succeeded || state === OPERATION_VIEW_STATES.failed || state === OPERATION_VIEW_STATES.canceled
+      || state === OPERATION_VIEW_STATES.interrupted || state === OPERATION_VIEW_STATES.needsReconciliation;
+  }
+
+  private operations(): OperationStore | undefined {
+    return this.services.operations;
   }
 
   /**
@@ -405,7 +572,10 @@ export class ComposerController {
     if (result.ok && result.action === INTERJECT_ACTION.interrupted) {
       // 服务端已取消当前回合：收尾按「用户中断」处理（写系统提示、不报错误），
       // 本条内容插到队首，等 runRound 的 finally 续发成新任务。
-      if (originalRun !== undefined) originalRun.abortRequested = true;
+      if (originalRun !== undefined) {
+        originalRun.abortRequested = true;
+        originalRun.waitAbort?.abort();
+      }
       this.queueController.enqueue(prompt, images, files, true, owner);
       if (this.sessions.viewAttachment.epoch() === owner.draftEpoch) {
         this.services.toast(t('检测到新任务，已中断当前任务并转入新任务'), 'info');
@@ -477,6 +647,13 @@ export class ComposerController {
     // abortRequested 必须置位：runRound 的成功/失败分支据此静默，迟到收尾不再补正文或报错。
     // 只停**当前视图**这一回合：并行会话里别的回合不受影响（服务端 abortTurn 带 threadId）。
     viewRun.abortRequested = true;
+    viewRun.waitAbort?.abort();
+    if (viewRun.operationId !== undefined) {
+      const operation = this.operations()?.get(viewRun.operationId);
+      this.requestOperationCancel(viewRun.operationId, operation?.version);
+    } else {
+      viewRun.cancelPending = true;
+    }
     this.queueController.pauseIfPending(threadId);
     // 立即从登记表摘除：停止按钮要马上变回「发送」，不能等 RPC 往返收尾。
     this.runs.delete(viewRun.key);
@@ -497,6 +674,15 @@ export class ComposerController {
    */
   public queueDrain(): void {
     this.queueController.drain();
+  }
+
+  /**
+   * Whether this view owns an in-flight local turn for the session. Terminal
+   * refreshes must not replace the view out from under that turn while its
+   * waiter is settling and draining the queue.
+   */
+  public hasActiveRunFor(sessionId: string): boolean {
+    return [...this.runs.values()].some((run) => run.threadId === sessionId && !run.abortRequested);
   }
 
   /**

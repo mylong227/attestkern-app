@@ -1,6 +1,8 @@
 import type { HttpServer } from '../server/transport/HttpServer.ts';
 import { ServeInstance } from '../../host/kernel/maintenance.ts';
 import { ServeControl } from './ServeControl.ts';
+import { RequestContext } from '../server/runtime/RequestContext.ts';
+import { LifecycleController } from '../server/runtime/LifecycleController.ts';
 
 /**
  * `serve` 的 SIGINT/SIGTERM/stdin 控制收尾（2026-10-21 从 `CliServerCmds.awaitShutdown` 拆出）。
@@ -21,6 +23,7 @@ export class ServeShutdown {
     server: HttpServer,
     instancePath?: string,
     beforeClose?: () => Promise<void>,
+    lifecycle?: LifecycleController,
   ): Promise<number> {
     return new Promise<number>((resolve) => {
       let closing = false;
@@ -29,12 +32,32 @@ export class ServeShutdown {
         closing = true;
         process.stdout.write(`\n收到 ${reason}，正在关闭服务…\n`);
         void (async () => {
+          const started = Date.now();
+          const totalBudgetMs = 10_000;
+          const deadline = started + totalBudgetMs;
+          const trace = RequestContext.current()?.traceId ?? 'shutdown';
+          lifecycle?.beginDrain('shutdown', trace);
+          const remaining = (): number => Math.max(0, deadline - Date.now());
+          const bounded = async (step: () => Promise<void>): Promise<void> => {
+            if (remaining() === 0) return;
+            await Promise.race([
+              step().catch(() => undefined),
+              new Promise<void>((done) => setTimeout(done, remaining())),
+            ]);
+          };
           try {
-            await beforeClose?.();
+            // 阶段一：摘流并停止监听（/readyz 立即 503）；阶段二：取消并冲刷在飞回合。
+            await bounded(async () => { server.stopAccepting(); });
+            if (beforeClose !== undefined) await bounded(beforeClose);
           } catch {
             // 收尾失败不阻断关服（进程仍要退出）。
           }
-          await server.close().catch(() => undefined);
+          // 阶段三：断开连接与预览源；阶段四：存储最终落盘由 beforeClose 的 app.shutdown 完成。
+          await bounded(() => server.close());
+          lifecycle?.finishStopped();
+          if (remaining() === 0) {
+            process.stderr.write(`关闭预算 ${String(totalBudgetMs)}ms 已耗尽；剩余阶段已尽力释放。\n`);
+          }
           // 正常退出即退役记录；异常退出留下的记录由下次启动清扫（见 `ServeInstance.sweep`）。
           if (instancePath !== undefined) ServeInstance.retire(instancePath);
           resolve(0);

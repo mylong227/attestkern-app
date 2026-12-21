@@ -3,10 +3,28 @@ import { createHash } from 'node:crypto';
 import type { CollaborationOrder } from '../../../../types/delivery/CollaborationOrder.ts';
 import { DIGEST_ALGORITHM, DIGEST_ENCODING } from '../DigestAlgorithm.ts';
 import { AppError } from '../../runtime/AppError.ts';
+import { CollaborationCommandValidator } from '../../../../../packages/contracts/src/collaboration/CollaborationCommandValidator.ts';
+import { CollaborationCommandValidationError } from '../../../../../packages/contracts/src/collaboration/CollaborationCommandValidationError.ts';
 
 /** Validation at the new protocol and durable-state boundaries. */
 export class CollaborationInput {
   private constructor() {}
+  /** Strict discriminated-union validation for the legacy aggregate method. */
+  public static command(value: unknown): Record<string, unknown> {
+    try { return CollaborationCommandValidator.legacy(value) as unknown as Record<string, unknown>; }
+    catch (error) {
+      if (error instanceof CollaborationCommandValidationError) throw AppError.validation(error.message);
+      throw error;
+    }
+  }
+  /** Strict discriminated-union validation for a scoped collaboration method. */
+  public static scoped(method: string, value: unknown): Record<string, unknown> {
+    try { return CollaborationCommandValidator.scoped(method, value) as unknown as Record<string, unknown>; }
+    catch (error) {
+      if (error instanceof CollaborationCommandValidationError) throw AppError.validation(error.message);
+      throw error;
+    }
+  }
   public static record(value: unknown): Record<string, unknown> {
     if (value === null || typeof value !== 'object' || Array.isArray(value)) throw AppError.validation('Expected an object');
     return value as Record<string, unknown>;

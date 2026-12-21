@@ -1,0 +1,27 @@
+{
+  "$schema": "./release-metadata.schema.json",
+  "schemaVersion": 1,
+  "version": "0.6.0-alpha.5",
+  "kernel": {
+    "package": "@attestkern/kernel",
+    "version": "0.1.0-alpha.65",
+    "dependency": "file:vendor/attestkern-kernel-0.1.0-alpha.65.tgz"
+  },
+  "contracts": {
+    "package": "@attestkern/app-contracts",
+    "version": "0.6.0-alpha.5",
+    "dependency": "file:packages/contracts"
+  },
+  "migration": {
+    "minimumSupportedSchemaVersion": 1,
+    "latestSchemaVersion": 3
+  },
+  "update": {
+    "channel": "latest"
+  },
+  "runtime": {
+    "node": "22.18.0",
+    "enginesNode": ">=22.18.0",
+    "packageManager": "npm@11.19.1"
+  }
+}

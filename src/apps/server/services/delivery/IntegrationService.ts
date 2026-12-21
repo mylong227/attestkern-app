@@ -9,7 +9,7 @@ import { DeliveryOrderState } from './DeliveryOrderState.ts';
 import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import type { DeliveryOrder } from '../../../../types/delivery/DeliveryOrder.ts';
-import { DeliveryRepository } from './DeliveryRepository.ts';
+import type { DeliveryOrderStore } from './DeliveryOrderStore.ts';
 import { DeliveryGit } from './DeliveryGit.ts';
 import { TaskWorkspaceManager } from './TaskWorkspaceManager.ts';
 import { VerificationService } from './VerificationService.ts';
@@ -25,7 +25,7 @@ export class IntegrationService {
   private readonly environments: DeliveryEnvironmentManager;
   private readonly contractEnforcer = new TaskContractEnforcer();
   public constructor(
-    private readonly repository: DeliveryRepository,
+    private readonly repository: DeliveryOrderStore,
     private readonly git: DeliveryGit,
     private readonly workspaces: TaskWorkspaceManager,
     private readonly verification: VerificationService,

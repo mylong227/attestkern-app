@@ -1,0 +1,69 @@
+{
+  "$schema": "./verification-layers.schema.json",
+  "schemaVersion": 1,
+  "reader": "scripts/RunVerificationLayer.ts",
+  "layers": {
+    "static": {
+      "description": "Source, release metadata and read-only compiler checks. No application tests.",
+      "steps": [
+        { "id": "content-static", "script": "node --experimental-transform-types scripts/CheckModuleGraph.ts", "timeoutMinutes": 8 },
+        { "id": "kernel-static", "script": "node scripts/CheckKernelBoundary.ts", "timeoutMinutes": 12 },
+        { "id": "release-static", "script": "node --experimental-transform-types scripts/CheckReleaseMetadata.ts", "timeoutMinutes": 5, "deferWhenSingleLockPending": true },
+        { "id": "docs-static", "script": "node --experimental-transform-types scripts/CheckDocs.ts", "timeoutMinutes": 5 },
+        { "id": "typecheck", "script": "node --experimental-transform-types scripts/RunTypecheck.ts", "timeoutMinutes": 15 },
+        { "id": "unused-static", "script": "node scripts/RunKnip.ts", "timeoutMinutes": 10 }
+      ]
+    },
+    "fast": {
+      "description": "Targeted fast test files; other existing suites remain in legacy test and full verify until classified.",
+      "steps": [
+        { "id": "fast-backend", "runner": "vitest", "config": "config/verification/VitestFastBackend.config.ts", "timeoutMinutes": 15 },
+        { "id": "fast-web", "runner": "vitest", "config": "config/verification/VitestFastWeb.config.ts", "timeoutMinutes": 15 },
+        { "id": "fast-contracts", "runner": "vitest", "config": "config/verification/VitestFastContracts.config.ts", "timeoutMinutes": 10 }
+      ]
+    },
+    "integration": {
+      "description": "Real SQLite storage, git worktrees, migration fixtures and embedded HTTP server isolation.",
+      "steps": [
+        { "id": "integration-core", "runner": "vitest", "config": "config/verification/VitestIntegrationCore.config.ts", "timeoutMinutes": 20 },
+        { "id": "integration-delivery", "runner": "vitest", "config": "config/verification/VitestIntegrationDelivery.config.ts", "timeoutMinutes": 20 },
+        { "id": "contracts-generated", "script": "node --experimental-transform-types scripts/GenerateRpcClient.ts --check && node --experimental-transform-types scripts/GenerateProtocol.ts --check", "timeoutMinutes": 8 }
+      ]
+    },
+    "process": {
+      "description": "Real child processes, multi-instance authentication/ownership, and existing Chrome; full desktop executable packaging is a separate workflow.",
+      "steps": [
+        { "id": "process-backend", "runner": "vitest", "config": "config/verification/VitestProcessBackend.config.ts", "timeoutMinutes": 20 },
+        { "id": "process-smoke", "script": "node scripts/Smoke.ts", "timeoutMinutes": 12, "requiresBuild": true },
+        { "id": "web-bundle-budget", "script": "node scripts/CheckWebBundleBudget.ts", "timeoutMinutes": 12, "requiresBuild": true },
+        { "id": "process-desktop-logic", "script": "node scripts/desktopTestBridge.mjs", "timeoutMinutes": 15, "requiresDesktopBuild": true, "requiresDesktopDependencies": true }
+      ]
+    },
+    "web": {
+      "description": "The existing web test suite: real Chrome tests are explicit capability-gated steps, not silently skipped in formal CI.",
+      "steps": [
+        { "id": "web-suite", "runner": "vitest", "config": "config/verification/VitestWebSuite.config.ts", "timeoutMinutes": 35, "requiresBuild": true, "env": { "ATTESTKERN_REQUIRE_BROWSER": "1", "ATTESTKERN_REQUIRE_NATIVE": "1" } }
+      ]
+    },
+    "desktop-official": {
+      "description": "Windows x64 is the only formal desktop release gate. Packaging needs verified signing and artifacts; it is not a binary replacement for validate.",
+      "steps": [
+        { "id": "desktop-build", "script": "node scripts/desktopTestBridge.mjs build", "timeoutMinutes": 10, "requiresDesktopBuild": true, "requiresDesktopDependencies": true },
+        { "id": "desktop-package", "script": "node scripts/desktopTestBridge.mjs dist:ci", "timeoutMinutes": 35, "formalRelease": true, "optInEnv": "W12_DESKTOP_PACKAGE" }
+      ]
+    },
+    "upgrade": {
+      "description": "Bounded oldest→latest SQL migration with backup/rollback restore and future schema rejection. Full N-2 installed-product upgrade acceptance remains release work.",
+      "steps": [
+        { "id": "storage-upgrade", "script": "node --experimental-transform-types scripts/UpgradeCheck.ts", "timeoutMinutes": 12 }
+      ]
+    },
+    "soak": {
+      "description": "Bounded default cycle for engineering checks; nightly uses explicit 24-hour duration. A short cycle is not a 24-hour receipt.",
+      "steps": [
+        { "id": "soak-cycle", "script": "node --experimental-transform-types scripts/SoakCycle.ts", "timeoutMinutes": 10 },
+        { "id": "soak-long", "script": "node --experimental-transform-types scripts/SoakCycle.ts --duration-ms 86400000 --interval-ms 1000", "timeoutMinutes": 1500, "optInEnv": "W12_SOAK" }
+      ]
+    }
+  }
+}

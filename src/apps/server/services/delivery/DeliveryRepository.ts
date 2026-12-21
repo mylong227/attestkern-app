@@ -1,31 +1,31 @@
 import { STATUS } from '@attestkern/app-contracts';
 import { AppText } from '../../../i18n/AppText.ts';
 import {
-  closeSync,
-  copyFileSync,
-  existsSync,
-  fsyncSync,
-  mkdirSync,
-  openSync,
-  readFileSync,
-  readdirSync,
-  renameSync,
-  unlinkSync,
-  writeFileSync,
+  closeSync, copyFileSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, unlinkSync, writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import type { DeliveryOrder } from '../../../../types/delivery/DeliveryOrder.ts';
 import { AppError } from '../../runtime/AppError.ts';
 import { DeliveryStoredState } from './DeliveryStoredState.ts';
+import { DeliveryOrderState } from './DeliveryOrderState.ts';
+import type { DeliveryOrderCommandOptions, DeliveryOrderStore } from './DeliveryOrderStore.ts';
 import { FileLock, log } from '../../../../host/kernel/util.ts';
 
-/** A single-writer durable snapshot: state and sequence are committed together. */
-export class DeliveryRepository {
+interface DeliveryCommandReceipt {
+  readonly id: string;
+  readonly key: string;
+  readonly digest: string;
+  readonly response: DeliveryOrder;
+}
+type PersistedState = { schema: 1; sequence: number; orders: DeliveryOrder[]; commands?: DeliveryCommandReceipt[] };
+
+/** A single-writer durable snapshot: state, sequence and idempotent command results are committed together. */
+export class DeliveryRepository implements DeliveryOrderStore {
   private readonly file: string;
   private readonly lock: FileLock;
   private readonly token = randomUUID();
-  private data: { schema: 1; sequence: number; orders: DeliveryOrder[] };
+  private data: PersistedState;
   private leased = false;
   private closed = false;
   private heartbeat: ReturnType<typeof setInterval> | undefined;
@@ -47,17 +47,34 @@ export class DeliveryRepository {
     return order;
   }
 
-  public change(id: string, change: (order: DeliveryOrder) => void): DeliveryOrder {
+  public change(id: string, change: (order: DeliveryOrder) => void): DeliveryOrder { return this.commit(id, change, {}); }
+  public commandChange(id: string, change: (order: DeliveryOrder) => void, options: DeliveryOrderCommandOptions = {}): DeliveryOrder { return this.commit(id, change, options); }
+
+  private commit(id: string, action: (order: DeliveryOrder) => void, options: DeliveryOrderCommandOptions): DeliveryOrder {
     this.acquire();
     this.data = existsSync(this.file) ? this.read() : this.data;
     const next = structuredClone(this.data);
     const order = next.orders.find((item) => item.id === id);
     if (order === undefined) throw AppError.notFound(AppText.t('交付单不存在'));
-    change(order);
-    order.version++;
+    const key = options.idempotencyKey === undefined || options.idempotencyKey === '' ? undefined : options.idempotencyKey;
+    if (key !== undefined && (key.length > 128 || key.includes('\0'))) throw AppError.validation('幂等键无效');
+    const digest = DeliveryOrderState.intentDigest(options.intent);
+    if (key !== undefined) {
+      const duplicate = (next.commands ?? []).find((item) => item.id === id && item.key === key);
+      if (duplicate !== undefined) {
+        if (duplicate.digest !== digest) throw AppError.conflict('幂等键已用于不同的交付命令');
+        return structuredClone(duplicate.response);
+      }
+    }
+    if (options.expectedVersion !== undefined && order.version !== options.expectedVersion) throw AppError.conflict(AppText.t('交付单版本已变化，请刷新后重试'));
+    DeliveryOrderState.applyChange(order, action);
+    order.version += 1;
     order.updatedAt = new Date().toISOString();
     next.sequence++;
-    this.commit(next);
+    if (key !== undefined) {
+      next.commands = [...(next.commands ?? []), { id, key, digest, response: structuredClone(order) }];
+    }
+    this.commitState(next);
     return structuredClone(order);
   }
 
@@ -67,7 +84,7 @@ export class DeliveryRepository {
     const duplicate = this.data.orders.find((item) => item.requestId === order.requestId);
     if (duplicate !== undefined) return structuredClone(duplicate);
     if (this.data.orders.some((item) => item.id === order.id)) throw AppError.conflict(AppText.t('重复交付单'));
-    this.commit({ ...this.data, sequence: this.data.sequence + 1, orders: [...this.data.orders, structuredClone(order)] });
+    this.commitState({ ...this.data, sequence: this.data.sequence + 1, orders: [...this.data.orders, structuredClone(order)] });
     return structuredClone(order);
   }
 
@@ -77,11 +94,12 @@ export class DeliveryRepository {
       if (order.status !== STATUS.running && order.status !== STATUS.paused) continue;
       this.change(order.id, (record) => {
         record.status = STATUS.needsAttention;
-        if (record.candidate !== undefined && (record.candidate.status === STATUS.running || (record.candidate.status === undefined && record.candidate.commit === ''))) { record.candidate.status = STATUS.interrupted; delete record.candidate.observedHead; record.candidate.endedAt = new Date().toISOString(); record.candidate.error = AppText.t('集成执行已中断，请核对候选工作区后重新集成'); }
+        if (record.candidate !== undefined && (record.candidate.status === STATUS.running || (record.candidate.status === undefined && record.candidate.commit === ''))) {
+          record.candidate.status = STATUS.interrupted; delete record.candidate.observedHead; record.candidate.endedAt = new Date().toISOString(); record.candidate.error = AppText.t('集成执行已中断，请核对候选工作区后重新集成');
+        }
         for (const task of record.tasks) {
           if (!([STATUS.running, STATUS.queued] as readonly string[]).includes(task.status)) continue;
-          task.status = STATUS.interrupted;
-          task.reason = AppText.t('执行进程已结束，继续将创建新的执行记录');
+          task.status = STATUS.interrupted; task.reason = AppText.t('执行进程已结束，继续将创建新的执行记录');
           const attempt = task.attempts.at(-1);
           if (attempt?.status === STATUS.running) { attempt.status = STATUS.interrupted; attempt.endedAt = new Date().toISOString(); }
         }
@@ -97,48 +115,38 @@ export class DeliveryRepository {
     this.leased = false;
   }
 
-  private read(): { schema: 1; sequence: number; orders: DeliveryOrder[] } {
+  private read(): PersistedState {
     try {
-      return DeliveryStoredState.parse(JSON.parse(readFileSync(this.file, 'utf8')) as unknown);
-    } catch (error) {
-      // 主文件损坏：只有在**上一版 `.bak` 可解析**时才回退，并把坏文件隔离留证；
-      // 没有可用备份则 fail-closed 抛错（绝不静默接受坏数据，也绝不覆盖原字节）。
-      try {
-        const backup = DeliveryStoredState.parse(
-          JSON.parse(readFileSync(`${this.file}.bak`, 'utf8')) as unknown,
-        );
-        const quarantine = `${this.file}.corrupt-${String(Date.now())}`;
-        try {
-          renameSync(this.file, quarantine);
-        } catch {
-          /* 隔离失败仍可使用备份内存态，但原文件保持不动 */
+      const stored = DeliveryStoredState.parse(JSON.parse(readFileSync(this.file, 'utf8')) as unknown);
+      const raw = JSON.parse(readFileSync(this.file, 'utf8')) as Record<string, unknown>;
+      const commands = raw['commands'];
+      if (commands !== undefined) {
+        if (!Array.isArray(commands) || !commands.every((item) => item !== null && typeof item === 'object' && typeof (item as { id?: unknown }).id === 'string' && typeof (item as { key?: unknown }).key === 'string' && typeof (item as { digest?: unknown }).digest === 'string' && (item as { response?: unknown }).response !== null && typeof (item as { response?: unknown }).response === 'object')) {
+          throw AppError.internal('Malformed delivery command receipts', 'none');
         }
+      }
+      return { ...stored, ...(commands === undefined ? {} : { commands: commands as DeliveryCommandReceipt[] }) };
+    } catch (error) {
+      try {
+        const backup = DeliveryStoredState.parse(JSON.parse(readFileSync(`${this.file}.bak`, 'utf8')) as unknown);
+        const quarantine = `${this.file}.corrupt-${String(Date.now())}`;
+        try { renameSync(this.file, quarantine); } catch { /* quarantine failure preserves original bytes */ }
         log.warn('delivery.orders.recovered', { quarantine, source: 'backup' });
         return backup;
       } catch {
-        log.warn('delivery.orders.corrupt', {
-          file: this.file,
-          error: error instanceof Error ? error.message : String(error),
-        });
-        throw error instanceof Error ? error : new Error(String(error));
+        log.warn('delivery.orders.corrupt', { error: error instanceof Error ? error.message : String(error) });
+        throw AppError.fromUnknown(error);
       }
     }
   }
 
-  /** 清理上次崩溃残留的临时文件（`orders.json.<uuid>.tmp`）。 @returns 无返回值。 */
   private cleanupTemps(): void {
     try {
       for (const name of readdirSync(this.directory)) {
         if (!name.startsWith('orders.json.') || !name.endsWith('.tmp')) continue;
-        try {
-          unlinkSync(join(this.directory, name));
-        } catch {
-          /* 被占用的临时文件留给下次清理 */
-        }
+        try { unlinkSync(join(this.directory, name)); } catch { /* occupied temps are left for the next start */ }
       }
-    } catch {
-      /* 目录不可读时由后续读写给出明确错误 */
-    }
+    } catch { /* unreadable directories surface on later reads/writes */ }
   }
 
   private acquire(): void {
@@ -155,25 +163,13 @@ export class DeliveryRepository {
     this.data = existsSync(this.file) ? this.read() : this.data;
   }
 
-  private commit(next: { schema: 1; sequence: number; orders: DeliveryOrder[] }): void {
+  private commitState(next: PersistedState): void {
     this.lock.assertHeld();
     const temp = this.file + '.' + this.token + '.tmp';
     writeFileSync(temp, JSON.stringify(next), { encoding: 'utf8', mode: 0o600 });
-    // 先 fsync 再 rename：否则断电后可能出现「文件名已换、内容仍是空/半页」。
     const fd = openSync(temp, 'r+');
-    try {
-      fsyncSync(fd);
-    } finally {
-      closeSync(fd);
-    }
-    // 保留上一版：主文件被外部改坏时可回退，而不是整个任务中心不可用。
-    if (existsSync(this.file)) {
-      try {
-        copyFileSync(this.file, `${this.file}.bak`);
-      } catch {
-        /* 备份失败不阻断主写入 */
-      }
-    }
+    try { fsyncSync(fd); } finally { closeSync(fd); }
+    if (existsSync(this.file)) { try { copyFileSync(this.file, `${this.file}.bak`); } catch { /* backup failure does not block the primary write */ } }
     renameSync(temp, this.file);
     this.data = next;
   }

@@ -7,7 +7,7 @@ import { mkdirSync } from 'node:fs';
 import { WorkflowRunner, WorkflowRunLog } from '../../../../host/kernel/autonomy.ts';
 import type { SubagentPortsShape } from '../../../../host/kernel/contracts.ts';
 import type { DeliveryOrder } from '../../../../types/delivery/DeliveryOrder.ts';
-import { DeliveryRepository } from './DeliveryRepository.ts';
+import type { DeliveryOrderStore } from './DeliveryOrderStore.ts';
 import { TaskWorkspaceManager } from './TaskWorkspaceManager.ts';
 import { TaskExecutionService } from './TaskExecutionService.ts';
 import type { DeliveryRuntimeFactory } from './DeliveryRuntimeFactory.ts';
@@ -16,7 +16,7 @@ import type { DeliveryRuntimeFactory } from './DeliveryRuntimeFactory.ts';
 export class TaskOrchestrator {
   private readonly active = new Map<string, { controller: AbortController; completion: Promise<void> }>();
   public constructor(
-    private readonly repository: DeliveryRepository,
+    private readonly repository: DeliveryOrderStore,
     private readonly workspaces: TaskWorkspaceManager,
     private readonly execution: TaskExecutionService,
     private readonly ports: () => Promise<SubagentPortsShape>,

@@ -58,6 +58,8 @@ export class ExecLocal extends CliDataCmds {
     if (command === 'trace') return this.runTrace(argv.slice(1));
     if (command === 'sdk') return this.runSdk(argv.slice(1));
     if (command === 'auth') return this.runAuth(argv.slice(1));
+    if (command === 'storage') return this.runStorage(argv.slice(1));
+    if (command === 'diagnostics') return this.runDiagnostics(argv.slice(1));
     return undefined;
   }
 }

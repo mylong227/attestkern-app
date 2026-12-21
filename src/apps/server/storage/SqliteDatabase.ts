@@ -1,9 +1,8 @@
-import { mkdirSync, existsSync, statSync, fsyncSync, openSync, closeSync } from 'node:fs';
+import { mkdirSync, fsyncSync, openSync, closeSync, existsSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { backup as sqliteBackup, DatabaseSync, type SQLInputValue, type StatementSync } from 'node:sqlite';
 import { AppError } from '../runtime/AppError.ts';
 import type {
-  PendingMigration,
   StorageKit,
   StorageMigrationRecord,
   StorageRetentionPolicy,
@@ -18,16 +17,29 @@ export class SqliteDatabase implements StorageKit {
   private transactionDepth = 0;
   private isClosed = false;
 
-  public constructor(public readonly path: string, busyTimeoutMs = 5000) {
-    const target = resolve(path);
-    mkdirSync(dirname(target), { recursive: true });
+  public constructor(public readonly path: string, busyTimeoutMs = 5000, readOnly = false) {
+    const target = path === ':memory:' ? ':memory:' : resolve(path);
+    if (!readOnly) mkdirSync(dirname(target), { recursive: true });
     this.db = new DatabaseSync(target, {
+      ...(readOnly ? { readOnly: true } : {}),
       timeout: busyTimeoutMs,
       enableForeignKeyConstraints: true,
       enableDoubleQuotedStringLiterals: false,
       allowExtension: false,
     });
-    this.db.exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA foreign_keys=ON; PRAGMA temp_store=MEMORY;');
+    try {
+      if (readOnly || target === ':memory:') {
+        this.db.exec('PRAGMA foreign_keys=ON; PRAGMA temp_store=MEMORY;');
+      } else {
+        this.db.exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA foreign_keys=ON; PRAGMA temp_store=MEMORY;');
+      }
+    } catch (error) {
+      // A failed constructor never returns an instance to the caller; release the native
+      // handle before rethrowing so rejected/corrupt sources can be quarantined and removed.
+      this.isClosed = true;
+      this.db.close();
+      throw error;
+    }
   }
 
   public get closed(): boolean { return this.isClosed; }
@@ -35,6 +47,11 @@ export class SqliteDatabase implements StorageKit {
   public close(): void {
     if (this.isClosed) return;
     this.isClosed = true;
+    try {
+      this.db.exec('PRAGMA wal_checkpoint(TRUNCATE)');
+    } catch {
+      /* 只读连接或已被接管的数据库不需要额外 checkpoint。 */
+    }
     this.db.close();
   }
 
@@ -86,6 +103,17 @@ export class SqliteDatabase implements StorageKit {
 
   public status(): StorageStatus {
     this.openGuard();
+    if (this.path === ':memory:') {
+      const migrations = this.migrations();
+      return {
+        path: this.path,
+        healthy: true,
+        journalMode: 'memory',
+        schemaVersion: migrations.at(-1)?.version ?? 0,
+        pendingMigrations: [],
+        migrations,
+      };
+    }
     const journal = this.get<{ journal_mode: string }>('PRAGMA journal_mode')?.['journal_mode'] ?? '';
     const migrations = this.migrations();
     return {
@@ -115,6 +143,17 @@ export class SqliteDatabase implements StorageKit {
     const target = resolve(to);
     mkdirSync(dirname(target), { recursive: true });
     await sqliteBackup(this.db, target);
+    const fd = openSync(target, 'r+');
+    try { fsyncSync(fd); } finally { closeSync(fd); }
+  }
+
+  /** 同步一致性快照（迁移前自动留证；目标必须尚不存在）。 */
+  public snapshotSync(to: string): void {
+    this.openGuard();
+    const target = resolve(to);
+    mkdirSync(dirname(target), { recursive: true });
+    if (existsSync(target)) throw AppError.conflict(`Storage snapshot already exists: ${target}`);
+    this.db.exec(`VACUUM INTO '${target.replaceAll("'", "''")}'`);
     const fd = openSync(target, 'r+');
     try { fsyncSync(fd); } finally { closeSync(fd); }
   }

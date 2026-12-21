@@ -1,0 +1,35 @@
+# Optional Linux feedback: static checks only, not a formal release gate.
+name: verify-unix
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linux-static-feedback:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.18.0'
+          cache: npm
+      - name: Install root dependencies
+        timeout-minutes: 12
+        run: |
+          if [ -f desktop/package-lock.json ]; then
+            echo 'Single-lock migration is pending; optional Unix feedback refuses to install with desktop outside root workspaces.'
+            exit 1
+          fi
+          npm ci
+      - name: Pure module graph feedback
+        timeout-minutes: 8
+        run: node scripts/CheckModuleGraph.ts
+      - name: Release metadata feedback
+        timeout-minutes: 4
+        run: node scripts/CheckReleaseMetadata.ts

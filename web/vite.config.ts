@@ -30,6 +30,11 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     emptyOutDir: true,
+    // W9：产出 Vite 构建清单（`web/dist/.vite/manifest.json`），供 scripts/CheckWebBundleBudget.ts
+    // 计算首屏/总产物预算；不改变 chunk 分组（见下方 advancedChunks，历史循环块红线仍有效）。
+    manifest: true,
+    // 参考离线设备基线（gzip 后口径，不是构建时强制截断；预算由 W9 报告脚本按清单判定）：
+    // 见 scripts/web-bundle-budget.json，实际数值须在允许构建后用报告回填，不以估计当实测。
     // `hidden`：生成 .map 但不写 sourceMappingURL 注释——浏览器不自动加载，
     // 报错上报方持有 map 时才可用；换来压榨后可诊断性。
     sourcemap: 'hidden',

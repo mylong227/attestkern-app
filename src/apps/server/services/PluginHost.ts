@@ -1,4 +1,6 @@
 import { NOTIFY } from '@attestkern/app-contracts';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { AppText } from '../../i18n/AppText.ts';
 import { AppError } from '../runtime/AppError.ts';
 import { Container } from '../../../host/kernel/core.ts';
@@ -6,6 +8,8 @@ import { ServiceKeys } from '../../composition/Runtime.ts';
 import { PluginManager } from '../../../host/kernel/plugin.ts';
 import { PluginLoader } from '../../../host/kernel/plugin.ts';
 import { PluginHostPermissions } from './PluginHostPermissions.ts';
+import { PluginCapabilityManifest } from './security/PluginCapabilityManifest.ts';
+import { PluginCapabilityRegistry } from './security/PluginCapabilityRegistry.ts';
 import { PluginProfileStore,
   type PluginProfile,
   type ApplyProfileResult, } from '../../../host/kernel/plugin.ts';
@@ -43,6 +47,8 @@ export class PluginHost {
   private reservedRpcProvider: (() => ReadonlySet<string>) | undefined;
   /** 在飞加载 Promise（并发合流，见 `ensure` 注释）。 */
   private readyPromise: Promise<void> | undefined;
+  /** W11 运行时能力注册表：已加载 manifest 的声明、撤销与审计。 */
+  private readonly capabilities = new PluginCapabilityRegistry();
 
   /**
    * @param deps 插件目录、配置来源、传输、注册表与错误口径
@@ -59,6 +65,23 @@ export class PluginHost {
   /** 插件安装目录。 */
   public get dir(): string | undefined {
     return this.deps.pluginsDir;
+  }
+
+  /** 插件运行时能力注册表（宿主/管理面读取状态或执行撤销的唯一入口）。 */
+  public get capabilityRegistry(): PluginCapabilityRegistry {
+    return this.capabilities;
+  }
+
+  /**
+   * 撤销插件能力并立即生效：之后该插件贡献的 RPC 调用在下一次分发时被拒绝。
+   * @param pluginId 插件目录/清单名。
+   * @param permission 缺省撤销全部能力；给定时仅撤销单项。
+   */
+  public revokePluginCapabilities(
+    pluginId: string,
+    permission?: Parameters<PluginCapabilityRegistry['revoke']>[1],
+  ): void {
+    this.capabilities.revoke(pluginId, permission);
   }
 
   /**
@@ -78,12 +101,25 @@ export class PluginHost {
   public rpcHandlerOf(
     method: string,
   ): ((params: Record<string, unknown>) => Promise<unknown>) | undefined {
-    return this.pluginManager?.rpcHandlerOf(method);
+    const handler = this.pluginManager?.rpcHandlerOf(method);
+    if (handler === undefined) return undefined;
+    const owner = this.pluginManager?.rpcMethods().find((entry) => entry.method === method);
+    if (owner === undefined) return undefined;
+    // W11：每次分发都重新判定 rpc.register；撤销后下一次调用立即失败（forbidden）。
+    const decision = this.capabilities.check(owner.plugin, 'rpc.register');
+    if (!decision.allowed) {
+      throw AppError.forbidden(
+        `Plugin capability denied: ${owner.plugin} -> rpc.register (${decision.reason})`,
+      );
+    }
+    return handler;
   }
 
   /** 插件贡献的 RPC 方法清单（`rpc.list` 内省用；管理器未就绪为空表）。 */
   public pluginRpcMethods(): readonly { method: string; plugin: string }[] {
-    return this.pluginManager?.rpcMethods() ?? [];
+    return (this.pluginManager?.rpcMethods() ?? []).filter(
+      (entry) => this.capabilities.check(entry.plugin, 'rpc.register').allowed,
+    );
   }
 
   /**
@@ -142,10 +178,67 @@ export class PluginHost {
       );
       if (loaded.length > 0) {
         this.deps.transport.send(jsonRpc.notify(NOTIFY.plugin.loaded, { names: loaded }));
+        this.registerCapabilities(pluginsDir, loaded);
       }
     } catch (error) {
       this.notifyLoadError({ error: this.deps.messageOf(error) });
     }
+  }
+
+  /**
+   * 把已加载插件的磁盘 manifest 登记进运行时能力注册表。
+   * 解析失败或未声明的插件按空能力登记（fail-closed），不影响其余插件。
+   * @param pluginsDir 插件根目录。
+   * @param names 本次加载成功的插件目录名。
+   */
+  private registerCapabilities(pluginsDir: string, names: readonly string[]): void {
+    const registeredIds = new Set<string>();
+    for (const directoryName of names) {
+      let pluginId = directoryName;
+      let manifest: PluginCapabilityManifest = PluginCapabilityManifest.empty();
+      try {
+        const raw: unknown = JSON.parse(readFileSync(this.manifestPathOf(pluginsDir, directoryName), 'utf8'));
+        pluginId = this.declaredPluginName(raw, directoryName);
+        manifest = PluginCapabilityManifest.parse(raw);
+      } catch {
+        manifest = PluginCapabilityManifest.empty();
+      }
+      try {
+        // 声明变化且未确认时 registry 抛 conflict：保留旧授予，绝不静默升级授权。
+        this.capabilities.install(pluginId, manifest);
+      } catch {
+        // 非法标识/未确认变更不阻断其余插件；该插件保持原授予或未登记 = 无能力。
+      }
+      registeredIds.add(pluginId);
+    }
+    // manager 中实际 owner（meta.name）与目录清单名可能不同：仅对尚无登记的
+    // owner 补空能力（拒绝所有能力），不把别的清单授权错配给未知名称。
+    for (const managerName of this.pluginManager?.names() ?? []) {
+      if (registeredIds.has(managerName)) continue;
+      if (this.capabilities.status(managerName).installed) continue;
+      try {
+        this.capabilities.install(managerName, PluginCapabilityManifest.empty());
+        registeredIds.add(managerName);
+      } catch {
+        // 非法/不可登记的 owner 保持未登记 = 所有能力被拒绝。
+      }
+    }
+  }
+
+  /** 插件目录下的 manifest 路径。 */
+  private manifestPathOf(pluginsDir: string, directoryName: string): string {
+    return join(pluginsDir, directoryName, 'attestkern.plugin.json');
+  }
+
+  /**
+   * 从不可信 manifest 对象中取出与内核 `PluginRegistry.sanitizeName` 同口径的名称。
+   * 缺失/非法（含路径分隔符、过长）回退到目录名；目录名再由 registry 校验。
+   */
+  private declaredPluginName(raw: unknown, fallback: string): string {
+    if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return fallback;
+    const candidate: unknown = (raw as Record<string, unknown>)['name'];
+    if (typeof candidate !== 'string') return fallback;
+    return /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/u.test(candidate) ? candidate : fallback;
   }
 
   /**
@@ -170,7 +263,7 @@ export class PluginHost {
     if (registry === undefined || manager === undefined || pluginsDir === undefined) {
       throw AppError.unavailable(AppText.t('插件系统未初始化（serve 需注入 registry/pluginsDir）'));
     }
-    return PluginProfileStore.applyProfile(manager, pluginsDir, registry, profile, {
+    const result = await PluginProfileStore.applyProfile(manager, pluginsDir, registry, profile, {
       onInstall: (name) => this.notifyProfile('install', name),
       onLoad: (name) => this.notifyProfile('load', name),
       onUnload: (name) => this.notifyProfile('unload', name),
@@ -179,6 +272,9 @@ export class PluginHost {
           jsonRpc.notify(NOTIFY.profile.error, { name, error: this.deps.messageOf(error) }),
         ),
     });
+    // Profile 激活可能新加载插件：补登记能力（对已有登记幂等）。
+    this.registerCapabilities(pluginsDir, manager.names());
+    return result;
   }
 
   /**

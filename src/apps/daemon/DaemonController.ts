@@ -1,4 +1,5 @@
 import { AppText } from '../i18n/AppText.ts';
+import { DaemonStatusProbe } from '../server/services/DaemonStatusProbe.ts';
 /**
  * 常驻 daemon 控制器（D3）：以 PID 文件管理后台 serve 进程。
  *
@@ -73,12 +74,7 @@ export class DaemonController {
    * @returns `{ running, pid? }` — 存活时带 PID。
    */
   public status(): DaemonStatus {
-    const record = this.readRecord();
-    if (record === undefined) {
-      return { running: false };
-    }
-    const alive = this.isAlive(record.pid);
-    return { running: alive, pid: alive ? record.pid : undefined };
+    return new DaemonStatusProbe({ pidFile: this.pidFile }).status();
   }
 
   /**

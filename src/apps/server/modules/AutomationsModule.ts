@@ -1,6 +1,8 @@
 import { RPC } from '@attestkern/app-contracts';
 import { AppText } from '../../i18n/AppText.ts';
 import type { ServerModule, ServerModuleContext } from '../core/ServerModule.ts';
+import type { AutomationsModuleDependencies } from '../core/ModuleDependencies.ts';
+import { unresolvedModuleDependencies } from '../core/ModuleDependencies.ts';
 import { AppError } from '../runtime/AppError.ts';
 
 /**
@@ -15,12 +17,13 @@ import { AppError } from '../runtime/AppError.ts';
  * P2-7（2026-12-14）：域模块从工厂函数统一为 class——服务端业务面 OOP 化，模块 = 一个
  * 职责封装单元（`register` 是唯一公开副作用）。
  */
-class AutomationsModule implements ServerModule {
+export class AutomationsModule implements ServerModule {
   public readonly name = 'automations';
+  public constructor(private readonly s: AutomationsModuleDependencies) {}
 
   public register(ctx: ServerModuleContext): void {
-    const s = ctx.services;
-    const store = s.options.automations;
+    const s = this.s;
+    const store = s.store;
     const requireStore = (): NonNullable<typeof store> => {
       if (store === undefined) throw AppError.unavailable(AppText.t('自动化未接线'));
       return store;
@@ -48,5 +51,10 @@ class AutomationsModule implements ServerModule {
 
 /** 便捷注册入口（与 `new AutomationsModule()` 等价；嵌入方/清单仍可用函数式构造）。 */
 export function automationsModule(): ServerModule {
-  return new AutomationsModule();
+  return automationsModuleFor(unresolvedModuleDependencies<'automations'>());
+}
+
+/** W7 explicit-dependency factory used by the composition root. */
+export function automationsModuleFor(deps: AutomationsModuleDependencies): ServerModule {
+  return new AutomationsModule(deps);
 }

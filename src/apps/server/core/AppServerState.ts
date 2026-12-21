@@ -27,6 +27,8 @@ export interface AppServerOptions {
   readonly runtimeRole?: RuntimeRole | undefined;
   /** 运行租约归属根（缺省 ATTESTKERN_HOME；测试注入隔离用）。 */
   readonly runtimeHome?: string | undefined;
+  /** 持久化回合操作超过此时间后请求取消（缺省 30 分钟；测试可注入）。 */
+  readonly operationTimeoutMs?: number | undefined;
   readonly skills?: SkillRegistry | undefined;
   /** 自动化任务存储（缺省不启用调度；CLI serve 注入用户级文件）。 */
   readonly automations?: ServerAutomations | undefined;

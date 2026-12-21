@@ -86,6 +86,10 @@ export const EN_SHELL: Record<string, string> = {
   'RPC 响应不是合法 JSON': 'RPC response is not valid JSON',
   '无法连接服务端（服务未运行或网络不可达）：{reason}': 'Cannot reach the server (not running, or network unreachable): {reason}',
   'metrics 请求失败：{status}': 'metrics request failed: HTTP {status}',
+  // core/RequestManager.ts（W9）
+  '请求已取消': 'Request canceled',
+  '请求超时；结果可能未知，请先查询操作快照': 'Request timed out; the result may be unknown. Check the operation snapshot first',
+  '读取响应失败：{reason}': 'Failed to read the response: {reason}',
   // core/DialogService.ts
   'DialogService 尚未绑定宿主，无法显示对话框': 'DialogService is not bound to a host; cannot show the dialog',
   '请确认': 'Please confirm',

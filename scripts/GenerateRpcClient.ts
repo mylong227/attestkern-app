@@ -40,8 +40,8 @@ function loadOverrides(): Record<string, Record<string, unknown>> {
   const src = readFileSync(join(ROOT, 'scripts', 'GenerateRpcParams.ts'), 'utf8');
   const start = src.indexOf('const OVERRIDES');
   const objStart = src.indexOf('{', start);
-  const endMarker = src.indexOf('[RPC.workspace.list]: {}', objStart);
-  const entryEnd = src.indexOf('},', endMarker) + 2;
+  const entryEnd = src.indexOf('\n};', objStart);
+  if (entryEnd < 0) throw new Error('找不到 OVERRIDES 结束位置');
   const body = src.slice(objStart, entryEnd) + '\n}';
   // OVERRIDES 字面量里用到 generateRpcParams 的字段构造助手（clearable / clearableEnum /
   // clearableSection / vocabularyEnum）与 RPC 方法名表，以及 `vocabularyEnum` 实参里引用的

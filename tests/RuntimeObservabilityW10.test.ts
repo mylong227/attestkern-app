@@ -1,0 +1,353 @@
+import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, describe, test } from 'vitest';
+import { Metrics } from '../src/apps/server/services/Metrics.ts';
+import { LifecycleController } from '../src/apps/server/runtime/LifecycleController.ts';
+import { DrainController } from '../src/apps/server/runtime/DrainController.ts';
+import { RuntimeLogWriter } from '../src/apps/server/services/observability/RuntimeLogWriter.ts';
+import { RecentErrorBuffer } from '../src/apps/server/services/observability/RecentErrorBuffer.ts';
+import { CorrelationContext } from '../src/apps/server/services/observability/CorrelationContext.ts';
+import { RequestContext } from '../src/apps/server/runtime/RequestContext.ts';
+import { DiagnosticsService } from '../src/apps/server/services/observability/DiagnosticsService.ts';
+import { DiagnosticsMaterial } from '../src/apps/server/services/observability/DiagnosticsMaterial.ts';
+import type { SessionEvent } from '../src/host/kernel/contracts.ts';
+import type { FileConfig } from '../src/host/kernel/config.ts';
+
+const dirs: string[] = [];
+const tempDir = (): string => {
+  const dir = mkdtempSync(join(tmpdir(), 'attestkern-w10-'));
+  dirs.push(dir);
+  return dir;
+};
+
+afterEach(() => {
+  for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
+});
+
+const modelEvent = (sessionId: string, model: string, promptTokens: number, completionTokens: number): SessionEvent => ({
+  id: 'evt', type: 'model', sessionId, timestamp: new Date(0).toISOString(),
+  payload: {
+    model,
+    usage: { promptTokens, completionTokens, totalTokens: promptTokens + completionTokens },
+  },
+});
+
+describe('W10 Metrics', () => {
+  test('model event counts one call; unknown model folds once per occurrence', () => {
+    const metrics = new Metrics();
+    metrics.recordEvent(modelEvent('s1', 'deepseek-chat', 10, 4));
+    const afterOne = metrics.snapshot();
+    assert.equal(afterOne.tokens['deepseek-chat']?.calls, 1);
+    assert.equal(afterOne.tokens['deepseek-chat']?.total, 14);
+    assert.equal(afterOne.foldedLabels, 0);
+
+    metrics.recordEvent(modelEvent('s1', 'user-supplied-model-zz', 7, 3));
+    const afterTwo = metrics.snapshot();
+    assert.equal(afterTwo.tokens.other?.calls, 1);
+    assert.equal(afterTwo.tokens.other?.prompt, 7);
+    assert.equal(afterTwo.tokens.other?.completion, 3);
+    assert.equal(afterTwo.foldedLabels, 1);
+    assert.equal(Object.keys(afterTwo.tokens).length, 2);
+  });
+
+  test('unknown event types, tools and models stay bounded under input flood', () => {
+    const metrics = new Metrics({ maxEventTypes: 4, maxTools: 3, maxModels: 4, maxSessions: 3, sessionWindowMs: 1000 });
+    for (let i = 0; i < 100; i += 1) {
+      metrics.recordEventType(`dynamic-type-${String(i)}-${'x'.repeat(200)}`);
+      metrics.recordToolCall(`dynamic-tool-${String(i)}`, 1 + (i % 5));
+      metrics.recordTokens(`dynamic-model-${String(i)}`, 2, 1);
+      metrics.recordCost(`dynamic-model-${String(i)}`, 0.1, 0.2);
+    }
+    metrics.recordEventType('tool_call');
+    metrics.recordToolCall('read_file', 5);
+    metrics.recordTokens('deepseek-chat', 3, 2);
+    const snap = metrics.snapshot();
+    assert.ok(Object.keys(snap.eventsByType).length <= 4);
+    assert.ok(Object.keys(snap.toolCalls).length <= 3);
+    assert.ok(Object.keys(snap.tokens).length <= 4);
+    assert.ok(Object.keys(snap.cost).length <= 4);
+    assert.equal(snap.eventsByType.other, 100);
+    assert.equal(snap.eventsByType.tool_call, 1);
+    assert.equal(snap.toolCalls.other?.calls, 100);
+    assert.equal(snap.toolCalls.read_file?.calls, 1);
+    assert.equal(snap.tokens.other?.calls, 0);
+    assert.ok((snap.foldedLabels ?? 0) >= 400);
+    const text = metrics.toPrometheus();
+    assert.equal(text.includes('dynamic-type-'), false);
+    assert.equal(text.includes('dynamic-tool-'), false);
+    assert.equal(text.includes('dynamic-model-'), false);
+  });
+
+  test('sessions expire by TTL and evict oldest beyond maxSessions', () => {
+    let now = 1_000;
+    const metrics = new Metrics({ sessionWindowMs: 1000, maxSessions: 3, now: () => now });
+    metrics.recordEvent(modelEvent('a', 'gpt-4o', 1, 1));
+    now += 10;
+    metrics.recordEvent(modelEvent('b', 'gpt-4o', 1, 1));
+    now += 10;
+    metrics.recordEvent(modelEvent('c', 'gpt-4o', 1, 1));
+    now += 10;
+    metrics.recordEvent(modelEvent('d', 'gpt-4o', 1, 1));
+    assert.equal(metrics.snapshot().sessions, 3);
+    assert.equal(metrics.snapshot().evictedSessions, 1);
+    now += 2000;
+    assert.equal(metrics.snapshot().sessions, 0);
+    assert.ok((metrics.snapshot().expiredSessions ?? 0) >= 3);
+  });
+
+  test('Prometheus exposes single HELP/TYPE per family and compatible names', () => {
+    const metrics = new Metrics();
+    metrics.recordTurn(1200);
+    metrics.recordTurn(300);
+    metrics.recordToolCall('read_file', 25);
+    metrics.recordToolCall('read_file', 75);
+    metrics.recordEvent(modelEvent('s1', 'deepseek-chat', 10, 5));
+    const text = metrics.toPrometheus();
+    const helpLines = text.split('\n').filter((line) => line.startsWith('# HELP '));
+    const names = helpLines.map((line) => line.split(' ')[2]);
+    assert.equal(new Set(names).size, names.length);
+    assert.match(text, /attestkern_turn_duration_seconds\{quantile="0\.5"\} /);
+    assert.match(text, /\nattestkern_turn_duration_seconds_sum /);
+    assert.match(text, /\nattestkern_turn_duration_seconds_count 2\n/);
+    assert.match(text, /attestkern_turn_duration_quantile_seconds\{quantile="0\.95"\} /);
+    assert.match(text, /# TYPE attestkern_turn_latency_seconds histogram\n/);
+    assert.match(text, /attestkern_turn_latency_seconds_bucket\{le="0\.5"\} 1\n/);
+    assert.match(text, /attestkern_turn_latency_seconds_bucket\{le="\+Inf"\} 2\n/);
+    assert.equal((text.match(/# TYPE attestkern_tool_calls_total counter/g) ?? []).length, 1);
+    assert.match(text, /attestkern_tool_calls_total\{tool="read_file"\} 2\n/);
+    assert.match(text, /attestkern_tool_duration_seconds\{tool="read_file"\} 0\.1\n/);
+    assert.match(text, /attestkern_sessions 1\n/);
+  });
+});
+
+describe('W10 LifecycleController and DrainController', () => {
+  test('guards explicit lifecycle transitions and closes new work during drain', () => {
+    const lifecycle = new LifecycleController();
+    assert.equal(lifecycle.accepting, false);
+    assert.throws(() => lifecycle.assertAccepting());
+    lifecycle.markStarting();
+    assert.equal(lifecycle.accepting, false);
+    lifecycle.markReady();
+    assert.equal(lifecycle.accepting, true);
+    assert.equal(lifecycle.snapshot().state, 'ready');
+    lifecycle.beginDrain('shutdown', 'trace-1');
+    assert.equal(lifecycle.isDraining, true);
+    assert.equal(lifecycle.accepting, false);
+    assert.throws(() => lifecycle.assertAccepting());
+    lifecycle.beginDrain('later', 'trace-2');
+    assert.equal(lifecycle.snapshot().reason, 'shutdown');
+    assert.equal(lifecycle.snapshot().traceId, 'trace-1');
+    assert.throws(() => lifecycle.markReady());
+    assert.throws(() => lifecycle.markStarting());
+    lifecycle.markStopping();
+    lifecycle.finishStopped();
+    assert.equal(lifecycle.current, 'stopped');
+    assert.throws(() => lifecycle.markReady());
+    assert.throws(() => lifecycle.markFailed('ignored?'));
+    assert.equal(lifecycle.current, 'stopped');
+    lifecycle.markCreated();
+    assert.equal(lifecycle.current, 'created');
+  });
+
+  test('reason is redacted and component probe throws count as not ready', () => {
+    const lifecycle = new LifecycleController();
+    lifecycle.markStarting();
+    lifecycle.registerComponent('storage', () => true);
+    lifecycle.registerComponent('broken', () => { throw new Error('probe_details_should_not_escape'); });
+    lifecycle.markReady();
+    lifecycle.markFailed('Authorization: Bearer abcdefghijklmnopqrstuvwxyz');
+    const snapshot = lifecycle.snapshot();
+    assert.equal(snapshot.state, 'failed');
+    assert.equal(snapshot.traceId, undefined);
+    assert.equal(snapshot.reason?.includes('abcdefghijklmnopqrstuvwxyz'), false);
+    assert.equal(snapshot.readinessComponents.broken, false);
+    assert.equal(snapshot.readinessComponents.storage, true);
+  });
+
+  test('drain steps share one deadline; timed-out step is aborted and later steps skipped', async () => {
+    let now = 0;
+    const started: string[] = [];
+    let aborted = false;
+    const drain = new DrainController({
+      budgetMs: 30,
+      now: () => now,
+      steps: [
+        { name: 'stop-accepting', run: () => { started.push('stop-accepting'); } },
+        {
+          name: 'cancel-work',
+          run: (signal) => new Promise<void>((resolve) => {
+            started.push('cancel-work');
+            signal.addEventListener('abort', () => { aborted = true; resolve(); });
+            now += 30;
+          }),
+        },
+        { name: 'flush', run: () => { started.push('flush'); } },
+      ],
+    });
+    const report = await drain.run();
+    assert.equal(report.ok, false);
+    assert.equal(report.timedOut, true);
+    assert.equal(report.steps[0]?.status, 'completed');
+    assert.equal(report.steps[1]?.status, 'timed-out');
+    assert.equal(report.steps[2]?.status, 'skipped');
+    assert.equal(aborted, true);
+    assert.equal(started.includes('flush'), false);
+    assert.equal(await drain.run(), report);
+  });
+});
+
+describe('W10 structured logging and redaction', () => {
+  test('writes structured correlated JSON lines without secrets, payloads or reserved overrides', () => {
+    const dir = tempDir();
+    const writer = new RuntimeLogWriter({ directory: dir, maxFiles: 3, maxBytes: 10_000 });
+    try {
+      const request = RequestContext.create({ requestId: 'req-1', traceId: 'a'.repeat(32) });
+      const result = RequestContext.run(request, () =>
+        CorrelationContext.run({ operationId: 'op-9', workspaceId: 'ws-3' }, () =>
+          writer.log('info', 'rpc.request.end', {
+            method: 'threads.get',
+            ms: 12,
+            ok: true,
+            reason: 'upstream failed with apiKey=sk-abcdefghijklmnopqrstu',
+            payload: 'must-not-appear',
+            secret: 'must-not-appear-either',
+            authorization: 'Bearer must-not-appear-token',
+            requestId: 'forged-request-id',
+            message: 'line1\nAuthorization: Bearer abcdefghijklmnopqrstu',
+          }),
+        ),
+      );
+      assert.equal(result.written, true);
+      const raw = readFileSync(writer.activePath, 'utf8');
+      const entry = JSON.parse(raw.trim()) as Record<string, unknown>;
+      assert.equal(entry.event, 'rpc.request.end');
+      assert.equal(entry.requestId, 'req-1');
+      assert.equal(entry.traceId, 'a'.repeat(32));
+      assert.equal(entry.operationId, 'op-9');
+      assert.equal(entry.workspaceId, 'ws-3');
+      assert.equal(entry.method, 'threads.get');
+      assert.equal(entry.ms, 12);
+      assert.equal(raw.includes('must-not-appear'), false);
+      assert.equal(raw.includes('sk-abcdefghijklmnopqrstu'), false);
+      assert.equal(raw.includes('payload'), false);
+      assert.equal(raw.includes('secret'), false);
+      assert.equal(raw.includes('authorization'), false);
+      assert.equal(raw.includes('forged-request-id'), false);
+      assert.equal(raw.includes('\n'), true);
+      assert.equal(raw.split('\n').filter((line) => line.length > 0).length, 1);
+    } finally {
+      writer.close();
+    }
+  });
+
+  test('rotates by size, bounds retained files and never throws on an unwritable target', () => {
+    const dir = tempDir();
+    const writer = new RuntimeLogWriter({ directory: dir, maxFiles: 3, maxBytes: 450 });
+    try {
+      for (let i = 0; i < 12; i += 1) {
+        writer.log('warn', 'test.event', { seq: i, detail: 'x'.repeat(40) });
+      }
+      const files = readdirSync(dir);
+      assert.ok(files.length >= 2);
+      assert.ok(files.length <= 3, 'active + archives bounded by maxFiles');
+      assert.equal(writer.stats.rotations >= 1, true);
+      for (const file of files) assert.equal(file.endsWith('.log'), true);
+    } finally {
+      writer.close();
+    }
+    const closed = writer.log('error', 'after.close');
+    assert.equal(closed.written, false);
+    // A file where a directory is expected: appendFileSync throws, writer must swallow it.
+    const blockedRoot = join(dir, 'blocked');
+    mkdirSync(blockedRoot, { recursive: true });
+    const blocked = join(blockedRoot, 'runtime.log');
+    mkdirSync(blocked, { recursive: true });
+    writeFileSync(join(blocked, 'keep'), 'x', 'utf8');
+    const failing = new RuntimeLogWriter({ directory: blockedRoot, maxBytes: 500 });
+    try {
+      const result = failing.log('info', 'cannot.write');
+      assert.equal(typeof result.written, 'boolean');
+      assert.equal(result.written, false);
+    } finally {
+      failing.close();
+    }
+  });
+
+  test('recent error buffer is bounded and redacts credentials', () => {
+    const buffer = new RecentErrorBuffer({ maxEntries: 3 });
+    for (let i = 0; i < 8; i += 1) {
+      buffer.record(new Error(`failed Bearer abcdefghijklmnop${String(i)}`));
+    }
+    const list = buffer.list();
+    assert.equal(list.length, 3);
+    assert.equal(buffer.count, 8);
+    assert.equal(list.some((entry) => entry.message.includes('abcdefghijklmnop')), false);
+    assert.equal(list.every((entry) => entry.message.includes('<redacted>')), true);
+  });
+});
+
+describe('W10 diagnostics', () => {
+  test('service reports only safe summaries and never emits configured credentials', () => {
+    const home = tempDir();
+    const userConfigPath = join(home, 'attestkern.json');
+    const secretKey = 'sk-w10-super-secret-value-123456';
+    writeFileSync(userConfigPath, JSON.stringify({
+      apiKey: secretKey,
+      providerKeys: { customVendor: 'sk-provider-secret-1234567890' },
+      model: 'custom-private-model-name',
+      approval: 'auto',
+      sandbox: 'policy',
+    }), 'utf8');
+    const config: FileConfig = {
+      apiKey: secretKey,
+      providerKeys: { customVendor: 'sk-provider-secret-1234567890' },
+    };
+    const lifecycle = new LifecycleController();
+    lifecycle.markStarting();
+    lifecycle.registerComponent('storage', () => true);
+    lifecycle.markReady();
+    const errors = new RecentErrorBuffer();
+    errors.record(new Error('cannot open Bearer abcdefghijklmnopqrstuvwxyz'), { traceId: 't'.repeat(32) });
+    const service = new DiagnosticsService({
+      lifecycle,
+      storage: { closed: false, verify: () => ({ ok: true, integrity: ['ok'], foreignKeyViolations: [] }) },
+      errors,
+      runtimeHome: home,
+      config: {
+        sources: [userConfigPath],
+        userConfigPath,
+        autoApprove: true,
+        load: () => config,
+      },
+    });
+    const raw = JSON.stringify(service.generate());
+    assert.equal(raw.includes(secretKey), false);
+    assert.equal(raw.includes('sk-provider-secret-1234567890'), false);
+    assert.equal(raw.includes('abcdefghijklmnopqrstuvwxyz'), false);
+    assert.equal(raw.includes('rawSessionText'), false);
+    const report = JSON.parse(raw) as ReturnType<DiagnosticsService['generate']>;
+    assert.equal(report.schemaVersion, 1);
+    assert.equal(report.lifecycle.state, 'ready');
+    assert.equal(report.components.storage, true);
+    assert.equal(report.storage.verify.ok, true);
+    assert.equal(report.config.access.api, 'present');
+    assert.equal(report.config.access.providers.length, 1);
+    assert.equal(report.observability.recentErrors.length, 1);
+    assert.equal(report.observability.recentErrors[0]?.traceId, 't'.repeat(32));
+    assert.equal(report.observability.otlp, 'disabled');
+    assert.ok(report.version.app.length > 0);
+    assert.ok(report.version.kernel.length > 0);
+  });
+
+  test('standalone material reports missing storage as unhealthy without creating a database', () => {
+    const home = tempDir();
+    const report = DiagnosticsMaterial.collect({ home, workspace: home });
+    assert.equal(report.storage.verify.ok, false);
+    assert.equal(report.components.storage, false);
+    assert.equal(report.observability.otlp, 'disabled');
+    assert.equal(report.metrics?.sessions, 0);
+    assert.equal(typeof report.version.app, 'string');
+  });
+});

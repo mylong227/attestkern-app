@@ -7,7 +7,8 @@ import { PluginProfileStore, type PluginProfile } from '../../../host/kernel/plu
 import { PluginBundler } from '../../../host/kernel/plugin.ts';
 import type { PluginRegistry } from '../../../host/kernel/plugin.ts';
 import type { ServerModule, ServerModuleContext } from '../core/ServerModule.ts';
-import type { ServerServices } from '../core/ServerServices.ts';
+import type { PluginsModuleDependencies } from '../core/ModuleDependencies.ts';
+import { unresolvedModuleDependencies } from '../core/ModuleDependencies.ts';
 
 /**
  * 插件生态模块（原 Handlers 层三族合一）：插件市场（`plugins.*`）、插件集 Profile
@@ -15,11 +16,12 @@ import type { ServerServices } from '../core/ServerServices.ts';
  *
  * 插件市场在注册表未注入时不暴露（保持可选依赖）——`register` 里直接不注册那些方法。
  */
-class PluginsModule implements ServerModule {
+export class PluginsModule implements ServerModule {
   public readonly name = 'plugins';
+  public constructor(private readonly s: PluginsModuleDependencies) {}
 
   public register(ctx: ServerModuleContext): void {
-    const s = ctx.services;
+    const s = this.s;
     registerProfileHandlers(s, ctx);
     registerBundleHandlers(s, ctx);
     registerMarketHandlers(s, ctx);
@@ -28,7 +30,12 @@ class PluginsModule implements ServerModule {
 
 /** 便捷注册入口（与 `new PluginsModule()` 等价）。 */
 export function pluginsModule(): ServerModule {
-  return new PluginsModule();
+  return pluginsModuleFor(unresolvedModuleDependencies<'plugins'>());
+}
+
+/** W7 explicit-dependency factory used by the composition root. */
+export function pluginsModuleFor(deps: PluginsModuleDependencies): ServerModule {
+  return new PluginsModule(deps);
 }
 
 
@@ -36,7 +43,7 @@ export function pluginsModule(): ServerModule {
  * 插件集 Profile RPC（G-E 5.1，命名插件组合）：增删查 + 应用 + 当前激活集。
  */
 function registerProfileHandlers(
-  s: ServerServices,
+  s: PluginsModuleDependencies,
   ctx: import('../core/ServerModule.ts').ServerModuleContext,
 ): void {
   const workspaceRoot = () => s.displayConfig['workspace'] ?? process.cwd();
@@ -63,7 +70,7 @@ function registerProfileHandlers(
   });
   ctx.rpc(RPC.profile.apply, async (params) => {
     await s.plugins.ensure();
-    const registry = s.options.registry;
+    const registry = s.registry;
     const manager = s.pluginManager;
     const pluginsDir = s.pluginsDir;
     if (registry === undefined || manager === undefined || pluginsDir === undefined) {
@@ -100,14 +107,14 @@ function registerProfileHandlers(
  * Bundle 发布单元 RPC（G-E 5.2/5.3，可 patch 插件叠层 + 发布单元）。
  */
 function registerBundleHandlers(
-  s: ServerServices,
+  s: PluginsModuleDependencies,
   ctx: import('../core/ServerModule.ts').ServerModuleContext,
 ): void {
   const workspaceRoot = () => s.displayConfig['workspace'] ?? process.cwd();
   const storeOf = () => new PluginProfileStore(workspaceRoot());
 
   ctx.rpc(RPC.bundle.pack, async (params) => {
-    const registry = s.options.registry;
+    const registry = s.registry;
     const pluginsDir = s.pluginsDir;
     if (registry === undefined || pluginsDir === undefined) {
       throw AppError.unavailable(AppText.t('插件系统未初始化（serve 需注入 registry/pluginsDir）'));
@@ -165,10 +172,10 @@ function registerBundleHandlers(
  * 插件市场 RPC：registry 未注入则不暴露（保持可选依赖）。
  */
 function registerMarketHandlers(
-  s: ServerServices,
+  s: PluginsModuleDependencies,
   ctx: import('../core/ServerModule.ts').ServerModuleContext,
 ): void {
-  const registry: PluginRegistry | undefined = s.options.registry;
+  const registry: PluginRegistry | undefined = s.registry;
   if (registry === undefined) {
     return;
   }

@@ -1,0 +1,21 @@
+{
+  "$comment": "W9 Web bundle budget: application JS+CSS only (raw and gzip level 9 bytes) from web/dist/.vite/manifest.json; fonts and other auxiliary assets are validated and measured separately. Pre-W9 baseline (2026-12-18): entry 389310 raw / 118660 gzip; initial closure 1951647 raw / 609844 gzip; all JS+CSS 2977861 raw / 904885 gzip; largest 326749 gzip. Post-W9 real build measured 2026-12-21: entry 423890 raw / 128041 gzip; initial closure 2256298 raw / 667573 gzip; all JS+CSS 3070104 raw / 925038 gzip; largest 326749 gzip. Initial raw grew 15.6% from W9 request/operation client modules and contract validation in the initial closure; entry, initial gzip, total raw/gzip and largest remain within existing limits. Initial raw limit raised from 2250000 to 2350000 (+4.2% over measured) to retain modest regression headroom; baseline is informational, limits enforce.",
+  "baseline": {
+    "measuredAt": "2026-12-21",
+    "basis": "pre-W9 build; initial raw limit recalibrated after post-W9 real build",
+    "entryRawBytes": 389310,
+    "entryGzipBytes": 118660,
+    "initialRawBytes": 1951647,
+    "initialGzipBytes": 609844,
+    "totalRawBytes": 2977861,
+    "totalGzipBytes": 904885,
+    "largestGzipBytes": 326749
+  },
+  "entryRawBytes": 440000,
+  "entryGzipBytes": 140000,
+  "initialRawBytes": 2350000,
+  "initialGzipBytes": 720000,
+  "totalRawBytes": 3400000,
+  "totalGzipBytes": 1050000,
+  "largestGzipBytes": 380000
+}

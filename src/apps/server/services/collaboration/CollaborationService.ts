@@ -55,9 +55,10 @@ export class CollaborationService {
     this.gateway = new CollaborationTeamGateway(this.access, (actor, input) => this.dispatch(actor, input), (event, delivery, signature, body) => this.webhooks.receive(event, delivery, signature, body));
     this.recover();
   }
-  public async dispatch(actor: string, input: Record<string, unknown>): Promise<CollaborationReply> {
+  public async dispatch(actor: string, rawInput: Record<string, unknown>): Promise<CollaborationReply> {
     try {
       this.access.assert(actor, 'read');
+      const input = CollaborationInput.command(rawInput);
       const op = CollaborationInput.text(input['op'], 'operation', 80);
       let result: unknown;
       const id = (): string => CollaborationInput.text(input['id'], 'id', 100);
@@ -119,6 +120,19 @@ export class CollaborationService {
       }
       throw AppError.fromUnknown(error);
     }
+  }
+  /** Scoped RPC entry: method selects the schema before the legacy-compatible dispatcher authorizes the actor. */
+  public async dispatchScoped(actor: string, method: string, params: unknown): Promise<CollaborationReply> {
+    let input: Record<string, unknown>;
+    try {
+      input = CollaborationInput.scoped(method, params);
+    } catch (error) {
+      if (error instanceof AppError) {
+        throw new AppError({ code: error.appCode, message: SecretRedactor.redactText(error.message), effect: error.effect, retryable: error.retryable, cause: error });
+      }
+      throw AppError.fromUnknown(error);
+    }
+    return this.dispatch(actor, input);
   }
   public async snapshot(actor: string): Promise<CollaborationSnapshot> {
     this.access.assert(actor, 'read'); const state = this.store.read(), organization = this.access.organization(state), membership = this.access.membershipFor(actor, state);

@@ -5,7 +5,7 @@
 > `npm run kernel:check` 第 7 条强制单点、第 8 条拒绝生成物漂移、第 9 条拒绝「已承诺能力的同名副本」）；
 > 内核切片清掉、app 仍需要的能力收留于 **`src/host/extensions/`**（app 自有扩展层，原 `kernel-compat/`，
 > M27 兼容层清零后更名；归属契约见[其 README](../src/host/extensions/README.md)）。
-> 后端 RPC 面由 **23 个域模块声明式注册**（143 方法，parity 快照钉住）。
+> 后端 RPC 面由 **25 个域模块声明式注册**（182 方法，parity 快照钉住）。
 >
 > **2026-12-13 内核同步（alpha.60 → alpha.63，项目改名）**：包名由 `@attestkern/kernel`
 > 改为 `@attestkern/kernel`，公开符号统一为 `AttestKernel` / `AttestError` / `AttestConfig` /

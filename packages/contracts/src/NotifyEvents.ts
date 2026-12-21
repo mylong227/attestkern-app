@@ -27,6 +27,14 @@ export const NOTIFY_EVENTS = [
   'plugin.loadError',
   'graph.progress',
   'graph.done',
+  'operation.queued',
+  'operation.running',
+  'operation.progress',
+  'operation.succeeded',
+  'operation.failed',
+  'operation.canceled',
+  'operation.canceling',
+  'operation.recovered',
 ] as const;
 
 /** 全部通知事件名。 */
@@ -54,6 +62,11 @@ export const NOTIFY = {
   profile: { event: 'profile.event', applied: 'profile.applied', error: 'profile.error' },
   plugin: { loaded: 'plugin.loaded', loadError: 'plugin.loadError' },
   graph: { progress: 'graph.progress', done: 'graph.done' },
+  operation: {
+    queued: 'operation.queued', running: 'operation.running', progress: 'operation.progress',
+    succeeded: 'operation.succeeded', failed: 'operation.failed', canceled: 'operation.canceled',
+    canceling: 'operation.canceling', recovered: 'operation.recovered',
+  },
 } as const satisfies Readonly<Record<string, Readonly<Record<string, NotifyEvent>>>>;
 
 /**

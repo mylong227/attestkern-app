@@ -1,17 +1,20 @@
 import { RPC, SESSION_FAILURE } from '@attestkern/app-contracts';
 import { AppText } from '../../i18n/AppText.ts';
 import type { ServerModule, ServerModuleContext } from '../core/ServerModule.ts';
+import type { SessionsModuleDependencies } from '../core/ModuleDependencies.ts';
+import { unresolvedModuleDependencies } from '../core/ModuleDependencies.ts';
 import { AppError } from '../runtime/AppError.ts';
 
 /**
  * 会话存档模块：`sessions.*`（列表/改名/删除/分叉/归档/排序）。
  * 归入项目（`sessions.setWorkspace`）2026-11-20 从 surface 归位到本模块（同域）。
  */
-class SessionsModule implements ServerModule {
+export class SessionsModule implements ServerModule {
   public readonly name = 'sessions';
+  public constructor(private readonly s: SessionsModuleDependencies) {}
 
   public register(ctx: ServerModuleContext): void {
-    const s = ctx.services;
+    const s = this.s;
     ctx.rpc(RPC.sessions.list, async (params) => {
       const includeArchived = params['includeArchived'] !== false;
       // mock/演示会话默认不列出（本机 152 个里 144 个是 mock）；调试时显式传 includeMock:true。
@@ -31,7 +34,7 @@ class SessionsModule implements ServerModule {
         dir: r.dir,
         sessions: r.sessions.map((session) => ({
           ...session,
-          running: s.isSessionRunning(session.sessionId),
+          running: s.runtimeState.isSessionRunning(session.sessionId),
         })),
       };
     });
@@ -41,23 +44,23 @@ class SessionsModule implements ServerModule {
     ctx.rpc(RPC.sessions.delete, async (params) => {
       const id = String(params['sessionId'] ?? '');
       if (id.trim() === '') return s.sessionArchive.delete(id);
-      if (!(await s.acquireSession(id))) return { ok: false, error: SESSION_FAILURE.running };
+      if (!(await s.runtimeState.acquireSession(id))) return { ok: false, error: SESSION_FAILURE.running };
       try {
-        s.guardSession(id);
+        s.runtimeState.guardSession(id);
         return s.sessionArchive.delete(id);
       } finally {
-        s.releaseSession(id);
+        s.runtimeState.releaseSession(id);
       }
     });
     ctx.rpc(RPC.sessions.fork, async (params) => {
       const id = String(params['sessionId'] ?? '');
       if (id.trim() === '') return s.sessionArchive.fork(id);
-      if (!(await s.acquireSession(id))) return { ok: false, error: SESSION_FAILURE.running };
+      if (!(await s.runtimeState.acquireSession(id))) return { ok: false, error: SESSION_FAILURE.running };
       try {
-        s.guardSession(id);
+        s.runtimeState.guardSession(id);
         return s.sessionArchive.fork(id);
       } finally {
-        s.releaseSession(id);
+        s.runtimeState.releaseSession(id);
       }
     });
     // 归档 / 取消归档（只写侧车，不动事件流）：归档会话在 UI 里折叠到「已归档」组。
@@ -75,18 +78,18 @@ class SessionsModule implements ServerModule {
     ctx.rpc(RPC.sessions.setWorkspace, async (params) => {
       const sessionId = typeof params['sessionId'] === 'string' ? params['sessionId'] : '';
       if (sessionId.trim() === '') {
-        return s.assignSessionWorkspace(sessionId, s.requireDirectory(''));
+        return s.runtimeState.assignSessionWorkspace(sessionId, s.requireDirectory(''));
       }
       // 跨进程取得同一会话租约后才能改写归属（存档不能与 write-behind 或回退并发）。
-      if (!(await s.acquireSession(sessionId))) {
+      if (!(await s.runtimeState.acquireSession(sessionId))) {
         throw AppError.conflict(AppText.t('会话正在运行，暂不能修改归属（结束后再试）'));
       }
       try {
-        s.guardSession(sessionId);
+        s.runtimeState.guardSession(sessionId);
         const workspace = typeof params['workspace'] === 'string' ? params['workspace'] : '';
-        return s.assignSessionWorkspace(sessionId, s.requireDirectory(workspace));
+        return s.runtimeState.assignSessionWorkspace(sessionId, s.requireDirectory(workspace));
       } finally {
-        s.releaseSession(sessionId);
+        s.runtimeState.releaseSession(sessionId);
       }
     });
     ctx.rpc(RPC.sessions.setPinned, async (params) =>
@@ -106,6 +109,10 @@ class SessionsModule implements ServerModule {
 
 /** 便捷注册入口（与 `new SessionsModule()` 等价）。 */
 export function sessionsModule(): ServerModule {
-  return new SessionsModule();
+  return sessionsModuleFor(unresolvedModuleDependencies<'sessions'>());
 }
 
+/** W7 explicit-dependency factory used by the composition root. */
+export function sessionsModuleFor(deps: SessionsModuleDependencies): ServerModule {
+  return new SessionsModule(deps);
+}

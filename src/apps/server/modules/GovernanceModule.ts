@@ -5,6 +5,8 @@ import { FeatureEntitlements } from '../../license/FeatureEntitlements.ts';
 import { PromotionHistoryService } from '../../../host/kernel/platform.ts';
 import type { PromotionHistoryView } from '../../../host/kernel/platform.ts';
 import type { ServerModule, ServerModuleContext } from '../core/ServerModule.ts';
+import type { GovernanceModuleDependencies } from '../core/ModuleDependencies.ts';
+import { unresolvedModuleDependencies } from '../core/ModuleDependencies.ts';
 
 /** 默认台账目录（与 CLI / 组合根同一口径：`<workspace>/.attestkern/evolution`）。 */
 const LEDGER_DIR = join('.attestkern', 'evolution');
@@ -25,18 +27,23 @@ const LEDGER_DIR = join('.attestkern', 'evolution');
  * 单独方法，但 UI 已从 history 视图取同一份数据，两个入口只会让两者慢慢漂移，故删除），
  * 真正回滚仍走 `evolution rollback --yes`（治理动作必须显式确认，不能在 UI 上一点就改历史）。
  */
-class GovernanceModule implements ServerModule {
+export class GovernanceModule implements ServerModule {
   public readonly name = 'governance';
+  public constructor(private readonly s: GovernanceModuleDependencies) {}
 
   public register(ctx: ServerModuleContext): void {
-    const s = ctx.services;
-    ctx.rpc(RPC.governance.history, async () => governanceView(s));
+    ctx.rpc(RPC.governance.history, async () => governanceView(this.s));
   }
 }
 
 /** 便捷注册入口（与 `new GovernanceModule()` 等价）。 */
 export function governanceModule(): ServerModule {
-  return new GovernanceModule();
+  return governanceModuleFor(unresolvedModuleDependencies<'governance'>());
+}
+
+/** W7 explicit-dependency factory used by the composition root. */
+export function governanceModuleFor(deps: GovernanceModuleDependencies): ServerModule {
+  return new GovernanceModule(deps);
 }
 
 
@@ -47,9 +54,7 @@ export function governanceModule(): ServerModule {
  * 与可读原因。治理台的用途之一就是"看出问题"，让它自己先崩掉是最差的选择。
  * @returns 视图 + 可用性（`available:false` 时 `reason` 必填）
  */
-function governanceView(
-  s: import('../core/ServerServices.ts').ServerServices,
-):
+function governanceView(s: GovernanceModuleDependencies):
   | { readonly available: true; readonly view: PromotionHistoryView }
   | {
       readonly available: false;

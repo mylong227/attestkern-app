@@ -7,6 +7,8 @@
 
 import type { SseEnvelope } from '../types/Models.ts';
 import { AUTH, ROUTE } from '@attestkern/app-contracts';
+import { ProtocolValidator, protocolDocument } from '@attestkern/app-contracts';
+import type { JsonSchema } from '@attestkern/app-contracts';
 
 /** EventSource 最小结构面（注入用；与 DOM EventSource 的 connect 路径同形）。 */
 export interface EventStreamSourceLike {
@@ -43,6 +45,8 @@ export class EventStream {
   public onMessage: ((msg: SseEnvelope) => void) | null = null;
   public onOpen: (() => void) | null = null;
   public onClose: (() => void) | null = null;
+  /** 畸形通知计数（不含原文）；调用方可报告/诊断但不写领域状态。 */
+  public malformedNotifications = 0;
 
   public constructor(private readonly sourceFactory: EventStreamSourceFactory = defaultEventStreamSource) {}
 
@@ -58,10 +62,21 @@ export class EventStream {
       if (typeof e.lastEventId === 'string' && e.lastEventId !== '') {
         this.lastEventId = e.lastEventId;
       }
-      let msg: SseEnvelope;
+      let msg: SseEnvelope & { jsonrpc?: unknown };
       try {
-        msg = JSON.parse(e.data) as SseEnvelope;
+        msg = JSON.parse(e.data) as SseEnvelope & { jsonrpc?: unknown };
       } catch {
+        return;
+      }
+      if (typeof msg !== 'object' || msg === null || Array.isArray(msg)
+          || msg.jsonrpc !== '2.0' || typeof msg.method !== 'string') {
+        this.malformedNotifications += 1;
+        return;
+      }
+      // 已知通知由协议 schema 校验；未声明payload的旧通知按信封接受，不伪造严格性。
+      const known = notificationSchemaFor(msg.method);
+      if (known !== undefined && ProtocolValidator.validate(known, msg.params ?? {}).length > 0) {
+        this.malformedNotifications += 1;
         return;
       }
       this.onMessage?.(msg);
@@ -91,4 +106,9 @@ export class EventStream {
     if (this.es) this.es.close();
     this.es = null;
   }
+}
+
+/** 通知 schema 从同一协议文档读取；未知方法留给路由的兼容默认分支。 */
+function notificationSchemaFor(method: string): JsonSchema | undefined {
+  return protocolDocument().notifications[method];
 }

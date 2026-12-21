@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://attestkern.local/schemas/release-metadata-v1.json",
+  "title": "AttestKernel application release metadata",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["$schema", "schemaVersion", "version", "kernel", "contracts", "migration", "update", "runtime"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "schemaVersion": { "const": 1 },
+    "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(?:-[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?(?:\\+[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?$" },
+    "kernel": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["package", "version", "dependency"],
+      "properties": {
+        "package": { "const": "@attestkern/kernel" },
+        "version": { "type": "string" },
+        "dependency": { "type": "string", "pattern": "^file:vendor/attestkern-kernel-.+\\.tgz$" }
+      }
+    },
+    "contracts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["package", "version", "dependency"],
+      "properties": {
+        "package": { "const": "@attestkern/app-contracts" },
+        "version": { "type": "string" },
+        "dependency": { "const": "file:packages/contracts" }
+      }
+    },
+    "migration": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["minimumSupportedSchemaVersion", "latestSchemaVersion"],
+      "properties": {
+        "minimumSupportedSchemaVersion": { "type": "integer", "minimum": 1 },
+        "latestSchemaVersion": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "update": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["channel"],
+      "properties": {
+        "channel": { "enum": ["latest", "beta", "alpha"] }
+      }
+    },
+    "runtime": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["node", "enginesNode", "packageManager"],
+      "properties": {
+        "node": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+        "enginesNode": { "const": ">=22.18.0" },
+        "packageManager": { "type": "string", "pattern": "^npm@[0-9]+\\.[0-9]+\\.[0-9]+$" }
+      }
+    }
+  }
+}

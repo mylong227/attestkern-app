@@ -23,6 +23,7 @@
   },
   "include": [
     "**/*.ts",
+    "../config/verification/**/*.ts",
     "../vite.config.ts",
     "../vitest.config.ts"
   ]

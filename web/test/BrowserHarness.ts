@@ -151,7 +151,8 @@ function injectedBody() {
     '(function(){',
     '  var RPC_CALLS = []; window.__RPC_CALLS__ = RPC_CALLS;',
     '  var SOURCES = []; window.__SOURCES__ = SOURCES;',
-    '  var json = function(o){ return { ok:true, status:200, json:function(){ return Promise.resolve(o); }, text:function(){ return Promise.resolve(JSON.stringify(o)); } }; };',
+    '  var json = function(o){ var encoded = JSON.stringify(o); return { ok:true, status:200, json:function(){ return Promise.resolve(JSON.parse(encoded)); }, text:function(){ return Promise.resolve(encoded); } }; };',
+    '  var OPS = {}, OP_SEQ = 0, OUTBOX_SEQ = 0; window.__OPERATIONS__ = OPS;',
     '  var results = {',
     "    'model.catalog': { providers: [], active: { id:'mock', label:'Mock 厂商', defaultModel:'mock-e2e', model:'mock-e2e', models:['mock-e2e'], reasoningEffort:['low','medium','high','xhigh'], effortsByModel:{'mock-e2e':['low','medium','high','xhigh']} } },",
     // 夹具口径（2026-12-17 更新）：reasoning 属于档位集合是常态；越界值现在会钳到
@@ -195,8 +196,34 @@ function injectedBody() {
     '      var id = 0; try { id = JSON.parse(opts.body).id; } catch(e) {}',
     '      const params = JSON.parse(opts.body).params || {};',
     '      RPC_CALLS.push({ method: method, params: params });',
-    "      if (method === 'turns.run') { return new Promise(function(resolveTurn){ window.__RESOLVE_TURN__ = function(r){ resolveTurn(json({ jsonrpc:'2.0', id:id, result: r })); }; }); }",
     "      var body = results[method] !== undefined ? results[method] : {};",
+    "      if (method === 'operations.start') {",
+    "        var input = params.input || {};",
+    "        var opId = 'op-' + (++OP_SEQ);",
+    "        var op = { id:opId, kind:'turn', state:'running', version:1, sessionId:input.threadId, targetType:'session', targetId:input.threadId, input:input, ownerEpoch:1, createdAt:'2026-12-18T00:00:00.000Z', updatedAt:'2026-12-18T00:00:00.000Z' };",
+    "        OPS[opId] = op;",
+    "        window.__RESOLVE_TURN__ = function(r){",
+    "          r = r || {}; var hit = null;",
+    "          for (var k in OPS) { if (OPS[k].state === 'running' && (!r.threadId || OPS[k].sessionId === r.threadId)) hit = OPS[k]; }",
+    "          if (hit === null) return false;",
+    "          hit.state = 'succeeded'; hit.version += 1; hit.updatedAt = '2026-12-18T00:00:01.000Z';",
+    "          hit.result = { threadId:hit.sessionId, finalText:r.finalText || '', steps:r.steps || 0 };",
+    "          push({ method:'operation.succeeded', params:{ operationId:hit.id, version:hit.version, outboxSeq:++OUTBOX_SEQ, operation:hit } });",
+    "          return true;",
+    "        };",
+    "        return Promise.resolve(json({ jsonrpc:'2.0', id:id, result:op }));",
+    "      }",
+    "      if (method === 'operations.get') { return Promise.resolve(json({ jsonrpc:'2.0', id:id, result:OPS[params.id] || {} })); }",
+    "      if (method === 'operations.list') { return Promise.resolve(json({ jsonrpc:'2.0', id:id, result:{ items:Object.keys(OPS).map(function(k){ return OPS[k]; }) } })); }",
+    "      if (method === 'operations.events') { return Promise.resolve(json({ jsonrpc:'2.0', id:id, result:{ operation:OPS[params.id] || {}, events:[], nextAfter:0 } })); }",
+    "      if (method === 'operations.cancel') {",
+    "        var victim = OPS[params.id]; if (!victim) return Promise.resolve(json({ jsonrpc:'2.0', id:id, result:{} }));",
+    "        if (victim.state === 'running' || victim.state === 'queued' || victim.state === 'waiting_input') {",
+    "          victim.state = 'canceled'; victim.version += 1; victim.error = { code:'aborted', message:'stub canceled', retryable:false, effect:'none' };",
+    "          push({ method:'operation.canceled', params:{ operationId:victim.id, version:victim.version, outboxSeq:++OUTBOX_SEQ, operation:victim } });",
+    "        }",
+    "        return Promise.resolve(json({ jsonrpc:'2.0', id:id, result:victim }));",
+    "      }",
     "      return Promise.resolve(json({ jsonrpc:'2.0', id:id, result: body }));",
     '    }',
     "    return Promise.resolve(json({}));",
@@ -208,6 +235,7 @@ function injectedBody() {
     '  };',
     '  window.EventSource.prototype.close = function(){ this.readyState = 2; };',
     '  var push = function(env){',
+    '    if (env && env.jsonrpc === undefined) env = Object.assign({ jsonrpc: \'2.0\' }, env);',
     '    for (var i = 0; i < SOURCES.length; i++) {',
     "      var es = SOURCES[i]; if (es.onmessage) es.onmessage({ data: JSON.stringify(env) });",
     '    }',
@@ -903,13 +931,15 @@ export async function openStubSession(
 
 /** Establishes an idle, owned fixture conversation, also after page reloads. */
 export async function prepareConversationStub(cdp: CdpSession): Promise<void> {
+  await cdp.type('.composer-input textarea', 'Fixture conversation');
   const started = await cdp.evaluate(`(function(){
-    var input=document.querySelector('.composer-input textarea');var send=document.querySelector('button.send');
-    if(!input||!send)return false;input.value='Fixture conversation';send.click();return true;
+    var send=document.querySelector('button.send');
+    if(!send)return false;send.click();return true;
   })()`);
-  if (started !== true || !await cdp.waitFor("window.__RPC_CALLS__.some(function(c){return c.method==='turns.run'&&c.params&&c.params.threadId;})", 10000)) throw new Error('The fixture conversation did not start');
+  if (started !== true || !await cdp.waitFor("window.__RPC_CALLS__.some(function(c){return c.method==='operations.start'&&c.params&&c.params.input&&c.params.input.threadId;})", 10000)) throw new Error('The fixture conversation did not start');
   await cdp.evaluate(`(function(){
-    var calls=window.__RPC_CALLS__.filter(function(c){return c.method==='turns.run';});var id=calls[calls.length-1].params.threadId;
+    var calls=window.__RPC_CALLS__.filter(function(c){return c.method==='operations.start'&&c.params&&c.params.input;});
+    var id=calls[calls.length-1].params.input.threadId;
     window.__PUSH_TO_ACTIVE__=function(envelope){
       if(envelope.method==='thread.event'){
         var params=Object.assign({},envelope.params);params.threadId=id;params.sessionId=id;params.event=Object.assign({},params.event,{sessionId:id});

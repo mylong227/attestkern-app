@@ -25,6 +25,8 @@ import { TraceCommand } from './TraceCommand.ts';
 import { SdkCommand } from './SdkCommand.ts';
 import { GcCommand } from './GcCommand.ts';
 import { InitCommand } from './InitCommand.ts';
+import { StorageCommand } from './StorageCommand.ts';
+import { DiagnosticsCommand } from './DiagnosticsCommand.ts';
 
 /** 数据 / 存储 / 插件类子命令（薄分发门面）。 */
 export class CliDataCmds extends CliMcpCmds {
@@ -55,6 +57,10 @@ export class CliDataCmds extends CliMcpCmds {
   private readonly initCommand = new InitCommand();
   /** sdk 子命令（连 app-server WS 端点发 JSON-RPC）。 */
   private readonly sdkCommand = new SdkCommand();
+  /** 应用存储基础设施运维（存储库/迁移/备份恢复）。 */
+  private readonly storageCommand = new StorageCommand();
+  /** 本地脱敏诊断 JSON（版本/健康/存储校验摘要/配置来源/最近错误）。 */
+  private readonly diagnosticsCommand = new DiagnosticsCommand();
 
   /**
    * session 子命令入口。
@@ -153,5 +159,15 @@ export class CliDataCmds extends CliMcpCmds {
    */
   protected async runSdk(args: readonly string[]): Promise<number> {
     return this.sdkCommand.run(args);
+  }
+
+  /** `storage` 子命令入口：管理应用自有 StorageKit。 */
+  protected async runStorage(args: readonly string[]): Promise<number> {
+    return this.storageCommand.run(args);
+  }
+
+  /** `diagnostics` 子命令入口：只读生成脱敏诊断 JSON。 */
+  protected async runDiagnostics(args: readonly string[]): Promise<number> {
+    return this.diagnosticsCommand.run(args);
   }
 }

@@ -1,11 +1,14 @@
 import { AppText } from '../../i18n/AppText.ts';
 import { AppError } from '../runtime/AppError.ts';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Id } from '../../../host/kernel/util.ts';
 import type { RepoPathGuard } from './RepoPathGuard.ts';
 import { DIFF_SIDE } from '@attestkern/app-contracts';
+import { createHash } from 'node:crypto';
 import type { DiffSide } from '@attestkern/app-contracts';
+import type { WorkspaceMetadataStore } from '../storage/WorkspaceMetadataStore.ts';
+import { AtomicJsonFile } from '../storage/AtomicJsonFile.ts';
 
 /** diff 行内评论记录（锚定 文件 + 行号 + 侧别），持久化在工作区 .attestkern/diff-comments.json。 */
 export interface DiffCommentRecord {
@@ -23,6 +26,8 @@ export interface DiffCommentStoreOptions {
   readonly workspaceRoot: () => string;
   /** 仓库内相对路径守卫。 */
   readonly guard: RepoPathGuard;
+  /** 应用 StorageKit 元数据适配器；缺省保留旧 JSON 原子适配（单测兼容）。 */
+  readonly metadata?: WorkspaceMetadataStore | undefined;
 }
 
 /**
@@ -43,6 +48,26 @@ export class DiffCommentStore {
    * @returns `{ comments: DiffCommentRecord[] }`。
    */
   public list(): unknown {
+    const metadata = this.options.metadata;
+    if (metadata !== undefined) {
+      this.importLegacy(metadata);
+      const rows = metadata.kit().all<{
+        id: string; path: string; side: string; line: number; text: string; ts: string;
+      }>(
+        `SELECT id,path,side,line,text,ts FROM diff_comments WHERE workspace_id=? ORDER BY ts, id`,
+        metadata.workspaceId(this.options.workspaceRoot()),
+      );
+      return {
+        comments: rows.map((row): DiffCommentRecord => ({
+          id: row.id,
+          path: row.path,
+          side: row.side === DIFF_SIDE.old ? DIFF_SIDE.old : DIFF_SIDE.new,
+          line: Number(row.line),
+          text: row.text,
+          ts: row.ts,
+        })),
+      };
+    }
     return { comments: this.load() };
   }
 
@@ -72,6 +97,18 @@ export class DiffCommentStore {
       text: text.trim(),
       ts: new Date().toISOString(),
     };
+    const metadata = this.options.metadata;
+    if (metadata !== undefined) {
+      metadata.kit().transaction(() => {
+        this.importLegacy(metadata);
+        const workspaceId = metadata.ensureWorkspace(this.options.workspaceRoot());
+        metadata.kit().run(
+          `INSERT INTO diff_comments(workspace_id,id,path,side,line,text,ts) VALUES(?,?,?,?,?,?,?)`,
+          workspaceId, comment.id, comment.path, comment.side, comment.line, comment.text, comment.ts,
+        );
+      });
+      return { ok: true, comment };
+    }
     const list = this.load();
     list.push(comment);
     this.save(list);
@@ -87,6 +124,18 @@ export class DiffCommentStore {
   public remove(params: Record<string, unknown>): unknown {
     const idParam = params['id'];
     if (typeof idParam !== 'string') throw AppError.validation(AppText.t('changes.comments.delete 需要 id'));
+    const metadata = this.options.metadata;
+    if (metadata !== undefined) {
+      metadata.kit().transaction(() => {
+        const workspaceId = metadata.workspaceId(this.options.workspaceRoot());
+        const existing = metadata.kit().get<{ id: string }>(
+          'SELECT id FROM diff_comments WHERE workspace_id=? AND id=?', workspaceId, idParam,
+        );
+        if (existing === undefined) throw new AppError({ code: 'not_found', message: AppText.t('未找到评论: ') + idParam });
+        metadata.kit().run('DELETE FROM diff_comments WHERE workspace_id=? AND id=?', workspaceId, idParam);
+      });
+      return { ok: true };
+    }
     const list = this.load();
     const next = list.filter((c) => c.id !== idParam);
     if (next.length === list.length) {
@@ -138,8 +187,36 @@ export class DiffCommentStore {
    * @returns 无返回值。
    */
   private save(list: readonly DiffCommentRecord[]): void {
-    const file = this.file();
-    mkdirSync(join(file, '..'), { recursive: true });
-    writeFileSync(file, JSON.stringify(list, null, 2), 'utf8');
+    AtomicJsonFile.write(this.file(), list);
+  }
+
+  /** 首次采用 SQLite 时迁移旧评论并记录字节摘要；旧文件保留，之后不再写回。 */
+  private importLegacy(metadata: WorkspaceMetadataStore): void {
+    if (metadata.isReadOnly) return;
+    const root = this.options.workspaceRoot();
+    const source = '.attestkern/diff-comments.json';
+    if (metadata.legacyImportDigest(root, source) !== undefined) return;
+    let bytes: Buffer;
+    try {
+      bytes = readFileSync(this.file());
+    } catch {
+      return;
+    }
+    const digest = createHash('sha256').update(bytes).digest('hex');
+    metadata.kit().transaction(() => {
+      if (metadata.legacyImportDigest(root, source) !== undefined) return;
+      const workspaceId = metadata.ensureWorkspace(root);
+      const comments = this.load();
+      for (const comment of comments) {
+        metadata.kit().run(
+          'INSERT OR IGNORE INTO diff_comments(workspace_id,id,path,side,line,text,ts) VALUES(?,?,?,?,?,?,?)',
+          workspaceId, comment.id, comment.path, comment.side, comment.line, comment.text, comment.ts,
+        );
+      }
+      metadata.kit().run(
+        'INSERT INTO legacy_imports(workspace_id,source,digest,imported_at) VALUES(?,?,?,?)',
+        workspaceId, source, digest, new Date().toISOString(),
+      );
+    });
   }
 }

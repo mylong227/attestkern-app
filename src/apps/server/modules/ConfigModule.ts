@@ -1,5 +1,7 @@
 import { RPC } from '@attestkern/app-contracts';
 import type { ServerModule, ServerModuleContext } from '../core/ServerModule.ts';
+import type { ConfigModuleDependencies } from '../core/ModuleDependencies.ts';
+import { unresolvedModuleDependencies } from '../core/ModuleDependencies.ts';
 // 内核价表单一真源（routePricing.js）：出货默认族在表内或有明确「故意不定价」登记
 // （UNPRICED_DEFAULT_FAMILIES，兜底价方向性问题的诚实面）——下发即服务端事实，前端
 // 内置表只做拉取失败时的兜底（2026-11-20 遗留 #9 收口）。
@@ -17,11 +19,12 @@ import { endpointDefaults } from '../../../host/kernel/util.ts';
  *
  * P2-7（2026-12-14）：域模块从工厂函数统一为 class——`register` 是唯一公开副作用。
  */
-class ConfigModule implements ServerModule {
+export class ConfigModule implements ServerModule {
   public readonly name = 'config';
+  public constructor(private readonly s: ConfigModuleDependencies) {}
 
   public register(ctx: ServerModuleContext): void {
-    const s = ctx.services;
+    const s = this.s;
     ctx.rpc(RPC.config.get, () => Promise.resolve(s.configStore.get()));
     ctx.rpc(RPC.config.update, (params) => Promise.resolve(s.configStore.update(params)));
     ctx.rpc(RPC.model.catalog, () => Promise.resolve(s.modelCatalog.catalog()));
@@ -62,5 +65,10 @@ class ConfigModule implements ServerModule {
 
 /** 便捷注册入口（与 `new ConfigModule()` 等价）。 */
 export function configModule(): ServerModule {
-  return new ConfigModule();
+  return configModuleFor(unresolvedModuleDependencies<'config'>());
+}
+
+/** W7 explicit-dependency factory used by the composition root. */
+export function configModuleFor(deps: ConfigModuleDependencies): ServerModule {
+  return new ConfigModule(deps);
 }

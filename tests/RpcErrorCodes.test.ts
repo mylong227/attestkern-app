@@ -51,7 +51,6 @@ test('生产分发链不再存在按自然语言错误文案猜码的分类器',
     'packages/contracts/src/Errors.ts',
     'src/apps/server/core/AppServer.ts',
     'src/apps/server/transport/HttpBridgeTransport.ts',
-    'src/apps/server/transport/HttpServer.ts',
   ].map((file) => readFileSync(file, 'utf8'));
   const source = sources.join('\n');
   assert.doesNotMatch(source, /\brpcErrorCodeFor\b|\bCALLER_FAULT_RE\b|startsWith\(['"]RPC 超时/u);
@@ -60,7 +59,6 @@ test('生产分发链不再存在按自然语言错误文案猜码的分类器',
 test('RPC 运行域不得回退到裸 Error；仅启动/绑定边界保留显式白名单', () => {
   const allowlist = new Set([
     'src/apps/server/core/ServerModule.ts',
-    'src/apps/server/transport/HttpServer.ts',
     'src/apps/server/transport/PreviewServer.ts',
     'src/apps/server/transport/ServerAuthGuard.ts',
   ]);
