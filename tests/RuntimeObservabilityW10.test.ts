@@ -392,6 +392,54 @@ describe('W10 structured logging and redaction', () => {
     assert.equal(list.some((entry) => entry.message.includes('abcdefghijklmnop')), false);
     assert.equal(list.every((entry) => entry.message.includes('<redacted>')), true);
   });
+
+  test('recent error buffer still records hostile thrown values, invalid context and bad clocks without throwing', () => {
+    const throwing = new Error('placeholder');
+    Object.defineProperty(throwing, 'message', { get() { throw new Error('hostile getter sk-hostile-getter-secret'); } });
+    const getterContext = Object.defineProperty({}, 'code', { get() { throw new Error('hostile context'); } });
+    const invalidClock = new RecentErrorBuffer({ maxEntries: 2, now: () => Number.NaN });
+    assert.doesNotThrow(() => invalidClock.record(throwing, getterContext as never));
+    assert.equal(invalidClock.count, 1);
+    assert.equal(invalidClock.list()[0]?.message, 'unrecordable_error');
+    assert.equal(invalidClock.list()[0]?.name, 'Error');
+    assert.equal(Number.isNaN(Date.parse(invalidClock.list()[0]!.at)), false);
+    for (let i = 0; i < 3; i += 1) invalidClock.record(new Error('bad clock entry'));
+    assert.equal(invalidClock.count, 4);
+    assert.equal(invalidClock.list().length, 2, 'fallback records respect the retention bound');
+    assert.equal(invalidClock.list().every((entry) => entry.message === 'unrecordable_error'), true);
+    assert.equal(JSON.stringify(invalidClock.list()).includes('hostile-getter'), false);
+
+    const ordinary = new RecentErrorBuffer({ maxEntries: 2 });
+    ordinary.record('first');
+    ordinary.record(new Error('last failure'), { code: 'unavailable', category: 'storage' });
+    ordinary.record('newest', { requestId: 'req-1', retryable: true });
+    assert.equal(ordinary.count, 3);
+    assert.equal(ordinary.list().length, 2);
+    assert.equal(ordinary.list()[0]?.message, 'last failure');
+    assert.equal(ordinary.list()[0]?.code, 'unavailable');
+    assert.equal(ordinary.list()[1]?.message, 'newest');
+    assert.equal(ordinary.list()[1]?.requestId, 'req-1');
+    assert.equal(ordinary.list()[1]?.retryable, true);
+
+    const hostile = new Proxy(new Error('proxy'), {
+      get(target, key, receiver) {
+        if (key === 'message') throw new Error('proxy message getter sk-proxy-secret');
+        return Reflect.get(target, key, receiver);
+      },
+    });
+    const good = new RecentErrorBuffer();
+    assert.doesNotThrow(() => good.record(hostile));
+    assert.equal(good.count, 1);
+    assert.equal(good.list()[0]?.message, 'unrecordable_error');
+    assert.equal(JSON.stringify(good.list()).includes('sk-proxy-secret'), false);
+    // The fallback itself must not bypass bounded retention.
+    for (let i = 0; i < 55; i += 1) good.record(hostile);
+    assert.equal(good.count, 56);
+    assert.equal(good.list().length, 50);
+    good.clear();
+    assert.equal(good.list().length, 0);
+    assert.equal(good.count, 56);
+  });
 });
 
 describe('W10 diagnostics', () => {

@@ -17,6 +17,11 @@
 
 2026-12-18 验证收据：`npm run verify` 全链通过；前后端判据 278 文件 / 1314 用例通过，桌面 58 条通过，真实 `serve` 冒烟验证 fragment bootstrap、一次性交换、Cookie RPC、原生内核加载、`X-Request-Id`/`X-Trace-Id` 回传与结构化 `method_not_found`，并新增 W3 的 HTTP/嵌入错误 parity、超时/断连生命周期、受控子进程 trace 字段与 RPC 运行域裸 `Error` 白名单门禁。上述结果不等于真实桌面 GUI、签名安装包或发行后升级验收。
 
+### 2026-12-21 W10 最近错误缓冲的异常输入仍可收尾
+
+- `RecentErrorBuffer.record` 文档承诺异常值不会向调用方抛出；但读取 `Error.message/name`、上下文 getter 或生成时间戳仍在 try 外，带抛出 getter 的错误、不可用时钟、篡改的内建错误形状都可能让诊断缓冲自身抛错并掩盖原始失败。现将描述与入桶分离，描述失败时记录不含原错误正文的固定安全兜底 `unrecordable_error`，保留当前时间，仍通过同一个有界入桶且计数；普通错误及显式上下文字段保持原样。不从异常对象读取堆栈、payload 或凭据。
+- 验证：`tests/RuntimeObservabilityW10.test.ts` 19 条通过（新增普通消息 getter/Proxy 抛出、显式上下文 getter、非法时钟、兜底持续受容量约束、普通记录上下文保留）；`tests/DiagnosticsCommand.test.ts` 3 条邻接通过；六工程 `typecheck`、`typecheck:tests`、`docs:check`、`arch:modules`、`check:exports` 通过。未重跑全量 suite；这是本地缓冲的健壮性修复，不代表 OTLP、持久化错误流或 24 小时长时间验证完成。
+
 ### 2026-12-21 W10 指标拒绝非法与溢出的累计样本
 
 - `Metrics` 的延迟/费用/用量/工具耗时记录只过滤了非有限数；负数会降低累计值或进入分位草图，而超大有限值相加可让累计总和或费用汇总成为 `Infinity/NaN`。现以非负有限样本为入口，并在写入前检查每个受影响聚合及 Prometheus 实际读取的汇总不为非有限值；拒绝样本不创建标签、不消耗容量、不改变既有快照或 Prometheus 输出。仍接受 `0` 和合法超大值，已有模型事件计数不是测量值，非法 `usage` 时保留调用计数但不累加 token。

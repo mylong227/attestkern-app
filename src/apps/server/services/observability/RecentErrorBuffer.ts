@@ -55,6 +55,19 @@ export class RecentErrorBuffer {
 
   /** 把未知抛出值归一成脱敏摘要并保留；绝不向调用方抛出。 */
   public record(error: unknown, context: RuntimeErrorContext = {}): RuntimeErrorRecord {
+    try {
+      return this.append(this.describe(error, context));
+    } catch {
+      // Hostile getters, invalid clock values or foreign error shapes must not mask the original failure.
+      return this.append({
+        at: new Date().toISOString(),
+        message: 'unrecordable_error',
+        name: 'Error',
+      });
+    }
+  }
+
+  private describe(error: unknown, context: RuntimeErrorContext): RuntimeErrorRecord {
     const correlation = CorrelationContext.current();
     const message = RecentErrorBuffer.redactMessage(RecentErrorBuffer.rawMessage(error));
     const rawName = error instanceof Error && error.name !== '' ? error.name : 'Error';
@@ -69,7 +82,7 @@ export class RecentErrorBuffer {
     const traceId = RecentErrorBuffer.safeId(context.traceId ?? correlation.traceId);
     const operationId = RecentErrorBuffer.safeId(context.operationId ?? correlation.operationId);
     const workspaceId = RecentErrorBuffer.safeId(context.workspaceId ?? correlation.workspaceId);
-    const record: RuntimeErrorRecord = {
+    return {
       at: new Date(this.now()).toISOString(),
       message,
       name: RecentErrorBuffer.safeToken(rawName, 'Error'),
@@ -81,6 +94,9 @@ export class RecentErrorBuffer {
       ...(operationId === undefined ? {} : { operationId }),
       ...(workspaceId === undefined ? {} : { workspaceId }),
     };
+  }
+
+  private append(record: RuntimeErrorRecord): RuntimeErrorRecord {
     this.records.push(record);
     this.total += 1;
     while (this.records.length > this.maxEntries) this.records.shift();
