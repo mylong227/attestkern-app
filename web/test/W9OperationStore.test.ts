@@ -247,3 +247,61 @@ test('StreamEventRouter：operation.* 路由只对对象 params 通知，畸形�
   }
   assert.equal(seen.length, 1);
 });
+
+test('OperationStore.resync clears stale recovery error after a clean retry but retains a current partial failure', async () => {
+  OperationKey.resetForTests();
+  let failList = true, failEvents = false, cancelCalls = 0;
+  const key = OperationKey.reserve('turn:t1', OperationKey.fingerprintOf({ prompt: 'retry' })).key;
+  OperationKey.bind(key, 'op-missing');
+  const api: OperationApiPort = {
+    async list() {
+      if (failList) throw new Error('temporary list failure');
+      return { items: [view('running', 1)] };
+    },
+    async get() { throw new RpcError('rpc-error', 'gone', undefined, -32000, { appCode: 'not_found' }); },
+    async events() {
+      if (failEvents) throw new Error('temporary event failure');
+      return { operation: view('running', 2), events: [event('op-1', 1)], nextAfter: 1 };
+    },
+    async cancel() {
+      cancelCalls += 1;
+      throw new RpcError('network', 'temporary cancel failure', undefined, undefined, { requestId: 'r' });
+    },
+  };
+  const store = new OperationStore(api);
+  store.apply(view('running', 1, { id: 'op-missing' }));
+  await assert.rejects(async () => await store.cancel('op-missing'), /temporary cancel failure/);
+  assert.equal(cancelCalls, 2);
+  await store.resync();
+  assert.equal(store.snapshot().lastError, 'temporary list failure');
+  assert.equal(store.snapshot().synced, false);
+  failList = false;
+  failEvents = true;
+  await store.resync();
+  assert.equal(store.snapshot().synced, true);
+  assert.equal(store.snapshot().lastError, 'temporary event failure');
+  assert.equal(cancelCalls, 2, 'not_found 已确认不存在时停止驱动取消意图');
+  assert.deepEqual(OperationKey.pendingOperationIds(), []);
+  store.receive({ operation: view('running', 2, { id: 'op-missing' }), outboxSeq: 1 });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(cancelCalls, 2, '已清理的取消意图不能因后续通知复活');
+  // A second missing operation with a previously tracked id must not be queried again after 404.
+  let getCalls = 0;
+  const missing: OperationApiPort = {
+    async list() { return { items: [] }; },
+    async get() { getCalls += 1; throw new RpcError('rpc-error', 'gone', undefined, -32000, { appCode: 'not_found' }); },
+    async events() { throw new Error('not reached'); },
+    async cancel() { return view('canceled', 1); },
+  };
+  const missingStore = new OperationStore(missing);
+  missingStore.track('op-missing');
+  await missingStore.resync();
+  assert.equal(getCalls, 1);
+  await missingStore.resync();
+  assert.equal(getCalls, 1);
+  failEvents = false;
+  await store.resync();
+  assert.equal(store.snapshot().lastError, undefined);
+  assert.equal(store.snapshot().cursors['op-1'], 1);
+  assert.equal(store.get('op-1')?.version, 2);
+});

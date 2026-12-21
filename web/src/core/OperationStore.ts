@@ -171,6 +171,7 @@ export class OperationStore {
 
   private async runResync(signal?: AbortSignal): Promise<void> {
     try {
+      let recoveryError: string | undefined;
       const listed = new Map<string, OperationView>();
       let cursor: string | undefined;
       for (let page = 0; page < 4; page += 1) {
@@ -188,10 +189,12 @@ export class OperationStore {
         } catch (error) {
           if (error instanceof RpcError && error.appCode === 'not_found') {
             OperationKey.forget(id);
+            this.tracked.delete(id);
+            this.forgetCancelIntent(id);
             continue;
           }
           // 单个操作读取失败不让整轮恢复作废，其余事实仍然落地；错误状态最后汇入 lastError。
-          if (!signal?.aborted) this.lastError = error instanceof Error ? error.message : String(error);
+          if (!signal?.aborted) recoveryError = error instanceof Error ? error.message : String(error);
         }
       }
       for (const operation of listed.values()) this.reconcileSnapshot(operation);
@@ -204,10 +207,12 @@ export class OperationStore {
           this.reconcileSnapshot(page.operation);
         } catch (error) {
           if (signal?.aborted) return;
-          this.lastError = error instanceof Error ? error.message : String(error);
+          recoveryError = error instanceof Error ? error.message : String(error);
         }
       }
       if (signal?.aborted) return;
+      // 成功重试恢复后不能继续展示上一轮失败；只保留本轮仍存在的部分失败。
+      this.lastError = recoveryError;
       this.synced = true;
       this.emit();
       for (const operation of this.state.values()) this.emitTerminalIfNeeded(operation);
