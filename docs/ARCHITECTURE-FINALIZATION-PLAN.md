@@ -17,6 +17,11 @@
 
 2026-12-18 验证收据：`npm run verify` 全链通过；前后端判据 278 文件 / 1314 用例通过，桌面 58 条通过，真实 `serve` 冒烟验证 fragment bootstrap、一次性交换、Cookie RPC、原生内核加载、`X-Request-Id`/`X-Trace-Id` 回传与结构化 `method_not_found`，并新增 W3 的 HTTP/嵌入错误 parity、超时/断连生命周期、受控子进程 trace 字段与 RPC 运行域裸 `Error` 白名单门禁。上述结果不等于真实桌面 GUI、签名安装包或发行后升级验收。
 
+### 2026-12-21 W11 卸载/停机能力对账
+
+- `PluginHost` 每次加载/reload 后按真实管理器成员对账：已不在 `manager.names()` 内的插件由能力注册表 `uninstall` 移除旧授予；插件的 `rpc` 方法已回收后不得继续保留“installed/granted”假状态。Profile 切换在 `finally` 中同样对账；停机 `disposeAll()` 的失败也通过 `finally` 清理授予及引用。
+- 真实宿主判据扩展：可调用 → 单项撤销拒绝 → 管理器卸载插件并删除磁盘目录后 reload → 注册表为未安装、授予为空、RPC handler 消失；finally 断言 shutdown 清理。`tests/W11PluginCapabilities.test.ts` 9 通过，`W7ModuleComposition.test.ts` 6 与 `ServerModulesParity.test.ts` 3 通过；六工程 typecheck、knip、docs/diff 门禁通过。该对账不代表内核 `PluginManager` 自身提供认证边界，未宣称 W11 全消费方/隔离沙箱完成。
+
 ### 2026-12-21 W11 reload 能力登记闭环
 
 - `plugins.reload` 以前绕过 `PluginHost` 直接调用内核加载器，新加载插件的运行时能力授予不会登记，导致其贡献 RPC 均被 fail-closed 拒绝。现统一走 `PluginHost.reloadInstalled()`：复用 ensure、按运行配置解析插件根，并在成功加载后登记 manifest 能力；模块依赖窄视图只增该语义方法，保留错误通知行为。

@@ -316,8 +316,15 @@ test('W11 PluginHost.reloadInstalled registers capabilities for runtime-loaded p
       () => host.rpcHandlerOf('test.runtime.call'),
       (error: unknown) => error instanceof AppError && error.appCode === 'forbidden',
     );
+    await host.manager!.uninstall('runtime-good');
+    rmSync(join(pluginsDir, 'runtime-good'), { recursive: true, force: true });
+    await host.reloadInstalled();
+    assert.equal(host.capabilityRegistry.status('runtime-good').installed, false);
+    assert.equal(host.capabilityRegistry.status('runtime-good').revoked.length, 0);
+    assert.equal(host.rpcHandlerOf('test.runtime.call'), undefined);
   } finally {
     await host.shutdown();
+    assert.equal(host.capabilityRegistry.status('runtime-good').installed, false);
     if (previousPermissions === undefined) delete process.env[ENV.pluginPermissions];
     else process.env[ENV.pluginPermissions] = previousPermissions;
     rmSync(root, { recursive: true, force: true });

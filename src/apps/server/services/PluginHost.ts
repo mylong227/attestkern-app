@@ -85,7 +85,7 @@ export class PluginHost {
       undefined,
       config.workspaceRoot,
     );
-    if (loaded.length > 0) this.registerCapabilities(pluginsDir, loaded);
+    this.reconcileCapabilities(pluginsDir, manager.names());
     return [...loaded];
   }
 
@@ -200,8 +200,8 @@ export class PluginHost {
       );
       if (loaded.length > 0) {
         this.deps.transport.send(jsonRpc.notify(NOTIFY.plugin.loaded, { names: loaded }));
-        this.registerCapabilities(pluginsDir, loaded);
       }
+      this.reconcileCapabilities(pluginsDir, manager.names());
     } catch (error) {
       this.notifyLoadError({ error: this.deps.messageOf(error) });
     }
@@ -213,7 +213,7 @@ export class PluginHost {
    * @param pluginsDir 插件根目录。
    * @param names 本次加载成功的插件目录名。
    */
-  private registerCapabilities(pluginsDir: string, names: readonly string[]): void {
+  private registerCapabilities(pluginsDir: string, names: readonly string[]): Set<string> {
     const registeredIds = new Set<string>();
     for (const directoryName of names) {
       let pluginId = directoryName;
@@ -237,13 +237,25 @@ export class PluginHost {
     // owner 补空能力（拒绝所有能力），不把别的清单授权错配给未知名称。
     for (const managerName of this.pluginManager?.names() ?? []) {
       if (registeredIds.has(managerName)) continue;
-      if (this.capabilities.status(managerName).installed) continue;
+      if (this.capabilities.status(managerName).installed) {
+        registeredIds.add(managerName);
+        continue;
+      }
       try {
         this.capabilities.install(managerName, PluginCapabilityManifest.empty());
         registeredIds.add(managerName);
       } catch {
         // 非法/不可登记的 owner 保持未登记 = 所有能力被拒绝。
       }
+    }
+    return registeredIds;
+  }
+
+  /** 登记当前存活插件的能力声明，并卸载已不在管理器内的陈旧授予。 */
+  private reconcileCapabilities(pluginsDir: string, names: readonly string[]): void {
+    const active = this.registerCapabilities(pluginsDir, names);
+    for (const pluginId of this.capabilities.installedIds()) {
+      if (!active.has(pluginId)) this.capabilities.uninstall(pluginId);
     }
   }
 
@@ -268,8 +280,12 @@ export class PluginHost {
    * @returns 无返回值。
    */
   public async shutdown(): Promise<void> {
-    await this.pluginManager?.disposeAll();
-    this.pluginManager = undefined;
+    try {
+      await this.pluginManager?.disposeAll();
+    } finally {
+      this.pluginManager = undefined;
+      for (const pluginId of this.capabilities.installedIds()) this.capabilities.uninstall(pluginId);
+    }
   }
 
   /**
@@ -285,18 +301,20 @@ export class PluginHost {
     if (registry === undefined || manager === undefined || pluginsDir === undefined) {
       throw AppError.unavailable(AppText.t('插件系统未初始化（serve 需注入 registry/pluginsDir）'));
     }
-    const result = await PluginProfileStore.applyProfile(manager, pluginsDir, registry, profile, {
-      onInstall: (name) => this.notifyProfile('install', name),
-      onLoad: (name) => this.notifyProfile('load', name),
-      onUnload: (name) => this.notifyProfile('unload', name),
-      onError: (name, error) =>
-        this.deps.transport.send(
-          jsonRpc.notify(NOTIFY.profile.error, { name, error: this.deps.messageOf(error) }),
-        ),
-    });
-    // Profile 激活可能新加载插件：补登记能力（对已有登记幂等）。
-    this.registerCapabilities(pluginsDir, manager.names());
-    return result;
+    try {
+      return await PluginProfileStore.applyProfile(manager, pluginsDir, registry, profile, {
+        onInstall: (name) => this.notifyProfile('install', name),
+        onLoad: (name) => this.notifyProfile('load', name),
+        onUnload: (name) => this.notifyProfile('unload', name),
+        onError: (name, error) =>
+          this.deps.transport.send(
+            jsonRpc.notify(NOTIFY.profile.error, { name, error: this.deps.messageOf(error) }),
+          ),
+      });
+    } finally {
+      // Profile 切换可能加载或卸载插件；即使部分步骤失败也以实际管理器成员对账授权。
+      this.reconcileCapabilities(pluginsDir, manager.names());
+    }
   }
 
   /**

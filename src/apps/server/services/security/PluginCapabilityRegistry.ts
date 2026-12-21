@@ -155,6 +155,11 @@ export class PluginCapabilityRegistry {
     this.record({ pluginId, action: 'uninstall', permission: null, allowed: false });
   }
 
+  /** 当前持有授予记录的插件标识快照（供宿主对账已卸载者为未安装）。 */
+  public installedIds(): readonly string[] {
+    return [...this.grants.keys()].sort();
+  }
+
   /**
    * 校验某插件是否可调用指定权限；拒绝时抛出 forbidden 并记审计。
    * @param pluginId 插件标识。
