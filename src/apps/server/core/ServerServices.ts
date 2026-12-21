@@ -93,7 +93,14 @@ export class ServerServices {
   private deliveryCache: DeliveryService | undefined;
 
   public get delivery(): DeliveryService {
-    this.deliveryCache ??= new DeliveryService(() => this.configStore.workspace(), () => this.runtime.graphPorts(), (model) => this.deliveryFactory(model), (event, params) => this.options.transport.send(jsonRpc.notify(event, params)), undefined, this.storage.metadata);
+    this.deliveryCache ??= new DeliveryService(
+      () => this.configStore.workspace(),
+      () => this.runtime.graphPorts(),
+      (model) => this.deliveryFactory(model),
+      (event, params) => this.options.transport.send(jsonRpc.notify(event, params)),
+      this.runtimeRootDirectory('deliveries'),
+      this.storage.metadata,
+    );
     return this.deliveryCache;
   }
 
@@ -347,7 +354,10 @@ export class ServerServices {
     this.fleetControl = new FleetControlRegistry();
     // 决策审计设置先于运行时装配：Agent 构造期读取它并把 auditRecords/auditPrincipal
     // 烘焙进 ResolvedConfig；保存设置时再经 onChanged 失效 Agent。
-    this.decisionSettings = new DecisionSettingsService(new DecisionSettingsStore(), () => {
+    const decisionLedger = options.runtimeHome === undefined
+      ? undefined
+      : join(resolve(options.runtimeHome), 'decision-ledger.json');
+    this.decisionSettings = new DecisionSettingsService(new DecisionSettingsStore(decisionLedger), () => {
       this.runtime.invalidateAgent();
       this.runtime.invalidateGraph();
     });
@@ -519,7 +529,7 @@ export class ServerServices {
         : {}),
     });
     try {
-      this.proofSigner = new ProofSignerService();
+      this.proofSigner = new ProofSignerService(options.runtimeHome);
     } catch {
       this.proofSigner = undefined;
     }
@@ -538,9 +548,17 @@ export class ServerServices {
     this.turns = new TurnOrchestration(this);
     this.impact = new ImpactService({
       workspaceRoot: () => this.configStore.workspace(),
-      directory: join(AttestHome.dir(), 'impact'),
-      deliveriesDirectory: join(AttestHome.dir(), 'deliveries'),
+      directory: this.runtimeRootDirectory('impact'),
+      deliveriesDirectory: this.runtimeRootDirectory('deliveries'),
     });
+  }
+
+  /** 显式 runtimeHome 的完整归属根；未注入时保留既有 `AttestHome.dir()` 口径。 */
+  private runtimeRootDirectory(name: string): string {
+    const root = this.options.runtimeHome === undefined
+      ? AttestHome.dir()
+      : resolve(this.options.runtimeHome);
+    return join(root, name);
   }
 
   /**

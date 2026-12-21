@@ -8,15 +8,17 @@ export function createSettingsModuleViews(services: ServerServices): SettingsVie
   const s = services;
   return {
     plugins: {
-      registry: s.options.registry,
+      // 插件栈在模块注册之后才由 ensure() 初始化；这里必须是实时读取，不能在注册期
+      // 把当时为 undefined 的 manager/pluginsDir 固化进模块闭包，否则首次加载永远跳过。
+      get registry() { return s.options.registry; },
       plugins: {
         ensure: () => s.plugins.ensure(),
         reloadInstalled: (onError) => s.plugins.reloadInstalled(onError),
         applyProfile: (profile) => s.plugins.applyProfile(profile),
       },
-      pluginManager: s.pluginManager,
-      pluginsDir: s.pluginsDir,
-      displayConfig: s.displayConfig,
+      get pluginManager() { return s.pluginManager; },
+      get pluginsDir() { return s.pluginsDir; },
+      get displayConfig() { return s.displayConfig; },
       awaitPlugins: () => s.awaitPlugins(),
     },
     workspace: {

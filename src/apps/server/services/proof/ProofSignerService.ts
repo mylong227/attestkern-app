@@ -1,6 +1,6 @@
 import { createHash, createPrivateKey, createPublicKey, generateKeyPairSync, type KeyObject } from 'node:crypto';
 import { closeSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import {
   AuditBundles,
   ExecutionCertificates,
@@ -54,11 +54,13 @@ export class ProofSignerService implements ProofSignerPort {
 
   /**
    * 打开/生成本机签名密钥。
+   * @param home 显式归属根（测试/隔离实例直接指定 ATTESTKERN_HOME 布局）；
+   *             缺省沿用内核 `AttestHome.dir()` 的解析口径。
    * @throws Error 密钥文件损坏且无法解析时抛出（组合根应降级为未签名）。
    */
-  public constructor() {
-    const home = AttestHome.dir();
-    const path = join(home, 'receipt-signing-key.pem');
+  public constructor(home?: string) {
+    const root = home === undefined ? AttestHome.dir() : resolve(home);
+    const path = join(root, 'receipt-signing-key.pem');
     mkdirSync(dirname(path), { recursive: true });
     if (!existsSync(path)) {
       const pair = generateKeyPairSync('ed25519');

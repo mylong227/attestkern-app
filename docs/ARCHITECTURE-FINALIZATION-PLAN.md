@@ -27,6 +27,12 @@
 - 上条收据把 `runtimeHome` 当 `userHomedir` 传给内核；内核还会追加 `.attestkern`，实际读到/写入 `<runtimeHome>/.attestkern/attestkern.json`，与存储、日志的完整归属根不一致。现增加应用侧 `RuntimeRootConfigLoader`：显式 runtimeHome 直接读 `<runtimeHome>/attestkern.json`，按内核同序加载 user/restricted project/profile/bundle/env；profile 与 trust 不读取宿主机用户目录；普通启动保持 kernel `loadLayered`、`userHomedir` 原有“父家目录再追加 .attestkern”兼容语义。
 - 验证：`tests/RuntimeRootConfigIsolation.test.ts` 4 条通过（直接读、写入和重启往返且不建嵌套目录；旧 userHomedir 语义；不受信任项目权威键过滤；runtimeHome 内 profile 与缺失拒绝）；`tests/RuntimeObservabilityW10.test.ts` 16 条真实 HTTP 配置来源断言改到正确根；与现有配置/工作区/嵌入 6 文件共 42 条通过，`npm run typecheck` 六工程通过。未重跑全量套件，未改变 OTLP/24h 等缺口。
 
+### 2026-12-21 显式 runtimeHome 隔离应用服务路径与插件视图实时读取
+
+- 承接上条配置层定位修正：应用自有用户态仍有两处回落宿主机 `AttestHome` / 默认目录。显式 `runtimeHome` 下，证明签名私钥改由 `ProofSignerService(runtimeHome)` 直接落在该根，决策审计设置 `decision-ledger.json`、交付台账 `deliveries`、影响报告 `impact` 与嵌入默认 `plugins` 目录同样落在该根；未传 `runtimeHome` 时保留原有 `AttestHome.dir()` 语义与构造参数兼容。
+- 新的真实嵌入 HTTP 判据同时发现：`PluginsModule` 在模块注册期捕获了尚未初始化的 `pluginManager/pluginsDir`（恒为 `undefined`），导致 `profile.active` 等 RPC 在正常启动后看不到已加载插件，也绕开宿主导入。`SettingsModuleViews` 改为实时读取宿主字段/目录/注册表。判据验证默认插件目录读取 `runtimeHome/plugins` 中真实插件并通过其 `rpc.register` 方法，宿主机哨兵目录没有签名私钥、决策账本、交付、影响报告或默认插件写入。
+- 验证：`tests/RuntimeHomeServicesIsolation.test.ts`（1 条真实嵌入 HTTP）、`W7ModuleComposition`（6）、`ServerModulesParity`（3）通过；配置隔离、诊断 HTTP、证明签名、决策设置、嵌入与影响分析定向回归 49 条通过，`typecheck:backend`、`typecheck:tests` 通过。边界：插件注册表/加载器其他信任记录归属、真实桌面 GUI、签名安装包、24 小时浸泡与 OTLP 仍未取得收据；未重跑全量 suite。
+
 ### 2026-12-21 W11 auto 写入清除 Vault 回退旧值
 
 - `SecretProvider.store` 写 auto 引用且 OS 后端可用时，先删除 Vault 同名旧项再写 OS；若 Vault 清理失败则在写入前 fail-closed，不再留下“OS 不可用就复活旧凭据”的回退副本。`tests/W11SecretProvider.test.ts` 回归断言：旧 Vault 值被替换写入清除；模拟 OS 取凭据失败后 `issueHandle('model.key')` 报 unavailable 而不返回旧值（8 条通过）；`typecheck:backend`/`typecheck:tests` 通过。边界：实际 OS 凭据库宿主注入与模型 Key/webhook/OIDC 消费点迁移仍未完成。

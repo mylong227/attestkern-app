@@ -163,7 +163,10 @@ function makeLineTransport(): { transport: Transport; dispose: () => void } {
  */
 export async function createAttestKernel(input: AttestKernelInput = {}): Promise<AttestKernelHandle> {
   const workspaceRoot = resolve(input.config?.workspaceRoot ?? input.workspace ?? process.cwd());
-  const pluginsDir = input.pluginsDir ?? join(AttestHome.dir(), 'plugins');
+  const pluginsDir = input.pluginsDir ?? join(
+    input.runtimeHome === undefined ? AttestHome.dir() : resolve(input.runtimeHome),
+    'plugins',
+  );
   const mode = resolveTransport(input);
   const basePorts = {
     workspaceRoot,
