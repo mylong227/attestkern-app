@@ -253,6 +253,18 @@ test('W11 凭据：auto 删除同时清 OS 与 Vault，写 auto 优先 OS', asyn
   await provider.store('model.key', 'new-value');
   assert.equal(os.values.get('model.key'), 'new-value');
   assert.equal(vault.values.has('model.key'), false);
+  // 写 auto 覆盖已有 OS 值时，必须先清掉旧 Vault 同项，防止主库不可用时旧凭据复活。
+  vault.values.set('model.key', 'stale-vault-value');
+  os.values.set('model.key', 'old-os-value');
+  await provider.store('model.key', 'replacement-value');
+  assert.equal(os.values.get('model.key'), 'replacement-value');
+  assert.equal(vault.values.has('model.key'), false);
+  os.failGet = new Error('dpapi unavailable');
+  await assert.rejects(
+    () => provider.issueHandle('model.key'),
+    (error: unknown) => error instanceof AppError && error.appCode === 'unavailable',
+  );
+  os.failGet = undefined;
   await provider.store('vault:model.key', 'new-vault-value');
   assert.equal(vault.values.get('model.key'), 'new-vault-value');
   await assert.rejects(

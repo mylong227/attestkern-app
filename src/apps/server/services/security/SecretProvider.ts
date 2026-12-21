@@ -154,6 +154,14 @@ export class SecretProvider {
     if (target === undefined) {
       throw AppError.unavailable(`Secret backend for ${reference.toString()} is unavailable`);
     }
+    const fallback = reference.preference === 'auto' && target === this.os ? this.vault : undefined;
+    if (fallback !== undefined) {
+      try {
+        await fallback.delete(reference.name);
+      } catch {
+        throw AppError.unavailable(`Failed to clear fallback for secret ${reference.toString()}`);
+      }
+    }
     try {
       await target.set(reference.name, value);
     } catch {

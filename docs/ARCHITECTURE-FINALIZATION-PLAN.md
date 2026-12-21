@@ -17,6 +17,10 @@
 
 2026-12-18 验证收据：`npm run verify` 全链通过；前后端判据 278 文件 / 1314 用例通过，桌面 58 条通过，真实 `serve` 冒烟验证 fragment bootstrap、一次性交换、Cookie RPC、原生内核加载、`X-Request-Id`/`X-Trace-Id` 回传与结构化 `method_not_found`，并新增 W3 的 HTTP/嵌入错误 parity、超时/断连生命周期、受控子进程 trace 字段与 RPC 运行域裸 `Error` 白名单门禁。上述结果不等于真实桌面 GUI、签名安装包或发行后升级验收。
 
+### 2026-12-21 W11 auto 写入清除 Vault 回退旧值
+
+- `SecretProvider.store` 写 auto 引用且 OS 后端可用时，先删除 Vault 同名旧项再写 OS；若 Vault 清理失败则在写入前 fail-closed，不再留下“OS 不可用就复活旧凭据”的回退副本。`tests/W11SecretProvider.test.ts` 回归断言：旧 Vault 值被替换写入清除；模拟 OS 取凭据失败后 `issueHandle('model.key')` 报 unavailable 而不返回旧值（8 条通过）；`typecheck:backend`/`typecheck:tests` 通过。边界：实际 OS 凭据库宿主注入与模型 Key/webhook/OIDC 消费点迁移仍未完成。
+
 ### 2026-12-21 W11 卸载/停机能力对账
 
 - `PluginHost` 每次加载/reload 后按真实管理器成员对账：已不在 `manager.names()` 内的插件由能力注册表 `uninstall` 移除旧授予；插件的 `rpc` 方法已回收后不得继续保留“installed/granted”假状态。Profile 切换在 `finally` 中同样对账；停机 `disposeAll()` 的失败也通过 `finally` 清理授予及引用。
