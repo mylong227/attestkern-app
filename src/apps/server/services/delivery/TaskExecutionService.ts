@@ -110,7 +110,9 @@ export class TaskExecutionService {
         // TaskContract 执行层强制（P0）：路径约束对实际改动文件裁决，预算按回报用量裁决——
         // 违约即失败收口（keepOnFailure 决定工作树去留），而不是让约束停留在保存面。
         const contract = fresh.contract;
-        await this.contractEnforcer.assertPathsAllowed(contract, await this.contractEnforcer.changedPaths((cwd, args, signal) => this.git.run(cwd, args, signal), workspace, fresh.base, controller.signal));
+        // 执行期改动尚未提交到 HEAD；以与封存一致的临时索引树对比，包含未跟踪、已暂存和未暂存内容。
+        const pendingRevision = await this.git.revision(workspace, controller.signal);
+        await this.contractEnforcer.assertPathsAllowed(contract, await this.contractEnforcer.changedPaths((cwd, args, signal, raw) => this.git.run(cwd, args, signal, undefined, raw), workspace, fresh.base, controller.signal, pendingRevision));
         const toolCalls = outcome.events.filter((event) => event.type === 'tool_call').length;
         this.contractEnforcer.assertWithinBudget(contract, {
           steps: outcome.steps,

@@ -78,7 +78,8 @@ export class TaskContractEnforcer {
 
   /**
    * 收集工作区相对 base 的实际改动文件（工作区未创建 / git 失败时回空表 = 不收紧）。
-   * @param gitRun git 执行器（DeliveryGit.run 同形）
+   * 使用 NUL 分隔的原始输出保留 Unicode、前后空白及换行文件名；关闭重命名检测，删除侧路径也受约束。
+   * @param gitRun git 执行器（DeliveryGit.run 同形，第四参请求保留 stdout 首尾空白）
    * @param workspace 任务工作区
    * @param base 交付单基线提交
    * @param signal 取消信号
@@ -86,7 +87,12 @@ export class TaskContractEnforcer {
    * @returns 工作区相对路径列表（posix 风格）
    */
   public async changedPaths(
-    gitRun: (cwd: string, args: readonly string[], signal?: AbortSignal) => Promise<string>,
+    gitRun: (
+      cwd: string,
+      args: readonly string[],
+      signal?: AbortSignal,
+      preserveWhitespace?: boolean,
+    ) => Promise<string>,
     workspace: string,
     base: string,
     signal?: AbortSignal,
@@ -94,9 +100,15 @@ export class TaskContractEnforcer {
   ): Promise<string[]> {
     if (!existsSync(workspace) || !statSync(workspace).isDirectory() || !/^[a-f0-9]{40,64}$/u.test(base)) return [];
     if (!/^(?:HEAD|[a-f0-9]{40,64})$/u.test(to)) return [];
-    const output = await gitRun(workspace, [GIT.diff, '--name-only', base + '..' + to], signal).catch(() => '');
+    // Intentional raw names: disabling external diff/textconv prevents changed-file labels from forged tools.
+    const output = await gitRun(
+      workspace,
+      [GIT.diff, '--no-ext-diff', '--no-textconv', '--no-renames', '--name-only', '-z', base + '..' + to],
+      signal,
+      true,
+    ).catch(() => '');
     if (output === '') return [];
-    return output.split('\n').map((line) => line.trim()).filter((line) => line !== '');
+    return output.split('\0').filter((path) => path !== '');
   }
 
   /**

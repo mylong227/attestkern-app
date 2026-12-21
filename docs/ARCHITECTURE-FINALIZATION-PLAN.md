@@ -17,6 +17,11 @@
 
 2026-12-18 验证收据：`npm run verify` 全链通过；前后端判据 278 文件 / 1314 用例通过，桌面 58 条通过，真实 `serve` 冒烟验证 fragment bootstrap、一次性交换、Cookie RPC、原生内核加载、`X-Request-Id`/`X-Trace-Id` 回传与结构化 `method_not_found`，并新增 W3 的 HTTP/嵌入错误 parity、超时/断连生命周期、受控子进程 trace 字段与 RPC 运行域裸 `Error` 白名单门禁。上述结果不等于真实桌面 GUI、签名安装包或发行后升级验收。
 
+### 2026-12-21 W8 任务契约路径裁决使用原始 Git 改动并覆盖未提交工作
+
+- `TaskContractEnforcer.changedPaths` 原用 `git diff --name-only base..HEAD` 并按换行 trim：执行期任务通常尚未提交，合法/禁止声明因此可能看不到真实改动；已提交的 Unicode 文件名按 Git 默认转义、前导空格文件名被裁掉导致合法改动误拒，重命名检测又隐藏 `secret/private.txt → public.txt` 的禁止源删除侧。现改为关闭外部 diff、文本转换和重命名检测的 NUL 分隔原始路径；执行期先用与封存相同的临时索引树计算 `pendingRevision` 再对比 `base`，包含未跟踪、已暂存和未暂存内容，集成预检继续对比产物与合并后提交。正常无约束和原路径规则保持，约束违约仍在验证前失败收口。
+- 验证：`tests/TaskContractEnforcer.test.ts` 6 条、`tests/TaskContract.test.ts` 2 条共 8 条通过（新增真实 Git 仓库的改名/删除侧、Unicode、前导空格和无引号路径；真实 `DeliveryProject` 执行未提交另建禁止文件，任务在产生验证证据前失败并保留工作树；原路径与预算口径通过）。`DeliveryRequirements` 真实无路径限制的漂移/返修/集成流程 1 条邻接通过；六工程 `typecheck`、`typecheck:tests`、`docs:check`、`arch:modules`、`check:exports` 通过。未重跑全量套件；不表示启用任意 git 钩子/忽略规则审计或真机交付验收完成。
+
 ### 2026-12-21 W8 证据包复核的不可信对象异常不逃出边界或回显原文
 
 - `ProofVerifier.verifyOf` 声明对导入包不抛异常，但序列化大小试探与内核复核捕获之后仍有未保护的摘要与来源读取。恶意/损坏对象的抛错 getter 或在读取中改变返回值的 Proxy 可令异常越过复核入口，内核错误消息还可能被拼入返回数据。现将完整复核纳入不抛错的入口，异常固定收敛为 `bundle_invalid`，不再回显底层错误文本；原大小上限、非法形状、正常结构/签名结论以及不谎称已验签的字段口径不变，顺序合法的大包仍报 `bundle_too_large`。

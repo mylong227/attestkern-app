@@ -74,28 +74,24 @@ export class IntegrationService {
         // 越界产物不落进候选分支，避免「先污染再报错」；合并后再整体复核一次（跨任务组合兜底）。
         for (const task of order.tasks) {
           const artifact = task.attempts.at(-1)!.artifact!;
-          await this.contractEnforcer.assertPathsAllowed(
-            order.contract,
-            await this.contractEnforcer.changedPaths(
-              (cwd, args, signal) => this.git.run(cwd, args, signal),
-              candidate.workspace,
-              order.base,
-              controller.signal,
-              artifact,
-            ),
-          );
-          await this.git.run(candidate.workspace, ['-c', 'user.name=AttestKernel', '-c', 'user.email=attestkern@localhost', 'merge', '--no-edit', artifact], controller.signal);
-        }
-        // 合并后整体复核：单产物各自合规不代表组合合规（后并的产物可改写先并的路径）。
-        await this.contractEnforcer.assertPathsAllowed(
-          order.contract,
-          await this.contractEnforcer.changedPaths(
-            (cwd, args, signal) => this.git.run(cwd, args, signal),
+          const artifactPaths = await this.contractEnforcer.changedPaths(
+            (cwd, args, signal, raw) => this.git.run(cwd, args, signal, undefined, raw),
             candidate.workspace,
             order.base,
             controller.signal,
-          ),
+            artifact,
+          );
+          this.contractEnforcer.assertPathsAllowed(order.contract, artifactPaths);
+          await this.git.run(candidate.workspace, ['-c', 'user.name=AttestKernel', '-c', 'user.email=attestkern@localhost', 'merge', '--no-edit', artifact], controller.signal);
+        }
+        // 合并后整体复核：单产物各自合规不代表组合合规（后并的产物可改写先并的路径）。
+        const integratedPaths = await this.contractEnforcer.changedPaths(
+          (cwd, args, signal, raw) => this.git.run(cwd, args, signal, undefined, raw),
+          candidate.workspace,
+          order.base,
+          controller.signal,
         );
+        this.contractEnforcer.assertPathsAllowed(order.contract, integratedPaths);
       });
       const attemptId = 'integration_' + randomUUID();
       const preparedEnvironment = await this.environments.create(attemptId, order.dependencyPolicy ?? 'manual', controller.signal);
