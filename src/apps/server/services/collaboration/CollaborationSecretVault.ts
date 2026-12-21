@@ -51,8 +51,16 @@ export class CollaborationSecretVault {
    * @returns 无返回值
    */
   public set(id: string, secret: string): void {
+    const previous = this.values.get(id);
     this.values.set(id, secret);
-    this.persist();
+    try {
+      this.persist();
+    } catch (error) {
+      // 持久化失败时内存不能领先磁盘：否则重启前会接受从未封存的密钥。
+      if (previous === undefined) this.values.delete(id);
+      else this.values.set(id, previous);
+      throw error;
+    }
   }
 
   /**
@@ -61,8 +69,15 @@ export class CollaborationSecretVault {
    * @returns 无返回值
    */
   public delete(id: string): void {
-    if (!this.values.delete(id)) return;
-    this.persist();
+    const previous = this.values.get(id);
+    if (previous === undefined) return;
+    this.values.delete(id);
+    try {
+      this.persist();
+    } catch (error) {
+      this.values.set(id, previous);
+      throw error;
+    }
   }
 
   /** 清空内存镜像（停机用；不动磁盘，重启仍可恢复）。 @returns 无返回值。 */

@@ -39,24 +39,27 @@ export class CollaborationWebhooks {
     if (rawSources.some((source) => !['checks', 'review'].includes(source))) throw AppError.validation('Invalid webhook repair source');
     const repairSources = [...new Set(rawSources)] as CollaborationWebhook['repairSources'];
     const tokenHash = createHash(DIGEST_ALGORITHM.sha256).update(secret).digest(DIGEST_ENCODING.hex);
-    return this.store.change((state) => {
+    const saved = this.store.change((state) => {
       const current = state.webhooks.find((item) => item.repositoryId === repositoryId);
       const row: CollaborationWebhook = current ?? { id: randomUUID(), repositoryId, actorId: actor, secretHash: tokenHash, enabled: true, autoRepair: input['autoRepair'] === true, repairSources, createdAt: new Date().toISOString() };
       row.actorId = actor; row.secretHash = tokenHash; row.enabled = input['enabled'] !== false; row.autoRepair = input['autoRepair'] === true; row.repairSources = repairSources;
       if (!current) state.webhooks.push(row);
-      this.secrets.set(row.id, secret);
       this.access.audit(state, actor, COLLAB_AUDIT_OP.webhookConfigure, repositoryId, JSON.stringify({ enabled: row.enabled, autoRepair: row.autoRepair, repairSources: row.repairSources }));
-      return { ...structuredClone(row), secretHash: '' };
+      return structuredClone(row);
     }, version);
+    // 金库写入不可回滚：只在台账提交成功后更新；若随后写盘失败，接收端按台账 secretHash 校验会 fail-closed。
+    this.secrets.set(saved.id, secret);
+    return { ...saved, secretHash: '' };
   }
   public disable(actor: string, repositoryId: string, version: number): void {
     this.access.assert(actor, 'webhooks', [repositoryId]);
-    this.store.change((state) => {
+    const removed = this.store.change((state) => {
       const row = state.webhooks.find((item) => item.repositoryId === repositoryId);
       if (row) row.enabled = false;
-      this.secrets.delete(row?.id ?? '');
       this.access.audit(state, actor, COLLAB_AUDIT_OP.webhookDisable, repositoryId, 'signed event intake disabled');
+      return row?.id;
     }, version);
+    if (removed !== undefined) this.secrets.delete(removed);
   }
   public async receive(event: string, deliveryId: string, signature: string, body: Buffer): Promise<CollaborationWebhookResult> {
     if (body.length === 0 || body.length > 1_000_000) throw AppError.validation('Webhook body is empty or too large');
@@ -71,6 +74,10 @@ export class CollaborationWebhooks {
     });
     if (!config) throw AppError.notFound('Webhook repository is not configured');
     const secret = this.secrets.get(config.id); if (!secret) throw AppError.unavailable('Reconnect the webhook secret for this host session');
+    const secretHash = createHash(DIGEST_ALGORITHM.sha256).update(secret).digest(DIGEST_ENCODING.hex);
+    if (!timingSafeEqual(Buffer.from(secretHash, DIGEST_ENCODING.hex), Buffer.from(config.secretHash, DIGEST_ENCODING.hex))) {
+      throw AppError.unavailable('Webhook secret was rotated; reconnect this host session before accepting deliveries');
+    }
     const expected = 'sha256=' + createHmac(DIGEST_ALGORITHM.sha256, secret).update(body).digest(DIGEST_ENCODING.hex);
     if (sig.length !== expected.length || !timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) throw AppError.unauthorized('Webhook signature rejected');
     this.access.assert(config.actorId, 'webhooks', [config.repositoryId]);

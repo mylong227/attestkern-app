@@ -17,6 +17,12 @@
 
 2026-12-18 验证收据：`npm run verify` 全链通过；前后端判据 278 文件 / 1314 用例通过，桌面 58 条通过，真实 `serve` 冒烟验证 fragment bootstrap、一次性交换、Cookie RPC、原生内核加载、`X-Request-Id`/`X-Trace-Id` 回传与结构化 `method_not_found`，并新增 W3 的 HTTP/嵌入错误 parity、超时/断连生命周期、受控子进程 trace 字段与 RPC 运行域裸 `Error` 白名单门禁。上述结果不等于真实桌面 GUI、签名安装包或发行后升级验收。
 
+### 2026-12-21 W8 webhook 密钥封存与轮换 fail-closed
+
+- `CollaborationWebhooks.configure` 原先在台账事务回调里写入加密金库，事务后续失败（例如版本冲突或校验失败）无法回滚已落盘的密钥；现等 SQLite 提交成功后才更新金库，`disable` 同样在台账提交后清理。新增接收前核对金库密钥摘要与持久化 `secretHash`，防止配置写盘失败或摘要不一致时继续凭未指向的密钥接收并执行事件。
+- `CollaborationSecretVault.set/delete` 原先先修改内存再 `persist()`，临时文件被阻塞导致写盘失败时内存领先磁盘。现在失败会回滚该项内存值并抛出，下一次挂载不出现从未完整封存的密钥状态。
+- 验证：`tests/CollaborationGovernance.test.ts` 新增磁盘写入阻塞时的金库回滚及轮换后旧/错配密钥被拒绝，共 7 条；同 `CollaborationRemote.test.ts` 的 2 条既有 PR 恢复及修复诊断合计 9 条通过；后端、测试 typecheck 与六工程 `typecheck`、`docs:check`、`arch:modules`、`check:exports` 通过。边界：只覆盖本地封存与签名入口；未声称持久化 webhook 修复任务恢复、GitHub PR 远程核对全部完成，也未重跑全量套件。
+
 ### 2026-12-21 W11 profile.apply 统一插件宿主能力生命周期
 
 - `profile.apply` 原先在 `PluginsModule` 里直接调用内核 `PluginProfileStore.applyProfile`，绕过 `PluginHost.applyProfile` 的 finally 能力对账；Profile 卸载插件后旧授予仍显示 installed。现模块窄依赖只增 `applyProfile`，由宿主统一处理 profile 切换并保留 `profile.event/profile.error/profile.applied` 通知语义；宿主把当前 `workspaceRoot` 传入内核 profile 装载器，避免自定义插件目录被误判为运维托管目录绕过信任记录。

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import { createHmac } from 'node:crypto';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { createHash, createHmac } from 'node:crypto';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
@@ -13,6 +13,7 @@ import { CollaborationRepositories } from '../src/apps/server/services/collabora
 import { CollaborationStateValidator } from '../src/apps/server/services/collaboration/CollaborationStateValidator.ts';
 import { CollaborationTeamGateway } from '../src/apps/server/services/collaboration/CollaborationTeamGateway.ts';
 import { CollaborationWebhooks } from '../src/apps/server/services/collaboration/CollaborationWebhooks.ts';
+import { CollaborationSecretVault } from '../src/apps/server/services/collaboration/CollaborationSecretVault.ts';
 import { DeliveryGit } from '../src/apps/server/services/delivery/DeliveryGit.ts';
 import type { CollaborationExecution } from '../src/apps/server/services/collaboration/CollaborationExecution.ts';
 import type { CollaborationRepairs } from '../src/apps/server/services/collaboration/CollaborationRepairs.ts';
@@ -138,4 +139,46 @@ test('member gateway exposes only the signed webhook route without the workstati
     const response = await fetch(address + '/webhooks/github', { method: 'POST', headers: { 'X-GitHub-Event': 'check_run', 'X-GitHub-Delivery': 'delivery', 'X-Hub-Signature-256': 'sha256=test' }, body: '{"ok":true}' });
     assert.equal(response.status, 202); assert.equal((await response.json() as Record<string, unknown>)['accepted'], true); assert.match(received, /^check_run:delivery:sha256=test:/);
   } finally { await gateway.close(); store.close(); }
+});
+
+test('webhook vault rolls back memory on persist failure and webhook rotation fails closed against a stale secret', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-webhook-rotation-'));
+  const vaultDir = join(root, 'webhooks');
+  const sealed = new CollaborationSecretVault(vaultDir);
+  const temp = join(vaultDir, `webhook-secrets.json.${String(process.pid)}.tmp`);
+  const first = 'a'.repeat(40), second = 'b'.repeat(40);
+  sealed.set('webhook-id', first);
+  mkdirSync(temp);
+  try {
+    assert.throws(() => sealed.set('webhook-id', second));
+    assert.equal(sealed.get('webhook-id'), first);
+    assert.throws(() => sealed.delete('webhook-id'));
+    assert.equal(sealed.get('webhook-id'), first);
+    rmSync(temp, { recursive: true, force: true });
+    sealed.set('webhook-id', second);
+    assert.equal(new CollaborationSecretVault(vaultDir).get('webhook-id'), second);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+
+  const storeRoot = mkdtempSync(join(tmpdir(), 'attestkern-webhook-rotation-store-'));
+  const store = storeAt(storeRoot);
+  try {
+    addProjectRepository(store, storeRoot);
+    const org = store.read().organizations[0]!, order = orderRecord(org.id), pull = pullRecord(order.id);
+    store.change((state) => { state.orders.push(order); state.pullRequests.push(pull); });
+    const access = new CollaborationAccess(store, 'project'), repositories = new CollaborationRepositories(store, access, new DeliveryGit(join(storeRoot, 'indices')), 'project');
+    const execution = { order: (id: string) => id === order.id ? order : (() => { throw new Error('unknown order'); })() } as unknown as CollaborationExecution;
+    const repairs = { trigger: async () => order } as unknown as CollaborationRepairs;
+    const webhooks = new CollaborationWebhooks(store, access, repositories, execution, repairs, join(storeRoot, 'webhooks'));
+    webhooks.configure(owner, { repositoryId: 'repo', secret: first, autoRepair: true, repairSources: ['checks'] }, store.read().version);
+    const payload = JSON.stringify({ repository: { full_name: 'acme/repo' }, check_run: { head_sha: pull.head, conclusion: 'failure', pull_requests: [{ number: 7 }], name: 'required' } });
+    const blocked = join(storeRoot, 'webhooks', `webhook-secrets.json.${String(process.pid)}.tmp`);
+    mkdirSync(blocked);
+    assert.throws(() => webhooks.configure(owner, { repositoryId: 'repo', secret: second, autoRepair: true, repairSources: ['checks'] }, store.read().version));
+    assert.equal(store.read().webhooks[0]!.secretHash, createHash('sha256').update(second).digest('hex'));
+    rmSync(blocked, { recursive: true, force: true });
+    const signedBy = (secret: string): string => 'sha256=' + createHmac('sha256', secret).update(payload).digest('hex');
+    await assert.rejects(async () => await webhooks.receive('check_run', 'delivery-1', signedBy(first), Buffer.from(payload)), (error: Error) => /rotated/u.test(error.message));
+    await assert.rejects(async () => await webhooks.receive('check_run', 'delivery-2', signedBy(second), Buffer.from(payload)), (error: Error) => /rotated|Reconnect/u.test(error.message));
+    await webhooks.close();
+  } finally { store.close(); rmSync(storeRoot, { recursive: true, force: true }); }
 });
