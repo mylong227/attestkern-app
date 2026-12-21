@@ -89,6 +89,22 @@ export class PluginHost {
     return [...loaded];
   }
 
+  /**
+   * 宿主统一移除插件：已加载成员由内核守卫拒绝；成功移除磁盘后对账残留能力/审计授予。
+   * @param name 插件目录/清单名。
+   * @returns 无返回值；失败保持旧文件和原授予。
+   */
+  public async remove(name: string): Promise<void> {
+    await this.ensure();
+    const registry = this.deps.registry;
+    const pluginsDir = this.deps.pluginsDir;
+    if (registry === undefined || pluginsDir === undefined) {
+      throw AppError.unavailable(AppText.t('插件系统未初始化（serve 需注入 registry/pluginsDir）'));
+    }
+    await registry.remove(name, (candidate) => this.pluginManager?.names().includes(candidate) === true);
+    this.reconcileCapabilities(pluginsDir, this.pluginManager?.names() ?? []);
+  }
+
   /** 插件运行时能力注册表（宿主/管理面读取状态或执行撤销的唯一入口）。 */
   public get capabilityRegistry(): PluginCapabilityRegistry {
     return this.capabilities;

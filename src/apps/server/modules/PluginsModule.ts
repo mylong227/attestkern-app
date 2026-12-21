@@ -203,10 +203,7 @@ function registerMarketHandlers(
       throw AppError.validation(AppText.t('plugins.remove 需要 name'));
     }
     // 内核的 isLoaded 守卫防的是「磁盘已移除、进程内 handler/工具仍存活」；不传等于跳过。
-    return registry.remove(
-      name,
-      (candidate) => s.pluginManager?.names().includes(candidate) === true,
-    ).then(() => ({ ok: true, name }));
+    return s.plugins.remove(name).then(() => ({ ok: true, name }));
   });
   ctx.rpc(RPC.plugins.reload, async () => {
     await s.plugins.ensure();

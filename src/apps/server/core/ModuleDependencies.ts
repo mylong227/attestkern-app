@@ -106,7 +106,7 @@ export interface OperationsModuleDependencies {
 
 export interface PluginsModuleDependencies {
   readonly registry: ServerServices['options']['registry'];
-  readonly plugins: Pick<ServerServices['plugins'], 'ensure' | 'reloadInstalled' | 'applyProfile'>;
+  readonly plugins: Pick<ServerServices['plugins'], 'ensure' | 'reloadInstalled' | 'applyProfile' | 'remove'>;
   readonly pluginManager: ServerServices['pluginManager'];
   readonly pluginsDir: ServerServices['pluginsDir'];
   readonly displayConfig: ServerServices['displayConfig'];

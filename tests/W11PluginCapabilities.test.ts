@@ -388,6 +388,7 @@ test('W11 profile.apply RPC delegates transitions to PluginHost.applyProfile', a
       calls.push(value.name);
       return { activated: ['a'], deactivated: [], installed: [], missing: [] };
     },
+    remove: async () => undefined,
   };
   const deps = {
     registry: {}, plugins, pluginManager: {}, pluginsDir: '/tmp/plugins',
@@ -446,6 +447,7 @@ test('W11 plugins.remove refuses a loaded plugin and allows removal only after i
         ensure: () => host.ensure(),
         reloadInstalled: (onError?: (name: string, error: unknown) => void) => host.reloadInstalled(onError),
         applyProfile: (profile: Parameters<typeof host.applyProfile>[0]) => host.applyProfile(profile),
+        remove: (name: string) => host.remove(name),
       },
       get pluginManager() { return host.manager; },
       get pluginsDir() { return pluginsDir; },
@@ -465,13 +467,91 @@ test('W11 plugins.remove refuses a loaded plugin and allows removal only after i
     );
     assert.equal(existsSync(join(pluginsDir, 'loaded-remove', 'attestkern.plugin.json')), true);
     assert.ok(host.rpcHandlerOf('test.remove.stays') !== undefined);
+    assert.equal(host.capabilityRegistry.status('loaded-remove').installed, true);
+    assert.deepEqual(host.capabilityRegistry.status('loaded-remove').granted, ['rpc.register']);
     await host.manager!.uninstall('loaded-remove');
+    assert.equal(host.capabilityRegistry.status('loaded-remove').installed, true, 'unload alone keeps the host grant until removal');
     assert.deepEqual(await remove({ name: 'loaded-remove' }, {} as never), { ok: true, name: 'loaded-remove' });
     assert.equal(existsSync(join(pluginsDir, 'loaded-remove')), false);
+    assert.equal(host.capabilityRegistry.status('loaded-remove').installed, false);
+    assert.deepEqual(host.capabilityRegistry.status('loaded-remove').granted, []);
+    assert.equal(host.capabilityRegistry.status('loaded-remove').revoked.length, 0);
   } finally {
     await host.shutdown();
     if (previousPermissions === undefined) delete process.env[ENV.pluginPermissions];
     else process.env[ENV.pluginPermissions] = previousPermissions;
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+test('W11 PluginHost.remove validates options, preserves grants on rejected removal and fails closed without storage', async () => {
+  const calls: string[] = [];
+  const loaded = new Set<string>(['still-loaded']);
+  const registry = {
+    async remove(name: string, isLoaded?: (candidate: string) => boolean) {
+      calls.push('registry.remove:' + name);
+      if (isLoaded?.(name)) throw AppError.conflict('loaded conflict');
+    },
+  } as unknown as PluginRegistry;
+  const host = new PluginHost({
+    pluginsDir: '/explicit/plugins',
+    baseConfig: () => ({ workspaceRoot: '/explicit/workspace' }) as never,
+    transport: { send: () => undefined, onMessage: () => undefined } as never,
+    registry,
+    messageOf: String,
+  });
+  const internal = host as unknown as {
+    pluginManager: { names: () => string[]; disposeAll: () => Promise<void> } | undefined;
+    capabilities: PluginCapabilityRegistry;
+  };
+  try {
+    await host.ensure();
+    internal.pluginManager = { names: () => [...loaded], disposeAll: async () => undefined };
+    internal.capabilities.install('still-loaded', PluginCapabilityManifest.parse({
+      name: 'still-loaded', version: '1.0.0', source: 'local', entry: 'index.js', permissions: ['rpc.register'],
+    }));
+    await assert.rejects(async () => await host.remove('still-loaded'), /loaded conflict/);
+    assert.equal(host.capabilityRegistry.status('still-loaded').installed, true);
+    assert.equal(existsSync('/explicit/plugins'), false, 'host never creates files in synthetic paths');
+  } finally { await host.shutdown(); }
+  assert.equal(calls[0], 'registry.remove:still-loaded');
+
+  const missing = new PluginHost({
+    pluginsDir: undefined,
+    baseConfig: () => ({ workspaceRoot: '/workspace' }) as never,
+    transport: { send: () => undefined, onMessage: () => undefined } as never,
+    registry: undefined,
+    messageOf: String,
+  });
+  await assert.rejects(async () => await missing.remove('absent'), /插件系统未初始化/);
+});
+
+test('W11 plugins.remove RPC validates name, delegates removal to the host and returns the existing ack envelope', async () => {
+  const calls: string[] = [];
+  const deps = {
+    registry: {},
+    plugins: {
+      ensure: async () => undefined,
+      reloadInstalled: async () => [],
+      applyProfile: async () => ({ activated: [], deactivated: [], installed: [], missing: [] }),
+      remove: async (name: string) => { calls.push(name); },
+    },
+    pluginManager: {},
+    pluginsDir: '/explicit/plugins',
+    displayConfig: { workspace: '/explicit/workspace' },
+    awaitPlugins: async () => undefined,
+  } as unknown as PluginsModuleDependencies;
+  let removeHandler: RpcHandler | undefined;
+  pluginsModuleFor(deps).register({
+    rpc: (name: string, handler: RpcHandler) => { if (name === 'plugins.remove') removeHandler = handler; },
+    notify: () => undefined,
+    messageOf: String,
+  } as unknown as ServerModuleContext);
+  assert.ok(removeHandler !== undefined);
+  const remove = removeHandler!;
+  assert.deepEqual(await remove({ name: 'unloaded' }, {} as never), { ok: true, name: 'unloaded' });
+  assert.deepEqual(calls, ['unloaded']);
+  await assert.rejects(async () => await remove({}, {} as never), /需要 name/);
+  await assert.rejects(async () => await remove({ name: '' }, {} as never), /需要 name/);
+  assert.deepEqual(calls, ['unloaded'], 'invalid name does not reach the host');
 });

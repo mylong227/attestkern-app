@@ -15,6 +15,7 @@ export function createSettingsModuleViews(services: ServerServices): SettingsVie
         ensure: () => s.plugins.ensure(),
         reloadInstalled: (onError) => s.plugins.reloadInstalled(onError),
         applyProfile: (profile) => s.plugins.applyProfile(profile),
+        remove: (name) => s.plugins.remove(name),
       },
       get pluginManager() { return s.pluginManager; },
       get pluginsDir() { return s.pluginsDir; },

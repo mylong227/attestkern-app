@@ -17,6 +17,11 @@
 
 2026-12-18 验证收据：`npm run verify` 全链通过；前后端判据 278 文件 / 1314 用例通过，桌面 58 条通过，真实 `serve` 冒烟验证 fragment bootstrap、一次性交换、Cookie RPC、原生内核加载、`X-Request-Id`/`X-Trace-Id` 回传与结构化 `method_not_found`，并新增 W3 的 HTTP/嵌入错误 parity、超时/断连生命周期、受控子进程 trace 字段与 RPC 运行域裸 `Error` 白名单门禁。上述结果不等于真实桌面 GUI、签名安装包或发行后升级验收。
 
+### 2026-12-21 W11 市场移除统一经宿主并撤销残留能力授予
+
+- 上轮 `plugins.remove` 虽向内核传入实时已加载守卫，但仍在模块层直接调用 `registry.remove`：插件先卸载再经市场移除成功后，宿主能力注册表仍保留该插件的 installed/granted 记录。现新增 `PluginHost.remove`，复用初始化/目录检查、已加载守卫并仅在磁盘移除成功后按真实管理器成员对账；`PluginsModule` 改为经注入的宿主能力移除，依赖窄视图与 `SettingsModuleViews` 增加同名转发，保留原 `{ ok: true, name }` RPC 回执和非法 name 校验。被拒绝的移除保留磁盘原状和原授予；无存储时不伪造成功。
+- 验证：`tests/W11PluginCapabilities.test.ts` 14 条通过（真实宿主加载→卸载→市场移除后能力转为未安装且无残留 granted；宿主冲突保持授予；RPC 委托与参数拒绝）；`W7ModuleComposition` 6、`ServerModulesParity` 3 与 `RuntimeHomeServicesIsolation` 1 共 24 条通过；六工程 `typecheck`、`typecheck:tests`、`docs:check`、`arch:modules`、`check:exports` 通过。未重跑全量 suite；不表示第三方进程隔离、OS 沙箱或 W11 全消费方秘密迁移完成。
+
 ### 2026-12-21 W8 delivery.create 幂等重放核对原始意图
 
 - 协作 `delivery.create` 原先按 `(projectId, requestId, createdBy)` 找到历史订单便原样返回，调用方复用 `requestId` 却修改目标、验收项、预算或任务内容时仍得到「成功」，容易把新想法的回执误认成旧交付。现订单保存不可逆 `createDigest`（目标、验收、任务/预算、引用、检查、并发/依赖策略及修复策略的规范化摘要）；相同意图重放返回原单，不重复建单、扣预算或写审计；不同意图返回冲突，不创建新聚合。旧记录没有摘要字段仍可加载和按旧口径重放，不伪造历史 `requestId` 的事实。
