@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, test } from 'vitest';
@@ -333,16 +333,17 @@ describe('W10 diagnostics', () => {
     const pluginsDir = join(root, 'plugins');
     mkdirSync(workspace, { recursive: true });
     mkdirSync(pluginsDir, { recursive: true });
-    mkdirSync(join(root, 'home', '.attestkern'), { recursive: true });
+    const home = join(root, 'home');
+    mkdirSync(home, { recursive: true });
     const secret = 'sk-w10-http-secret-value-1234567890';
-    writeFileSync(join(root, 'home', '.attestkern', 'attestkern.json'), JSON.stringify({
+    writeFileSync(join(home, 'attestkern.json'), JSON.stringify({
       apiKey: secret, model: 'private-http-model-name', approval: 'auto', sandbox: 'policy',
     }), 'utf8');
     const token = 'w10-diagnostics-http-token';
     let harness: Awaited<ReturnType<typeof createAttestKernel>> | undefined;
     try {
       harness = await createAttestKernel({
-        workspace, runtimeHome: join(root, 'home'), pluginsDir, transport: { http: { port: 0, token } },
+        workspace, runtimeHome: home, pluginsDir, transport: { http: { port: 0, token } },
       });
       const origin = new URL(harness.url!).origin;
       const anonymous = await fetch(`${origin}${ROUTE.diagnostics}`);
@@ -368,9 +369,14 @@ describe('W10 diagnostics', () => {
       assert.equal(report.observability.otlp, 'disabled');
       assert.equal(report.config.access.api, 'present');
       assert.equal(report.config.model, 'private-http-model-name');
-      assert.deepEqual(report.config.sources, [join(root, 'home', '.attestkern', 'attestkern.json')]);
+      assert.deepEqual(report.config.sources, [join(home, 'attestkern.json')]);
       assert.equal(report.config.userConfigPresent, true);
       assert.equal(report.storage.verify.ok, true);
+      const second = await (await fetch(`${origin}${ROUTE.diagnostics}`, {
+        headers: { authorization: `Bearer ${token}` },
+      })).json() as ReturnType<DiagnosticsService['generate']>;
+      assert.equal(second.config.userConfigPresent, true, 'diagnostic generation does not mutate config');
+      assert.equal(existsSync(join(root, 'home', '.attestkern')), false, 'no nested app home is created');
     } finally {
       await harness?.close();
     }

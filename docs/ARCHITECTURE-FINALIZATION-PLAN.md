@@ -17,6 +17,11 @@
 
 2026-12-18 验证收据：`npm run verify` 全链通过；前后端判据 278 文件 / 1314 用例通过，桌面 58 条通过，真实 `serve` 冒烟验证 fragment bootstrap、一次性交换、Cookie RPC、原生内核加载、`X-Request-Id`/`X-Trace-Id` 回传与结构化 `method_not_found`，并新增 W3 的 HTTP/嵌入错误 parity、超时/断连生命周期、受控子进程 trace 字段与 RPC 运行域裸 `Error` 白名单门禁。上述结果不等于真实桌面 GUI、签名安装包或发行后升级验收。
 
+### 2026-12-21 W10 显式 runtimeHome 配置层定位修正
+
+- 上条收据把 `runtimeHome` 当 `userHomedir` 传给内核；内核还会追加 `.attestkern`，实际读到/写入 `<runtimeHome>/.attestkern/attestkern.json`，与存储、日志的完整归属根不一致。现增加应用侧 `RuntimeRootConfigLoader`：显式 runtimeHome 直接读 `<runtimeHome>/attestkern.json`，按内核同序加载 user/restricted project/profile/bundle/env；profile 与 trust 不读取宿主机用户目录；普通启动保持 kernel `loadLayered`、`userHomedir` 原有“父家目录再追加 .attestkern”兼容语义。
+- 验证：`tests/RuntimeRootConfigIsolation.test.ts` 4 条通过（直接读、写入和重启往返且不建嵌套目录；旧 userHomedir 语义；不受信任项目权威键过滤；runtimeHome 内 profile 与缺失拒绝）；`tests/RuntimeObservabilityW10.test.ts` 16 条真实 HTTP 配置来源断言改到正确根；与现有配置/工作区/嵌入 6 文件共 42 条通过，`npm run typecheck` 六工程通过。未重跑全量套件，未改变 OTLP/24h 等缺口。
+
 ### 2026-12-21 W11 auto 写入清除 Vault 回退旧值
 
 - `SecretProvider.store` 写 auto 引用且 OS 后端可用时，先删除 Vault 同名旧项再写 OS；若 Vault 清理失败则在写入前 fail-closed，不再留下“OS 不可用就复活旧凭据”的回退副本。`tests/W11SecretProvider.test.ts` 回归断言：旧 Vault 值被替换写入清除；模拟 OS 取凭据失败后 `issueHandle('model.key')` 报 unavailable 而不返回旧值（8 条通过）；`typecheck:backend`/`typecheck:tests` 通过。边界：实际 OS 凭据库宿主注入与模型 Key/webhook/OIDC 消费点迁移仍未完成。

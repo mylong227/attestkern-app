@@ -1,5 +1,5 @@
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { configFile, type FileConfig } from '../../../host/kernel/config.ts';
 import { PortablePath } from '../../../host/kernel/util.ts';
 import { AttestHome } from '../../../host/kernel/util.ts';
@@ -38,12 +38,16 @@ export class UserLevelConfigStore {
 
   /** 用户级配置的家目录覆盖（缺省 `os.homedir()`；单测在临时目录里隔离真实机器）。 */
   private readonly home: string | undefined;
+  /** 已是完整归属根的配置目录（显式 runtimeHome）；无需 kernel 再追加 `.attestkern`。 */
+  private readonly configRoot: string | undefined;
 
   /**
    * @param userHomedir 用户级配置的家目录覆盖（缺省真实家目录）
+   * @param configRoot 直接指定存放 `attestkern.json` 的完整归属根（显式 runtimeHome 隔离）
    */
-  public constructor(userHomedir?: string | undefined) {
+  public constructor(userHomedir?: string | undefined, configRoot?: string | undefined) {
     this.home = userHomedir;
+    this.configRoot = configRoot === undefined ? undefined : resolve(configRoot);
   }
 
   /**
@@ -51,7 +55,7 @@ export class UserLevelConfigStore {
    * @returns 用户级 `attestkern.json` 的绝对路径。
    */
   public path(): string {
-    return join(AttestHome.dir(this.home), configFile.FILE_NAME);
+    return join(this.configRoot ?? AttestHome.dir(this.home), configFile.FILE_NAME);
   }
 
   /**

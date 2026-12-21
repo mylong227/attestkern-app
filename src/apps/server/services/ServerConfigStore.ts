@@ -7,6 +7,7 @@ import { PortablePath } from '../../../host/kernel/util.ts';
 import { PERSISTABLE_KEYS, SECTION_REPLACE_KEYS, MODEL_IDENTITY_KEYS } from './ConfigPersistKeys.ts';
 import { ProviderPresets, type ProviderPreset } from './ProviderPresets.ts';
 import { ProviderConfigService } from './ProviderConfigService.ts';
+import { RuntimeRootConfigLoader } from './RuntimeRootConfigLoader.ts';
 import { UserLevelConfigStore } from './UserLevelConfigStore.ts';
 import { AppError } from '../runtime/AppError.ts';
 
@@ -46,6 +47,11 @@ export interface ServerConfigStoreDeps {
    * 「用户级 providerKeys + 项目级 model」两层，否则断言会渗进真实机器上的 `~/.attestkern/`。
    */
   readonly userHomedir?: string | undefined;
+  /**
+   * 完整归属根（显式 runtimeHome）：直接在该目录读写 `attestkern.json`，不追加 `.attestkern`。
+   * 与 `userHomedir` 同时给出时，配置定位以本项为准；路径展开仍使用 `userHomedir`。
+   */
+  readonly runtimeConfigRoot?: string | undefined;
 }
 
 /**
@@ -61,6 +67,8 @@ export class ServerConfigStore {
   private readonly deps: ServerConfigStoreDeps;
   /** 用户级配置通道（本机运行态 + 私密凭据的读写，见 {@link UserLevelConfigStore}）。 */
   private readonly userLevel: UserLevelConfigStore;
+  /** 仅显式完整归属根需要应用侧用户层定位；普通启动继续走内核 loadLayered。 */
+  private readonly runtimeRootConfigs = new RuntimeRootConfigLoader();
   /** 模板化接入配置服务（模板清单 + 实例 patch 计算，无状态）。 */
   private readonly providerConfigs = new ProviderConfigService();
   /** UI 经 config.update 写入的字段覆盖（落盘 + 实时合并进 fileConfig）。 */
@@ -91,7 +99,7 @@ export class ServerConfigStore {
     this.deps = deps;
     this.projectReadPath = deps.configPath;
     this.auto = deps.autoApprove;
-    this.userLevel = new UserLevelConfigStore(deps.userHomedir);
+    this.userLevel = new UserLevelConfigStore(deps.userHomedir, deps.runtimeConfigRoot);
   }
 
   /** 当前 autoApprove 开关（UI「工具全部自动放行」）。 */
@@ -182,15 +190,23 @@ export class ServerConfigStore {
     // 项目级文件不存在时必须当作「无项目层」交给内核继续，而不是当显式 `--config` 报错
     //（否则只有用户级配置的机器上 `config.get` 直接失败、setup 全红）。
     const projectPath = this.configFilePath();
-    const layered = configFile.loadLayered({
-      workspace: this.workspace(),
-      ...(existsSync(projectPath) ? { configPath: projectPath } : {}),
-      ...(this.deps.profile !== undefined ? { profile: this.deps.profile } : {}),
-      ...(this.deps.userHomedir !== undefined ? { userHomedir: this.deps.userHomedir } : {}),
-      // RPC 面与启动路径同一条信任边界：未信任工作区的 approval/sandbox/baseUrl/mcpServers
-      // 不能因为「UI 读了一次配置」就重新出现。
-      trust: { grant: false },
-    });
+    const layered =
+      this.deps.runtimeConfigRoot !== undefined
+        ? this.runtimeRootConfigs.load({
+            workspace: this.workspace(),
+            root: resolve(this.deps.runtimeConfigRoot),
+            ...(existsSync(projectPath) ? { configPath: projectPath } : {}),
+            ...(this.deps.profile !== undefined ? { profile: this.deps.profile } : {}),
+          })
+        : configFile.loadLayered({
+            workspace: this.workspace(),
+            ...(existsSync(projectPath) ? { configPath: projectPath } : {}),
+            ...(this.deps.profile !== undefined ? { profile: this.deps.profile } : {}),
+            ...(this.deps.userHomedir !== undefined ? { userHomedir: this.deps.userHomedir } : {}),
+            // RPC 面与启动路径同一条信任边界：未信任工作区的 approval/sandbox/baseUrl/mcpServers
+            // 不能因为「UI 读了一次配置」就重新出现。
+            trust: { grant: false },
+          });
     const merged = ConfigError.mergeConfigs(layered, this.overrides);
     this.replaceSections(merged, this.overrides);
     return merged;

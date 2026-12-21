@@ -290,8 +290,8 @@ export class ServerServices {
     this.configStore = new ServerConfigStore({
       displayConfig: options.displayConfig ?? {},
       configPath: options.configPath,
-      // 显式 runtimeHome 是隔离部署/嵌入的归属根：用户配置层随应用根走，不读取宿主机真实 ~/.attestkern。
-      ...(options.runtimeHome !== undefined ? { userHomedir: options.runtimeHome } : {}),
+      // 显式 runtimeHome 已是完整归属根：用户配置直接在其根下，不能再让内核追加 .attestkern。
+      ...(options.runtimeHome !== undefined ? { runtimeConfigRoot: options.runtimeHome } : {}),
       ...(options.profile !== undefined ? { profile: options.profile } : {}),
       autoApprove: options.autoApprove ?? false,
       probeProvider: (preset, key) => this.modelCatalog.cacheProbe(preset, key),
