@@ -17,6 +17,11 @@
 
 2026-12-18 验证收据：`npm run verify` 全链通过；前后端判据 278 文件 / 1314 用例通过，桌面 58 条通过，真实 `serve` 冒烟验证 fragment bootstrap、一次性交换、Cookie RPC、原生内核加载、`X-Request-Id`/`X-Trace-Id` 回传与结构化 `method_not_found`，并新增 W3 的 HTTP/嵌入错误 parity、超时/断连生命周期、受控子进程 trace 字段与 RPC 运行域裸 `Error` 白名单门禁。上述结果不等于真实桌面 GUI、签名安装包或发行后升级验收。
 
+### 2026-12-21 W11 reload 能力登记闭环
+
+- `plugins.reload` 以前绕过 `PluginHost` 直接调用内核加载器，新加载插件的运行时能力授予不会登记，导致其贡献 RPC 均被 fail-closed 拒绝。现统一走 `PluginHost.reloadInstalled()`：复用 ensure、按运行配置解析插件根，并在成功加载后登记 manifest 能力；模块依赖窄视图只增该语义方法，保留错误通知行为。
+- 验证：`tests/W11PluginCapabilities.test.ts` 新增真实 PluginHost 加载/注册 RPC/整能力撤销拒绝用例（9 通过），`W7ModuleComposition` 6 与 `ServerModulesParity` 3 通过；`npm run typecheck` 六工程通过。未宣称 W11 全消费方迁移或隔离沙箱完成。
+
 ### 2026-12-21 diagnostics CLI `--out`
 
 - `DiagnosticsCommand --out FILE` 原先只在帮助里出现、运行时不消费。现按帮助约定实现：路径 resolve 后创建父目录，将已脱敏 JSON 经 `DurableFileWriter`（临时文件 → fsync → 原子 rename）落盘；stdout 只输出不含报告内容与凭据的 `{ok,out}` 摘要；不带 `--out` 保持输出 JSON 到 stdout；`--out` 缺值/空白值 fail-closed。
@@ -37,7 +42,7 @@
 - **修复中已验证的产品缺陷**：SQLite 构造失败时残留句柄曾使 Windows 校验/恢复临时库无法清理；自定义 `fetch` 响应缺少 Headers/clone 能力曾破坏浏览器真实 Chrome 判据；`rpc.list` 的只读视图捕获空 Map；瞬态取消失败/重连请求状态、`OperationKey` 内存回落、请求 retry 策略与操作终态去重已修复。`TURN` 兼容调用在缺少键时服务端派生协议键，直接 `operations.start` 仍要求显式幂等键；这并不等同旧 `turns.run` 已获跨请求严格幂等。
 - **Chrome 真机补充**：持久化操作迁移后，原有队列/E2E/CDP/复制/数学懒加载/长流滚动/注入注/结果卡 Chrome 用例已改用真实 `operations.start` 契约；陈旧假响应共享可变对象会伪造乐观终态版本，改为忠实 JSON 序列化副本并补齐 SSE `jsonrpc` 信封。由此定位并修复真实 UI 缺陷：操作终态通知的同步历史重载会推进视图代数，导致已续发的排队回合被当作离开视图而无法收尾。`AppController` 在本地仍有该会话活动回合时抑制重载，后续续发由正常本地收尾驱动。终态监听次序保持原契约；诊断插桩已清除。
 - **验证口径修正**：模块/方法计数与 parity 清单更新为 182 方法/25 模块；修正交付迁移夹具为符合现行输入契约的非空验收/检查项，并让一次性导入生成可审计 outbox 记录；修正 `awaitingAcceptance → running` 是允许的返修迁移、非法迁移改用 `draft → accepted` 断言；核心 Schema 仍是逐域迁移中，旧方法空 schema 不等于已严格覆盖。
-- **尚未完成或未取得收据**：`release:check:strict` 仍因未迁为单根 npm 锁而失败（根 `workspaces` 未加入 `desktop`，`desktop/package-lock.json` 保留；未运行安装，不能声称 W12 单锁完成）；真实桌面 GUI、签名安装包和 CI 工作流未在 GitHub 执行；24 小时浸泡未运行；W8 的 PR/GitHub/webhook 外部副作用恢复与旧聚合 `delivery.collaboration` 完整删除尚未完成；W9 仅部分 React 状态切为领域 store，设备性能与长会话真机探针未完成；W10 OTLP 未接入、本地诊断与 `--out` 导出已具备但未接 OTLP/全量运维接入；AppServer 已替换为共享 `DrainController` 但无 24 小时验证；W11 秘密后端及插件能力门禁尚未全消费方接线，不可声称有 OS 边界隔离的执行沙箱或完整供应链证明。
+- **尚未完成或未取得收据**：`release:check:strict` 仍因未迁为单根 npm 锁而失败（根 `workspaces` 未加入 `desktop`，`desktop/package-lock.json` 保留；未运行安装，不能声称 W12 单锁完成）；真实桌面 GUI、签名安装包和 CI 工作流未在 GitHub 执行；24 小时浸泡未运行；W8 的 PR/GitHub/webhook 外部副作用恢复与旧聚合 `delivery.collaboration` 完整删除尚未完成；W9 仅部分 React 状态切为领域 store，设备性能与长会话真机探针未完成；W10 OTLP 未接入、本地诊断与 `--out` 导出已具备但未接 OTLP/全量运维接入；AppServer 已替换为共享 `DrainController` 但无 24 小时验证；W11 秘密后端及插件能力门禁尚未全消费方接线（已补 reload 登记与真实宿主 RPC 撤销判据），不可声称有 OS 边界隔离的执行沙箱或完整供应链证明。
 - **协议兼容决定**：182 方法协议快照与生成客户端一起生成；`operations.start` 显式幂等键及部分协作参数是 0.6.0-alpha 阶段有意收紧，协议生成器发现同一 major 下破坏性变化默认失败，必要时必须显式 `--allow-breaking` 并在评审中记录；不得把生成快照被覆盖误认作兼容性通过。
 
 ## 0. 一页决策

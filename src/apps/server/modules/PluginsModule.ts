@@ -2,7 +2,6 @@ import { NOTIFY } from '@attestkern/app-contracts';
 import { RPC } from '@attestkern/app-contracts';
 import { AppText } from '../../i18n/AppText.ts';
 import { AppError } from '../runtime/AppError.ts';
-import { PluginLoader } from '../../../host/kernel/plugin.ts';
 import { PluginProfileStore, type PluginProfile } from '../../../host/kernel/plugin.ts';
 import { PluginBundler } from '../../../host/kernel/plugin.ts';
 import type { PluginRegistry } from '../../../host/kernel/plugin.ts';
@@ -217,12 +216,8 @@ function registerMarketHandlers(
     if (s.pluginManager === undefined || s.pluginsDir === undefined) {
       return { ok: false, reason: AppText.t('插件目录未配置') };
     }
-    const loaded = await PluginLoader.loadInstalledPlugins(
-      s.pluginManager,
-      s.pluginsDir,
+    const loaded = await s.plugins.reloadInstalled(
       (name, error) => ctx.notify(NOTIFY.plugin.loadError, { name, error: ctx.messageOf(error) }),
-      undefined,
-      s.displayConfig['workspace'] ?? process.cwd(),
     );
     if (loaded.length > 0) {
       ctx.notify(NOTIFY.plugin.loaded, { names: loaded, reloaded: true });

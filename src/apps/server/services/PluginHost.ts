@@ -67,6 +67,28 @@ export class PluginHost {
     return this.deps.pluginsDir;
   }
 
+  /**
+   * 重载尚未加载的已安装插件，并登记本次新加载插件的能力声明。
+   * @param onError 每个插件加载失败的通知接收器。
+   * @returns 本次新加载的插件目录名。
+   */
+  public async reloadInstalled(onError?: (name: string, error: unknown) => void): Promise<string[]> {
+    await this.ensure();
+    const pluginsDir = this.deps.pluginsDir;
+    const manager = this.pluginManager;
+    if (pluginsDir === undefined || manager === undefined) return [];
+    const config = this.deps.baseConfig();
+    const loaded = await PluginLoader.loadInstalledPlugins(
+      manager,
+      pluginsDir,
+      (name, error) => onError?.(name, error),
+      undefined,
+      config.workspaceRoot,
+    );
+    if (loaded.length > 0) this.registerCapabilities(pluginsDir, loaded);
+    return [...loaded];
+  }
+
   /** 插件运行时能力注册表（宿主/管理面读取状态或执行撤销的唯一入口）。 */
   public get capabilityRegistry(): PluginCapabilityRegistry {
     return this.capabilities;

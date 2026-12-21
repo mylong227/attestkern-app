@@ -11,6 +11,7 @@ export function createSettingsModuleViews(services: ServerServices): SettingsVie
       registry: s.options.registry,
       plugins: {
         ensure: () => s.plugins.ensure(),
+        reloadInstalled: (onError) => s.plugins.reloadInstalled(onError),
       },
       pluginManager: s.pluginManager,
       pluginsDir: s.pluginsDir,

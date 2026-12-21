@@ -7,6 +7,10 @@
  * - 网络/文件白名单真正参与裁决（通配符子域、路径前缀边界、穿越拒绝）。
  */
 import assert from 'node:assert/strict';
+import { ENV } from '@attestkern/app-contracts';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'vitest';
 import { AppError } from '../src/apps/server/runtime/AppError.ts';
 import { PluginCapabilityManifest } from '../src/apps/server/services/security/PluginCapabilityManifest.ts';
@@ -16,6 +20,7 @@ import {
 } from '../src/apps/server/services/security/PluginCapabilityRegistry.ts';
 import { PluginHostPermissions } from '../src/apps/server/services/PluginHostPermissions.ts';
 import { PermissionGate } from '../src/host/kernel/plugin.ts';
+import { PluginHost } from '../src/apps/server/services/PluginHost.ts';
 
 /** 构造带固定时钟与审计收集器的注册表。 */
 function registryWithAudit(): {
@@ -269,4 +274,52 @@ test('W11 插件能力：宿主 PermissionGate 默认仍拒绝危险与出网权
   const explicitGate = PermissionGate.fromList(['net.connect']);
   assert.equal(explicitGate.check(['net.connect']).allowed, true);
   assert.equal(explicitGate.check(['net.connect', 'env.read']).allowed, false);
+});
+
+test('W11 PluginHost.reloadInstalled registers capabilities for runtime-loaded plugins', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-plugin-host-'));
+  const pluginsDir = join(root, 'plugins');
+  mkdirSync(pluginsDir, { recursive: true });
+  const host = new PluginHost({
+    pluginsDir,
+    baseConfig: () => ({ workspaceRoot: root, model: {}, tools: {}, storage: {}, events: {}, sandbox: {}, approvals: {} } as never),
+    transport: { send: () => undefined, onMessage: () => undefined } as never,
+    registry: undefined,
+    messageOf: (error) => String(error),
+  });
+  const previousPermissions = process.env[ENV.pluginPermissions];
+  process.env[ENV.pluginPermissions] = 'rpc.register';
+  try {
+    await host.ensure();
+    mkdirSync(join(pluginsDir, 'runtime-good'), { recursive: true });
+    writeFileSync(join(pluginsDir, 'runtime-good', 'attestkern.plugin.json'), JSON.stringify({
+      name: 'runtime-good', version: '1.0.0', source: 'local', entry: 'index.js', permissions: ['rpc.register'],
+    }), 'utf8');
+    writeFileSync(join(pluginsDir, 'runtime-good', 'index.js'), [
+      'export default {',
+      '  meta: { name: "runtime-good", permissions: ["rpc.register"] },',
+      '  apply(ctx) { ctx.registerRpc("test.runtime.call", async () => ({ ok: true })); },',
+      '};',
+      '',
+    ].join('\n'), 'utf8');
+    const errors: string[] = [];
+    const loaded = await host.reloadInstalled((_name, error) => errors.push(String(error)));
+    assert.deepEqual(errors, []);
+    assert.ok(loaded.includes('runtime-good'));
+    assert.equal(host.capabilityRegistry.status('runtime-good').installed, true);
+    assert.ok(host.rpcHandlerOf('test.runtime.call') !== undefined);
+    const answer = await host.rpcHandlerOf('test.runtime.call')!({}) as { ok: boolean };
+    assert.equal(answer.ok, true);
+    assert.ok(host.pluginRpcMethods().some((entry) => entry.method === 'test.runtime.call'));
+    host.revokePluginCapabilities('runtime-good', 'rpc.register');
+    assert.throws(
+      () => host.rpcHandlerOf('test.runtime.call'),
+      (error: unknown) => error instanceof AppError && error.appCode === 'forbidden',
+    );
+  } finally {
+    await host.shutdown();
+    if (previousPermissions === undefined) delete process.env[ENV.pluginPermissions];
+    else process.env[ENV.pluginPermissions] = previousPermissions;
+    rmSync(root, { recursive: true, force: true });
+  }
 });
