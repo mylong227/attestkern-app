@@ -21,7 +21,7 @@
 
 - `CollaborationWebhooks.configure` 原先在台账事务回调里写入加密金库，事务后续失败（例如版本冲突或校验失败）无法回滚已落盘的密钥；现等 SQLite 提交成功后才更新金库，`disable` 同样在台账提交后清理。新增接收前核对金库密钥摘要与持久化 `secretHash`，防止配置写盘失败或摘要不一致时继续凭未指向的密钥接收并执行事件。
 - `CollaborationSecretVault.set/delete` 原先先修改内存再 `persist()`，临时文件被阻塞导致写盘失败时内存领先磁盘。现在失败会回滚该项内存值并抛出，下一次挂载不出现从未完整封存的密钥状态。
-- 验证：`tests/CollaborationGovernance.test.ts` 新增磁盘写入阻塞时的金库回滚及轮换后旧/错配密钥被拒绝，共 7 条；同 `CollaborationRemote.test.ts` 的 2 条既有 PR 恢复及修复诊断合计 9 条通过；后端、测试 typecheck 与六工程 `typecheck`、`docs:check`、`arch:modules`、`check:exports` 通过。边界：只覆盖本地封存与签名入口；未声称持久化 webhook 修复任务恢复、GitHub PR 远程核对全部完成，也未重跑全量套件。
+- 固定提交 `83476e8`（已推送到 `origin/main`）。验证：`tests/CollaborationGovernance.test.ts` 新增磁盘写入阻塞时的金库回滚及轮换后旧/错配密钥被拒绝，共 7 条；同 `CollaborationRemote.test.ts` 的 2 条既有 PR 恢复及修复诊断合计 9 条通过；四文件定向回归首轮 31/32 通过，`CollaborativeDelivery.test.ts` 的「two real repositories」在集成候选等待阶段超时一次，单独重跑该条通过（约 79 秒）；`W9OperationStore` 9、`W9Stores` 7、`CollaborationScopedStateContract` 3 共 19 条通过。后端、测试 typecheck 与六工程 `typecheck`、`docs:check`、`arch:modules`、`check:exports` 通过。边界：只覆盖本地封存与签名入口；未声称 webhook 修复任务跨重启恢复、GitHub PR 远程核对全部完成，也未重跑全量套件。
 
 ### 2026-12-21 W11 profile.apply 统一插件宿主能力生命周期
 
