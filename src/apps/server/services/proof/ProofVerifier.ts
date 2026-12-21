@@ -66,6 +66,16 @@ export class ProofVerifier {
    * @returns 复核视图或判别失败；不抛异常。
    */
   public verifyOf(bundle: unknown): ProofVerifyResult {
+    try {
+      return this.inspectOf(bundle);
+    } catch {
+      // Untrusted accessors can throw after the size/shape checks; keep the non-throwing failure contract.
+      return ProofVerifier.fail(PROOF_VERIFY_FAILURE.bundleInvalid, AppText.t('证据包不是可序列化的 JSON 对象。'));
+    }
+  }
+
+  /** Inspect a bundle; outer verifyOf contains exceptions from summary extraction on untrusted objects. */
+  private inspectOf(bundle: unknown): ProofVerifyResult {
     const size = ProofVerifier.byteSizeOf(bundle);
     if (size === undefined) {
       return ProofVerifier.fail(PROOF_VERIFY_FAILURE.bundleInvalid, AppText.t('证据包不是可序列化的 JSON 对象。'));
@@ -85,11 +95,9 @@ export class ProofVerifier {
       verdict = AuditBundles.verify(bundle as Parameters<typeof AuditBundles.verify>[0], {
         ...(this.trustStore !== undefined ? { trustStore: this.trustStore } : {}),
       });
-    } catch (error) {
-      return ProofVerifier.fail(
-        PROOF_VERIFY_FAILURE.bundleInvalid,
-        `证据包无法复核：${error instanceof Error ? error.message : String(error)}。`,
-      );
+    } catch {
+      // The kernel reads untrusted properties; do not reflect arbitrary exception text in RPC data.
+      return ProofVerifier.fail(PROOF_VERIFY_FAILURE.bundleInvalid, AppText.t('证据包结构无效，无法复核。'));
     }
     const sessions = ProofVerifier.sessionsOf(inner);
     return {

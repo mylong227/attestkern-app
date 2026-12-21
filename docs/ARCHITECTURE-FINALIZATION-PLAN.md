@@ -17,6 +17,11 @@
 
 2026-12-18 验证收据：`npm run verify` 全链通过；前后端判据 278 文件 / 1314 用例通过，桌面 58 条通过，真实 `serve` 冒烟验证 fragment bootstrap、一次性交换、Cookie RPC、原生内核加载、`X-Request-Id`/`X-Trace-Id` 回传与结构化 `method_not_found`，并新增 W3 的 HTTP/嵌入错误 parity、超时/断连生命周期、受控子进程 trace 字段与 RPC 运行域裸 `Error` 白名单门禁。上述结果不等于真实桌面 GUI、签名安装包或发行后升级验收。
 
+### 2026-12-21 W8 证据包复核的不可信对象异常不逃出边界或回显原文
+
+- `ProofVerifier.verifyOf` 声明对导入包不抛异常，但序列化大小试探与内核复核捕获之后仍有未保护的摘要与来源读取。恶意/损坏对象的抛错 getter 或在读取中改变返回值的 Proxy 可令异常越过复核入口，内核错误消息还可能被拼入返回数据。现将完整复核纳入不抛错的入口，异常固定收敛为 `bundle_invalid`，不再回显底层错误文本；原大小上限、非法形状、正常结构/签名结论以及不谎称已验签的字段口径不变，顺序合法的大包仍报 `bundle_too_large`。
+- 验证：`tests/ProofVerifierBoundary.test.ts` 3 条通过（抛错 getter/Proxy 摘要提取与证书字段、失败后再次核实正常入口、真实构建且篡改检测邻接、伪造 Proxy 和超限包不泄露错误文本）；`ControlDelivery` 与 `ControlSigning` 的 4 条正常结构/本机签名邻接通过。六工程 `typecheck`、`typecheck:tests`、`docs:check`、`arch:modules`、`check:exports` 通过；未重跑全量套件，该修复不替代外部包格式/签名规范验收或安全隔离验证。
+
 ### 2026-12-21 W8/W3 交付模型 JSON 响应解析失败不回显原文并保持结构化错误
 
 - `DeliveryInput.modelJson` 已把缺少 JSON 对象的输出转为固定 `AppError('internal', effect='none')`，但括号内文本非法时仍直接抛出 `JSON.parse` 的 `SyntaxError`。该错误不属于稳定应用错误，且消息包含模型原始输出片段（可能是凭据或业务正文）；任务独立评审与交付计划解析均经过此入口。现将解析失败统一为同一固定错误：保留原有文本提取、代码围栏和正常解析口径，合法 JSON 的语义和结果不变，不把无效结果解释为通过或无发现。
