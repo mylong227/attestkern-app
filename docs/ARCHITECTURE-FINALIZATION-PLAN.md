@@ -17,6 +17,11 @@
 
 2026-12-18 验证收据：`npm run verify` 全链通过；前后端判据 278 文件 / 1314 用例通过，桌面 58 条通过，真实 `serve` 冒烟验证 fragment bootstrap、一次性交换、Cookie RPC、原生内核加载、`X-Request-Id`/`X-Trace-Id` 回传与结构化 `method_not_found`，并新增 W3 的 HTTP/嵌入错误 parity、超时/断连生命周期、受控子进程 trace 字段与 RPC 运行域裸 `Error` 白名单门禁。上述结果不等于真实桌面 GUI、签名安装包或发行后升级验收。
 
+### 2026-12-21 W9 操作重连恢复清理陈旧错误与已消失跟踪项
+
+- `OperationStore.resync` 原先每轮把单个操作的读取错误直接写入持久 `lastError`，下一轮完整恢复成功后旧错误仍留在快照，界面无法区分本轮部分失败与历史失败；现按轮收集 `recoveryError`，整轮成功后只保留本轮仍存在的错误。另在服务端确认操作 `not_found` 时，除释放未决幂等键外同时移除 `tracked` 与已保存的取消意图，避免后续重连或 SSE 通知反复查找并驱动已不存在的操作。
+- 验证：`web/test/W9OperationStore.test.ts` 新增列表失败→恢复成功保留本轮事件错误的回归，断言 `not_found` 后取消意图不再被后续通知驱动、已跟踪缺失项不会在下一轮重复查询；同 `W9Stores.test.ts`、`W9ComposerOperations.test.ts` 共 3 文件 22 条通过；`typecheck:web`、`typecheck:tests`、六工程 `typecheck`、`docs:check`、`arch:modules`、`check:exports` 通过。仅覆盖前端恢复状态，不代表 W9 全部请求管理/性能目标或 W8 外部副作用恢复完成。
+
 ### 2026-12-21 W8 webhook 密钥封存与轮换 fail-closed
 
 - `CollaborationWebhooks.configure` 原先在台账事务回调里写入加密金库，事务后续失败（例如版本冲突或校验失败）无法回滚已落盘的密钥；现等 SQLite 提交成功后才更新金库，`disable` 同样在台账提交后清理。新增接收前核对金库密钥摘要与持久化 `secretHash`，防止配置写盘失败或摘要不一致时继续凭未指向的密钥接收并执行事件。
