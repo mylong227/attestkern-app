@@ -17,6 +17,11 @@
 
 2026-12-18 验证收据：`npm run verify` 全链通过；前后端判据 278 文件 / 1314 用例通过，桌面 58 条通过，真实 `serve` 冒烟验证 fragment bootstrap、一次性交换、Cookie RPC、原生内核加载、`X-Request-Id`/`X-Trace-Id` 回传与结构化 `method_not_found`，并新增 W3 的 HTTP/嵌入错误 parity、超时/断连生命周期、受控子进程 trace 字段与 RPC 运行域裸 `Error` 白名单门禁。上述结果不等于真实桌面 GUI、签名安装包或发行后升级验收。
 
+### 2026-12-21 W8/W3 交付任务预算拒绝非法上报值而不放行
+
+- `TaskContractEnforcer.assertWithinBudget` 原本仅比较数值大小，比较失败吞掉问题：对设有上限的步骤/工具调用/输出 token/墙钟，`NaN`、负值或无穷会静默通过，负值还能伪装未超预算。现在对已经设置上限且实际回报的维度先校验为有限非负数字；非法值以稳定 `conflict`（`effect: 'possible'`、不可重试）拒绝，不再把浮点错误文本作为诊断，并可与其它维度真实超限合并报告，仍然在任何验证取证之前失败。合法零值、未声明维度、缺省未上报以及无预算/无契约的原口径不变；不补 0、不猜测实际用量。
+- 验证：`tests/TaskContractEnforcer.test.ts` 7 条与 `tests/TaskContract.test.ts` 2 条共 9 条通过（新增四维度的 NaN/±Infinity/负值拒绝、有限超限和非法值同报、合法零值、无约束维度的兼容断言）；`DeliveryRequirements` 真实交付漂移/返修/集成流程 1 条邻接通过；六工程 `typecheck`、`typecheck:tests`、`docs:check`、`arch:modules`、`check:exports` 通过。未重跑全量套件；这是非法回报值的预算约束修复，不表示实际运行时能篡改测量，不代表预算资源硬限制、真实桌面或完整 W8 验收。
+
 ### 2026-12-21 W1 会话租约冲突观察者失败不改变拒绝结果或遗留本地活动登记
 
 - `SessionLeaseManager.acquire` 在确认磁盘锁被占用后直接通知 `onConflict`，观察者抛错会让本应返回 `null` 的冲突获取逃出原始异常；上层 `ServerServices.acquireSession` 的本地 `activeTurns` 回滚也未在异常路径执行。现隔离冲突观察者的异常，仍返回 `null`，原持有者的健康和锁不受影响；`acquireSession` 在获取被拒或抛错时均回退刚登记的本地活动标记，不残留无锁的忙碌状态。正常成功获取、通知次数、写前 fencing、丢失回调隔离与 `release` 不删后继锁的语义保留。

@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { test } from 'vitest';
 import { TaskContractEnforcer } from '../src/apps/server/services/delivery/TaskContractEnforcer.ts';
+import { AppError } from '../src/apps/server/runtime/AppError.ts';
 import { DeliveryCapacity } from '../src/apps/server/services/delivery/DeliveryCapacity.ts';
 import { DeliveryGit } from '../src/apps/server/services/delivery/DeliveryGit.ts';
 import { DeliveryProject } from '../src/apps/server/services/delivery/DeliveryProject.ts';
@@ -51,6 +52,52 @@ test('契约预算：步数/工具调用/输出 token/墙钟逐维裁决，未�
   assert.doesNotThrow(() => enforcer.assertWithinBudget(undefined, { steps: 9999 }));
   assert.doesNotThrow(() => enforcer.assertWithinBudget(contractOf({}), { steps: 9999 }));
   assert.doesNotThrow(() => enforcer.assertWithinBudget(budgeted, {}));
+});
+
+test('契约预算：非法上报值不能绕过预算，合法零值与未上报维度保持原口径', () => {
+  const enforcer = new TaskContractEnforcer();
+  const budgeted = contractOf({ budget: { maxSteps: 5, maxToolCalls: 10, maxOutputTokens: 1000, timeoutMs: 60000 } });
+  assert.doesNotThrow(() => enforcer.assertWithinBudget(budgeted, { steps: 0, toolCalls: 0, outputTokens: 0, elapsedMs: 0 }));
+  // A dimension without a declared budget cap, or explicitly omitted, does not create an artificial overrun.
+  assert.doesNotThrow(() => enforcer.assertWithinBudget(contractOf({ budget: { maxSteps: 5 } }), { steps: 3, toolCalls: 999 }));
+  const dimensions = [
+    ['steps', '步数'], ['toolCalls', '工具调用'], ['outputTokens', '输出 token'], ['elapsedMs', '墙钟'],
+  ] as const;
+  for (const [dimension, label] of dimensions) {
+    for (const invalid of [NaN, Infinity, -Infinity, -1]) {
+      const usage = { [dimension]: invalid };
+      assert.throws(
+        () => enforcer.assertWithinBudget(budgeted, usage),
+        (error: unknown) => {
+          assert.ok(error instanceof AppError);
+          if (!(error instanceof AppError)) return false;
+          assert.equal(error.appCode, 'conflict');
+          assert.equal(error.effect, 'possible');
+          assert.equal(error.retryable, false);
+          assert.match(error.message, /预算超限/u);
+          assert.ok(error.message.includes(label));
+          assert.equal(error.message.includes('NaN'), false);
+          return true;
+        },
+      );
+    }
+  }
+  // Illegal measurements on one dimension and a finite overrun on another are reported together.
+  assert.throws(
+    () => enforcer.assertWithinBudget(budgeted, { steps: 6, outputTokens: NaN, elapsedMs: 60001 }),
+    (error: unknown) => {
+      assert.ok(error instanceof AppError);
+      if (!(error instanceof AppError)) return false;
+      assert.match(error.message, /步数 5\/6/u);
+      assert.match(error.message, /非法上报值：输出 token/u);
+      assert.match(error.message, /墙钟毫秒 60000\/60001/u);
+      return true;
+    },
+  );
+  // Unconstrained dimensions keep the existing no-adjudication behavior even when a reported measurement is unusual.
+  const cappedSteps = contractOf({ budget: { maxSteps: 5 } });
+  assert.doesNotThrow(() => enforcer.assertWithinBudget(cappedSteps, { steps: 5, outputTokens: 1000 }));
+  assert.doesNotThrow(() => enforcer.assertWithinBudget(cappedSteps, { steps: 5, outputTokens: NaN }));
 });
 
 test('契约 keepOnFailure：显式 false 不保留，缺省保留', () => {

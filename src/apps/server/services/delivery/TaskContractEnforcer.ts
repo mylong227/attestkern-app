@@ -41,9 +41,10 @@ export class TaskContractEnforcer {
 
   /**
    * 按契约裁决执行用量（步数 / 工具调用 / 输出 token / 墙钟）。
+   * 未上报或未设上限的维度跳过；对设有上限的上报值要求有限且非负，否则不能证明未超预算而按契约违例拒绝。
    * @param contract 任务契约（可为 undefined）
    * @param usage 实际用量（字段缺省 = 未上报，不裁决该维）
-   * @throws Error 超预算时（逐维列出 上限/实际）
+   * @throws Error 超预算或上报值非法时（逐维列出 上限/实际 或非法标志）
    */
   public assertWithinBudget(
     contract: TaskContract | undefined,
@@ -52,19 +53,30 @@ export class TaskContractEnforcer {
     const budget = contract?.budget;
     if (budget === undefined) return;
     const breaches: string[] = [];
-    if (budget.maxSteps !== undefined && usage.steps !== undefined && usage.steps > budget.maxSteps) {
-      breaches.push(AppText.t('步数 ') + String(budget.maxSteps) + '/' + String(usage.steps));
-    }
-    if (budget.maxToolCalls !== undefined && usage.toolCalls !== undefined && usage.toolCalls > budget.maxToolCalls) {
-      breaches.push(AppText.t('工具调用 ') + String(budget.maxToolCalls) + '/' + String(usage.toolCalls));
-    }
-    if (budget.maxOutputTokens !== undefined && usage.outputTokens !== undefined && usage.outputTokens > budget.maxOutputTokens) {
-      breaches.push(AppText.t('输出 token ') + String(budget.maxOutputTokens) + '/' + String(usage.outputTokens));
-    }
-    if (budget.timeoutMs !== undefined && usage.elapsedMs !== undefined && usage.elapsedMs > budget.timeoutMs) {
-      breaches.push(AppText.t('墙钟毫秒 ') + String(budget.timeoutMs) + '/' + String(usage.elapsedMs));
+    const dimensions: readonly (readonly [string, number | undefined, number | undefined])[] = [
+      ['步数', usage.steps, budget.maxSteps],
+      ['工具调用', usage.toolCalls, budget.maxToolCalls],
+      ['输出 token', usage.outputTokens, budget.maxOutputTokens],
+      ['墙钟毫秒', usage.elapsedMs, budget.timeoutMs],
+    ];
+    for (const [label, value, limit] of dimensions) {
+      if (value === undefined) continue;
+      if (limit === undefined) continue;
+      if (!TaskContractEnforcer.isMeasuredAmount(value)) {
+        // A non-finite or negative report cannot certify that a dimension stayed within its cap.
+        breaches.push(AppText.t('非法上报值：') + AppText.t(label));
+        continue;
+      }
+      if (value > limit) {
+        breaches.push(AppText.t(label) + ' ' + String(limit) + '/' + String(value));
+      }
     }
     if (breaches.length > 0) throw new AppError({ code: 'conflict', effect: 'possible', message: AppText.t('任务契约预算超限：') + breaches.join(', ') });
+  }
+
+  /** Runtime measurements are compared only as finite, non-negative numbers. */
+  private static isMeasuredAmount(value: unknown): value is number {
+    return typeof value === 'number' && Number.isFinite(value) && value >= 0;
   }
 
   /**
