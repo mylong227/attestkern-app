@@ -20,6 +20,7 @@ import { SessionArchiveLayout } from '../../../../host/kernel/util.ts';
 import { log } from '../../../../host/kernel/util.ts';
 import { SessionFileScanner } from './SessionFileScanner.ts';
 import { SessionScanCache } from './SessionScanCache.ts';
+import { SessionTokenUsage } from './SessionTokenUsage.ts';
 import { WorkspaceIdentity } from '../../../../host/kernel/util.ts';
 import { SessionSummaryBuilder, type SessionSummary } from '../../../../host/kernel/util.ts';
 import type { SessionEvent } from '../../../../host/kernel/contracts.ts';
@@ -136,12 +137,16 @@ export class SessionArchive {
       // 逐文件结果并入总表：缓存命中时这里只做 Map 合并，不再碰磁盘。
       for (const [model, stat] of scanned.byModel) {
         const prev = byModel.get(model);
-        byModel.set(model, {
-          calls: (prev?.calls ?? 0) + stat.calls,
-          prompt: (prev?.prompt ?? 0) + stat.prompt,
-          completion: (prev?.completion ?? 0) + stat.completion,
-          total: (prev?.total ?? 0) + stat.total,
-        });
+        const prior = SessionTokenUsage.fromParts(prev?.prompt ?? 0, prev?.completion ?? 0) ?? SessionTokenUsage.ZERO;
+        const incoming = SessionTokenUsage.fromParts(stat.prompt, stat.completion);
+        // Reject a contribution that would overflow its model; its calls still count, its tokens do not.
+        const nextModel = incoming === undefined ? undefined : prior.plus(incoming);
+        const calls = (prev?.calls ?? 0) + stat.calls;
+        if (incoming !== undefined && nextModel !== undefined) {
+          byModel.set(model, { calls, prompt: nextModel.prompt, completion: nextModel.completion, total: nextModel.total });
+        } else {
+          byModel.set(model, { calls, prompt: prior.prompt, completion: prior.completion, total: prior.total });
+        }
       }
       if (scanned.calls > 0) {
         sessions.push({
@@ -514,22 +519,21 @@ export class SessionArchive {
   public dailyUsage(day: LocalDay): { byModel: Record<string, number>; total: number } {
     const dir = this.usageDir();
     const byModel = new Map<string, number>();
+    let total = 0;
     if (existsSync(dir)) {
       for (const name of readdirSync(dir)) {
         if (!name.endsWith('.jsonl')) continue;
         const perFile = this.dailyForFile(join(dir, name), day);
         for (const [model, tokens] of Object.entries(perFile)) {
-          byModel.set(model, (byModel.get(model) ?? 0) + tokens);
+          const nextModel = SessionTokenUsage.add(byModel.get(model) ?? 0, tokens);
+          const nextTotal = SessionTokenUsage.add(total, tokens);
+          if (nextModel === undefined || nextTotal === undefined) continue;
+          byModel.set(model, nextModel);
+          total = nextTotal;
         }
       }
     }
-    const out: Record<string, number> = {};
-    let total = 0;
-    for (const [model, tokens] of byModel) {
-      out[model] = tokens;
-      total += tokens;
-    }
-    return { byModel: out, total };
+    return { byModel: Object.fromEntries(byModel), total };
   }
 
   /**
@@ -591,17 +595,20 @@ export class SessionArchive {
     } catch {
       return;
     }
+    let dayTotal = 0;
     for (const line of lines) {
       const ev = SessionFileScanner.parseLine(line);
       if (ev?.type !== 'model') continue;
       if (!day.contains(ev.timestamp)) continue;
-      const usage = ev.payload?.['usage'] as Record<string, unknown> | undefined;
-      if (usage === undefined) continue;
-      const tokens = Number(usage['promptTokens'] ?? 0) + Number(usage['completionTokens'] ?? 0);
-      if (!Number.isFinite(tokens) || tokens <= 0) continue;
+      const measured = SessionTokenUsage.fromUsage(ev.payload?.['usage']);
+      if (measured === undefined || measured.total === 0) continue;
       const model = ev.payload?.['model'];
       const key = typeof model === 'string' && model !== '' ? model : 'unknown';
-      byModel.set(key, (byModel.get(key) ?? 0) + tokens);
+      const nextModel = SessionTokenUsage.add(byModel.get(key) ?? 0, measured.total);
+      const nextDay = SessionTokenUsage.add(dayTotal, measured.total);
+      if (nextModel === undefined || nextDay === undefined) continue;
+      byModel.set(key, nextModel);
+      dayTotal = nextDay;
     }
   }
 
@@ -693,9 +700,13 @@ export class SessionArchive {
     };
     for (const m of values) {
       total.calls += m.calls;
-      total.prompt += m.prompt;
-      total.completion += m.completion;
-      total.total += m.total;
+      const current = SessionTokenUsage.fromParts(total.prompt, total.completion) ?? SessionTokenUsage.ZERO;
+      const incoming = SessionTokenUsage.fromParts(m.prompt, m.completion);
+      const next = incoming === undefined ? undefined : current.plus(incoming);
+      if (next === undefined) continue;
+      total.prompt = next.prompt;
+      total.completion = next.completion;
+      total.total = next.total;
     }
     return total;
   }

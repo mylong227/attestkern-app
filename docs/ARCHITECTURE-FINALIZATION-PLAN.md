@@ -17,6 +17,11 @@
 
 2026-12-18 验证收据：`npm run verify` 全链通过；前后端判据 278 文件 / 1314 用例通过，桌面 58 条通过，真实 `serve` 冒烟验证 fragment bootstrap、一次性交换、Cookie RPC、原生内核加载、`X-Request-Id`/`X-Trace-Id` 回传与结构化 `method_not_found`，并新增 W3 的 HTTP/嵌入错误 parity、超时/断连生命周期、受控子进程 trace 字段与 RPC 运行域裸 `Error` 白名单门禁。上述结果不等于真实桌面 GUI、签名安装包或发行后升级验收。
 
+### 2026-12-21 W10 会话用量与本地配额拒绝非法和溢出的 token 样本
+
+- `SessionScanCache.parseUsage` 把 `promptTokens/completionTokens` 直接交给 `Number(...)`：数字字符串、负数会被记入用量，部分字段无效或累计溢出也会产生 `Infinity/NaN`，使 `usage.stats` 的数值不可信。当日配额扫描也做同样的宽松转换，负数甚至可拉低已用量、抵消真实消耗。现新增 `SessionTokenUsage` 作为两处共享的校验与有界累加规则：只接受非负有限数字，缺失的单侧仍兼容为零；非法样本不污染 token 数字，但模型事件的调用计数独立保留。跨事件/文件贡献或汇总若溢出则不加入聚合，原值及调用数保留，避免诊断/配额输出出现 `null` 或非有限用量；合法的零与现有正常累计口径不变。
+- 验证：`tests/SessionTokenUsage.test.ts` 4 条通过（真实 JSONL、负值/字符串/null/非有限值、同文件及跨文件溢出、缓存重复读与跨日读取、SQLite 配额设置下的 `QuotaService` 消费、有限数值及累加器边界）；`SessionPinned` 3、`LiveSessionArchive` 1、`DeliveryRequirements` 16、`WorkspaceMetadataMigrationContract` 1 条共 21 条邻接通过；六工程 `typecheck`、`typecheck:tests`、`docs:check`、`arch:modules`、`check:exports` 通过。该修复不改变已报/估算/未报的交付用量口径，不补齐厂商账单、真实长会话或前端浏览器验收；未重跑全量套件。
+
 ### 2026-12-21 W1 租约丢失通知抛错不破坏 fencing 或逃出心跳
 
 - `RuntimeLease` 在心跳发现续租/锁失效或被 `guard` 捕获接管时，先撤销本地持有并停止心跳，再直接调用 `onLost`。若业务清理回调抛错，心跳定时器中的错误可成为未捕获异常终止宿主，而 `guard()` 会把该错误原文冒充稳定的租约冲突，调用方无法按错误码判断。现将丢失回调的异常隔离在租约边界内；本地撤销、一次性通知、后续 `guard()` 一律报 `conflict`、旧持有者 `release` 不删除新锁均保持不变。未更改锁协议、冲突观察者 `onConflict`、业务取消逻辑或持久化层。

@@ -25,6 +25,7 @@
 
 import { readFile, stat } from 'node:fs/promises';
 import { SessionFileScanner } from './SessionFileScanner.ts';
+import { SessionTokenUsage } from './SessionTokenUsage.ts';
 import { SessionSummaryBuilder, type SessionSummary } from '../../../../host/kernel/util.ts';
 import { SessionSummarySidecar } from '../../../../host/kernel/util.ts';
 
@@ -212,20 +213,19 @@ export class SessionScanCache {
       if (ev?.type !== 'model') continue;
       const usage = ev.payload?.['usage'];
       if (usage === undefined) continue;
-      const rec = usage as Record<string, unknown>;
-      const p = Number(rec['promptTokens'] ?? 0);
-      const c = Number(rec['completionTokens'] ?? 0);
       const name = ev.payload?.['model'];
       const model = typeof name === 'string' ? name : 'unknown';
       const prev = byModel.get(model) ?? { calls: 0, prompt: 0, completion: 0, total: 0 };
-      byModel.set(model, {
-        calls: prev.calls + 1,
-        prompt: prev.prompt + p,
-        completion: prev.completion + c,
-        total: prev.total + p + c,
-      });
+      const nextCalls = prev.calls + 1;
+      byModel.set(model, { ...prev, calls: nextCalls });
       calls += 1;
-      total += p + c;
+      const measured = SessionTokenUsage.fromUsage(usage);
+      if (measured === undefined) continue;
+      const nextModel = SessionTokenUsage.fromParts(prev.prompt, prev.completion)?.plus(measured);
+      const nextTotal = SessionTokenUsage.add(total, measured.total);
+      if (nextModel === undefined || nextTotal === undefined) continue;
+      byModel.set(model, { calls: nextCalls, prompt: nextModel.prompt, completion: nextModel.completion, total: nextModel.total });
+      total = nextTotal;
     }
     return { calls, total, byModel };
   }
