@@ -23,6 +23,8 @@ class MemoryBackend implements SecretBackend {
   public readonly values = new Map<string, string>();
   public failGet: Error | undefined;
   public failSet: Error | undefined;
+  public failClear: Error | undefined;
+  public failClose: Error | undefined;
   public clearCalls = 0;
   public closeCalls = 0;
   public constructor(public readonly kind: 'os' | 'vault') {}
@@ -42,9 +44,11 @@ class MemoryBackend implements SecretBackend {
   }
   public clearMemory(): void {
     this.clearCalls += 1;
+    if (this.failClear !== undefined) throw this.failClear;
   }
   public async close(): Promise<void> {
     this.closeCalls += 1;
+    if (this.failClose !== undefined) throw this.failClose;
   }
 }
 
@@ -287,4 +291,71 @@ test('W11 凭据：OsCredentialBackend 仅做端口适配（不缓存值）', as
   assert.deepEqual(await backend.list(), ['oidc.client']);
   backend.clearMemory();
   await backend.close();
+});
+
+test('W11 凭据：清理失败仍释放其余句柄并继续清两个后端，脱敏后报告可用性错误', async () => {
+  const secret = 'sk-cleanup-failure-must-not-escape';
+  const os = new MemoryBackend('os');
+  const vault = new MemoryBackend('vault');
+  os.values.set('model.one', secret);
+  vault.values.set('webhook.two', secret);
+  os.failClear = new Error(`leaked ${secret}`);
+  const provider = new SecretProvider({ os, vault });
+  const first = await provider.issueHandle('model.one');
+  const second = await provider.issueHandle('webhook.two');
+  assert.throws(() => provider.clearMemory(), (error: unknown) => {
+    assert.ok(error instanceof AppError);
+    assert.equal(error.appCode, 'unavailable');
+    assert.equal(error.message.includes(secret), false);
+    return true;
+  });
+  assert.equal(first.usable, false);
+  assert.equal(second.usable, false);
+  assert.equal(os.clearCalls, 1);
+  assert.equal(vault.clearCalls, 1, 'a failing OS clear must not skip clearing the vault backend');
+  assert.equal(provider['handles'].size, 0);
+});
+
+test('W11 凭据：close 在清理/某一后端故障时仍尝试关闭其余后端且不传播原始错误', async () => {
+  const secret = 'sk-close-failure-must-not-escape';
+  const os = new MemoryBackend('os');
+  const vault = new MemoryBackend('vault');
+  os.values.set('model.one', secret);
+  os.failClear = new Error(`clear leaked ${secret}`);
+  os.failClose = new Error(`close leaked ${secret}`);
+  vault.failClose = new Error(`vault close leaked ${secret}`);
+  const provider = new SecretProvider({ os, vault });
+  const handle = await provider.issueHandle('model.one');
+  await assert.rejects(() => provider.close(), (error: unknown) => {
+    assert.ok(error instanceof AppError);
+    assert.equal(error.appCode, 'unavailable');
+    assert.equal(error.message.includes(secret), false);
+    return true;
+  });
+  assert.equal(handle.usable, false);
+  assert.equal(os.closeCalls, 1);
+  assert.equal(vault.closeCalls, 1, 'an OS close failure must not skip closing the vault backend');
+});
+
+test('W11 凭据：个别句柄释放回调失败不会阻止释放其余句柄与清理两个后端', async () => {
+  const os = new MemoryBackend('os');
+  const vault = new MemoryBackend('vault');
+  os.values.set('model.one', 'sk-one-handle');
+  vault.values.set('webhook.two', 'sk-two-handle');
+  const provider = new SecretProvider({ os, vault });
+  const first = await provider.issueHandle('model.one');
+  const second = await provider.issueHandle('vault:webhook.two');
+  const originalDispose = first.dispose.bind(first);
+  first.dispose = () => { originalDispose(); throw new Error('dispose callback failed with sk-one-handle'); };
+  assert.throws(() => provider.clearMemory(), (error: unknown) => {
+    assert.ok(error instanceof AppError);
+    assert.equal(error.appCode, 'unavailable');
+    assert.equal(error.message.includes('sk-one-handle'), false);
+    return true;
+  });
+  assert.equal(first.usable, false);
+  assert.equal(second.usable, false);
+  assert.equal(os.clearCalls, 1);
+  assert.equal(vault.clearCalls, 1);
+  assert.equal((provider as unknown as { handles: Set<SecretHandle> }).handles.size, 0);
 });

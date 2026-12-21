@@ -221,19 +221,25 @@ export class SecretProvider {
 
   /** 释放全部活动句柄并清空后端内存镜像；不动持久化存储。 */
   public clearMemory(): void {
+    let failure = false;
     for (const handle of [...this.handles]) {
-      handle.dispose();
+      try { handle.dispose(); } catch { failure = true; }
     }
     this.handles.clear();
-    this.os?.clearMemory?.();
-    this.vault?.clearMemory?.();
+    for (const backend of [this.os, this.vault]) {
+      try { backend?.clearMemory?.(); } catch { failure = true; }
+    }
+    if (failure) throw AppError.unavailable('Failed to clear secret memory');
   }
 
   /** 停机：清理内存并关闭后端资源。 */
   public async close(): Promise<void> {
-    this.clearMemory();
-    await this.os?.close?.();
-    await this.vault?.close?.();
+    let failure = false;
+    try { this.clearMemory(); } catch { failure = true; }
+    for (const backend of [this.os, this.vault]) {
+      try { await backend?.close?.(); } catch { failure = true; }
+    }
+    if (failure) throw AppError.unavailable('Failed to close secret backends');
   }
 
   /** 按引用路由得到候选后端（优先级：OS → Vault）。 */

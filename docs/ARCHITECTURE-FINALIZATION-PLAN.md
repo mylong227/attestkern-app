@@ -17,6 +17,11 @@
 
 2026-12-18 验证收据：`npm run verify` 全链通过；前后端判据 278 文件 / 1314 用例通过，桌面 58 条通过，真实 `serve` 冒烟验证 fragment bootstrap、一次性交换、Cookie RPC、原生内核加载、`X-Request-Id`/`X-Trace-Id` 回传与结构化 `method_not_found`，并新增 W3 的 HTTP/嵌入错误 parity、超时/断连生命周期、受控子进程 trace 字段与 RPC 运行域裸 `Error` 白名单门禁。上述结果不等于真实桌面 GUI、签名安装包或发行后升级验收。
 
+### 2026-12-21 W11 凭据清理故障不短路其余句柄与后端
+
+- `SecretProvider.clearMemory`/`close` 原先直接逐个调用句柄 `dispose` 和后端清理；单个异常会中断后续句柄或 OS/Vault 后端的释放，且可能原样传播底层含凭据的错误。现改为逐项捕获并继续处理全部句柄、OS 与 Vault，句柄集合仍清空；有失败时仅抛出固定文案的 `unavailable`，不覆盖原错误，停机 `close` 在清理失败后仍尝试关闭两个后端。
+- 验证：`tests/W11SecretProvider.test.ts` 11 条通过（新增清理失败仍释放后续句柄/两个后端、错误脱敏、关闭不短路；原适配器与既有凭据回归通过）；六工程 `typecheck`、`typecheck:tests`、`docs:check` 通过。未重跑全量 suite；仍不表示真实 OS 凭据库宿主注入或全消费方迁移完成。
+
 ### 2026-12-21 W11 市场移除统一经宿主并撤销残留能力授予
 
 - 上轮 `plugins.remove` 虽向内核传入实时已加载守卫，但仍在模块层直接调用 `registry.remove`：插件先卸载再经市场移除成功后，宿主能力注册表仍保留该插件的 installed/granted 记录。现新增 `PluginHost.remove`，复用初始化/目录检查、已加载守卫并仅在磁盘移除成功后按真实管理器成员对账；`PluginsModule` 改为经注入的宿主能力移除，依赖窄视图与 `SettingsModuleViews` 增加同名转发，保留原 `{ ok: true, name }` RPC 回执和非法 name 校验。被拒绝的移除保留磁盘原状和原授予；无存储时不伪造成功。
