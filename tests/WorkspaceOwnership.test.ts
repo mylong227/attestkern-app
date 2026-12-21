@@ -8,8 +8,10 @@ import { test } from 'vitest';
 import { RPC } from '@attestkern/app-contracts';
 import { createAttestKernel } from '../src/apps/embed/CreateAttestKernel.ts';
 import { SessionLeaseManager } from '../src/apps/server/runtime/SessionLeaseManager.ts';
+import { RuntimeLease } from '../src/apps/server/runtime/RuntimeLease.ts';
 import { WorkspaceOwnership } from '../src/apps/server/runtime/WorkspaceOwnership.ts';
 import { WorkspaceOwnershipConflict } from '../src/apps/server/runtime/WorkspaceOwnershipConflict.ts';
+import { AppError } from '../src/apps/server/runtime/AppError.ts';
 
 const PROBE = fileURLToPath(new URL('./helpers/WorkspaceOwnershipProbe.ts', import.meta.url));
 
@@ -178,6 +180,73 @@ test('会话 fencing：旧租约被接管后 guard 拒绝并触发丢失回调�
     stale!.release();
     current!.guard();
     current!.release();
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test('throwing lease-lost observers are contained in heartbeat and fencing paths', async () => {
+  const home = scratch('lease-observer-home-');
+  try {
+    let guardNotifications = 0;
+    const target = join(home, 'takeover');
+    const stale = new RuntimeLease({
+      target, leaseMs: 100, heartbeatMs: 10_000,
+      onLost: () => { guardNotifications += 1; throw new Error('fence observer failed'); },
+    });
+    assert.equal(stale.acquire(), true);
+    await new Promise<void>((resolve) => setTimeout(resolve, 160));
+    const current = new RuntimeLease({ target, leaseMs: 100 });
+    assert.equal(current.acquire(), true, 'the expired lease is taken over');
+    assert.throws(
+      () => stale.guard(),
+      (error: unknown) => error instanceof AppError && error.appCode === 'conflict' && /运行租约已失效/u.test(error.message),
+      'the listener error must not replace the stable fencing conflict',
+    );
+    assert.equal(guardNotifications, 1);
+    assert.equal(stale.lost, true);
+    assert.equal(stale.healthy, false);
+    assert.throws(
+      () => stale.guard(),
+      (error: unknown) => error instanceof AppError && error.appCode === 'conflict' && /运行租约已失效/u.test(error.message),
+      'a revoked lease keeps rejecting with the same conflict and without a second notification',
+    );
+    assert.equal(guardNotifications, 1);
+    stale.release();
+    assert.doesNotThrow(() => current.guard(), 'releasing the stale lease must not release its successor');
+    current.release();
+
+    let heartbeatNotifications = 0;
+    const direct = new RuntimeLease({
+      target: join(home, 'direct'), leaseMs: 100, heartbeatMs: 20,
+      onLost: () => { heartbeatNotifications += 1; throw new Error('heartbeat observer failed'); },
+    });
+    assert.equal(direct.acquire(), true);
+    // Simulate externally losing the lock directory; the next actual timer tick observes it.
+    rmSync(join(home, 'direct.lock'), { recursive: true, force: true });
+    await new Promise<void>((resolve) => setTimeout(resolve, 90));
+    assert.equal(direct.healthy, false);
+    assert.equal(direct.lost, true);
+    assert.equal(heartbeatNotifications, 1);
+    assert.throws(() => direct.guard(), /运行租约已失效/u);
+    direct.release();
+    assert.equal(heartbeatNotifications, 1, 'once lost, further calls and release do not repeat the callback');
+
+    let sessionLoss = '';
+    let sessionConflictCalls = 0;
+    const sessions = new SessionLeaseManager({
+      home, leaseMs: 100, heartbeatMs: 25,
+      onLost: (sessionId) => { sessionLoss = sessionId; throw new Error('session observer failed'); },
+      onConflict: () => { sessionConflictCalls += 1; },
+    });
+    const held = sessions.acquire('heartbeat-loss')!;
+    assert.equal(sessions.acquire('heartbeat-loss'), null, 'the still-live lease refuses a second claim');
+    assert.equal(sessionConflictCalls, 1);
+    assert.equal(sessionLoss, '');
+    assert.equal(sessions.holder('heartbeat-loss')?.epoch, held.epoch);
+    // Refusing another claim is not evidence of loss: the first lease remains healthy.
+    assert.doesNotThrow(() => held.guard());
+    held.release();
   } finally {
     rmSync(home, { recursive: true, force: true });
   }

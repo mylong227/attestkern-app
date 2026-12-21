@@ -60,7 +60,7 @@ export class RuntimeLease {
       this.lock.assertHeld();
     } catch {
       this.lose();
-      throw new AppError({ code: 'conflict', message: AppText.t('运行租约已失效') });
+      throw RuntimeLease.lostError();
     }
   }
 
@@ -99,6 +99,15 @@ export class RuntimeLease {
     if (this.heartbeat !== undefined) clearInterval(this.heartbeat);
     this.heartbeat = undefined;
     this.held = false;
-    this.onLost?.();
+    try {
+      this.onLost?.();
+    } catch {
+      // The lease is already revoked and fenced. Listener teardown must neither mask guard's
+      // conflict nor escape the heartbeat timer and terminate the host process.
+    }
+  }
+
+  private static lostError(): AppError {
+    return new AppError({ code: 'conflict', message: AppText.t('运行租约已失效') });
   }
 }
