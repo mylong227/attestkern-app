@@ -17,6 +17,12 @@
 
 2026-12-18 验证收据：`npm run verify` 全链通过；前后端判据 278 文件 / 1314 用例通过，桌面 58 条通过，真实 `serve` 冒烟验证 fragment bootstrap、一次性交换、Cookie RPC、原生内核加载、`X-Request-Id`/`X-Trace-Id` 回传与结构化 `method_not_found`，并新增 W3 的 HTTP/嵌入错误 parity、超时/断连生命周期、受控子进程 trace 字段与 RPC 运行域裸 `Error` 白名单门禁。上述结果不等于真实桌面 GUI、签名安装包或发行后升级验收。
 
+### 2026-12-22 W10 模型厂商启用探测复用有界缓存，淘汰与相邻投影不再被绕过
+
+- `ModelCatalogService.cacheProbe`（配置启用厂商的探测入口）原先把 `probeProvider` 的结果直接写进 `probeCache` Map，绕过了 `probe()` 使用的 `rememberProbe` 容量与 FIFO 淘汰逻辑。实测配置上限为 64，连续启用 70 个不同 id 后缓存仍有 70 条；若继续由这条入口写入，进程内缓存可无界增长，后续目录投影也会遍历超出上限的条目。现 `cacheProbe` 也委托同一个 `rememberProbe`，探测结果仍写入、先入条目超界即淘汰，已缓存项更新不增加大小或改变插入顺序；`probe()` 与 `catalog()` 的接口和语义不变。
+- 测试使用真实 `RuntimeConfig.server.probeCacheMax`、`ModelCatalogService` 与无 Key 的 `probeProvider` 非网络路径（只记录失败状态与预设回退模型，不发起真实网络请求），验证触发配置上限后最早条目被逐出、最近条目仍可由 `catalog()` 的配置投影观察，重复探测不扩容，新增项只逐出最旧未触碰条目；另用既有模型档位和模板接入配置真实往返套件确认未被改坏。此次仅补齐模型探测内存上界路径，不宣称覆盖所有服务/全局 Map、真实厂商网络探测、24 小时浸泡、真实桌面验收或完整 W10 资源约束。
+- 验证：新增 `tests/ModelProbeCacheBounds.test.ts` 2 条通过；与 `ModelEffortTable.test.ts` 10 条、`ProviderConfigRoundtrip.test.ts` 9 条合计 21 条通过。六工程 `typecheck`、`typecheck:tests`、`docs:check`、`arch:modules`（965 文件/5023 导入/25 域）、`kernel:check`、`check:exports` 通过。未重跑全量套件；本次只覆盖本地模型探测缓存的容量边界，不代表完整 W10 验收。
+
 ### 2026-12-22 W8 旧自动化迁移只在合法区间导入并保持重复 ID 幂等
 
 - `ServerAutomations.migrateLegacyFile` 原先只检查旧条目的 `intervalMinutes` 是 number，未校验创建任务已有的整数与 5–1440 范围。旧文件中的负数、零、小数或超上限值会被写入 `routines.json`，随后 `RoutineScheduler` 加载时当成无效条目丢弃并记录 `routine.store.invalid_entries`；由于迁移总览按筛选后的原始条目数报告且随后改名旧文件，仍会显示已迁移，实际部分任务消失。现在导入筛选沿用 `create` 的整数与 5–1440 分钟边界；不合法旧条目保留在原 `.migrated` 文件中不被调度或消费，合法邻居及 `lastRun` 偏移保留。`known` 集合在每成功导入一条后登记该 ID，重复 ID 仅导入首次出现者，迁移日志统计实际追加数量而非原数组长度，避免重复 `add` 覆盖与误导性计数；已存在的同 scope 条目仍保持既有按 id 跳过。

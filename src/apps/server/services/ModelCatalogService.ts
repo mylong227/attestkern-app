@@ -233,7 +233,7 @@ export class ModelCatalogService {
   }
 
   /**
-   * 探测单一厂商并把结果写入 probeCache（「启用此厂商」时调用；探测失败不抛错）。
+   * 探测单一厂商并把结果写入有界 probeCache（「启用此厂商」时调用；探测失败不抛错）。
    * @param preset 目标厂商预设
    * @param key 该厂商 API Key（免 Key 厂商可为 undefined）
    * @returns 无返回值。
@@ -246,7 +246,7 @@ export class ModelCatalogService {
       key,
       SsrfPolicy.resolveSsrfPolicy(this.fileConfig().ssrfPolicy),
     );
-    this.probeCache.set(preset.id, { ok: probed.ok, models: probed.models });
+    this.rememberProbe(preset.id, { ok: probed.ok, models: probed.models });
   }
 
   /**
