@@ -153,39 +153,55 @@ export class ContextUsageService {
    * @returns 容量报告（含来源标注与缓存命中统计）
    */
   public async usage(threadId: string): Promise<ContextUsageReport> {
-    const windowTokens = this.windows.of(this.deps.model());
+    const windowTokens = this.resolveWindowTokens();
     if (threadId === '') {
       return this.emptyReport('', windowTokens);
     }
-    let events: readonly SessionEvent[];
     try {
-      events = await this.deps.events(threadId);
+      let events: readonly SessionEvent[];
+      try {
+        events = await this.deps.events(threadId);
+      } catch {
+        // 会话不存在 / 存档不可读：返回空报告，UI 显示「尚无数据」，绝不让面板报错阻断会话。
+        return this.emptyReport(threadId, windowTokens);
+      }
+      const cache = this.cacheStat(events);
+      // 命中率坍塌观测（缺口 C）：只发 warn 级结构化日志，**不阻断**任何业务路径。
+      // 分因**同源**：把上面算好的 `lastCall` 结论交给观测器，日志与面板因此不会各说各话
+      // （2026-10-15 前这里只传聚合数字，而观测器读的是另一个字段名 ⇒ 日志恒报 "端点未上报"，
+      // 与"确实上报了但命中率低"这一事实相反；判据见 `contextUsageCache.test.ts`）。
+      this.cacheWatch.inspect({
+        promptTokens: cache.promptTokens,
+        cachedPromptTokens: cache.cachedPromptTokens,
+        calls: cache.calls,
+        ...(cache.hitRate !== undefined ? { hitRate: cache.hitRate } : {}),
+        attribution: { cause: cache.lastCall.cause, reason: cache.lastCall.reason },
+      });
+      const snapshot = this.latestSnapshot(events);
+      if (snapshot !== undefined) {
+        const breakdown = this.breakdown.breakdownOf(snapshot);
+        return this.reportOf(threadId, breakdown, CONTEXT_SOURCE.measured, cache);
+      }
+      if (events.length === 0) {
+        return this.emptyReport(threadId, windowTokens, cache);
+      }
+      const breakdown = this.estimate(events, windowTokens);
+      return this.reportOf(threadId, breakdown, 'estimated', cache);
     } catch {
-      // 会话不存在 / 存档不可读：返回空报告，UI 显示「尚无数据」，绝不让面板报错阻断会话。
+      // 读取投影、恶意 getter、估算依赖或观测器故障都只影响本次报告，不泄露异常正文。
       return this.emptyReport(threadId, windowTokens);
     }
-    const cache = this.cacheStat(events);
-    // 命中率坍塌观测（缺口 C）：只发 warn 级结构化日志，**不阻断**任何业务路径。
-    // 分因**同源**：把上面算好的 `lastCall` 结论交给观测器，日志与面板因此不会各说各话
-    // （2026-10-15 前这里只传聚合数字，而观测器读的是另一个字段名 ⇒ 日志恒报 "端点未上报"，
-    // 与"确实上报了但命中率低"这一事实相反；判据见 `contextUsageCache.test.ts`）。
-    this.cacheWatch.inspect({
-      promptTokens: cache.promptTokens,
-      cachedPromptTokens: cache.cachedPromptTokens,
-      calls: cache.calls,
-      ...(cache.hitRate !== undefined ? { hitRate: cache.hitRate } : {}),
-      attribution: { cause: cache.lastCall.cause, reason: cache.lastCall.reason },
-    });
-    const snapshot = this.latestSnapshot(events);
-    if (snapshot !== undefined) {
-      const breakdown = this.breakdown.breakdownOf(snapshot);
-      return this.reportOf(threadId, breakdown, CONTEXT_SOURCE.measured, cache);
+  }
+
+  /** Resolve the current model window safely; unavailable model metadata falls back to the catalog default. */
+  private resolveWindowTokens(): number {
+    try {
+      const model = this.deps.model();
+      if (typeof model === 'string') return this.windows.of(model);
+    } catch {
+      // Window size is a presentation denominator; resolver failure must not prevent a degraded report.
     }
-    if (events.length === 0) {
-      return this.emptyReport(threadId, windowTokens, cache);
-    }
-    const breakdown = this.estimate(events, windowTokens);
-    return this.reportOf(threadId, breakdown, 'estimated', cache);
+    return this.windows.of('');
   }
 
   /**

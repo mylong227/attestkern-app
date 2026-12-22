@@ -165,3 +165,61 @@ test('context cache totals exclude malformed samples and reject overflowing accu
   assert.equal(unrepresentableZero.cache.hitRate, 100);
   assertFullyFinite(unrepresentableZero);
 });
+
+test('context usage degrades to an empty report for thrown projections, hostile event access or bad model metadata', async () => {
+  const secret = 'hostile-projection-secret-value';
+  const throwing = (): never => { throw new Error(secret); };
+  function serviceWith(overrides: Partial<ContextUsageDeps>, events: readonly SessionEvent[] = [event('user', { content: 'visible prompt' })]): ContextUsageService {
+    return new ContextUsageService({
+      events: () => Promise.resolve(events),
+      tools: () => [],
+      baseFragments: () => [],
+      model: () => 'deepseek-chat',
+      ...overrides,
+    });
+  }
+  const hostileEvent = new Proxy(
+    { id: 'evt', sessionId: 'sess_accounting', type: 'model', timestamp: NOW, payload: { usage: { promptTokens: 4, cachedPromptTokens: 2 } } },
+    {
+      get(target, property) {
+        if (property === 'payload') throw new Error(secret);
+        return Reflect.get(target, property) as unknown;
+      },
+    },
+  ) as SessionEvent;
+  const malformedCases: readonly [string, Partial<ContextUsageDeps>, string][] = [
+    ['events projection throws', { events: throwing }, 'sess_accounting'],
+    ['archive returns non-iterable', { events: () => Promise.resolve(null as unknown as readonly SessionEvent[]) }, 'sess_accounting'],
+    ['event getter throws', { events: () => Promise.resolve([hostileEvent]) }, 'sess_accounting'],
+    ['base fragments throw during estimation', { baseFragments: throwing }, 'sess_accounting'],
+  ];
+  const defaultCache = (await serviceOf([]).usage('')).cache;
+  for (const [label, overrides, threadId] of malformedCases) {
+    const report = await serviceWith(overrides).usage(threadId);
+    assert.equal(report.threadId, threadId, label);
+    assert.equal(report.source, 'empty', label);
+    assert.equal(report.windowTokens, 128_000, label);
+    assert.equal(report.usedTokens, 0, label);
+    assert.equal(report.percent, 0, label);
+    assert.equal(report.rows.length, 6, label);
+    assert.ok(report.rows.every((row) => row.tokens === 0 && row.percent === 0), label);
+    assert.deepEqual(report.cache, defaultCache, label);
+    assertFullyFinite(report);
+    assert.equal(JSON.stringify(report).includes(secret), false, `${label} must not echo the thrown message`);
+  }
+  // Window metadata failure still allows normal estimation using the catalog default denominator.
+  for (const [label, model] of [['throws', throwing], ['non-string', () => 42 as unknown as string]] as const) {
+    const report = await serviceWith({ model }).usage('sess_accounting');
+    assert.equal(report.source, 'estimated');
+    assert.equal(report.windowTokens, 128_000);
+    assert.ok(report.usedTokens > 0 && Number.isFinite(report.usedTokens));
+    assertFullyFinite(report);
+    assert.equal(JSON.stringify(report).includes(secret), false, label);
+  }
+  const emptyThread = await serviceWith({ model: throwing }).usage('');
+  assert.equal(emptyThread.threadId, '');
+  assert.equal(emptyThread.source, 'empty');
+  assert.equal(emptyThread.windowTokens, 128_000);
+  assert.equal(emptyThread.usedTokens, 0);
+  assertFullyFinite(emptyThread);
+});

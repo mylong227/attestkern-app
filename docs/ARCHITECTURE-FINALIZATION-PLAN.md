@@ -17,6 +17,11 @@
 
 2026-12-18 验证收据：`npm run verify` 全链通过；前后端判据 278 文件 / 1314 用例通过，桌面 58 条通过，真实 `serve` 冒烟验证 fragment bootstrap、一次性交换、Cookie RPC、原生内核加载、`X-Request-Id`/`X-Trace-Id` 回传与结构化 `method_not_found`，并新增 W3 的 HTTP/嵌入错误 parity、超时/断连生命周期、受控子进程 trace 字段与 RPC 运行域裸 `Error` 白名单门禁。上述结果不等于真实桌面 GUI、签名安装包或发行后升级验收。
 
+### 2026-12-21 W10/W4 上下文用量依赖异常降级不向 RPC 抛出
+
+- `ContextUsageService.usage` 声明纯读且任何异常都降级为 `empty` 报告，但实际只在读取事件入口捕获异常：模型窗口解析、事件 getter/Proxy 读取、估算依赖、缓存归因与观测器异常都会逃出本次报告查询。现将窗口解析独立兜底（非字符串/抛错按窗口目录缺省 128000），在会话事件读取成功后为归因、快照读取、估算与报告组装统一隔离异常；失败仅返回同线程、零值六行、合法默认缓存分因的 `empty` 报告，不泄露底层错误正文，不写事件或工作区。合法实测/估算、空会话、空线程默认缓存与零值语义保持不变。
+- 验证：`tests/ContextUsageAccounting.test.ts` 4 条与既有 `ControlContext` 7、`ContextUsageCacheView` 10、`TypeParity` 1 共 22 条通过（新增抛错事件投影/非可迭代存档/恶意事件 getter/估算片段异常降级、模型解析抛错或非字符串仍可正常估算、空线程异常模型回退、错误正文不回显及有限报告断言）；六工程 `typecheck`、`typecheck:tests`、`docs:check`、`arch:modules`、`check:exports` 通过。未重跑全量套件；仅覆盖本地报告读取异常降级，不代表真实 `context.usage` RPC/桌面面板端到端或完整 W4/W10 验收。
+
 ### 2026-12-21 W10/W4 上下文用量拒绝非法快照并保持缓存累计有限
 
 - `ContextUsageService` 声明快照必须六类键齐全、数值非负，但实际只检查少量字段类型，接受缺失分类、`NaN`/无穷或负数并把它们当作 `source: 'measured'` 输出，非有限 token 还会进入上下文占比。现要求窗口、已用、工具计数与六类 token 均为自有键的有限非负数值；不合法快照不当实测数据，沿用此前合法快照或回退估算（没有可交付快照时按原口径空报）。
