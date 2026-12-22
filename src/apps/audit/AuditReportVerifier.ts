@@ -3,7 +3,12 @@ import { Jcs } from '../../host/kernel/util.ts';
 import { AuditChain } from './AuditChain.ts';
 import { AuditRedactor } from './AuditRedactor.ts';
 import { AuditReportStore } from './AuditReportStore.ts';
-import type { AuditChainVerification, AuditOutputFormat, AuditReport } from './AuditTypes.ts';
+import type {
+  AuditChainedRecord,
+  AuditChainVerification,
+  AuditOutputFormat,
+  AuditReport,
+} from './AuditTypes.ts';
 import { DIGEST_ALGORITHM, DIGEST_ENCODING } from '../server/services/DigestAlgorithm.ts';
 
 /**
@@ -11,8 +16,10 @@ import { DIGEST_ALGORITHM, DIGEST_ENCODING } from '../server/services/DigestAlgo
  *
  * 判据口径：**任何一处对不上都失败**，并给出位置与原因（`schema` / `algorithm` / `genesis` /
  * `prev` / `hash` / `head` / `count` / `summary` / `coverage` / `redaction` /
- * `artifact` / `artifact-missing`）。宁可报"这份报告不可信"，也不做"大概没问题"的模糊
- * 结论——出证工具的价值全在这一条上。失败原因的完整含义见 `docs/audit/ATTESTATION.md` §2。
+ * `artifact` / `artifact-missing` / `malformed`）。宁可报"这份报告不可信"，也不做
+ * "大概没问题"的模糊结论——出证工具的价值全在这一条上。`malformed` 表示解码后的报告
+ * 缺少校验所需的对象容器，或记录无法按规范 JSON 重算；不是对全部描述字段的 JSON Schema
+ * 验收。失败原因的完整含义见 `docs/audit/ATTESTATION.md` §2。
  */
 export class AuditReportVerifier {
   /** 链实现。 */
@@ -31,62 +38,89 @@ export class AuditReportVerifier {
    * @returns 校验结果。
    */
   public verify(report: AuditReport): AuditChainVerification {
-    if (report.schema !== 'attestkern.audit.report/v1') {
+    const raw: unknown = report;
+    if (!AuditReportVerifier.isRecord(raw)) return AuditReportVerifier.malformed();
+    if (raw['schema'] !== 'attestkern.audit.report/v1') {
       return { ok: false, brokenAt: null, reason: 'schema' };
     }
-    if (report.integrity.algorithm !== DIGEST_ALGORITHM.sha256) {
+    const integrity = raw['integrity'];
+    if (!AuditReportVerifier.isRecord(integrity)) return AuditReportVerifier.malformed();
+    if (integrity['algorithm'] !== DIGEST_ALGORITHM.sha256) {
       return { ok: false, brokenAt: null, reason: 'algorithm' };
     }
-    if (report.integrity.genesis !== AuditChain.GENESIS) {
+    if (integrity['genesis'] !== AuditChain.GENESIS) {
       return { ok: false, brokenAt: null, reason: 'genesis' };
     }
-    const chain = this.chain.verify(report.records);
-    if (!chain.ok) {
-      return chain;
+    const records = raw['records'];
+    if (!Array.isArray(records)) return AuditReportVerifier.malformed();
+    const summary = raw['summary'];
+    if (!AuditReportVerifier.isRecord(summary)) return AuditReportVerifier.malformed();
+    const source = raw['source'];
+    if (!AuditReportVerifier.isRecord(source)) return AuditReportVerifier.malformed();
+    const coverage = raw['coverage'];
+    if (coverage !== undefined && !AuditReportVerifier.isRecord(coverage)) {
+      return AuditReportVerifier.malformed();
     }
-    if (report.integrity.count !== report.records.length) {
-      return { ok: false, brokenAt: null, reason: 'count' };
+    const redaction = raw['redaction'];
+    if (redaction !== undefined && !AuditReportVerifier.isRecord(redaction)) {
+      return AuditReportVerifier.malformed();
     }
-    // 脱敏对账（2026-11-04 P3）：hits 声明"标记有多少处"，就必须真的等于脱敏载体里的
-    // 标记数（records + source.path/workspace——path/workspace 也参与脱敏但不在 records 里）。
-    // off 模式不查——正文里本来讨论脱敏的会话可能自带字面标记，不能当篡改。
-    const redaction = report.redaction;
-    const redacted = redaction !== undefined && redaction.mode !== 'off';
-    if (
-      redacted &&
-      redaction.hits !==
-        AuditRedactor.countMarkers({
-          records: report.records,
-          path: report.source.path,
-          workspace: report.source.workspace,
-        })
-    ) {
-      return { ok: false, brokenAt: null, reason: 'redaction' };
+    for (const item of records) {
+      if (!AuditReportVerifier.isRecord(item) || !AuditReportVerifier.isRecord(item['record'])) {
+        return AuditReportVerifier.malformed();
+      }
     }
-    const chainHead = this.chain.headOf(report.records);
-    // 摘要绑定链头（T3.2「进入哈希链」）：mode ≠ off 时 integrity.head 是
-    // `seal(链头, 规范JSON(redaction))`——删掉 redaction 字段、把 mode 改回 off、
-    // 或改 rules，都会在这里对不上（`head` 红）。非脱敏报告仍是裸链头。
-    const expectedHead = redacted
-      ? this.chain.seal(chainHead, Jcs.serialize(redaction))
-      : chainHead;
-    if (report.integrity.head !== expectedHead) {
-      return {
-        ok: false,
-        brokenAt: report.records.length === 0 ? null : report.records.length - 1,
-        reason: 'head',
-      };
+    try {
+      const chained = records as readonly AuditChainedRecord[];
+      const chain = this.chain.verify(chained);
+      if (!chain.ok) {
+        return chain;
+      }
+      if (integrity['count'] !== records.length) {
+        return { ok: false, brokenAt: null, reason: 'count' };
+      }
+      // 脱敏对账（2026-11-04 P3）：hits 声明"标记有多少处"，就必须真的等于脱敏载体里的
+      // 标记数（records + source.path/workspace——path/workspace 也参与脱敏但不在 records 里）。
+      // off 模式不查——正文里本来讨论脱敏的会话可能自带字面标记，不能当篡改。
+      const redacted = redaction !== undefined && redaction['mode'] !== 'off';
+      if (
+        redacted &&
+        redaction['hits'] !==
+          AuditRedactor.countMarkers({
+            records,
+            path: source['path'],
+            workspace: source['workspace'],
+          })
+      ) {
+        return { ok: false, brokenAt: null, reason: 'redaction' };
+      }
+      const chainHead = this.chain.headOf(chained);
+      // 摘要绑定链头（T3.2「进入哈希链」）：mode ≠ off 时 integrity.head 是
+      // `seal(链头, 规范JSON(redaction))`——删掉 redaction 字段、把 mode 改回 off、
+      // 或改 rules，都会在这里对不上（`head` 红）。非脱敏报告仍是裸链头。
+      const expectedHead = redacted
+        ? this.chain.seal(chainHead, Jcs.serialize(redaction))
+        : chainHead;
+      if (integrity['head'] !== expectedHead) {
+        return {
+          ok: false,
+          brokenAt: records.length === 0 ? null : records.length - 1,
+          reason: 'head',
+        };
+      }
+      // 摘要与覆盖率的自洽对账（2026-11-03 P0）：这两个数字声明"等于实际记录数"，
+      // 就必须真的等于——JSON 形态没有文件自指纹，这里是对账它们被改动的唯一机械防线。
+      if (summary['total'] !== records.length) {
+        return { ok: false, brokenAt: null, reason: 'summary' };
+      }
+      if (coverage !== undefined && coverage['recognized'] !== records.length) {
+        return { ok: false, brokenAt: null, reason: 'coverage' };
+      }
+      return { ok: true, brokenAt: null, reason: null };
+    } catch {
+      // 外部记录可能含 Jcs 拒绝的数字（如 1e309）或超限嵌套；不得裸抛或判为合格。
+      return AuditReportVerifier.malformed();
     }
-    // 摘要与覆盖率的自洽对账（2026-11-03 P0）：这两个数字声明"等于实际记录数"，
-    // 就必须真的等于——JSON 形态没有文件自指纹，这里是对账它们被改动的唯一机械防线。
-    if (report.summary.total !== report.records.length) {
-      return { ok: false, brokenAt: null, reason: 'summary' };
-    }
-    const coverage = report.coverage;
-    if (coverage !== undefined && coverage.recognized !== report.records.length) {
-      return { ok: false, brokenAt: null, reason: 'coverage' };
-    }
-    return { ok: true, brokenAt: null, reason: null };
   }
 
   /**
@@ -105,20 +139,31 @@ export class AuditReportVerifier {
     if (!chain.ok || format === 'json') {
       return chain;
     }
-    const artifact = report.artifact;
-    if (artifact === undefined || !/^[0-9a-f]{64}$/.test(artifact.sha256)) {
+    const artifact: unknown = (report as unknown as Record<string, unknown>)['artifact'];
+    if (artifact === undefined) return { ok: false, brokenAt: null, reason: 'artifact-missing' };
+    if (!AuditReportVerifier.isRecord(artifact)) return AuditReportVerifier.malformed();
+    const expectedArtifact = artifact['sha256'];
+    if (typeof expectedArtifact !== 'string' || !/^[0-9a-f]{64}$/.test(expectedArtifact)) {
       return { ok: false, brokenAt: null, reason: 'artifact-missing' };
     }
     // 摘要只在载荷里出现一次；出现 0 次或多次都判失败（多次 = 有人把摘要抄进正文，
     // 让"替换后重算"产生歧义，无法可靠复原）。
-    const parts = text.split(artifact.sha256);
+    const parts = text.split(expectedArtifact);
     if (parts.length !== 2) {
       return { ok: false, brokenAt: null, reason: 'artifact' };
     }
     const restored = `${parts[0] ?? ''}${AuditReportStore.ARTIFACT_TOKEN}${parts[1] ?? ''}`;
     const expected = createHash(DIGEST_ALGORITHM.sha256).update(restored, 'utf8').digest(DIGEST_ENCODING.hex);
-    return expected === artifact.sha256
+    return expected === expectedArtifact
       ? { ok: true, brokenAt: null, reason: null }
       : { ok: false, brokenAt: null, reason: 'artifact' };
+  }
+
+  private static isRecord(value: unknown): value is Record<string, unknown> {
+    return value !== null && typeof value === 'object' && !Array.isArray(value);
+  }
+
+  private static malformed(): AuditChainVerification {
+    return { ok: false, brokenAt: null, reason: 'malformed' };
   }
 }

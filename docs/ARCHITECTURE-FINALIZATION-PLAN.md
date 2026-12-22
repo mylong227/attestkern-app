@@ -17,6 +17,12 @@
 
 2026-12-18 验证收据：`npm run verify` 全链通过；前后端判据 278 文件 / 1314 用例通过，桌面 58 条通过，真实 `serve` 冒烟验证 fragment bootstrap、一次性交换、Cookie RPC、原生内核加载、`X-Request-Id`/`X-Trace-Id` 回传与结构化 `method_not_found`，并新增 W3 的 HTTP/嵌入错误 parity、超时/断连生命周期、受控子进程 trace 字段与 RPC 运行域裸 `Error` 白名单门禁。上述结果不等于真实桌面 GUI、签名安装包或发行后升级验收。
 
+### 2026-12-22 W6 审计报告复核拒绝畸形解码形状并返回稳定结论
+
+- 审计报告读取器只对 `records` 数组和 `integrity` 存在性做入口检查，后续复核直接解引用 `integrity.algorithm`、`summary.total`、`records[i].prev`／`record` 等字段。合法 JSON 解码后若这些容器为 `null`／数组、缺字段或记录项为 `null`／数组，`AuditReportVerifier.verify` 会裸抛 TypeError，既不能形成报告结论，也让 `AuditTool.verify` 在组装 `records.length`／`integrity.head` 时再次失败。现在复核前检查报告、完整性、摘要、来源、覆盖、脱敏与每条链记录的对象／数组形状；缺失或错误类型统一返回 `{ok:false, brokenAt:null, reason:'malformed'}`。记录无法按 JCS 规范重算（如解析出的非有限数或超限嵌套）也只返回该稳定结论，不判合格，不裸抛，不改写失败报告原文。既有 schema、algorithm、genesis、count、链哈希、脱敏、head、summary、coverage 与文件自指纹判定仍按原顺序工作。
+- `AuditTool.verify` 在 JSON／人类可读结果中只汇总已确认的数值记录数与字符串链头；畸形报告以零和空串占位，同时保留 `ok:false`、`reason:'malformed'` 和退出码 1，不把非字符串字段强转输出。读取器对缺失顶层 `records`／`integrity` 的既有固定诊断仍由调用方捕获，不宣称这些入口错误已改成 verdict。测试使用临时真实报告 JSON 文件与真实 builder 生成的报告，覆盖空壳坏字段、嵌套 JCS 异常、正常验签与篡改检出；未新增全量报告 JSON Schema、字段语义校验或改动 HTML 内嵌浏览器复核脚本。
+- 验证：新增 `tests/AuditReportShapeBoundary.test.ts` 2 条通过；与 `AuditReportPayloadJsonBoundary.test.ts` 2 条、`AuditReviewFix.test.ts` 4 条、`AuditCanonicalJcsGolden.test.ts` 4 条合计 12 条通过。六工程 `typecheck`、`typecheck:tests`、`docs:check`、`arch:modules`（965 文件/5023 导入/25 域）、`kernel:check`、`check:exports` 通过。未重跑全量套件；本次仅覆盖本地审计报告复核器的解码形状边界，不代表真实第三方取证交付、浏览器端复核验收或完整 W6 验收。
+
 ### 2026-12-22 W3/W4 会话 JSONL 扫描与会话列表拒绝数组记录和无效标识形状
 
 - `SessionFileScanner.parseLine` 原先只排除 `null` 与非对象标量，顶层 JSON 数组被当作空事件对象返回，数组 `payload` 也被直接断言为对象。现拒绝顶层数组并仅保留对象载荷，对象载荷内的嵌套数组保持原值；坏行仍逐行跳过，最终回退到其他有效记录而非整份历史报废。`SessionCommand.describe` 原先对 `[]`、数字或字符串首行不加标记，`sessionId` 为数字、对象或数组时会强转成字段值甚至打印 `[object Object]`。现将非对象首行与非空字符串以外的 `sessionId` 标为既有 `(首行无法解析)`，用文件名兜底且不回显输入；合法字符串 ID、无 `sessionId` 的历史首行与整批列出行为保持。

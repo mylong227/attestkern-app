@@ -143,11 +143,13 @@ export class AuditTool {
     for (const path of this.reportTargets(paths)) {
       const { report, format, text } = this.store.read(path);
       const result = this.verifier.verifyFile(report, text, format);
+      const recordCount = Array.isArray(report.records) ? report.records.length : 0;
+      const integrityHead = typeof report.integrity?.head === 'string' ? report.integrity.head : '';
       results.push({
         path,
         ok: result.ok,
-        records: report.records.length,
-        head: report.integrity.head,
+        records: recordCount,
+        head: integrityHead,
         brokenAt: result.brokenAt,
         reason: result.reason,
       });
