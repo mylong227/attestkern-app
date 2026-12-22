@@ -17,6 +17,12 @@
 
 2026-12-18 验证收据：`npm run verify` 全链通过；前后端判据 278 文件 / 1314 用例通过，桌面 58 条通过，真实 `serve` 冒烟验证 fragment bootstrap、一次性交换、Cookie RPC、原生内核加载、`X-Request-Id`/`X-Trace-Id` 回传与结构化 `method_not_found`，并新增 W3 的 HTTP/嵌入错误 parity、超时/断连生命周期、受控子进程 trace 字段与 RPC 运行域裸 `Error` 白名单门禁。上述结果不等于真实桌面 GUI、签名安装包或发行后升级验收。
 
+### 2026-12-22 W3/W7 CLI SDK `--params` 畸形 JSON 返回固定参数错误
+
+- `SdkCommand.parseParams` 原先对 `--params` 直接调用 `JSON.parse`，语法错误沿 `SDK 调用失败` 输出原始 `SyntaxError`、解析位置和输入片段；数组与标量已另行拒绝，但坏 JSON 没有走同一错误口径。现将语法失败一并归一为既有固定提示 `--params 必须是 JSON 对象`，保留英文 `AppText` 词条与退出码 1，不拼接原始解析器消息或参数文本。解码仍在建立 WebSocket 之前完成，异常参数不调用注入的 `connect`、不发送 RPC，也不输出结果。
+- 实测普通坏文本、截断、尾随垃圾、非法转义、BOM 前缀、数组、`null`、布尔、数字及字符串均得到固定 SDK 错误。内存假 socket 上，合法嵌套对象原样进入 JSON-RPC `params`，缺省／空白 `--params` 仍为空对象，响应打印、传输关闭及 `ping` 分派保持；缺 `--method` 仍是既有独立提示且不建连。
+- 验证：新增 `tests/SdkCommandJsonBoundary.test.ts` 2 条通过；与 `AppTextCoverage.test.ts` 3 条、`CliWorkflowFileJsonBoundary.test.ts` 2 条合计 7 条通过。六工程 `typecheck`、`typecheck:tests`、`docs:check`、`arch:modules`（965 文件/5021 导入/25 域）、`check:exports` 通过。未重跑全量；未连接真实 SDK WebSocket 服务端、外部协议能力或发行包，本次只收敛本地 SDK CLI JSON 参数诊断与建连前拒绝边界，不代表完整 W3/W7 验收。
+
 ### 2026-12-22 CLI workflow 文件畸形 JSON 返回固定诊断
 
 - `CliAgentCmds.runWorkflow` 原先把读取文件与 `JSON.parse` 放在同一个 catch，并把 `SyntaxError` 正文直接写进 `工作流文件读取/解析失败`；坏 JSON 会把解析位置、输入片段和前导 BOM 带到 CLI 诊断，容易被误认为 I/O 故障。现将文件解码提至 `loadWorkflowFile`，只把 JSON 语法失败固定为 `工作流文件不是合法 JSON`，外层输出 `工作流文件读取/解析失败: 工作流文件不是合法 JSON`，错误正文不拼接路径、解析器正文或输入片段；不改写输入文件。缺文件等读取失败仍保留原 I/O 诊断，合法解码后的工作流结构校验仍由 runner 负责。

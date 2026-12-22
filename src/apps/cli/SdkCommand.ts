@@ -144,7 +144,12 @@ export class SdkCommand {
     if (raw === undefined || raw.trim() === '') {
       return {};
     }
-    const parsed = JSON.parse(raw) as unknown;
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(raw) as unknown;
+    } catch {
+      throw new Error(AppText.t('--params 必须是 JSON 对象'));
+    }
     if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
       throw new Error(AppText.t('--params 必须是 JSON 对象'));
     }
