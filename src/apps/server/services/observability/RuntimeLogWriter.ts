@@ -133,6 +133,17 @@ export class RuntimeLogWriter {
 
   /** 写一条结构化事件；关联字段自动从 CorrelationContext 补齐。 */
   public log(level: RuntimeLogLevel, event: string, fields: RuntimeLogFields = {}): RuntimeLogWriteResult {
+    try {
+      return this.write(level, event, fields);
+    } catch {
+      // 包含注入时钟、字段枚举/读取等写前失败：日志永远不能拖垮业务。
+      this.droppedWrites += 1;
+      return { written: false, rotated: false, reason: 'write-failed' };
+    }
+  }
+
+  /** 单次写入预检与落盘；失败统一由 log 的边界计数并转成结果。 */
+  private write(level: RuntimeLogLevel, event: string, fields: RuntimeLogFields): RuntimeLogWriteResult {
     if (this.closed) return { written: false, rotated: false, reason: 'closed' };
     if (RuntimeLogWriter.LEVEL_WEIGHT[level] < RuntimeLogWriter.LEVEL_WEIGHT[this.options.minLevel]) {
       return { written: false, rotated: false, reason: 'below-level' };

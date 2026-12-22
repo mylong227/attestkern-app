@@ -17,6 +17,12 @@
 
 2026-12-18 验证收据：`npm run verify` 全链通过；前后端判据 278 文件 / 1314 用例通过，桌面 58 条通过，真实 `serve` 冒烟验证 fragment bootstrap、一次性交换、Cookie RPC、原生内核加载、`X-Request-Id`/`X-Trace-Id` 回传与结构化 `method_not_found`，并新增 W3 的 HTTP/嵌入错误 parity、超时/断连生命周期、受控子进程 trace 字段与 RPC 运行域裸 `Error` 白名单门禁。上述结果不等于真实桌面 GUI、签名安装包或发行后升级验收。
 
+### 2026-12-22 W10 结构化日志预检失败不抛出且统一计入丢弃写入
+
+- `RuntimeLogWriter.log` 原先只把 `rotateIfNeeded` 和 `appendFileSync` 纳入 catch；注入的 `now()` 返回 `NaN`、`±Infinity` 或超日期范围时在 `new Date(now).toISOString()` 抛出 `RangeError`，恶意字段 getter、枚举代理或不可字符串化的字段值也会在预检阶段直接抛错，与“单次写入失败不向调用方抛错，日志不能拖垮业务”的接口承诺相违。现在 `log` 将完整的私有 `write` 路径包在唯一错误边界内：预检失败返回 `{ written:false, rotated:false, reason:'write-failed' }` 并递增 `droppedWrites`；落盘异常继续经同一返回口径，现有成功写入、轮转规则、脱敏、字段计数、参数上界与统计接口不变。
+- 测试用隔离临时目录与真实 `RuntimeLogWriter`：注入非有限及越界时间与会抛错的时钟，核对不抛出、稳定失败结果、每次丢弃计数、无活跃文件写盘，再恢复正常时钟核对单条有效 JSONL 与统计；对会抛错的 getter、代理和不安全字符串化字段核对整条失败而不泄漏异常文本、不写入半条记录且后续合法写入正常。此次只修同步写入器的抛出边界，不宣称日志落盘原子性、并发/跨进程保留配额、所有调用点的字段构造异常兜底、真实磁盘 full、进程崩溃或完整 W10 验收。
+- 验证：新增 `tests/RuntimeLogWriterFailureBoundary.test.ts` 2 条通过；与 `RuntimeObservabilityW10.test.ts` 20 条合计 22 条通过。六工程 `typecheck`、`typecheck:tests`、`docs:check`、`arch:modules`（965 文件/5023 导入/25 域）、`kernel:check`、`check:exports` 通过。未重跑全量套件。
+
 ### 2026-12-22 W10 搜索命中上限统一归一化，杜绝非有限上限和超界结果
 
 - `WorkspaceContentSearch.search` 原先把外部 `limit` 仅 floor 并夹到下限 1，没有执行其文档与配置的命中上限；实测默认上限 20 时传 `Infinity` 或 `NaN` 会返回全部 25 个匹配文件且 `truncated=false`，传 100 同样返回 25。`SessionContentSearch.searchOf` 将 `NaN` 直接传入 `slice(0, capped)`，结果为空却仍标截断。`WorkspaceSearchService.search` 的 `NaN` 上限使 `searchFiles` 比较条件失效并返回所有命中，文件/聊天与传给内容扫描的 limit 也可能不一致。现三处将 limit 归一为有限整数：`NaN` 回落到各自缺省上限（20／8／内容搜索配置上限），±Infinity 分别钳到上限／下限，越界、负数、零与小数均夹到有效范围；两处内容搜索现在不会超过配置上限，`search.all` 的同一有限整数上限传给文件、聊天及两类内容扫描。调用方省略或传有限正整数的原有语义不变。
