@@ -192,11 +192,9 @@ export class WorkspaceChanges {
       }
       for (const ev of events) {
         if (ev.type !== 'turn_diff') continue;
-        WorkspaceChanges.collectTurnDiff(
-          (ev.payload as { diff?: string } | undefined)?.diff ?? '',
-          sections,
-          stats,
-        );
+        const diff = (ev.payload as { diff?: unknown } | undefined)?.diff;
+        if (typeof diff !== 'string') continue;
+        WorkspaceChanges.collectTurnDiff(diff, sections, stats);
       }
     }
     if (fileParam !== undefined) {
@@ -326,6 +324,8 @@ export class WorkspaceChanges {
     stats: Map<string, { additions: number; deletions: number }>,
   ): void {
     let path = '';
+    let oldPath = '';
+    let inHunk = false;
     let body: string[] = [];
     let add = 0;
     let del = 0;
@@ -344,15 +344,37 @@ export class WorkspaceChanges {
     for (const line of diff.split('\n')) {
       if (line.startsWith('diff --git')) {
         flush();
-      } else if (line.startsWith('+++ ')) {
-        path = line.slice(4).replace(/^b\//, '').trim();
+        oldPath = '';
+        inHunk = false;
+      } else if (!inHunk && line.startsWith('--- ')) {
+        // 下一文件的旧路径头；不能把旧 hunk 里以 "--- " 开头的删除行当头部。
+        flush();
+        oldPath = WorkspaceChanges.turnDiffHeaderPath(line.slice(4), 'a/');
+      } else if (!inHunk && line.startsWith('+++ ')) {
+        const nextPath = WorkspaceChanges.turnDiffHeaderPath(line.slice(4), 'b/');
+        // 删除文件的 +++ 是 /dev/null，真实路径在对应的 --- 头。
+        path = nextPath === '/dev/null' ? (oldPath === '/dev/null' ? '' : oldPath) : nextPath;
         body.push(line);
+      } else if (line.startsWith('@@')) {
+        inHunk = path !== '';
+        if (inHunk) body.push(line);
       } else if (path !== '') {
         body.push(line);
-        if (line.startsWith('+')) add += 1;
-        else if (line.startsWith('-')) del += 1;
+        if (inHunk && line.startsWith('+')) add += 1;
+        else if (inHunk && line.startsWith('-')) del += 1;
       }
     }
     flush();
+  }
+
+  /**
+   * 解析统一 diff 的 `---` / `+++` 路径头，只移除 git 前缀与包围空白。
+   * @param raw 去掉 `--- `/`+++ ` 后的原始头
+   * @param prefix 旧路径 a/ 或新路径 b/
+   * @returns 文件路径；空头为空串
+   */
+  private static turnDiffHeaderPath(raw: string, prefix: 'a/' | 'b/'): string {
+    const value = raw.trim();
+    return value.startsWith(prefix) ? value.slice(prefix.length) : value;
   }
 }

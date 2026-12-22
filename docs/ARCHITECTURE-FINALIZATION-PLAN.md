@@ -17,6 +17,12 @@
 
 2026-12-18 验证收据：`npm run verify` 全链通过；前后端判据 278 文件 / 1314 用例通过，桌面 58 条通过，真实 `serve` 冒烟验证 fragment bootstrap、一次性交换、Cookie RPC、原生内核加载、`X-Request-Id`/`X-Trace-Id` 回传与结构化 `method_not_found`，并新增 W3 的 HTTP/嵌入错误 parity、超时/断连生命周期、受控子进程 trace 字段与 RPC 运行域裸 `Error` 白名单门禁。上述结果不等于真实桌面 GUI、签名安装包或发行后升级验收。
 
+### 2026-12-22 W8/W10 非 Git 变更回放仅解析文件头区并保留删除文件身份
+
+- `WorkspaceChanges.collectTurnDiff` 原先逐行把任何 `+++ ` 前缀都当作新文件头，并继续给所有 `+`/`-` 行计数。实测新增内容 `+++ nested heading` 被拆成虚假文件 `nested heading`，原文件 `notes.md` 的明细与 patch 查询为空；删除文件的标准 `--- a/obsolete.txt` / `+++ /dev/null` 被列成 `/dev/null`，按真实路径查不到 patch。现在跟踪文件头与 hunk 区域，仅在 hunk 外解析 `---`/`+++` 头并保留 `@@` 边界；hunk 中形似头部的增删正文留在原文件、对应行数正确计数。删除文件用旧路径索引并保留原始 patch，仍能按真实路径取回；同时非法或缺失的非字符串 `turn_diff.payload.diff` 直接跳过，不把类型错误带进回放。
+- 用隔离临时目录、真实 `WorkspaceChanges.list` 与受控 `turn_diff` 事件验证：嵌套伪头及多 hunk 的列表计数与 patch 内容、正常新增／删除文件的路径和片段、`/dev/null` 查询不回错配、非字符串载荷不阻断有效邻近事件；回归确认回放不修改工作区文件。仅修非 Git 回放解析，不改 Git 命令、真实仓库状态、UI 渲染、重命名／二进制／转义路径或完整 unified-diff 语法，不声称覆盖跨线程大历史性能或完整 W8/W10 验收。
+- 验证：新增 `tests/WorkspaceTurnDiffParsing.test.ts` 3 条通过；相邻 `SessionWorkspaceAssignerShape.test.ts` 3 条、`WorkspaceTreeExists.test.ts` 1 条合计 7 条通过。六工程 `typecheck`、`typecheck:tests`、`docs:check`、`arch:modules`（965 文件/5023 导入/25 域）、`kernel:check`、`check:exports` 通过。未重跑全量套件。注：并行在途的 `tests/WorkspaceRemove.test.ts` 额外用例此次运行有一个失败（可移植配置当前根与展开后列表并存），不属于本次改动；保持该文件现有工作树内容不动。
+
 ### 2026-12-22 W10 结构化日志预检失败不抛出且统一计入丢弃写入
 
 - `RuntimeLogWriter.log` 原先只把 `rotateIfNeeded` 和 `appendFileSync` 纳入 catch；注入的 `now()` 返回 `NaN`、`±Infinity` 或超日期范围时在 `new Date(now).toISOString()` 抛出 `RangeError`，恶意字段 getter、枚举代理或不可字符串化的字段值也会在预检阶段直接抛错，与“单次写入失败不向调用方抛错，日志不能拖垮业务”的接口承诺相违。现在 `log` 将完整的私有 `write` 路径包在唯一错误边界内：预检失败返回 `{ written:false, rotated:false, reason:'write-failed' }` 并递增 `droppedWrites`；落盘异常继续经同一返回口径，现有成功写入、轮转规则、脱敏、字段计数、参数上界与统计接口不变。
