@@ -7,6 +7,8 @@ export const CLI: Readonly<Record<string, string>> = {
   '未找到配置文件（先运行 attestkern init）': 'No config file found (run attestkern init first)',
   '文件不是合法 JSON 对象（数组或标量无效）':
     'File is not a valid JSON object (arrays and scalars are invalid)',
+  '--model-router 参数不是合法 JSON 对象（数组或标量无效）':
+    '--model-router must be a valid JSON object (arrays and scalars are invalid)',
   'mock 适配器（脚本化应答，无需联网）': 'mock adapter (scripted responses, no network needed)',
   '缺省': 'default',
   '；Windows 受限令牌只削减特权与资源（restricting-SID 计数为 0），**无**文件/网络拒绝语义':

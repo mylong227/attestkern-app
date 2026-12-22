@@ -1,4 +1,5 @@
 import type { CliArgs } from './ArgParser.ts';
+import { AppText } from '../i18n/AppText.ts';
 import { McpServerCommand } from '../../host/extensions/protocols/mcp/McpServerCommand.ts';
 import { ExternalCliWorker } from '../../host/kernel/worker.ts';
 import type { ModelRouterConfig } from '../../host/kernel/config.ts';
@@ -394,16 +395,18 @@ const FLAG_TABLE: Record<string, FlagApply> = {
     return 1;
   },
   '--model-router': (a, argv, i) => {
-    // 非法 JSON 不裸崩（2026-11-17 review）：此前用户传一个坏 JSON 就把 SyntaxError 栈
-    // 直接砸给终端；这里捕住转成带用法提示的参数错误（CLI 错误口径：可读一句话 + 修复建议）。
+    // 非法 JSON 或非对象值转成固定参数错误：不把原始 SyntaxError 栈或用户输入片段打到终端。
     const raw = CliFlagTable.valueOf(argv, i, '--model-router');
+    let parsed: unknown;
     try {
-      a.modelRouter = JSON.parse(raw) as ModelRouterConfig;
+      parsed = JSON.parse(raw) as unknown;
     } catch {
-      throw new Error(
-        `--model-router 参数不是合法 JSON: ${raw}（示例: {"默认模型":"gpt-5"}；也可改用 --model-router-file）`,
-      );
+      throw new Error(AppText.t('--model-router 参数不是合法 JSON 对象（数组或标量无效）'));
     }
+    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw new Error(AppText.t('--model-router 参数不是合法 JSON 对象（数组或标量无效）'));
+    }
+    a.modelRouter = parsed as ModelRouterConfig;
     return 1;
   },
   '--model-router-file': (a, argv, i) => {

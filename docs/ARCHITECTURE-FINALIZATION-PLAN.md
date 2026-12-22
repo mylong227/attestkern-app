@@ -17,6 +17,12 @@
 
 2026-12-18 验证收据：`npm run verify` 全链通过；前后端判据 278 文件 / 1314 用例通过，桌面 58 条通过，真实 `serve` 冒烟验证 fragment bootstrap、一次性交换、Cookie RPC、原生内核加载、`X-Request-Id`/`X-Trace-Id` 回传与结构化 `method_not_found`，并新增 W3 的 HTTP/嵌入错误 parity、超时/断连生命周期、受控子进程 trace 字段与 RPC 运行域裸 `Error` 白名单门禁。上述结果不等于真实桌面 GUI、签名安装包或发行后升级验收。
 
+### 2026-12-22 W3/W7 CLI 内联 `--model-router` 畸形 JSON 返回固定参数错误
+
+- `CliFlagTable` 的 `--model-router` 原先捕获 `JSON.parse` 失败却把原始参数 `raw` 与用法示例拼进错误消息，坏输入会透出完整参数正文；同时 `[]`、`null` 与标量也会被直接断言为 `ModelRouterConfig`。现语法失败与非数组对象顶层值统一拒绝为固定 `AppText` 错误 `--model-router 参数不是合法 JSON 对象（数组或标量无效）`，不回显原始参数、解析器正文或输入片段；合法 JSON 对象仍原样进入 `CliArgs.modelRouter`。`--model-router-file` 仍是独立路径旗标，文件解码及配置错误由既有 `CliBuildConfig` 路径负责。
+- 实测 `--model-router <raw>` 与 `--model-router=<raw>` 两种形态对普通文本、截断、尾随垃圾、非法转义、BOM、空／空白、`null`、数组、数字、布尔与字符串均给出同一固定错误；缺值仍保留 `缺少参数值: --model-router`，合法对象、含空格位置参数、文件旗标分离与未传旗标行为保持；英文词条已补入 `AppText` 分片并通过覆盖门禁。
+- 验证：新增 `tests/CliModelRouterInlineJsonBoundary.test.ts` 2 条通过；与 `CliModelRouterFileJsonBoundary.test.ts` 2 条、`AppTextCoverage.test.ts` 3 条合计 7 条通过。六工程 `typecheck`、`typecheck:tests`、`docs:check`、`arch:modules`（965 文件/5023 导入/25 域）、`kernel:check`、`check:exports` 通过。未重跑全量；本次仅覆盖 CLI 内联路由参数解析边界，不代表真实模型路由服务、外部模型连通性、真实 CLI 进程／发行包或完整 W3/W7 验收。
+
 ### 2026-12-22 W3/W7 CLI 系谱证书畸形 JSON 返回固定读取诊断
 
 - `EvolutionCommand.verifyLineage` 原先把读取文件与 `JSON.parse` 放进同一 catch，并把 `String(err)` 拼入 `无法读取证书 <path>：`；坏 JSON 会带出原始解析器正文、位置及输入片段，不能和真实读取故障区分。现先读文件保留原 I/O 诊断（如 `ENOENT`），再独立解 JSON；仅语法失败统一报告 `无法读取证书 <path>：证书文件不是合法 JSON`，不回显解析器原文或证书内容，也不改写原文件。语法成功但非对象／缺字段的证书仍交由原有 `ProvenanceIssuer.verify` 形状守卫，返回常规 `malformed-certificate` 不合格结论，不误报成 JSON 语法错误。
