@@ -50,9 +50,15 @@ export class SessionWorkspaceAssigner {
       const line = lines[i];
       if (line === undefined || line === '' || !line.includes('session_meta')) continue;
       try {
-        const ev = JSON.parse(line) as { type?: string; payload?: Record<string, unknown> };
-        if (ev.type !== 'session_meta') continue;
-        ev.payload = { ...(ev.payload ?? {}), workspace: normalized };
+        const ev: unknown = JSON.parse(line);
+        if (ev === null || typeof ev !== 'object' || Array.isArray(ev)) continue;
+        const record = ev as { type?: unknown; payload?: unknown };
+        if (record.type !== 'session_meta') continue;
+        // Only a record-shaped payload can be extended; never spread a string, array or scalar.
+        if (record.payload !== null && record.payload !== undefined && (typeof record.payload !== 'object' || Array.isArray(record.payload))) {
+          continue;
+        }
+        record.payload = { ...((record.payload ?? {}) as Record<string, unknown>), workspace: normalized };
         lines[i] = JSON.stringify(ev);
         patched = true;
       } catch {

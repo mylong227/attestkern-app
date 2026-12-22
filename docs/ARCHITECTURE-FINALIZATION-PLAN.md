@@ -17,6 +17,12 @@
 
 2026-12-18 验证收据：`npm run verify` 全链通过；前后端判据 278 文件 / 1314 用例通过，桌面 58 条通过，真实 `serve` 冒烟验证 fragment bootstrap、一次性交换、Cookie RPC、原生内核加载、`X-Request-Id`/`X-Trace-Id` 回传与结构化 `method_not_found`，并新增 W3 的 HTTP/嵌入错误 parity、超时/断连生命周期、受控子进程 trace 字段与 RPC 运行域裸 `Error` 白名单门禁。上述结果不等于真实桌面 GUI、签名安装包或发行后升级验收。
 
+### 2026-12-22 W10 归入项目的会话元数据改写拒绝展开非对象 payload
+
+- `SessionWorkspaceAssigner.assign` 原先把命中的 `session_meta` 行断言为对象后直接展开 `payload`：字符串会变成字符下标字段、数组会变成下标字段、数字/布尔变成空对象，再写入目标工作区并覆盖原行；只应是坏行跳过的数据被改写成带伪字段的新对象。现解析结果必须是真正的非数组对象、`type` 为 `session_meta`，且 `payload` 缺失、`null` 或非数组对象才在原位补写 `workspace`。字符串、数组、数字、布尔等畸形 payload 行保留原文并跳过，若没有其他可改写元数据，则按既有口径追加仅含 `workspace` 的干净 `session_meta`，仍返回 `{ ok: true, workspace: normalized }`。
+- 真实临时存档实测：混合畸形行与合法对象行时，合法对象原位更新并保留原有字段、畸形行及其余行字节不变、不重复追加；仅畸形元数据的存档不把字符／下标字段带入回退标记，追加后可被 `SessionArchive.list` 解析出归一工作区。缺失/`null` payload、普通对象、非法目标拒绝且在写文件前返回并保留原字节等既有行为保持。
+- 验证：新增 `tests/SessionWorkspaceAssignerShape.test.ts` 3 条通过（含真实 `SessionArchive.list` 读回与畸形行字节不变）；与 `SessionPinned.test.ts` 3 条、`LiveSessionArchive.test.ts` 1 条合计 7 条通过。六工程 `typecheck`、`typecheck:tests`、`docs:check`、`arch:modules`（965 文件/5020 导入/25 域）、`check:exports` 通过。未重跑全量；本次仅覆盖本地会话存档元数据 payload 的形状守卫，不代表完整 RPC 运行中租约/并发、跨设备同步或真实桌面、W10 整包验收。
+
 ### 2026-12-22 W10 会话侧车标题表与排序名次表不再把数组下标当作会话 ID
 
 - `SessionSidecars.readTitles` 只排除非对象，未排除数组；`sessions.meta.json` 为 `["alpha","beta"]` 时返回 `{"0":"alpha","1":"beta"}`，与自身“结构不符/损坏回落空表”的文档口径不符，也会在下一次正常改名保存时把数组索引伪标题写入新映射。现增加数组拒绝，改为返回空表，原文件不改写。
