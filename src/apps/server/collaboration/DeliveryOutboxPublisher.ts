@@ -61,7 +61,12 @@ export class DeliveryOutboxPublisher {
 
   /** Only allow the three non-secret notification coordinates through to transport. */
   private params(row: DeliveryOutboxRow): { repo: string; orderId: string; sequence: number } {
-    const parsed = JSON.parse(row.payload_json) as unknown;
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(row.payload_json) as unknown;
+    } catch {
+      throw AppError.internal('Malformed delivery outbox payload', 'none');
+    }
     if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
       throw AppError.internal('Malformed delivery outbox payload', 'none');
     }

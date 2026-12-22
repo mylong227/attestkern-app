@@ -17,6 +17,12 @@
 
 2026-12-18 验证收据：`npm run verify` 全链通过；前后端判据 278 文件 / 1314 用例通过，桌面 58 条通过，真实 `serve` 冒烟验证 fragment bootstrap、一次性交换、Cookie RPC、原生内核加载、`X-Request-Id`/`X-Trace-Id` 回传与结构化 `method_not_found`，并新增 W3 的 HTTP/嵌入错误 parity、超时/断连生命周期、受控子进程 trace 字段与 RPC 运行域裸 `Error` 白名单门禁。上述结果不等于真实桌面 GUI、签名安装包或发行后升级验收。
 
+### 2026-12-22 W8 SQLite 交付 outbox 畸形载荷记录固定重试错误而不落入原始解析文本
+
+- `DeliveryOutboxPublisher.params` 原先把持久 `outbox.payload_json` 直接交给 `JSON.parse`；合法 JSON 的形状错误已有 `Malformed delivery outbox payload`（`effect: none`）拒绝，但尾随、截断、非法转义或 BOM 的语法失败会由 `flush` 的最外层 catch 记入原始解析文本到 `outbox.last_error`，使技术性存储细节进入可诊断记录，而不是既有固定错误。现在仅在 JSON 解码处把语法故障归一为同一固定应用错误；`flush` 仍不抛出、保持该行未发布、递增 attempts 并中止后续行以保留顺序，通知器收到的事件与三个坐标字段未变。
+- 在临时真实 SQLite 中验证：在正常前置行可照常发布（含 limit 1），坏载荷不触达通知器、原 `payload_json` 原样留证而 `last_error` 只保存固定文本、重复 flush 保持待重试且后续行不越序；修复存储值为合法载荷后原待发行按顺序恢复发布并清除错误。既有非对象/缺字段/类型错误、跨交付 scope 的正常事件发布、传输异常后的重试和关闭语义通过。
+- 验证：新增 `tests/DeliveryOutboxJsonBoundary.test.ts` 2 条，与 `CollaborationScopedStateContract.test.ts` 3 条、`SqliteDeliveryOrderRows.test.ts` 3 条合计 8 条通过。六工程 `typecheck`、`typecheck:tests`、`docs:check`、`arch:modules`（965 文件/5020 导入/25 域）、`check:exports` 通过。未重跑全量；本次只覆盖本地 SQLite 交付 outbox 载荷解码与其失败证据，不代表真实 SSE/WS 传输、跨进程投递或完整 W8 验收。
+
 ### 2026-12-22 W8/W4 旧交付快照读取不再透出原始 JSON 解析异常，保留备份恢复证据
 
 - 旧 `DeliveryRepository.read` 在构造与持锁刷新时直接 `JSON.parse` 主文件，再对失败回退到备份并同样直接解析。结构损坏能走既有校验，但截断、尾随、坏转义或 BOM 令原始 `SyntaxError` 漏出，并被保守包装为携带解析细节的 `internal/possible`；失败日志也直接记录原始错误文本，可能含存储片段。现主文件和备份统一经私有 `readFile`：只把文件 JSON 语法故障归一为固定 `internal`、`effect: possible`、不可重试的 `Malformed persisted delivery ledger`，不回显输入或解析位置；仍遵守旧快照可能已经产生外部副作用而保守 `possible` 的既有合同，结构/回执验证错误与普通文件 I/O 错误分开保留。
