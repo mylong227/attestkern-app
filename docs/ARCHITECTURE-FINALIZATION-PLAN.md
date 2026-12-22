@@ -17,6 +17,11 @@
 
 2026-12-18 验证收据：`npm run verify` 全链通过；前后端判据 278 文件 / 1314 用例通过，桌面 58 条通过，真实 `serve` 冒烟验证 fragment bootstrap、一次性交换、Cookie RPC、原生内核加载、`X-Request-Id`/`X-Trace-Id` 回传与结构化 `method_not_found`，并新增 W3 的 HTTP/嵌入错误 parity、超时/断连生命周期、受控子进程 trace 字段与 RPC 运行域裸 `Error` 白名单门禁。上述结果不等于真实桌面 GUI、签名安装包或发行后升级验收。
 
+### 2026-12-22 W1/W3/W8 本地 daemon PID 文件严格解码，避免尾随脏文本被当作存活进程
+
+- `DaemonStatusProbe`（`daemon.status` RPC）与 `DaemonController`（CLI daemon 外观）原各自读取 PID 文件：纯文本分支仅 `Number.parseInt(raw, 10)`，`<当前pid>garbage`、带正号／前导零或尾随字段会被截断后当作存活 PID；JSON 分支未校验启动时刻，非法/空值会被静默丢弃而仍报告 running；超出安全/系统 PID 范围的数字只在后续信号处失败。两处现在共用 `DaemonPidRecord`：纯文本只接受规范十进制正整数，JSON 只接受普通对象内明确正安全整数且不超出 Node 信号可表示范围的 `pid`；可选 `startedAt` 存在时必须是正安全整数，否则整条记录无效。兼容正常旧的纯数字 PID、JSON `{pid}` 和带合法 `startedAt` 的记录；读取失败返回未运行而不是抛异常，不修改原字节，也不把不可验证身份记录交给 stop 发送信号。
+- 验证：新增 `tests/DaemonPidRecord.test.ts` 3 条通过（真实临时 PID 文件、两套读取入口及 stop 的当前存活进程防护；规范格式正常识别、尾随/前缀/非对象/非安全整数/非法启动时刻不报告运行、探测不改文件、坏身份记录不会触发 stop 信号）。六工程 `typecheck`、`typecheck:tests`、`docs:check`、`arch:modules`（965 文件/5019 导入/25 域）、`check:exports` 通过。未重跑全量套件；这是本地 PID 文件解码边界，不等于真实 daemon 启动/停止生命周期、跨平台 WMI 身份校验、桌面或完整 W1/W8 验收完成。
+
 ### 2026-12-22 W8 协作台账拒绝畸形持久文档并保留损坏证据
 
 - `CollaborationStore.read` 原先把 SQLite `document` 直接 `JSON.parse` 后交给状态校验器，台账文档截断、损坏或非文本时会从构造器与读写路径逃出原始 `SyntaxError`/`TypeError`，错误正文可能夹带保存的业务片段；而且宿主租约模式下失败打开后的同进程重开也会先报解析异常。现新增私有文档解码：非字符串、非法 JSON 统一抛内部、`effect: none`、不可重试的固定错误，不回显原文或解析详情，也不改原文档字节。合法 JSON 的后续状态校验规则（包括顶层非对象、未知 schema、账本余额不一致等）保持不变；读失败不会执行变更回调，事务回滚且后续恢复原文档后正常读写。

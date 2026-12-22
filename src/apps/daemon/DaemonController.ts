@@ -1,4 +1,5 @@
 import { AppText } from '../i18n/AppText.ts';
+import { DaemonPidRecord } from '../server/services/DaemonPidRecord.ts';
 import { DaemonStatusProbe } from '../server/services/DaemonStatusProbe.ts';
 /**
  * 常驻 daemon 控制器（D3）：以 PID 文件管理后台 serve 进程。
@@ -14,12 +15,6 @@ import { resolve, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AttestHome } from '../../host/kernel/util.ts';
 import { log } from '../../host/kernel/util.ts';
-
-/** PID 文件记录：pid + 进程启动时刻（毫秒，尽力采集；旧文件只有 pid）。 */
-interface DaemonRecord {
-  readonly pid: number;
-  readonly startedAt?: number | undefined;
-}
 
 /**
  * @beta
@@ -81,27 +76,8 @@ export class DaemonController {
    * 读 PID 文件（兼容旧版纯数字格式）。
    * @returns 记录；文件不存在/格式非法时为 undefined。
    */
-  private readRecord(): DaemonRecord | undefined {
-    if (!existsSync(this.pidFile)) return undefined;
-    const raw = readFileSync(this.pidFile, 'utf8').trim();
-    if (raw.startsWith('{')) {
-      try {
-        const parsed = JSON.parse(raw) as { pid?: unknown; startedAt?: unknown };
-        if (typeof parsed.pid === 'number' && Number.isInteger(parsed.pid) && parsed.pid > 0) {
-          return {
-            pid: parsed.pid,
-            ...(typeof parsed.startedAt === 'number' && Number.isFinite(parsed.startedAt)
-              ? { startedAt: parsed.startedAt }
-              : {}),
-          };
-        }
-      } catch {
-        return undefined;
-      }
-      return undefined;
-    }
-    const pid = Number.parseInt(raw, 10);
-    return Number.isInteger(pid) && pid > 0 ? { pid } : undefined;
+  private readRecord(): ReturnType<typeof DaemonPidRecord.read> {
+    return DaemonPidRecord.read(this.pidFile);
   }
 
   /**

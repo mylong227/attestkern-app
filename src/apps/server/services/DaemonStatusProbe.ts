@@ -1,6 +1,6 @@
-import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { AttestHome } from '../../../host/kernel/util.ts';
+import { DaemonPidRecord } from './DaemonPidRecord.ts';
 
 /** Filesystem-only daemon liveness probe shared by daemon.status and CLI daemon facade. */
 export class DaemonStatusProbe {
@@ -18,16 +18,7 @@ export class DaemonStatusProbe {
   }
 
   private readRecord(): { readonly pid: number } | undefined {
-    if (!existsSync(this.pidFile)) return undefined;
-    const raw = readFileSync(this.pidFile, 'utf8').trim();
-    if (raw.startsWith('{')) {
-      try {
-        const parsed = JSON.parse(raw) as { pid?: unknown };
-        return typeof parsed.pid === 'number' && Number.isInteger(parsed.pid) && parsed.pid > 0 ? { pid: parsed.pid } : undefined;
-      } catch { return undefined; }
-    }
-    const pid = Number.parseInt(raw, 10);
-    return Number.isInteger(pid) && pid > 0 ? { pid } : undefined;
+    return DaemonPidRecord.read(this.pidFile);
   }
 
   private isAlive(pid: number): boolean {
