@@ -6,6 +6,8 @@ export const COMMON: Readonly<Record<string, string>> = {
     'OIDC discovery is missing required endpoints authorization_endpoint / token_endpoint',
   'OIDC token 响应缺少 access_token': 'OIDC token response is missing access_token',
   '非法 JWT：段数不为 3': 'Invalid JWT: expected 3 segments',
+  '非法 JWT：头部或载荷无法解析': 'Invalid JWT: header or payload could not be decoded',
+  '非法 JWT：头部或载荷必须是对象': 'Invalid JWT: header and payload must be objects',
   'id_token aud 不匹配 client_id': 'id_token aud does not match client_id',
   'id_token 缺少有效的 exp（数字）': 'id_token is missing a valid numeric exp',
   'id_token 已过期': 'id_token has expired',
@@ -13,6 +15,7 @@ export const COMMON: Readonly<Record<string, string>> = {
   '找不到匹配的 RSA JWK': 'No matching RSA JWK found',
   'id_token 签名校验失败': 'id_token signature verification failed',
   'auth state 形状非法：不是对象': 'Invalid auth state: not an object',
+  'auth state 形状非法：JSON 无法解析': 'Invalid auth state: JSON could not be decoded',
   'auth state 形状非法：缺少 issuer/clientId/state/codeVerifier/createdAt':
     'Invalid auth state: missing issuer/clientId/state/codeVerifier/createdAt',
   'auth state 已过期（超过 10 分钟），请重新 auth login':

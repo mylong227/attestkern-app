@@ -17,6 +17,12 @@
 
 2026-12-18 验证收据：`npm run verify` 全链通过；前后端判据 278 文件 / 1314 用例通过，桌面 58 条通过，真实 `serve` 冒烟验证 fragment bootstrap、一次性交换、Cookie RPC、原生内核加载、`X-Request-Id`/`X-Trace-Id` 回传与结构化 `method_not_found`，并新增 W3 的 HTTP/嵌入错误 parity、超时/断连生命周期、受控子进程 trace 字段与 RPC 运行域裸 `Error` 白名单门禁。上述结果不等于真实桌面 GUI、签名安装包或发行后升级验收。
 
+### 2026-12-22 W3/W7 OIDC JWT 与登录中间态 JSON 解码收敛为固定错误
+
+- `OidcClient.decodeJwt` 原先把解码的 JWT 头部／载荷 JSON 直接断言为对象，语法失败抛出未包装的 `SyntaxError` 及解析器原文；数组或单个非对象值反而会被当作头部／载荷放行。现仅将头部／载荷 JSON 解码语法失败归一为 `非法 JWT：头部或载荷无法解析`；成功解码后要求二者均为非数组对象，否则给出 `非法 JWT：头部或载荷必须是对象`。签名验证与 id_token 声明校验实现未改，段数校验保持；本入口仍只解码三部件、不验签。
+- `OidcClient.readAuthState` 先前直接 `JSON.parse` 文件并把原始解析消息从 CLI 回调失败路径透出；对象检查也未拒绝数组。现中间态语法失败固定为 `auth state 形状非法：JSON 无法解析`，非对象／数组保留固定 `不是对象` 拒绝，不回显原始解析文本，也不写回文件或被读入为有效中间态。有效的 `state`、`nonce`、PKCE verifier、10 分钟 TTL、形状校验、缺失字段与写入后读回保持。已将三条固定文案加入英文 `AppText` 分片并通过现有覆盖门禁。
+- 验证：新增 `tests/OidcClientJsonBoundary.test.ts` 2 条通过（两种 JWT 段的截断／尾随／坏转义／BOM、孤立数组与标量及合法控制样本；真实临时中间态文件重复读回不改字节、有效对象与过期／缺字段／文件缺失语义保持）；与 `AppTextCoverage.test.ts` 3 条、`W11SecretProvider.test.ts` 11 条合计 16 条通过，另在三类固定新文案的英文语言输出上实跑抽检。六工程 `typecheck`、`typecheck:tests`、`docs:check`、`arch:modules`（965 文件/5020 导入/25 域）、`check:exports` 通过。未重跑全量；本次只收敛本地 OIDC JSON 解码与错误边界，不代表真实 IdP、RS256 签名端到端、OS 凭据／企业 SSO 运行流程或完整 W3/W7/W11 验收。
+
 ### 2026-12-22 审计报告载荷 JSON 语法错误收敛为固定诊断
 
 - `AuditReportStore.parseJson` 此前在裸 JSON 与 HTML/Markdown 内嵌载荷的共用回读入口中，把 `JSON.parse` 的原始异常正文拼入诊断；载荷截断、尾随内容或坏转义会把解析位置与输入片段带入报错。现仅将 JSON 解码语法失败改为带报告路径和 `审计载荷不是合法 JSON（语法错误；原数据保持不变）` 的固定 `Error`，不再拼接原始解析器消息；不改写报告或原输入。

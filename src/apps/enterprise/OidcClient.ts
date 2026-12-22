@@ -249,11 +249,20 @@ export class OidcClient {
   public decodeJwt(token: string): JwtParts {
     const parts = token.split('.');
     if (parts.length !== 3) throw new Error(AppText.t('非法 JWT：段数不为 3'));
-    const header = JSON.parse(this.b64urlDecode(ArrayAt.at(parts, 0))) as Record<string, unknown>;
-    const payload = JSON.parse(this.b64urlDecode(ArrayAt.at(parts, 1))) as Record<string, unknown>;
+    let header: unknown;
+    let payload: unknown;
+    try {
+      header = JSON.parse(this.b64urlDecode(ArrayAt.at(parts, 0))) as unknown;
+      payload = JSON.parse(this.b64urlDecode(ArrayAt.at(parts, 1))) as unknown;
+    } catch {
+      throw new Error(AppText.t('非法 JWT：头部或载荷无法解析'));
+    }
+    if (OidcClient.notObject(header) || OidcClient.notObject(payload)) {
+      throw new Error(AppText.t('非法 JWT：头部或载荷必须是对象'));
+    }
     return {
-      header,
-      payload,
+      header: header as Record<string, unknown>,
+      payload: payload as Record<string, unknown>,
       signature: ArrayAt.at(parts, 2),
       signingInput: `${parts[0]}.${parts[1]}`,
     };
@@ -349,8 +358,14 @@ export class OidcClient {
    * @returns 反序列化出的认证中间态；文件不存在、JSON 非法、形状不符或超过 TTL 时抛错。
    */
   public readAuthState(path: string): AuthState {
-    const parsed = JSON.parse(readFileSync(path, 'utf8')) as unknown;
-    if (parsed === null || typeof parsed !== 'object') {
+    const raw = readFileSync(path, 'utf8');
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(raw) as unknown;
+    } catch {
+      throw new Error(AppText.t('auth state 形状非法：JSON 无法解析'));
+    }
+    if (OidcClient.notObject(parsed)) {
       throw new Error(AppText.t('auth state 形状非法：不是对象'));
     }
     const state = parsed as Partial<AuthState>;
@@ -369,6 +384,11 @@ export class OidcClient {
       throw new Error(AppText.t('auth state 已过期（超过 10 分钟），请重新 auth login'));
     }
     return state as AuthState;
+  }
+
+  /** Accept only JSON objects (never arrays or scalars) at untrusted decode boundaries. */
+  private static notObject(value: unknown): boolean {
+    return value === null || typeof value !== 'object' || Array.isArray(value);
   }
 
   /**
