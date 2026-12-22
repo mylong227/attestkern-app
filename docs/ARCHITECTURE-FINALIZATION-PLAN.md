@@ -17,6 +17,12 @@
 
 2026-12-18 验证收据：`npm run verify` 全链通过；前后端判据 278 文件 / 1314 用例通过，桌面 58 条通过，真实 `serve` 冒烟验证 fragment bootstrap、一次性交换、Cookie RPC、原生内核加载、`X-Request-Id`/`X-Trace-Id` 回传与结构化 `method_not_found`，并新增 W3 的 HTTP/嵌入错误 parity、超时/断连生命周期、受控子进程 trace 字段与 RPC 运行域裸 `Error` 白名单门禁。上述结果不等于真实桌面 GUI、签名安装包或发行后升级验收。
 
+### 2026-12-22 W3/W7 CLI 系谱证书畸形 JSON 返回固定读取诊断
+
+- `EvolutionCommand.verifyLineage` 原先把读取文件与 `JSON.parse` 放进同一 catch，并把 `String(err)` 拼入 `无法读取证书 <path>：`；坏 JSON 会带出原始解析器正文、位置及输入片段，不能和真实读取故障区分。现先读文件保留原 I/O 诊断（如 `ENOENT`），再独立解 JSON；仅语法失败统一报告 `无法读取证书 <path>：证书文件不是合法 JSON`，不回显解析器原文或证书内容，也不改写原文件。语法成功但非对象／缺字段的证书仍交由原有 `ProvenanceIssuer.verify` 形状守卫，返回常规 `malformed-certificate` 不合格结论，不误报成 JSON 语法错误。
+- 实测普通文本、截断、尾随垃圾、非法转义、BOM 前缀、空／空白文件均得到固定错误且 stdout 为空；`null`／数组／数字／布尔／字符串仍产生既有不合格 verdict。真实内核内存台账生成并由测试 Ed25519 身份签名的证书经 CLI `--verify --trust` 仍验签通过，已验证资产重算通过、未证资产保留、人类可读／JSON 输出与签名被篡改时的 `signature-invalid` 结论不变；新增英文 `AppText` 文案通过覆盖门禁。
+- 验证：新增 `tests/EvolutionLineageJsonBoundary.test.ts` 2 条通过；与 `AppTextCoverage.test.ts` 3 条、`SdkCommandJsonBoundary.test.ts` 2 条合计 7 条通过。六工程 `typecheck`、`typecheck:tests`、`docs:check`、`arch:modules`（965 文件/5022 导入/25 域）、`kernel:check`、`check:exports` 通过。未重跑全量；本次仅覆盖本地 CLI 证书文件解码边界，不代表真实多方信任分发、外部签发基础设施、发行包、完整治理台验收或 W3/W7 全量完成。
+
 ### 2026-12-22 W3 doctor 配置与权限清单畸形 JSON 返回固定诊断
 
 - `DoctorRunner` 原先在 `checkConfig`、权限清单检查与模型探测中各自 `JSON.parse` 并拼接错误正文；坏输入会把原始 `SyntaxError`、解析位置、输入片段与前导 BOM 写进配置 `error`、问题清单及 `--probe-model` 诊断。另把 `null`／数组／标量误报为 `valid: true` / 权限清单可读。现统一经 `decodeJsonObject` 只接受 JSON 对象，语法失败与非对象顶层值均得到固定 `ConfigError` 文案 `文件不是合法 JSON 对象（数组或标量无效）`，诊断展示统一使用同一固定原因，不回显解析器正文、输入片段或秘钥字段。文件读取等 I/O 错误仍保留原诊断，不改写输入；字段级有效性仍由各处原有逻辑与真实装载链判断，未宣称 doctor 变成完整配置校验器。

@@ -300,6 +300,7 @@ export const CLI: Readonly<Record<string, string>> = {
   '可信': 'Trusted',
   '**不可信**': '**Untrusted**',
   '未签名（哈希链部分仍可独立复核）': 'Unsigned (the hash-chain part can still be checked independently)',
+  '证书文件不是合法 JSON': 'Certificate file is not valid JSON',
   '合格': 'Qualified',
   '**不合格**': '**Not qualified**',
   '已验签': 'Signature verified',

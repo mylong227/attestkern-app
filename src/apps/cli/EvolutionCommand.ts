@@ -169,11 +169,18 @@ export class EvolutionCommand {
    * @returns 退出码（0 合格 / 1 不合格）
    */
   private verifyLineage(reader: CliArgReader, path: string, json: boolean): number {
-    let certificate: ProvenanceCertificate;
+    let text: string;
     try {
-      certificate = JSON.parse(readFileSync(path, 'utf8')) as ProvenanceCertificate;
+      text = readFileSync(path, 'utf8');
     } catch (err) {
       process.stderr.write(`无法读取证书 ${path}：${String(err)}\n`);
+      return 1;
+    }
+    let certificate: ProvenanceCertificate;
+    try {
+      certificate = JSON.parse(text) as ProvenanceCertificate;
+    } catch {
+      process.stderr.write(`无法读取证书 ${path}：${AppText.t('证书文件不是合法 JSON')}\n`);
       return 1;
     }
     const trusted = reader.values('--trust');
