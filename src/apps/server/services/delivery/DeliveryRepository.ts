@@ -112,10 +112,10 @@ export class DeliveryRepository implements DeliveryOrderStore {
 
   private read(): PersistedState {
     try {
-      return DeliveryRepository.persisted(JSON.parse(readFileSync(this.file, 'utf8')) as unknown);
+      return this.readFile(this.file);
     } catch (error) {
       try {
-        const backup = DeliveryRepository.persisted(JSON.parse(readFileSync(`${this.file}.bak`, 'utf8')) as unknown);
+        const backup = this.readFile(`${this.file}.bak`);
         const quarantine = `${this.file}.corrupt-${String(Date.now())}`;
         try { renameSync(this.file, quarantine); } catch { /* quarantine failure preserves original bytes */ }
         log.warn('delivery.orders.recovered', { quarantine, source: 'backup' });
@@ -125,6 +125,18 @@ export class DeliveryRepository implements DeliveryOrderStore {
         throw AppError.fromUnknown(error);
       }
     }
+  }
+
+  /** Decode one legacy snapshot without propagating parser text into a filesystem error message. */
+  private readFile(file: string): PersistedState {
+    let raw: unknown;
+    try {
+      raw = JSON.parse(readFileSync(file, 'utf8')) as unknown;
+    } catch (error) {
+      if (!(error instanceof SyntaxError)) throw error;
+      throw AppError.internal('Malformed persisted delivery ledger');
+    }
+    return DeliveryRepository.persisted(raw);
   }
 
   /** Validate both the aggregate snapshot and its durable replay records, including backup candidates. */

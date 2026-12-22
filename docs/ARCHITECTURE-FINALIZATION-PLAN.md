@@ -17,6 +17,12 @@
 
 2026-12-18 验证收据：`npm run verify` 全链通过；前后端判据 278 文件 / 1314 用例通过，桌面 58 条通过，真实 `serve` 冒烟验证 fragment bootstrap、一次性交换、Cookie RPC、原生内核加载、`X-Request-Id`/`X-Trace-Id` 回传与结构化 `method_not_found`，并新增 W3 的 HTTP/嵌入错误 parity、超时/断连生命周期、受控子进程 trace 字段与 RPC 运行域裸 `Error` 白名单门禁。上述结果不等于真实桌面 GUI、签名安装包或发行后升级验收。
 
+### 2026-12-22 W8/W4 旧交付快照读取不再透出原始 JSON 解析异常，保留备份恢复证据
+
+- 旧 `DeliveryRepository.read` 在构造与持锁刷新时直接 `JSON.parse` 主文件，再对失败回退到备份并同样直接解析。结构损坏能走既有校验，但截断、尾随、坏转义或 BOM 令原始 `SyntaxError` 漏出，并被保守包装为携带解析细节的 `internal/possible`；失败日志也直接记录原始错误文本，可能含存储片段。现主文件和备份统一经私有 `readFile`：只把文件 JSON 语法故障归一为固定 `internal`、`effect: possible`、不可重试的 `Malformed persisted delivery ledger`，不回显输入或解析位置；仍遵守旧快照可能已经产生外部副作用而保守 `possible` 的既有合同，结构/回执验证错误与普通文件 I/O 错误分开保留。
+- 在临时目录实测中，主文件坏 JSON 不覆盖原字节、不误隔离，也不写入新状态；持有写租约的实例在 `list`/`get`/`commandChange`/`change`/`add` 刷新前拒绝，不运行变更回调、不写回坏文件。无可用备份时主/备畸形 JSON 均保留原文；有效且完整校验的备份仍可恢复并隔离主文件，主/备原字节保留、合法回执可重放，恢复后正常新增/更新。修复仅针对旧 JSON 文件解码，不改变 SQLite 权威路径。
+- 验证：新增 `tests/DeliveryLedgerJsonBoundary.test.ts` 2 条；与 `DeliveryCommandReceipts.test.ts` 2 条、`DeliveryOrderMigrationContract.test.ts` 1 条合计 5 条通过；`DeliveryRequirements.test.ts` 仅环境邻接过滤运行 1 条通过（其余 15 条未运行）。六工程 `typecheck`、`typecheck:tests`、`arch:modules`（965 文件/5020 导入/25 域）、`check:exports` 通过。未重跑全量；仅覆盖本地旧格式交付文件解码，不是真实任务中心/RPC/桌面、强杀恢复、非法权限 I/O 或完整 W4/W8 验收。
+
 ### 2026-12-22 W8/W10 SQLite 工作区元数据读取拒绝畸形持久 JSON 并统一错误边界
 
 - `WorkspaceMetadataStore.read` 此前直接把 `workspace_kv.value_json` 交给 `JSON.parse` 并断言泛型：存储值截断、尾随垃圾、非法转义或前导 BOM 会让原始 `SyntaxError` 逃出；`QuotaStore`（`quota/settings`）的读取与写入前的读取以及 `SessionModeStore`（`session-mode/*`）的查询、更新和清除都经同一入口透出解析位置等底层错误。现只在 JSON 解码处捕获语法故障，统一抛本地化固定 `internal`、`effect: none`、不可重试错误，不回显载荷或解析细节；缺失行仍返回 `undefined`，合法对象、数组、标量、布尔和 `null` 原样返回，未把字段形状错误或非 JSON 数据故障误归到这里。
