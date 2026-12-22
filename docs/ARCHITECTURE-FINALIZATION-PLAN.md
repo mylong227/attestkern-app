@@ -17,6 +17,12 @@
 
 2026-12-18 验证收据：`npm run verify` 全链通过；前后端判据 278 文件 / 1314 用例通过，桌面 58 条通过，真实 `serve` 冒烟验证 fragment bootstrap、一次性交换、Cookie RPC、原生内核加载、`X-Request-Id`/`X-Trace-Id` 回传与结构化 `method_not_found`，并新增 W3 的 HTTP/嵌入错误 parity、超时/断连生命周期、受控子进程 trace 字段与 RPC 运行域裸 `Error` 白名单门禁。上述结果不等于真实桌面 GUI、签名安装包或发行后升级验收。
 
+### 2026-12-22 W8/W11 本地 webhook 密钥库只接受解密后的字符串映射
+
+- `CollaborationSecretVault.load` 验证了 AES-GCM 认证，却把解密后的 JSON 直接断言为 `Record<string, string>` 再 `Object.entries`：经过真实认证的数组或字符串会分别被展开为数字键／字符下标键和值；合法对象中非字符串的键值则静默略过。这只发生在错误的已认证载荷形状上，不代表认证绕过或磁盘密钥泄露，但会让不属于持久化 `set()` 写入格式的数据成为可由 `get()` 查询的伪密钥条目。现仅在明文解析后要求顶层是无数组的对象，否则按既有损坏口径返回空镜像；合法对象的字符串条目保留、非字符串值仍略过。未改密文封装、认证、密钥生成或 API。
+- 密钥库保持损坏即回落空表的恢复口径：测试中的数组/字符串/数字/布尔/null 已认证明文在重启载入后一律查无条目，不因载入改写原密文或轮换密钥；随后显式写入可正常加密并跨重启读回。正常多条目读写删除、合法对象混入非法值时的逐条过滤、损坏信封及被篡改认证标签的拒绝均保持，原字节保留。
+- 验证：新增 `tests/CollaborationSecretVaultJson.test.ts` 2 条通过；`CollaborationGovernance.test.ts` 定向回滚/轮换及签名畸形请求邻接过滤运行 5 条通过（4 条未运行、不视为验收）。六工程 `typecheck`、`typecheck:tests`、`docs:check`、`arch:modules`（965 文件/5020 导入/25 域）、`check:exports` 通过。未重跑全量；本次只覆盖本地解密 JSON 的记录形状，不代表 OS 密钥链/安全硬件隔离、真实 GitHub 送达、跨主机同步或完整 W8/W11 验收。
+
 ### 2026-12-22 W8 SQLite 交付 outbox 畸形载荷记录固定重试错误而不落入原始解析文本
 
 - `DeliveryOutboxPublisher.params` 原先把持久 `outbox.payload_json` 直接交给 `JSON.parse`；合法 JSON 的形状错误已有 `Malformed delivery outbox payload`（`effect: none`）拒绝，但尾随、截断、非法转义或 BOM 的语法失败会由 `flush` 的最外层 catch 记入原始解析文本到 `outbox.last_error`，使技术性存储细节进入可诊断记录，而不是既有固定错误。现在仅在 JSON 解码处把语法故障归一为同一固定应用错误；`flush` 仍不抛出、保持该行未发布、递增 attempts 并中止后续行以保留顺序，通知器收到的事件与三个坐标字段未变。

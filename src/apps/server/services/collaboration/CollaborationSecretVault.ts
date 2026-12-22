@@ -129,7 +129,9 @@ export class CollaborationSecretVault {
         decipher.update(Buffer.from(sealed.data, 'base64')),
         decipher.final(),
       ]).toString('utf8');
-      const parsed = JSON.parse(plaintext) as Record<string, unknown>;
+      const parsed: unknown = JSON.parse(plaintext);
+      // Only the encrypted string map written by persist is a valid vault payload.
+      if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return out;
       for (const [id, value] of Object.entries(parsed)) {
         if (typeof value === 'string') out.set(id, value);
       }
