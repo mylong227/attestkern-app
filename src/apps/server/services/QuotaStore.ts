@@ -28,6 +28,8 @@ const QUOTA_FILE = 'quota.json';
 
 /** 缺省基础日预算（100 万 token）：足够一次长会话，又不至于让人察觉不到配额存在。 */
 const DEFAULT_DAILY_TOKENS = 1_000_000;
+/** 日预算必须在落盘前成为正安全整数，避免小数归零或超大值令下游倍率运算溢出。 */
+const MAX_DAILY_TOKENS = Number.MAX_SAFE_INTEGER;
 
 /**
  * 配额设置存储：读写工作区内的 `.attestkern/quota.json`。
@@ -55,12 +57,17 @@ export class QuotaStore {
    */
   public read(): QuotaSettings {
     const raw = this.readRaw();
-    const daily = raw['dailyTokens'];
-    const dailyTokens =
-      typeof daily === 'number' && Number.isFinite(daily) && daily > 0
-        ? Math.floor(daily)
-        : DEFAULT_DAILY_TOKENS;
-    return { dailyTokens };
+    return { dailyTokens: QuotaStore.normalizedDailyTokens(raw['dailyTokens']) ?? DEFAULT_DAILY_TOKENS };
+  }
+
+  /**
+   * 归一化外部日预算：有限正数向下取整后仍须为正安全整数。
+   * 调用方以 undefined 判定非法输入；读取路径以缺省值兜底。
+   */
+  public static normalizedDailyTokens(raw: unknown): number | undefined {
+    if (typeof raw !== 'number' || !Number.isFinite(raw) || raw <= 0) return undefined;
+    const tokens = Math.floor(raw);
+    return Number.isSafeInteger(tokens) && tokens > 0 && tokens <= MAX_DAILY_TOKENS ? tokens : undefined;
   }
 
   /**
@@ -77,10 +84,9 @@ export class QuotaStore {
     }
     let dailyTokens = current.dailyTokens;
     if (patch.dailyTokens !== undefined) {
-      if (!Number.isFinite(patch.dailyTokens) || patch.dailyTokens <= 0) {
-        throw AppError.validation(AppText.t('日预算必需为正数'));
-      }
-      dailyTokens = Math.floor(patch.dailyTokens);
+      const normalized = QuotaStore.normalizedDailyTokens(patch.dailyTokens);
+      if (normalized === undefined) throw AppError.validation(AppText.t('日预算必需为正数'));
+      dailyTokens = normalized;
     }
     const next: QuotaSettings = { dailyTokens };
     if (this.metadata !== undefined) {

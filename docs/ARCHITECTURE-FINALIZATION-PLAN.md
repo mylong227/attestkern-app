@@ -17,6 +17,11 @@
 
 2026-12-18 验证收据：`npm run verify` 全链通过；前后端判据 278 文件 / 1314 用例通过，桌面 58 条通过，真实 `serve` 冒烟验证 fragment bootstrap、一次性交换、Cookie RPC、原生内核加载、`X-Request-Id`/`X-Trace-Id` 回传与结构化 `method_not_found`，并新增 W3 的 HTTP/嵌入错误 parity、超时/断连生命周期、受控子进程 trace 字段与 RPC 运行域裸 `Error` 白名单门禁。上述结果不等于真实桌面 GUI、签名安装包或发行后升级验收。
 
+### 2026-12-22 W10/W4 本地配额预算归一为有限正安全整数
+
+- `QuotaStore`/`QuotaService` 原只检验正有限数，`0 < dailyTokens < 1` 向下取整后会把 0 落盘；对象直接写入返回 0，但下一次读取又把非法 0 回退成 100 万缺省预算，服务状态路径也可能返回 0，形成写入与重读不一致。超大有限预算落盘后读取仍接受，但 `QuotaService` 乘模型倍率/模型数可能产出 `Infinity` 生效额度并被存储为 JSON `null`。现两处写入共享同一归一化：有限正数向下取整后仍须为正安全整数（上限 `MAX_SAFE_INTEGER`），非法输入统一 `validation_failed`、无副作用且不改原文件；旧配置中小数正数继续按向下取整读回，0/负数/非有限/超范围或非数值字段仅读取兜底缺省，保留原字节。基准预算合法上限下乘档位倍率、模型数及百分比计算仍为有限数。
+- 验证：新增 `tests/QuotaBudgetBounds.test.ts` 2 条与 `tests/SessionTokenUsage.test.ts` 5 条、`tests/WorkspaceMetadataMigrationContract.test.ts` 1 条共 8 条通过（真实临时配额文件与旧字节、0.5/0.999 等亚一值拒绝且未落盘、最大合法安全整数与乘倍率后有限状态、超范围与非有限值拒绝不改文件、损坏字段读取回退、正常小数归一、真实 `SessionArchive`/SQLite 元数据迁移邻接）；六工程 `typecheck`、`typecheck:tests`、`docs:check`、`arch:modules`、`check:exports` 通过。未重跑全量套件；该修复仅约束本地预算输入与显示，不代表真实 `quota.set` RPC 端到端、厂商账单、桌面 UI 或完整 W4/W10 验收完成。
+
 ### 2026-12-22 W8 影响报告豁免记录逐条校验而非静默忽略
 
 - `ImpactReportStore` 声明损坏的豁免追加日志 fail-closed 并保留原字节，但 `dismissalsOf` 仅 `JSON.parse` 后按报告 id/摘要过滤，完全未校验记录结构：畸形 JSON 对象、空白的理由或主体、错误摘要长度、非法报告 id/时间与非对象数组/标量会被静默丢弃；一条缺少目标键的畸形记录甚至可与空报告字段误配，影响豁免去重与已接受决定历史。现对每一行非空记录验证六个必需文本字段、报告 id/64 位摘要形状与可解析时间，任一异常统一内部无副作用错误且不修改原日志；合法的同报告/旧目录兼容、重复问题返回已存决定、他报告记录过滤和正常追加语义保持。

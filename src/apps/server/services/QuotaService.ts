@@ -1,7 +1,7 @@
 import { AppText } from '../../i18n/AppText.ts';
 import { LocalDay } from '../../../host/kernel/util.ts';
 import { QuotaPlans, type QuotaPlan } from './QuotaPlans.ts';
-import type { QuotaStore } from './QuotaStore.ts';
+import { QuotaStore } from './QuotaStore.ts';
 import type { SessionArchive } from './session/SessionArchive.ts';
 import { AppError } from '../runtime/AppError.ts';
 
@@ -146,8 +146,8 @@ export class QuotaService {
    */
   public update(params: { readonly dailyTokens?: number }): QuotaStatus {
     if (params.dailyTokens !== undefined) {
-      const daily = params.dailyTokens;
-      if (!Number.isFinite(daily) || daily <= 0) {
+      const daily = QuotaStore.normalizedDailyTokens(params.dailyTokens);
+      if (daily === undefined) {
         throw AppError.validation(AppText.t('日预算必须是正数（tokens/天）'));
       }
       this.deps.store.write({ dailyTokens: daily });
