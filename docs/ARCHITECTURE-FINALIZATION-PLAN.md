@@ -17,6 +17,12 @@
 
 2026-12-18 验证收据：`npm run verify` 全链通过；前后端判据 278 文件 / 1314 用例通过，桌面 58 条通过，真实 `serve` 冒烟验证 fragment bootstrap、一次性交换、Cookie RPC、原生内核加载、`X-Request-Id`/`X-Trace-Id` 回传与结构化 `method_not_found`，并新增 W3 的 HTTP/嵌入错误 parity、超时/断连生命周期、受控子进程 trace 字段与 RPC 运行域裸 `Error` 白名单门禁。上述结果不等于真实桌面 GUI、签名安装包或发行后升级验收。
 
+### 2026-12-22 W10 会话侧车标题表与排序名次表不再把数组下标当作会话 ID
+
+- `SessionSidecars.readTitles` 只排除非对象，未排除数组；`sessions.meta.json` 为 `["alpha","beta"]` 时返回 `{"0":"alpha","1":"beta"}`，与自身“结构不符/损坏回落空表”的文档口径不符，也会在下一次正常改名保存时把数组索引伪标题写入新映射。现增加数组拒绝，改为返回空表，原文件不改写。
+- `SessionRanking.parse` 的 v2 分支对 `rank` 仅检查非 null 对象，数组会被 `Object.entries` 变成数字键字符串名次；例如 `{"v":2,"at":100,"rank":[4,9]}` 曾被读成 `{"0":4,"1":9}`。现要求 `rank` 为无数组对象，数组秩表回落空表并保留原 `at`；合法旧版顶层 `string[]`（含跳过非字符串项）仍按 v1 位置名次兼容。
+- 验证：新增 `tests/SessionSidecarsShape.test.ts` 2 条通过（真实临时侧车文件：数组/标量/劣化 JSON 的标题与秩表均回落默认且原字节不动；合法对象标题/非字符串值过滤、正常写回递增 `rev`／写后读回恢复、v1 字符串数组兼容，以及 `SessionRanking.densify` 邻接）；`SessionPinned.test.ts` 3 条、`LiveSessionArchive.test.ts` 1 条合计 6 条通过。六工程 `typecheck`、`typecheck:tests`、`docs:check`、`arch:modules`（965 文件/5020 导入/25 域）、`check:exports` 通过。未重跑全量；仅收口本地标题与排序名次形状，不改变名次数值范围/唯一性或前端拖拽排序，不代表真实 RPC/桌面、性能长会话或完整 W10 验收。
+
 ### 2026-12-22 W8/W11 本地 webhook 密钥库只接受解密后的字符串映射
 
 - `CollaborationSecretVault.load` 验证了 AES-GCM 认证，却把解密后的 JSON 直接断言为 `Record<string, string>` 再 `Object.entries`：经过真实认证的数组或字符串会分别被展开为数字键／字符下标键和值；合法对象中非字符串的键值则静默略过。这只发生在错误的已认证载荷形状上，不代表认证绕过或磁盘密钥泄露，但会让不属于持久化 `set()` 写入格式的数据成为可由 `get()` 查询的伪密钥条目。现仅在明文解析后要求顶层是无数组的对象，否则按既有损坏口径返回空镜像；合法对象的字符串条目保留、非字符串值仍略过。未改密文封装、认证、密钥生成或 API。

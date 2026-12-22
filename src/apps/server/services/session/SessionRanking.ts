@@ -48,7 +48,7 @@ export class SessionRanking {
       const obj = parsed as Record<string, unknown>;
       const raw = obj['rank'];
       const rank: Record<string, number> = {};
-      if (raw !== null && typeof raw === 'object') {
+      if (raw !== null && typeof raw === 'object' && !Array.isArray(raw)) {
         for (const [id, v] of Object.entries(raw as Record<string, unknown>)) {
           if (typeof v === 'number' && Number.isFinite(v)) rank[id] = v;
         }

@@ -57,7 +57,7 @@ export class SessionSidecars {
    */
   public readTitles(): Record<string, string> {
     const parsed = this.readJson(TITLE_FILE);
-    if (parsed === undefined || parsed === null || typeof parsed !== 'object') return {};
+    if (parsed === undefined || parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
     const out: Record<string, string> = {};
     for (const [k, v] of Object.entries(parsed as Record<string, unknown>)) {
       if (typeof v === 'string') out[k] = v;
