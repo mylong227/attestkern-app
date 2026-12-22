@@ -17,6 +17,12 @@
 
 2026-12-18 验证收据：`npm run verify` 全链通过；前后端判据 278 文件 / 1314 用例通过，桌面 58 条通过，真实 `serve` 冒烟验证 fragment bootstrap、一次性交换、Cookie RPC、原生内核加载、`X-Request-Id`/`X-Trace-Id` 回传与结构化 `method_not_found`，并新增 W3 的 HTTP/嵌入错误 parity、超时/断连生命周期、受控子进程 trace 字段与 RPC 运行域裸 `Error` 白名单门禁。上述结果不等于真实桌面 GUI、签名安装包或发行后升级验收。
 
+### 2026-12-22 审计报告载荷 JSON 语法错误收敛为固定诊断
+
+- `AuditReportStore.parseJson` 此前在裸 JSON 与 HTML/Markdown 内嵌载荷的共用回读入口中，把 `JSON.parse` 的原始异常正文拼入诊断；载荷截断、尾随内容或坏转义会把解析位置与输入片段带入报错。现仅将 JSON 解码语法失败改为带报告路径和 `审计载荷不是合法 JSON（语法错误；原数据保持不变）` 的固定 `Error`，不再拼接原始解析器消息；不改写报告或原输入。
+- 实测截断、尾随垃圾、非法转义在裸 JSON 文件回读与 HTML 载荷解析均得到固定诊断。真实 builder 生成的 JSON、HTML、Markdown 报告仍可原子写入、回读并复核通过；HTML/Markdown 内嵌载荷照常带生成时 `artifact.sha256`，不改变渲染与整文件自指纹。合法 JSON 的对象／字段诊断、载荷缺失诊断，以及改动带链记录后 `hash` 校验失败的既有行为保持。
+- 验证：新增 `tests/AuditReportPayloadJsonBoundary.test.ts` 2 条；与 `AuditReviewFix.test.ts` 4 条、`AuditCanonicalJcsGolden.test.ts` 4 条合计 10 条通过。六工程 `typecheck`、`typecheck:tests`、`docs:check`、`arch:modules`（965 文件/5020 导入/25 域）、`check:exports` 通过。未重跑全量；本次仅覆盖本地审计报告 JSON 解码的错误文案边界，不代表浏览器内复核脚本实跑、签名出证、真实第三方验证或整包验收完成。
+
 ### 2026-12-22 W3/W7 CLI `--model-router-file` 畸形 JSON 返回固定配置错误
 
 - `CliBuildConfig.resolveModelRouter` 此前直接对路由配置文件执行 `JSON.parse`；语法错误是未包装的原始 `SyntaxError`，会把解析位置与输入片段暴露到 CLI 诊断。现只把文件内容解码的语法失败转为 `ConfigError`：带选项与该文件路径，固定 `模型路由文件不是合法 JSON`，不回显文件内容、解析器消息或解析位置；不写回文件，也不会带着坏文件路由配置进入后续装配。

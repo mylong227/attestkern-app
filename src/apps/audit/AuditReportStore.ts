@@ -141,16 +141,14 @@ export class AuditReportStore {
    * @param text JSON 文本。
    * @param path 报错定位。
    * @returns 报告。
-   * @throws Error JSON 非法或不是报告对象时抛出。
+   * @throws Error JSON 语法无效时返回固定错误（不含解析器文本）；包裹形状不合要求时保留各自诊断。
    */
   private parseJson(text: string, path: string): AuditReport {
     let value: unknown;
     try {
       value = JSON.parse(text);
-    } catch (error) {
-      throw new Error(
-        `${path} 的审计载荷不是合法 JSON：${error instanceof Error ? error.message : String(error)}`,
-      );
+    } catch {
+      throw new Error(`${path} 的审计载荷不是合法 JSON（语法错误；原数据保持不变）`);
     }
     if (typeof value !== 'object' || value === null || Array.isArray(value)) {
       throw new Error(`${path} 的审计载荷不是对象`);
