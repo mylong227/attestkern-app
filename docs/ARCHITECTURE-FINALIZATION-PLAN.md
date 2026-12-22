@@ -17,6 +17,12 @@
 
 2026-12-18 验证收据：`npm run verify` 全链通过；前后端判据 278 文件 / 1314 用例通过，桌面 58 条通过，真实 `serve` 冒烟验证 fragment bootstrap、一次性交换、Cookie RPC、原生内核加载、`X-Request-Id`/`X-Trace-Id` 回传与结构化 `method_not_found`，并新增 W3 的 HTTP/嵌入错误 parity、超时/断连生命周期、受控子进程 trace 字段与 RPC 运行域裸 `Error` 白名单门禁。上述结果不等于真实桌面 GUI、签名安装包或发行后升级验收。
 
+### 2026-12-22 W10 server 配置工作区添加/移除/切换在写盘失败时回滚内存状态
+
+- `ServerConfigStore.addWorkspace`、`removeWorkspace`、`commitWorkspaceSwitch` 原先先改 `overrides` 再 `persist()`。用户级配置被外部持有或写入失败时，调用抛错但内存仍有新增目录／删掉的目录／未持久化的新当前工作区，`workspace()`、`config.get` 与 UI 和磁盘不一致。现在三者统一经私有 `commitWorkspaceOverrides` 暂存候选覆盖，`persist()` 成功才保留；失败恢复先前 `overrides` 并原样重抛，不吞错、不改写现有配置字节，也不改持久化布局或工作区路径归一规则。
+- 实测隔离临时家目录与真实 `~/.attestkern/attestkern.json`：先在 Windows 上以只读权限触发真实 `EPERM` 写入失败，再以注入的 `persist()` 失败断言在无平台权限依赖下三种动作均恢复内存列表与当前工作区、`config.get` 反映原始值且文件保留原字节；恢复可写／写入成功后动作正常持久化，重启读取保留新增目录并确认已移除目录不再出现。说明：第二个测试中 `commitWorkspaceSwitch` 落盘的根状态在 `config.get` 与重开时读取受现有分层回退影响，本用例断言既有可观察重开列表与移除持久性，不宣称新增了项目级配置优先级行为。此次不更改 `config.update`、`persist` 内部顺序、内核配置写入或并发锁，不涵盖断电中断、权限模拟之外的磁盘 I/O 失败或完整 W10 验收。
+- 验证：新增 `tests/ServerConfigWorkspaceRollback.test.ts` 2 条通过；与 `ServerConfigStorePersist.test.ts` 7 条、`WorkspaceRemove.test.ts` 5 条、`RuntimeRootConfigIsolation.test.ts` 4 条合计 18 条通过。六工程 `typecheck`、`typecheck:tests`、`docs:check`、`arch:modules`（965 文件/5023 导入/25 域）、`kernel:check`、`check:exports` 通过。未重跑全量套件；仅覆盖本地工作区配置动作失败回滚及正常重新持久化，不代表真实桌面 UI、发行验收或完整 W10 完成。
+
 ### 2026-12-22 W8 server 自动化启停改为单次原位写入，冲突失败不再先删掉任务
 
 - `ServerAutomations.setEnabled` 原先把「去掉再写回」当作 Routine 只读字段的变通：`scheduler.remove` 先独立落盘删除，随后 `scheduler.add` 再读盘写回。若持久库已存在另一 scope 的同名任务，第二次 add 的跨作用域冲突会把第一条 server 任务留在“已删除但未写回”的状态，接口抛错的同时 `automations.list` 丢失该任务。现直接调用一次 `scheduler.add({ ...routine, enabled })`，由调度器既有锁内同作用域覆盖语义原位更新；冲突在同一把锁内先检查再写，失败时两类任务及其行为都保留，不再存在删除与重加之间的半更新。

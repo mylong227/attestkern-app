@@ -360,8 +360,7 @@ export class ServerConfigStore {
     const root = this.requireDirectory(raw);
     const list = this.savedProjects();
     if (!list.includes(root)) {
-      this.overrides = { ...this.overrides, workspaces: [...list, root] };
-      this.persist();
+      this.commitWorkspaceOverrides({ ...this.overrides, workspaces: [...list, root] });
     }
     return this.workspaces();
   }
@@ -393,8 +392,7 @@ export class ServerConfigStore {
       entry === root || (process.platform === 'win32' && entry.toLowerCase() === root.toLowerCase());
     const next = list.filter((entry) => !isTarget(entry));
     if (next.length !== list.length) {
-      this.overrides = { ...this.overrides, workspaces: next };
-      this.persist();
+      this.commitWorkspaceOverrides({ ...this.overrides, workspaces: next });
     }
     return this.workspaces();
   }
@@ -413,13 +411,24 @@ export class ServerConfigStore {
     // 写基取**本机运行态**那份（用户级）：项目文件不再承载项目列表，若拿它当基会把列表写回项目文件。
     // 回退也走**过滤后**的 fileConfig：未信任项目的 workspaces 不能被 UI 添加/切换动作收编进用户级。
     const saved = this.savedProjects();
-    this.overrides = {
+    this.commitWorkspaceOverrides({
       ...this.overrides,
       workspace: root,
       workspaces: [...new Set([previous, ...saved, root])],
-    };
-    this.persist();
+    });
     return this.workspaces();
+  }
+
+  /** 工作区状态先落盘再提交到内存；写盘失败时保持原列表与当前根。 */
+  private commitWorkspaceOverrides(next: Partial<FileConfig>): void {
+    const previous = this.overrides;
+    this.overrides = next;
+    try {
+      this.persist();
+    } catch (error) {
+      this.overrides = previous;
+      throw error;
+    }
   }
 
   /**
