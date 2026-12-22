@@ -66,18 +66,19 @@ export class FleetRegistry {
     } catch (error) {
       return FleetRegistry.empty(threadId, `事件流不可读：${FleetRegistry.messageOf(error)}`);
     }
-    const parsed = FleetRegistry.PARSER.parse(events, threadId);
+    if (!Array.isArray(events)) {
+      return FleetRegistry.empty(threadId, '事件流不可读：格式无效');
+    }
+    let parsed: readonly FleetNode[];
+    try {
+      parsed = FleetRegistry.PARSER.parse(events, threadId);
+    } catch {
+      return FleetRegistry.empty(threadId, '事件流无法解析');
+    }
     const nodes: FleetNode[] = [];
     for (const node of parsed) {
       const withPatch = this.attachPatchBytes(this.attachLiveChild(node));
-      nodes.push(
-        traceExists === undefined || withPatch.childSessionId === undefined
-          ? withPatch
-          : {
-              ...withPatch,
-              traceAvailable: await traceExists(withPatch.childSessionId),
-            },
-      );
+      nodes.push(await this.attachTraceAvailability(withPatch, traceExists));
     }
     const runningCount = nodes.filter((node) => node.status === STATUS.running || node.status === STATUS.queued)
       .length;
@@ -99,8 +100,26 @@ export class FleetRegistry {
    */
   private attachLiveChild(node: FleetNode): FleetNode {
     if (node.childSessionId !== undefined || node.callId === undefined) return node;
-    const child = this.deps.childOfCall?.(node.callId);
-    return child === undefined ? node : { ...node, childSessionId: child };
+    try {
+      const child = this.deps.childOfCall?.(node.callId);
+      return typeof child === 'string' && child !== '' ? { ...node, childSessionId: child } : node;
+    } catch {
+      return node;
+    }
+  }
+
+  /** Only a confirmed boolean from a live trace probe may be shown; probe failure stays unknown. */
+  private async attachTraceAvailability(
+    node: FleetNode,
+    traceExists: ((sessionId: string) => Promise<boolean>) | undefined,
+  ): Promise<FleetNode> {
+    if (traceExists === undefined || node.childSessionId === undefined) return node;
+    try {
+      const available = await traceExists(node.childSessionId);
+      return typeof available === 'boolean' ? { ...node, traceAvailable: available } : node;
+    } catch {
+      return node;
+    }
   }
 
   /**
@@ -116,8 +135,13 @@ export class FleetRegistry {
     if (!normalized.startsWith('.attestkern/subagent-patches/') || normalized.split('/').includes('..')) {
       return node;
     }
-    const root = this.deps.workspaceRoot();
-    if (root === '') return node;
+    let root: string;
+    try {
+      root = this.deps.workspaceRoot();
+    } catch {
+      return node;
+    }
+    if (typeof root !== 'string' || root === '') return node;
     try {
       // 与 FleetPatchReader 同一套 realpath 守卫：补丁目录内的符号链接若指向外部，
       // 不能让 stat 跟随出去（即使这里只读字节数，也要与真正读内容的路径策略一致）。

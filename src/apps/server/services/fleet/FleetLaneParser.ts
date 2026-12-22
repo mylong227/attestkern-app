@@ -58,22 +58,28 @@ export class FleetLaneParser {
    */
   public static parse(events: readonly SessionEvent[], parentSessionId: string): readonly FleetNode[] {
     const lanes: FleetNode[] = [];
+    if (!Array.isArray(events)) return lanes;
     /** callId → 车道下标（tool_result 回填用）。 */
     const openByCallId = new Map<string, number>();
     for (const event of events) {
-      if (event.type === 'tool_call') {
-        const index = FleetLaneParser.openLaneOf(event, parentSessionId);
-        if (index !== undefined) {
-          openByCallId.set(index.callId, lanes.length);
-          lanes.push(index.node);
+      try {
+        if (event === null || typeof event !== 'object') continue;
+        if (event.type === 'tool_call') {
+          const index = FleetLaneParser.openLaneOf(event, parentSessionId);
+          if (index !== undefined) {
+            openByCallId.set(index.callId, lanes.length);
+            lanes.push(index.node);
+          }
+          continue;
         }
-        continue;
-      }
-      if (event.type === 'tool_result') {
-        const laneIndex = FleetLaneParser.resultLaneIndex(event, openByCallId);
-        if (laneIndex !== undefined) {
-          lanes[laneIndex] = FleetLaneParser.closeLane(lanes[laneIndex]!, event);
+        if (event.type === 'tool_result') {
+          const laneIndex = FleetLaneParser.resultLaneIndex(event, openByCallId);
+          if (laneIndex !== undefined) {
+            lanes[laneIndex] = FleetLaneParser.closeLane(lanes[laneIndex]!, event);
+          }
         }
+      } catch {
+        // Untrusted events must not abort the whole lane snapshot; the malformed entry is ignored.
       }
     }
     return lanes;
@@ -142,7 +148,13 @@ export class FleetLaneParser {
     const patchPath = head !== undefined ? FleetLaneParser.patchPathOf(output, head.id) : undefined;
     return {
       ...lane,
-      ...(head !== undefined ? { childSessionId: head.id, steps: head.steps, durationMs: head.ms } : {}),
+      ...(head !== undefined
+        ? {
+            childSessionId: head.id,
+            ...(head.steps !== undefined ? { steps: head.steps } : {}),
+            ...(head.ms !== undefined ? { durationMs: head.ms } : {}),
+          }
+        : {}),
       ...(patchPath !== undefined ? { patchPath } : {}),
       status,
       endedAt: event.timestamp,
@@ -177,15 +189,19 @@ export class FleetLaneParser {
   /**
    * 解析结果首行头（会话 id / 步数 / 毫秒）。
    * @param output 结果文本。
-   * @returns `{id, steps, ms}`；首行不符合内核模板时 undefined（fail-soft 降级为字段未上报）。
+   * @returns `{id, steps?, ms?}`；首行不符合模板时 undefined，各数字非法只降级该字段为未上报。
    */
-  private static headOf(output: string): { readonly id: string; readonly steps: number; readonly ms: number } | undefined {
+  private static headOf(output: string): { readonly id: string; readonly steps?: number; readonly ms?: number } | undefined {
     const firstLine = output.split('\n', 1)[0] ?? '';
     const match = FleetLaneParser.HEAD_PATTERN.exec(firstLine);
     if (match === null) return undefined;
     const steps = Number(match[2]);
     const ms = Number(match[3]);
-    return { id: match[1]!, steps, ms };
+    return {
+      id: match[1]!,
+      ...(Number.isSafeInteger(steps) ? { steps } : {}),
+      ...(Number.isSafeInteger(ms) ? { ms } : {}),
+    };
   }
 
   /**
