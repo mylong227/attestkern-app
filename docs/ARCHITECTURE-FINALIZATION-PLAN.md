@@ -17,6 +17,12 @@
 
 2026-12-18 验证收据：`npm run verify` 全链通过；前后端判据 278 文件 / 1314 用例通过，桌面 58 条通过，真实 `serve` 冒烟验证 fragment bootstrap、一次性交换、Cookie RPC、原生内核加载、`X-Request-Id`/`X-Trace-Id` 回传与结构化 `method_not_found`，并新增 W3 的 HTTP/嵌入错误 parity、超时/断连生命周期、受控子进程 trace 字段与 RPC 运行域裸 `Error` 白名单门禁。上述结果不等于真实桌面 GUI、签名安装包或发行后升级验收。
 
+### 2026-12-22 W8/W6 交付持久命令回执拒绝畸形重放快照
+
+- 两套交付仓储的重放入口都把持久化回执当成已提交订单，却没有校验响应结构：旧 `DeliveryRepository` 读文件时仅检查 `response` 是非空对象、`digest` 是字符串，畸形 `response`（如伪造状态、缺少验证项、错误订单 id 或泄露标记）仍可在重启或持锁刷新后作为成功命令结果返回；`SqliteDeliveryRepository` 仅比较回执摘要，匹配摘要的畸形响应同样被原样返回。回执形状错误、JSON 损坏或摘要非 64 位十六进制也没有统一的只读校验。
+- 新增 `DeliveryCommandReceipts` 共用校验：旧文件逐条（含其他订单记录）核对 id/幂等键形状、64 位摘要和响应订单，并要求响应 id 与记录一致；SQLite 在重放前解析并校验回执与完整订单快照，通过已有 `DeliveryStoredState` 规则后才返回隔离克隆，合法但摘要不同的请求继续为幂等冲突。任一畸形记录统一为内部、无副作用、不可重试的固定错误，不执行变更回调、不泄露响应细节；SQLite 事务不修改订单、回执、序号或 outbox。旧文件无有效备份时保留原字节，备份候选也须通过回执校验后才可恢复并隔离损坏主文件。
+- 验证：新增 `tests/DeliveryCommandReceipts.test.ts` 2 条与既有 `CollaborationScopedStateContract` 3 条、`DeliveryOrderMigrationContract` 1 条共 6 条通过（真实旧快照文件/备份、真实 SQLite 临时库、畸形响应及各结构损坏不触发回调且不改文件或事务状态、合法备份恢复、正常幂等重放、非法摘要/缺键/陌生秘密字段、SQLite 冲突与重放邻接）；六工程 `typecheck`、`typecheck:tests`、`docs:check`、`arch:modules`（964 文件/5017 导入/25 域）、`check:exports` 通过。未重跑全量套件；本次是本地持久化命令回执校验，不代表真实桌面长会话崩溃恢复端到端、旧客户端所有数据形态或完整 W6/W8 验收完成。
+
 ### 2026-12-22 W10/W4 本地配额预算归一为有限正安全整数
 
 - `QuotaStore`/`QuotaService` 原只检验正有限数，`0 < dailyTokens < 1` 向下取整后会把 0 落盘；对象直接写入返回 0，但下一次读取又把非法 0 回退成 100 万缺省预算，服务状态路径也可能返回 0，形成写入与重读不一致。超大有限预算落盘后读取仍接受，但 `QuotaService` 乘模型倍率/模型数可能产出 `Infinity` 生效额度并被存储为 JSON `null`。现两处写入共享同一归一化：有限正数向下取整后仍须为正安全整数（上限 `MAX_SAFE_INTEGER`），非法输入统一 `validation_failed`、无副作用且不改原文件；旧配置中小数正数继续按向下取整读回，0/负数/非有限/超范围或非数值字段仅读取兜底缺省，保留原字节。基准预算合法上限下乘档位倍率、模型数及百分比计算仍为有限数。

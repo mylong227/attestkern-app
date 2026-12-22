@@ -16,7 +16,7 @@ function order(id: string, requestId: string): DeliveryOrder {
   const now = '2026-12-18T00:00:00.000Z';
   return {
     id, repo: '/repo', base: 'a'.repeat(40), createdAt: now, requestId, title: 'title', goal: 'goal',
-    acceptance: ['accept'], checks: [], concurrency: 1, planVersion: 1, version: 1, updatedAt: now,
+    acceptance: ['accept'], checks: [{ name: 'unit', command: 'echo ok', timeoutMs: 120000 }], concurrency: 1, planVersion: 1, version: 1, updatedAt: now,
     status: STATUS.draft, tasks: [{ id: 'a', title: 'a', prompt: 'do', acceptance: ['ok'], dependsOn: [], checkNames: [], status: STATUS.pending, attempts: [] }],
     plans: [], candidateHistory: [],
   };

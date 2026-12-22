@@ -11,6 +11,7 @@ import { DeliveryStoredState } from './DeliveryStoredState.ts';
 import { DeliveryOrderState } from './DeliveryOrderState.ts';
 import type { DeliveryOrderCommandOptions, DeliveryOrderStore } from './DeliveryOrderStore.ts';
 import { DeliveryOutboxPublisher } from '../../collaboration/DeliveryOutboxPublisher.ts';
+import { DeliveryCommandReceipts } from './DeliveryCommandReceipts.ts';
 
 /**
  * 交付台账的 SQLite 权威实现：订单按行持久化，变更、版本校验、幂等结果与 outbox 同事务；
@@ -111,9 +112,7 @@ export class SqliteDeliveryRepository implements DeliveryOrderStore {
           this.workspaceId, 'delivery_order_commands', `${this.scopeId}:${id}:${key}`,
         );
         if (duplicate !== undefined) {
-          const receipt = JSON.parse(duplicate.value_json) as { digest: string; response: DeliveryOrder };
-          if (receipt.digest !== requestDigest) throw AppError.conflict('幂等键已用于不同的交付命令');
-          return { order: receipt.response, replayed: true };
+          return { order: DeliveryCommandReceipts.replayed(id, requestDigest, duplicate.value_json), replayed: true };
         }
       }
       if (options.expectedVersion !== undefined && original.version !== options.expectedVersion) {

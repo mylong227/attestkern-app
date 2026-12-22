@@ -9,15 +9,10 @@ import type { DeliveryOrder } from '../../../../types/delivery/DeliveryOrder.ts'
 import { AppError } from '../../runtime/AppError.ts';
 import { DeliveryStoredState } from './DeliveryStoredState.ts';
 import { DeliveryOrderState } from './DeliveryOrderState.ts';
+import { DeliveryCommandReceipts, type DeliveryCommandReceipt } from './DeliveryCommandReceipts.ts';
 import type { DeliveryOrderCommandOptions, DeliveryOrderStore } from './DeliveryOrderStore.ts';
 import { FileLock, log } from '../../../../host/kernel/util.ts';
 
-interface DeliveryCommandReceipt {
-  readonly id: string;
-  readonly key: string;
-  readonly digest: string;
-  readonly response: DeliveryOrder;
-}
 type PersistedState = { schema: 1; sequence: number; orders: DeliveryOrder[]; commands?: DeliveryCommandReceipt[] };
 
 /** A single-writer durable snapshot: state, sequence and idempotent command results are committed together. */
@@ -117,18 +112,10 @@ export class DeliveryRepository implements DeliveryOrderStore {
 
   private read(): PersistedState {
     try {
-      const stored = DeliveryStoredState.parse(JSON.parse(readFileSync(this.file, 'utf8')) as unknown);
-      const raw = JSON.parse(readFileSync(this.file, 'utf8')) as Record<string, unknown>;
-      const commands = raw['commands'];
-      if (commands !== undefined) {
-        if (!Array.isArray(commands) || !commands.every((item) => item !== null && typeof item === 'object' && typeof (item as { id?: unknown }).id === 'string' && typeof (item as { key?: unknown }).key === 'string' && typeof (item as { digest?: unknown }).digest === 'string' && (item as { response?: unknown }).response !== null && typeof (item as { response?: unknown }).response === 'object')) {
-          throw AppError.internal('Malformed delivery command receipts', 'none');
-        }
-      }
-      return { ...stored, ...(commands === undefined ? {} : { commands: commands as DeliveryCommandReceipt[] }) };
+      return DeliveryRepository.persisted(JSON.parse(readFileSync(this.file, 'utf8')) as unknown);
     } catch (error) {
       try {
-        const backup = DeliveryStoredState.parse(JSON.parse(readFileSync(`${this.file}.bak`, 'utf8')) as unknown);
+        const backup = DeliveryRepository.persisted(JSON.parse(readFileSync(`${this.file}.bak`, 'utf8')) as unknown);
         const quarantine = `${this.file}.corrupt-${String(Date.now())}`;
         try { renameSync(this.file, quarantine); } catch { /* quarantine failure preserves original bytes */ }
         log.warn('delivery.orders.recovered', { quarantine, source: 'backup' });
@@ -138,6 +125,13 @@ export class DeliveryRepository implements DeliveryOrderStore {
         throw AppError.fromUnknown(error);
       }
     }
+  }
+
+  /** Validate both the aggregate snapshot and its durable replay records, including backup candidates. */
+  private static persisted(raw: unknown): PersistedState {
+    const stored = DeliveryStoredState.parse(raw);
+    const commands = (raw as Record<string, unknown>)['commands'];
+    return commands === undefined ? stored : { ...stored, commands: DeliveryCommandReceipts.parseLegacy(commands) };
   }
 
   private cleanupTemps(): void {
