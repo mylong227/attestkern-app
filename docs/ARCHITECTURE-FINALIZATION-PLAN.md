@@ -17,6 +17,12 @@
 
 2026-12-18 验证收据：`npm run verify` 全链通过；前后端判据 278 文件 / 1314 用例通过，桌面 58 条通过，真实 `serve` 冒烟验证 fragment bootstrap、一次性交换、Cookie RPC、原生内核加载、`X-Request-Id`/`X-Trace-Id` 回传与结构化 `method_not_found`，并新增 W3 的 HTTP/嵌入错误 parity、超时/断连生命周期、受控子进程 trace 字段与 RPC 运行域裸 `Error` 白名单门禁。上述结果不等于真实桌面 GUI、签名安装包或发行后升级验收。
 
+### 2026-12-22 W10 搜索命中上限统一归一化，杜绝非有限上限和超界结果
+
+- `WorkspaceContentSearch.search` 原先把外部 `limit` 仅 floor 并夹到下限 1，没有执行其文档与配置的命中上限；实测默认上限 20 时传 `Infinity` 或 `NaN` 会返回全部 25 个匹配文件且 `truncated=false`，传 100 同样返回 25。`SessionContentSearch.searchOf` 将 `NaN` 直接传入 `slice(0, capped)`，结果为空却仍标截断。`WorkspaceSearchService.search` 的 `NaN` 上限使 `searchFiles` 比较条件失效并返回所有命中，文件/聊天与传给内容扫描的 limit 也可能不一致。现三处将 limit 归一为有限整数：`NaN` 回落到各自缺省上限（20／8／内容搜索配置上限），±Infinity 分别钳到上限／下限，越界、负数、零与小数均夹到有效范围；两处内容搜索现在不会超过配置上限，`search.all` 的同一有限整数上限传给文件、聊天及两类内容扫描。调用方省略或传有限正整数的原有语义不变。
+- 定向测试用临时真实文件与真实 `RuntimeConfig`／内容搜索上限，分别通过三类服务覆盖省略、NaN、Infinity、超大值、小数、零与负数，检查实际返回数、截断标记、去重与匹配内容，并验证两种内容扫描收到的同一上限以及原有 WorkspaceContentSearch、SessionSearch 和真实 native JS parity 不回归。边界：这是服务层对 `limit` 归一与输出条数的修复；不改变无效 RPC 入参（如字符串或 null）的宽容默认行为、不新增联网、不改内核路径遍历上限、不保证扫描耗时、不覆盖真实浏览器/桌面或以其他非数字对象作为 limit 的情形，也不等同于完整 W10 验收。
+- 验证：新增 `tests/SearchResultLimitBounds.test.ts` 3 条通过；与 `WorkspaceContentSearch.test.ts` 4 条、`SessionSearch.test.ts` 7 条、`FsResearchParity.test.ts` 5 条合计 19 条通过。六工程 `typecheck`、`typecheck:tests`、`docs:check`、`arch:modules`（965 文件/5023 导入/25 域）、`kernel:check`、`check:exports` 通过。未重跑全量套件。
+
 ### 2026-12-22 W10 工作区切换写盘失败后恢复运行时配置并失效缓存
 
 - `ServerServices.switchWorkspace` 在重基并 `ConfigFactory.build` 出新配置后，先覆盖 `options.config` 并失效 Agent/图缓存，再让 `commitWorkspaceSwitch` 落盘。底层 Round 57 已能回滚列表与当前根，但上层 catch 原先只尝试回切所有权：实测提交写盘失败后，配置存储仍报旧根，运行时 `options.config.workspaceRoot` 和新建沙箱却停在新根，且因 `isWorkspaceSwitchNoop` 还会跳过重试。现在提交前保留旧配置引用，catch 经私有 `rollbackWorkspaceSwitch` 恢复同一旧配置、再次失效 Agent 与图缓存，再尽力回切所有权；补偿异常不覆盖原写盘错误，不改变成功切换、所有权租约与配置存储既有语义。

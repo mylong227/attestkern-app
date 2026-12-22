@@ -90,7 +90,9 @@ export class SessionContentSearch {
     if (needle.length < CONTENT_SEARCH_LIMITS.queryMin || needle.length > CONTENT_SEARCH_LIMITS.queryMax) {
       return { hits: [], truncated: false };
     }
-    const capped = Math.max(1, Math.min(limit, 20));
+    // 结果条数遵循声明的 1–20 整数界；NaN 回落默认 8，Infinity 钳到上界。
+    const requested = Number.isNaN(limit) ? 8 : limit;
+    const capped = Math.max(1, Math.min(Math.floor(requested), 20));
     let roster: readonly { sessionId: string; label: string; updatedAt: string }[] = [];
     try {
       roster = await this.sessions();

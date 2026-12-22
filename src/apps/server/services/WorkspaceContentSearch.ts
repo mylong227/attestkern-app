@@ -57,7 +57,10 @@ export class WorkspaceContentSearch {
     if (needle === '') {
       return { hits: [], truncated: false };
     }
-    const capped = Math.max(1, Math.floor(limit));
+    // 命中上限必须是有限的整数且不超过配置上界；NaN 回落缺省上限，
+    // ±Infinity 分别钳到上/下界，避免比较恒假或 slice(0, NaN) 失控。
+    const requested = Number.isNaN(limit) ? SEARCH_CONTENT_MAX_HITS : limit;
+    const capped = Math.max(1, Math.min(Math.floor(requested), SEARCH_CONTENT_MAX_HITS));
     const root = this.workspaceRoot();
     const walk = this.native?.walkFiles(root) ?? (await new WorkspaceFileLister(root).list());
     const hits: SearchHit[] = [];

@@ -122,7 +122,9 @@ export class WorkspaceSearchService {
         contentsTruncated: false,
       };
     }
-    const capped = Math.max(1, Math.min(limit, MAX_HITS));
+    // 三类来源共用同一个有限整数上限：NaN 回落缺省上限，Infinity 钳到配置上界。
+    const requested = Number.isNaN(limit) ? MAX_HITS : limit;
+    const capped = Math.max(1, Math.min(Math.floor(requested), MAX_HITS));
     const raw = await this.deps.content(needle, capped);
     const messages = raw.hits.map((m) => ({
       kind: SEARCH_HIT_KIND.chatText,
