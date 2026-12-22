@@ -227,10 +227,12 @@ export class CliAgentCmds extends CliNativeCmds {
       );
       return 2;
     }
+    // Read the user-supplied workflow file before options are interpreted, but keep
+    // I/O failures distinct from JSON syntax failures at the command boundary.
     let def: WorkflowDef | undefined;
     if (file !== undefined) {
       try {
-        def = JSON.parse(await readFile(resolve(file), 'utf8')) as WorkflowDef;
+        def = await this.loadWorkflowFile(file);
       } catch (error) {
         console.error(`工作流文件读取/解析失败: ${ArgParser.messageOf(error)}`);
         return 1;
@@ -275,6 +277,21 @@ export class CliAgentCmds extends CliNativeCmds {
       // 规格非法 / 运行日志缺失或损坏 / 与 runId 记录不一致：fail-closed，给可读原因而非堆栈。
       console.error(`工作流执行失败: ${ArgParser.messageOf(error)}`);
       return 1;
+    }
+  }
+
+  /**
+   * 读取 CLI 工作流定义文件并解码 JSON。
+   * @param file 用户传入的工作流文件路径。
+   * @returns 解码后的工作流定义。
+   * @throws Error 文件读取失败保留原 I/O 诊断；JSON 语法失败给出固定提示，不回显解析器正文或输入片段。
+   */
+  private async loadWorkflowFile(file: string): Promise<WorkflowDef> {
+    const text = await readFile(resolve(file), 'utf8');
+    try {
+      return JSON.parse(text) as WorkflowDef;
+    } catch {
+      throw new Error(AppText.t('工作流文件不是合法 JSON'));
     }
   }
 

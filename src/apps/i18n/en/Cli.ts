@@ -272,6 +272,7 @@ export const CLI: Readonly<Record<string, string>> = {
   'JSON 参数必须是合法的对象（数组或标量无效）':
     'JSON arguments must be a valid object (arrays and scalars are invalid)',
   'native --submission 必须是合法 JSON': 'native --submission must be valid JSON',
+  '工作流文件不是合法 JSON': 'Workflow file is not valid JSON',
   'native tool-call 需要 --name NAME [--args JSON] [--call-id ID]':
     'native tool-call requires --name NAME [--args JSON] [--call-id ID]',
   '用法: attestkern native info|ping|tools|approval --name N [--args JSON] | session-submit --submission JSON | context | tool-call --name N [--args JSON] [--call-id ID] | bench [--iterations N]\n':

@@ -17,6 +17,12 @@
 
 2026-12-18 验证收据：`npm run verify` 全链通过；前后端判据 278 文件 / 1314 用例通过，桌面 58 条通过，真实 `serve` 冒烟验证 fragment bootstrap、一次性交换、Cookie RPC、原生内核加载、`X-Request-Id`/`X-Trace-Id` 回传与结构化 `method_not_found`，并新增 W3 的 HTTP/嵌入错误 parity、超时/断连生命周期、受控子进程 trace 字段与 RPC 运行域裸 `Error` 白名单门禁。上述结果不等于真实桌面 GUI、签名安装包或发行后升级验收。
 
+### 2026-12-22 CLI workflow 文件畸形 JSON 返回固定诊断
+
+- `CliAgentCmds.runWorkflow` 原先把读取文件与 `JSON.parse` 放在同一个 catch，并把 `SyntaxError` 正文直接写进 `工作流文件读取/解析失败`；坏 JSON 会把解析位置、输入片段和前导 BOM 带到 CLI 诊断，容易被误认为 I/O 故障。现将文件解码提至 `loadWorkflowFile`，只把 JSON 语法失败固定为 `工作流文件不是合法 JSON`，外层输出 `工作流文件读取/解析失败: 工作流文件不是合法 JSON`，错误正文不拼接路径、解析器正文或输入片段；不改写输入文件。缺文件等读取失败仍保留原 I/O 诊断，合法解码后的工作流结构校验仍由 runner 负责。
+- 实测普通文本、截断、尾随垃圾、非法转义、BOM 前缀与空文件均在读入前返回固定提示；缺文件仍报 `ENOENT`。合法 JSON 文件仍可解码并到达原有 `--help` 短路，缺 `--file`/`--resume-run` 仍为退出码 2 的用法提示；固定文案已加入英文 `AppText` 分片并通过覆盖门禁。
+- 验证：新增 `tests/CliWorkflowFileJsonBoundary.test.ts` 2 条通过；与 `AppTextCoverage.test.ts` 3 条、`CliNativeMcpJsonBoundary.test.ts` 3 条、`CliModelRouterFileJsonBoundary.test.ts` 2 条合计 10 条通过。六工程 `typecheck`、`typecheck:tests`、`docs:check`、`arch:modules`（965 文件/5021 导入/25 域）、`check:exports` 通过。未重跑全量；仅覆盖本地 CLI 工作流文件解码边界，不代表工作流执行/恢复、真实 CLI 进程或发行包、外部模型与工具副作用或完整 W3/W7 验收。
+
 ### 2026-12-22 W3/W7 CLI native/MCP JSON 参数解码收敛为固定对象错误
 
 - `CliBuildConfig.parseJsonObject` 原先直接 `JSON.parse` 并把结果断言为对象：畸形 JSON 走原生内核或 MCP 错误输出时带原始解析器正文和输入片段，数组／标量也可能进入原生工具参数或 `callTool`。现仅将语法失败和非数组对象的结果归一为固定 `ConfigError`（`JSON 参数必须是合法的对象（数组或标量无效）`），不回显解析器细节；原生审批、工具调用、MCP 调用共用该出口。MCP 参数提前到建立外部连接之前解码；未知键与嵌套对象照常解码。原生 `--submission` 保留任意合法 JSON 值供内核做结构校验，语法失败固定为 `native --submission 必须是合法 JSON`，不回显原始 `SyntaxError`。
