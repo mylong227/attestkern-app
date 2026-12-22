@@ -17,6 +17,12 @@
 
 2026-12-18 验证收据：`npm run verify` 全链通过；前后端判据 278 文件 / 1314 用例通过，桌面 58 条通过，真实 `serve` 冒烟验证 fragment bootstrap、一次性交换、Cookie RPC、原生内核加载、`X-Request-Id`/`X-Trace-Id` 回传与结构化 `method_not_found`，并新增 W3 的 HTTP/嵌入错误 parity、超时/断连生命周期、受控子进程 trace 字段与 RPC 运行域裸 `Error` 白名单门禁。上述结果不等于真实桌面 GUI、签名安装包或发行后升级验收。
 
+### 2026-12-22 W6 HTML 嵌入审计复核脚本对畸形报告 fail-closed 且不裸抛
+
+- `AUDIT_VERIFIER_SCRIPT` 原先把 `report.records || []` 和可选 `summary`／`coverage`／`redaction` 当作可信形状：解码后的报告为顶层 `null`、记录项为 `null`，或缺少 `records`／`summary`／`source` 时，可在浏览器复核按钮里裸抛 TypeError，或静默按空链判为「链完整」。现按 `AuditReportVerifier` 的容器形状边界校验顶层报告、完整性、摘要、来源、覆盖、脱敏与每条链记录；缺字段、容器为 `null`／数组／标量均显示既有不可信徽标与 `malformed` 结论，不回显报告内容，不把空壳或坏记录判成已证明。成功文案仍只代表载荷链完整，不等于真实浏览器页面验收或文件级自指纹复核。
+- 内嵌规范序列化器 `canon` 补上与内核 `Jcs` 对齐的嵌套深度上限（64 层）、非有限数字拒绝与非法 JSON 值拒绝；记录或脱敏摘要不能规范重算时返回 `malformed`，不裸抛、不静默改写。保留 SHA-256、键序、字符串转义与链公式，`AuditCanonicalJcsGolden` 的既有规范矩阵仍逐字节一致；正常真实 `AuditReportBuilder` 生成并经 `AuditHtmlRenderer` 渲染的载荷、记录篡改的 `hash` 判定、坏语法 `bad-json`、缺失载荷 `missing-payload` 及原有 `schema`／`algorithm`／`genesis`／`prev`／`count`／`redaction`／`head`／`summary`／`coverage` 判定保持；未更改 Node 复核器或报告渲染结构。
+- 验证：新增 `tests/AuditEmbeddedVerifierShapeBoundary.test.ts` 2 条通过；以真实 HTML 渲染输出抽取载荷与脚本，在模拟 DOM 中执行内嵌脚本并断言徽标、文案、点击重跑与 Node `verify` 结论；另实际调用脚本的规范函数对照 `Jcs` 验证 64／65 层与 `Infinity`／数组 `undefined` 边界。与 `AuditCanonicalJcsGolden.test.ts` 4 条、`AuditReportShapeBoundary.test.ts` 2 条、`AuditReportPayloadJsonBoundary.test.ts` 2 条合计 10 条通过；`AppTextCoverage.test.ts` 3 条也通过。六工程 `typecheck`、`typecheck:tests`、`docs:check`、`arch:modules`（965 文件/5023 导入/25 域）、`kernel:check`、`check:exports` 通过。未重跑全量；未在真实浏览器／邮件预览、真实离线交付或完整 W6 取证验收中执行，本次仅覆盖本地嵌入脚本的畸形载荷形状与规范序列化边界。
+
 ### 2026-12-22 W6 审计报告复核拒绝畸形解码形状并返回稳定结论
 
 - 审计报告读取器只对 `records` 数组和 `integrity` 存在性做入口检查，后续复核直接解引用 `integrity.algorithm`、`summary.total`、`records[i].prev`／`record` 等字段。合法 JSON 解码后若这些容器为 `null`／数组、缺字段或记录项为 `null`／数组，`AuditReportVerifier.verify` 会裸抛 TypeError，既不能形成报告结论，也让 `AuditTool.verify` 在组装 `records.length`／`integrity.head` 时再次失败。现在复核前检查报告、完整性、摘要、来源、覆盖、脱敏与每条链记录的对象／数组形状；缺失或错误类型统一返回 `{ok:false, brokenAt:null, reason:'malformed'}`。记录无法按 JCS 规范重算（如解析出的非有限数或超限嵌套）也只返回该稳定结论，不判合格，不裸抛，不改写失败报告原文。既有 schema、algorithm、genesis、count、链哈希、脱敏、head、summary、coverage 与文件自指纹判定仍按原顺序工作。
