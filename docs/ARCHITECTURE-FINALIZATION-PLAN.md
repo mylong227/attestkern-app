@@ -17,6 +17,12 @@
 
 2026-12-18 验证收据：`npm run verify` 全链通过；前后端判据 278 文件 / 1314 用例通过，桌面 58 条通过，真实 `serve` 冒烟验证 fragment bootstrap、一次性交换、Cookie RPC、原生内核加载、`X-Request-Id`/`X-Trace-Id` 回传与结构化 `method_not_found`，并新增 W3 的 HTTP/嵌入错误 parity、超时/断连生命周期、受控子进程 trace 字段与 RPC 运行域裸 `Error` 白名单门禁。上述结果不等于真实桌面 GUI、签名安装包或发行后升级验收。
 
+### 2026-12-22 W8 旧自动化迁移只在合法区间导入并保持重复 ID 幂等
+
+- `ServerAutomations.migrateLegacyFile` 原先只检查旧条目的 `intervalMinutes` 是 number，未校验创建任务已有的整数与 5–1440 范围。旧文件中的负数、零、小数或超上限值会被写入 `routines.json`，随后 `RoutineScheduler` 加载时当成无效条目丢弃并记录 `routine.store.invalid_entries`；由于迁移总览按筛选后的原始条目数报告且随后改名旧文件，仍会显示已迁移，实际部分任务消失。现在导入筛选沿用 `create` 的整数与 5–1440 分钟边界；不合法旧条目保留在原 `.migrated` 文件中不被调度或消费，合法邻居及 `lastRun` 偏移保留。`known` 集合在每成功导入一条后登记该 ID，重复 ID 仅导入首次出现者，迁移日志统计实际追加数量而非原数组长度，避免重复 `add` 覆盖与误导性计数；已存在的同 scope 条目仍保持既有按 id 跳过。
+- 实测隔离临时家目录，分别注入负数、零、小数、低于下界、超过上界和 JSON 超出有限数范围的旧区间，并核对 `routines.json` 只落合法邻居、实际 DTO 和调度器不出现被拒条目、合法邻居上次运行时间仍生效以及 `.migrated` 证据存在。重复 `legacy-dup` 只保留首条并按该 ID 幂等重启，后续删除只移除目标且邻接任务保留。此次不改调度器/内核、新建任务校验或其他旧字段的迁移规则，不声称清理历史损坏 `routines.json`、保证任意跨作用域名称冲突下迁移原子完成或完成 W8 全部升级验收。
+- 验证：新增 `tests/ServerAutomationsLegacyBounds.test.ts` 2 条通过；与 `ServerAutomations.test.ts` 3 条、`ServerAutomationToggleAtomicity.test.ts` 2 条合计 7 条通过。六工程 `typecheck`、`typecheck:tests`、`docs:check`、`arch:modules`（965 文件/5023 导入/25 域）、`kernel:check`、`check:exports` 通过。未重跑全量套件；仅覆盖本地旧自动化迁移的区间筛选与批内重复 ID，不代表真实用户旧配置升级或完整 W8 验收。
+
 ### 2026-12-22 W10 server 配置工作区添加/移除/切换在写盘失败时回滚内存状态
 
 - `ServerConfigStore.addWorkspace`、`removeWorkspace`、`commitWorkspaceSwitch` 原先先改 `overrides` 再 `persist()`。用户级配置被外部持有或写入失败时，调用抛错但内存仍有新增目录／删掉的目录／未持久化的新当前工作区，`workspace()`、`config.get` 与 UI 和磁盘不一致。现在三者统一经私有 `commitWorkspaceOverrides` 暂存候选覆盖，`persist()` 成功才保留；失败恢复先前 `overrides` 并原样重抛，不吞错、不改写现有配置字节，也不改持久化布局或工作区路径归一规则。

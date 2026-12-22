@@ -336,6 +336,9 @@ export class ServerAutomations {
           typeof r['name'] === 'string' &&
           typeof r['prompt'] === 'string' &&
           typeof r['intervalMinutes'] === 'number' &&
+          Number.isInteger(r['intervalMinutes']) &&
+          r['intervalMinutes'] >= 5 &&
+          r['intervalMinutes'] <= 1440 &&
           typeof r['enabled'] === 'boolean' &&
           typeof r['createdAt'] === 'string'
         );
@@ -349,6 +352,7 @@ export class ServerAutomations {
         .map((routine) => routine.id)
         .filter((id): id is string => id !== undefined),
     );
+    let imported = 0;
     for (const item of legacy) {
       if (known.has(item.id)) continue;
       const base = Date.parse(item.lastRunAt ?? item.createdAt);
@@ -363,8 +367,10 @@ export class ServerAutomations {
         createdAt: item.createdAt,
         ...(Number.isNaN(base) ? {} : { lastRun: base }),
       });
+      known.add(item.id);
+      imported += 1;
     }
-    this.retireLegacyFile(`已迁移 ${String(legacy.length)} 条`);
+    this.retireLegacyFile(`已迁移 ${String(imported)} 条`);
   }
 
   /** 旧文件退役留证：改名 `.migrated`（改名失败不阻断，下次按 id 幂等重扫）。 */
