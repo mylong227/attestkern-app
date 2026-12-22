@@ -328,10 +328,12 @@ export class ImpactReportStore {
       const file = join(directory, 'dismissals.jsonl');
       if (!existsSync(file)) return [];
       try {
-        return readFileSync(file, 'utf8')
+        const records = readFileSync(file, 'utf8')
           .split('\n')
           .filter((line) => line.trim() !== '')
-          .map((line) => JSON.parse(line) as ImpactDismissal)
+          .map((line) => JSON.parse(line) as unknown);
+        return records
+          .map((item) => ImpactReportStore.dismissalOf(item))
           .filter((item) => item.reportId === report.id && item.reportHash === report.contentHash);
       } catch {
         throw new AppError({
@@ -341,6 +343,22 @@ export class ImpactReportStore {
         });
       }
     });
+  }
+
+  /** Reject malformed persisted dismissal records instead of dropping or mistaking them for fresh evidence. */
+  private static dismissalOf(raw: unknown): ImpactDismissal {
+    if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('invalid dismissal');
+    const record = raw as Record<string, unknown>;
+    const fields = ['reportId', 'reportHash', 'findingId', 'reason', 'actorId', 'createdAt'] as const;
+    for (const field of fields) {
+      if (typeof record[field] !== 'string' || record[field].trim() === '') throw new Error('invalid dismissal');
+    }
+    const dismissal = record as unknown as ImpactDismissal;
+    if (!/^imp_[a-f0-9-]{36}$/u.test(dismissal.reportId) || !/^[a-f0-9]{64}$/u.test(dismissal.reportHash)) {
+      throw new Error('invalid dismissal identity');
+    }
+    if (!Number.isFinite(Date.parse(dismissal.createdAt))) throw new Error('invalid dismissal timestamp');
+    return dismissal;
   }
 
   private ensureOpen(): void {

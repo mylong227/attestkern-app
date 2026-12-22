@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
@@ -21,6 +21,8 @@ import type { ImpactDeliveryRead } from '../src/apps/server/services/impact/Impa
 import type { ImpactCollaborationRead } from '../src/apps/server/services/impact/ImpactCollaborationRead.ts';
 import type { DeliveryOrder } from '../src/types/delivery/DeliveryOrder.ts';
 import { FileLock } from '../src/host/kernel/util.ts';
+import { AppError } from '../src/apps/server/runtime/AppError.ts';
+import type { ImpactReport } from '@attestkern/app-contracts';
 
 function fixture() {
   const root = mkdtempSync(join(tmpdir(), 'attestkern-impact-'));
@@ -468,6 +470,94 @@ test('dismiss appends once and validates report hash and finding id', async () =
     await assert.rejects(project.dismiss({ id: created.report.id, findingId: 'missing', reason: 'why', reportHash: created.report.contentHash }), /不存在/);
   } finally {
     project.close();
+  }
+});
+
+test('malformed persisted dismissals fail closed and cannot impersonate or duplicate an existing acceptance', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-impact-dismissal-'));
+  const directory = join(root, 'impact');
+  const store = new ImpactReportStore(directory);
+  try {
+    const draft: Omit<ImpactReport, 'contentHash'> = {
+      schema: 1,
+      id: ImpactReportStore.nextId(),
+      repo: 'repo',
+      base: 'a'.repeat(40),
+      head: 'b'.repeat(40),
+      policyVersion: 1,
+      requestId: 'dismiss-validation',
+      status: 'complete',
+      riskLevel: 'low',
+      createdAt: new Date().toISOString(),
+      durationMs: 0,
+      summary: { changedFiles: 0, filesByCategory: {}, affectedOrders: 0, affectedTasks: 0, findings: 0 },
+      files: [],
+      findings: [],
+      affected: [],
+      warnings: [],
+    };
+    const created = await store.create({ ...draft, contentHash: ImpactReportStore.hashOf(draft as ImpactReport) });
+    const evidence = join(directory, 'dismissals.jsonl');
+    const valid = {
+      reportId: created.id,
+      reportHash: created.contentHash,
+      findingId: 'finding-1',
+      reason: 'accepted after review',
+      actorId: 'owner',
+      createdAt: '2026-12-21T10:00:00.000Z',
+    };
+    writeFileSync(evidence, `${JSON.stringify(valid)}\n`);
+    const persistRequest = { report: created, findingId: 'finding-1', reason: 'retry', actorId: 'owner' };
+    // Identical finding replay returns the original decision and does not append another line.
+    const replay = await store.dismiss(persistRequest);
+    assert.deepEqual(replay.dismissal, valid);
+    assert.equal(replay.dismissals.length, 1);
+    assert.equal(readFileSync(evidence, 'utf8'), `${JSON.stringify(valid)}\n`);
+
+    // Records for another report remain valid, but malformed rows must not be silently discarded (including
+    // rows that are not for this report). Every failure leaves the original line and no new append.
+    const invalidRows: readonly unknown[] = [
+      { ...valid, reason: '' }, { ...valid, actorId: '  ' }, { ...valid, createdAt: '' },
+      { ...valid, reportHash: 'short' }, { ...valid, reportId: 'not-a-report-id' },
+      { ...valid, createdAt: 'not a timestamp' }, [valid], null,
+      { findingId: 'another-report' }, true,
+    ];
+    for (const invalid of invalidRows) {
+      const line = `${JSON.stringify(invalid)}\n`;
+      writeFileSync(evidence, line);
+      await assert.rejects(
+        store.dismiss(persistRequest),
+        (error: unknown) => {
+          assert.ok(error instanceof AppError);
+          if (!(error instanceof AppError)) return false;
+          assert.equal(error.appCode, 'internal');
+          assert.equal(error.effect, 'none');
+          assert.match(error.message, /豁免记录损坏/u);
+          return true;
+        },
+        `malformed record must fail closed: ${line}`,
+      );
+      assert.equal(readFileSync(evidence, 'utf8'), line);
+    }
+
+    // Records for different reports are retained on disk and excluded from this report's filtered history.
+    const other = { ...valid, reportId: ImpactReportStore.nextId(), findingId: 'other-finding', reason: 'other' };
+    writeFileSync(evidence, `${JSON.stringify(valid)}\n${JSON.stringify(other)}\n`);
+    const filtered = await store.dismiss(persistRequest);
+    assert.deepEqual(filtered.dismissals, [valid]);
+    // A different finding still appends once and retains the other report's accepted decision.
+    const next = await store.dismiss({ ...persistRequest, findingId: 'finding-2', reason: 'second' });
+    assert.equal(next.dismissals.length, 2);
+    assert.equal(next.dismissal.findingId, 'finding-2');
+    assert.equal(readFileSync(evidence, 'utf8').trimEnd().split('\n').length, 3);
+    // Duplicate existing lines remain readable history; deduplication returns the first persisted decision.
+    writeFileSync(evidence, `${JSON.stringify(valid)}\n${JSON.stringify({ ...valid, reason: 'duplicate' })}\n`);
+    const duplicates = await store.dismiss(persistRequest);
+    assert.equal(duplicates.dismissals.length, 2);
+    assert.equal(duplicates.dismissal.reason, valid.reason);
+  } finally {
+    store.close();
+    rmSync(root, { recursive: true, force: true });
   }
 });
 
