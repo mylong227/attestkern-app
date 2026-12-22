@@ -21,7 +21,7 @@ export class GitHubDeliveryClient {
     const length = result.headers.get('content-length');
     if (length && Number(length) > 4_000_000) throw AppError.internal('GitHub response too large', 'none');
     const text = await result.text(); if (text.length > 4_000_000) throw AppError.internal('GitHub response too large', 'none');
-    return text ? JSON.parse(text) as unknown : {};
+    return text ? CollaborationInput.jsonValue(text, 'GitHub JSON response') : {};
   }
   public async list(token: string, path: string, key?: string): Promise<Record<string, unknown>[]> {
     const result: Record<string, unknown>[] = [];

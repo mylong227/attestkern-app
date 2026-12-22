@@ -29,6 +29,35 @@ export class CollaborationInput {
     if (value === null || typeof value !== 'object' || Array.isArray(value)) throw AppError.validation('Expected an object');
     return value as Record<string, unknown>;
   }
+  /**
+   * Parse untrusted JSON text and require a top-level object. Syntax failures are
+   * bounded validation errors: raw parser output and the supplied payload stay out
+   * of callers, logs and protocol responses.
+   */
+  public static jsonObject(raw: string, label: string): Record<string, unknown> {
+    const parsed = this.parseJson(raw);
+    if (!parsed.ok) throw AppError.validation('Invalid ' + label);
+    return this.record(parsed.value);
+  }
+  /**
+   * Decode an upstream JSON value without propagating parser text. The caller
+   * decides whether the value has the expected shape. The response may belong
+   * to an upstream mutation, so the failure effect remains conservatively possible.
+   */
+  public static jsonValue(raw: string, label: string): unknown {
+    const parsed = this.parseJson(raw);
+    if (!parsed.ok) throw AppError.internal('Invalid ' + label);
+    return parsed.value;
+  }
+  private static parseJson(raw: string): { readonly ok: true; readonly value: unknown } | { readonly ok: false } {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(raw) as unknown;
+    } catch {
+      return { ok: false };
+    }
+    return { ok: true, value: parsed };
+  }
   public static text(value: unknown, label: string, max = 16000): string {
     if (typeof value !== 'string' || !value.trim() || value.length > max || value.includes('\0')) throw AppError.validation('Invalid ' + label);
     return value.trim();

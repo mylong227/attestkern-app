@@ -14,6 +14,7 @@ import { CollaborationTeamGateway } from '../src/apps/server/services/collaborat
 import { CollaborationStateValidator } from '../src/apps/server/services/collaboration/CollaborationStateValidator.ts';
 import { MeteredDeliveryModel } from '../src/apps/server/services/collaboration/MeteredDeliveryModel.ts';
 import { GitHubDeliveryClient } from '../src/apps/server/services/collaboration/GitHubDeliveryClient.ts';
+import { AppError } from '../src/apps/server/runtime/AppError.ts';
 import { DeliveryService } from '../src/apps/server/services/delivery/DeliveryService.ts';
 import type { CollaborationOrder } from '../src/types/delivery/CollaborationOrder.ts';
 import type { CollaborationService } from '../src/apps/server/services/collaboration/CollaborationService.ts';
@@ -189,6 +190,24 @@ test('member gateway rejects owner RPC, file routes, cross-origin calls and revo
     assert.equal((await fetch(address + '/api', { method: 'POST', headers: { ...headers, Origin: 'https://evil.example' }, body: '{}' })).status, 403);
     assert.equal((await fetch(address + '/api', { method: 'POST', headers, body: '{"actorId":"local-owner"}' })).status, 200);
     assert.equal(seen, member.id);
+    // Malformed authenticated request text is a bounded 400, not a raw parser exception or echoed input.
+    const marker = 'member-body-marker-do-not-echo';
+    for (const bad of ['{', `{"actorId":"${marker}"`, 'null', '[]', '7']) {
+      const before = JSON.stringify(store.read());
+      const response = await fetch(address + '/api', { method: 'POST', headers, body: bad });
+      assert.equal(response.status, 400, bad);
+      const text = await response.text();
+      assert.equal(text.includes(marker), false, bad);
+      assert.equal(text.includes('Expected property name'), false, bad);
+      assert.equal(text.includes('Unexpected'), false, bad);
+      const body = JSON.parse(text) as { error: { code: string; effect: string; message: string; retryable: boolean } };
+      assert.equal(body.error.code, 'validation_failed');
+      assert.equal(body.error.effect, 'none');
+      assert.equal(body.error.retryable, false);
+      assert.ok(body.error.message === 'Invalid JSON body' || body.error.message === 'Expected an object');
+      assert.equal(JSON.stringify(store.read()), before);
+    }
+    assert.equal(seen, member.id, 'invalid request must not dispatch an operation');
     access.revoke(owner, member.id, store.read().version);
     assert.equal((await fetch(address + '/api', { method: 'POST', headers, body: '{}' })).status, 403);
     assert.ok(!JSON.stringify(store.read()).includes(member.token));
@@ -204,6 +223,26 @@ test('GitHub adapter sends scoped headers, refuses redirects and excludes creden
   });
   await assert.rejects(client.call('private-token', '/repos/test/repo'), (error: unknown) => error instanceof Error && /403/.test(error.message) && !/private-token/.test(error.message));
   await assert.rejects(client.call('private-token', 'https://evil.example'), /Invalid/);
+  const marker = 'upstream-private-body-marker';
+  for (const text of [`{${marker}`, '', '[]']) {
+    const response = new GitHubDeliveryClient(async () => new Response(text, { status: 200 }));
+    try {
+      if (text === '') {
+        assert.deepEqual(await response.call('private-token', '/repos/test/repo'), {});
+        continue;
+      }
+      if (text === '[]') {
+        assert.deepEqual(await response.call('private-token', '/repos/test/repo'), [], 'valid JSON arrays remain readable for collection endpoints');
+        continue;
+      }
+      await assert.rejects(response.call('private-token', '/repos/test/repo'), (error: unknown) => {
+        return error instanceof AppError && error.appCode === 'internal' && error.effect === 'possible'
+          && error.retryable === false && error.message === 'Invalid GitHub JSON response';
+      });
+    } finally {
+      response.close();
+    }
+  }
 });
 
 function repository(root: string, name: string) {

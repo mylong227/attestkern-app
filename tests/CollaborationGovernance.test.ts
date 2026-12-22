@@ -216,6 +216,51 @@ test('member gateway exposes only the signed webhook route without the workstati
   } finally { await gateway.close(); store.close(); }
 });
 
+test('signed malformed webhook JSON returns no raw parser text and performs no intake, receipt or repair', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-webhook-json-'));
+  const store = storeAt(root);
+  try {
+    addProjectRepository(store, root);
+    const org = store.read().organizations[0]!, order = orderRecord(org.id), pull = pullRecord(order.id);
+    store.change((state) => { state.orders.push(order); state.pullRequests.push(pull); });
+    const access = new CollaborationAccess(store, 'project'), repositories = new CollaborationRepositories(store, access, new DeliveryGit(join(root, 'indices')), 'project');
+    let repairCalls = 0;
+    const execution = { order: (id: string) => id === order.id ? order : (() => { throw new Error('unknown order'); })() } as unknown as CollaborationExecution;
+    const repairs = { trigger: async () => { repairCalls += 1; return order; } } as unknown as CollaborationRepairs;
+    const webhooks = new CollaborationWebhooks(store, access, repositories, execution, repairs, join(root, 'webhooks'));
+    const secret = 's'.repeat(40);
+    webhooks.configure(owner, { repositoryId: 'repo', secret, autoRepair: true, repairSources: ['checks'] }, store.read().version);
+    const marker = 'signed-malformed-webhook-marker';
+    for (const bodyText of [`{${marker}`, 'null', '[]', '7', '{}', '{"repository":{}}']) {
+      const body = Buffer.from(bodyText);
+      const signature = 'sha256=' + createHmac('sha256', secret).update(body).digest('hex');
+      const before = JSON.stringify(store.read());
+      await assert.rejects(webhooks.receive('check_run', 'bad-delivery', signature, body), (error: unknown) => {
+        assert.ok(error instanceof Error);
+        if (!(error instanceof Error)) return false;
+        assert.match(error.message, /Invalid webhook|repository|Expected an object/u);
+        assert.equal(error.message.includes(marker), false);
+        return true;
+      });
+      assert.equal(JSON.stringify(store.read()), before, 'rejected body must not update receipts, audit, webhook metadata or PRs');
+    }
+    assert.equal(repairCalls, 0);
+    // The valid signed payload and normal deduplication remain intact after rejected bodies.
+    const payload = JSON.stringify({ repository: { full_name: 'acme/repo' }, check_run: { head_sha: pull.head, conclusion: 'failure', pull_requests: [{ number: 7 }], name: 'required' } });
+    const signature = 'sha256=' + createHmac('sha256', secret).update(payload).digest('hex');
+    const first = await webhooks.receive('check_run', 'good-delivery', signature, Buffer.from(payload));
+    const second = await webhooks.receive('check_run', 'good-delivery', signature, Buffer.from(payload));
+    assert.equal(first.accepted, true);
+    assert.equal(first.duplicate, false);
+    assert.equal(second.duplicate, true);
+    assert.equal(repairCalls, 1);
+    await webhooks.close();
+  } finally {
+    store.close();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('webhook vault rolls back memory on persist failure and webhook rotation fails closed against a stale secret', async () => {
   const root = mkdtempSync(join(tmpdir(), 'attestkern-webhook-rotation-'));
   const vaultDir = join(root, 'webhooks');

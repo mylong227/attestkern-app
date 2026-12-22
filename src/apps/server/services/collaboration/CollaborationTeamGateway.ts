@@ -50,7 +50,7 @@ export class CollaborationTeamGateway {
         const authorization = request.headers.authorization;
         if (!authorization?.startsWith('Bearer ')) { this.json(response, 401, { error: 'Member authentication required' }); return; }
         const actor = this.access.authenticate(authorization.slice(7));
-        const input = CollaborationInput.record(JSON.parse((await this.body(request, 512000)).toString('utf8')) as unknown);
+        const input = CollaborationInput.jsonObject((await this.body(request, 512000)).toString('utf8'), 'JSON body');
         this.json(response, 200, await this.dispatch(actor, input)); return;
       }
       if (request.method !== 'GET' || !(url.pathname === '/' || url.pathname.startsWith('/assets/'))) { this.json(response, 404, { error: 'Not found' }); return; }

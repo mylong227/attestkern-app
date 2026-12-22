@@ -64,7 +64,7 @@ export class CollaborationWebhooks {
   public async receive(event: string, deliveryId: string, signature: string, body: Buffer): Promise<CollaborationWebhookResult> {
     if (body.length === 0 || body.length > 1_000_000) throw AppError.validation('Webhook body is empty or too large');
     const normalizedEvent = CollaborationInput.text(event, 'webhook event', 100), delivery = CollaborationInput.text(deliveryId, 'webhook delivery id', 200), sig = CollaborationInput.text(signature, 'webhook signature', 200);
-    const payload = CollaborationInput.record(JSON.parse(body.toString('utf8')) as unknown);
+    const payload = CollaborationInput.jsonObject(body.toString('utf8'), 'webhook payload');
     const repository = CollaborationInput.record(payload['repository']), fullName = CollaborationInput.text(repository['full_name'], 'webhook repository', 200);
     const state = this.store.read();
     const config = state.webhooks.find((item) => {

@@ -17,6 +17,12 @@
 
 2026-12-18 验证收据：`npm run verify` 全链通过；前后端判据 278 文件 / 1314 用例通过，桌面 58 条通过，真实 `serve` 冒烟验证 fragment bootstrap、一次性交换、Cookie RPC、原生内核加载、`X-Request-Id`/`X-Trace-Id` 回传与结构化 `method_not_found`，并新增 W3 的 HTTP/嵌入错误 parity、超时/断连生命周期、受控子进程 trace 字段与 RPC 运行域裸 `Error` 白名单门禁。上述结果不等于真实桌面 GUI、签名安装包或发行后升级验收。
 
+### 2026-12-22 W8 协作入口与 GitHub 上游畸形 JSON 不再外泄原始解析异常
+
+- `CollaborationTeamGateway` 的成员 `/api`、`CollaborationWebhooks.receive` 与 `GitHubDeliveryClient.call` 对请求或上游响应直接 `JSON.parse`：语法损坏会逃出原始 `SyntaxError` 及其解析正文，成员网关还会以 `effect: possible` 的内部错误返回解析器片段，上游 GitHub 响应解析失败同样绕过结构化错误边界。现 `CollaborationInput` 统一封装边界解析：成员请求和签名 webhook 的非法语法或非对象顶层转为 `validation_failed`、`effect: none`、不可重试的固定消息，鉴权与签名顺序不变，拒绝的请求不派发操作、不写 webhook 元数据、回执、审计或修复任务；成员网关返回有界 400 结构化错误。
+- `GitHubDeliveryClient` 保留空响应为 `{}` 与合法 JSON 数组/对象值，仅把语法损坏转为固定内部错误、不可重试，`effect: possible`（上游变更请求的结果仍可能已经生效），不回显任何上游响应正文。本次不改变集合查询/对象字段的既有形状校验。
+- 验证：`tests/CollaborationGovernance.test.ts` 新增 1 条签名畸形 webhook 回归，`tests/CollaborativeDelivery.test.ts` 扩展成员网关与 GitHub 适配器回归，定向按名称运行两文件相关 7 条全部通过（真实临时 SQLite 协作库、真实 HTTP 成员网关与 HMAC 校验、畸形/顶层非对象输入无副作用且不泄露标记、拒绝后正常签名载荷与重复投递仍工作、空响应与合法数组保持、合法 GitHub 工作流邻接）；六工程 `typecheck`、`typecheck:tests`、`docs:check`、`arch:modules`（964 文件/5017 导入/25 域）、`check:exports` 通过。未重跑全量套件；这是外部 HTTP/上游 JSON 解析边界修复，不代表真实 GitHub 网络集成、模型诊断 JSON 边界、协作持久化文档损坏恢复或完整 W8 验收完成。
+
 ### 2026-12-22 W6 操作账本读取拒绝畸形持久 JSON 并保持稳定错误
 
 - `OperationsRepository` 从 SQLite 读取输入、进度、错误、结果与事件时直接 `JSON.parse` 并作类型断言。损坏或形状不符的 JSON 会向调用路径抛出原始 `SyntaxError` 或 `TypeError`，反序列化失败文本可能带出存储片段；`null`/数组输入、标量或数组进度与事件还被当成 `Record` 返回。现保留原有可合法表示的结果值（含结果 `null`、标量、数组与对象）及错误自由字段归一规则；输入、进度与事件数据必须是 JSON 对象，其余 JSON 损坏统一为内部、`effect: none`、不可重试的固定错误，不输出原始解析正文，不修改记录或状态。`require`/历史回放及列表、恢复候选、活跃读取、事件读取复用同一解码边界。
