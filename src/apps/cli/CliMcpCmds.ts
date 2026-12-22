@@ -320,6 +320,8 @@ export class CliMcpCmds extends CliServerCmds {
       );
       return 2;
     }
+    // 参数在连接前解码：坏 JSON 不消耗外部连接，也不把解析器原文打到诊断。
+    const callArgs = this.parseJsonObject(this.flagValue(args, '--args'));
     const [{ SdkPreferredMcpConnector }, { McpServerCommand }] = await Promise.all([
       import('../../host/kernel/adapters-misc.ts'),
       import('../../host/extensions/protocols/mcp/McpServerCommand.ts'),
@@ -330,7 +332,7 @@ export class CliMcpCmds extends CliServerCmds {
     try {
       const result = await connection.client.callTool(
         tool,
-        this.parseJsonObject(this.flagValue(args, '--args')),
+        callArgs,
       );
       process.stdout.write(`${result.content.map((entry) => entry.text).join('\n')}\n`);
       return result.isError ? 1 : 0;

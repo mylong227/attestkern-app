@@ -161,13 +161,23 @@ export class CliBuildConfig extends CliCredentialBuild {
   /**
    * 解析 JSON 对象参数（缺省空对象）。
    * @param raw JSON 文本；undefined 或全空白视为空对象。
-   * @returns 解析出的对象；文本非法 JSON 时抛 SyntaxError。
+   * @param allowBlank 是否接受显式的空白文本；缺省 true，原生 CLI 调用传 false 以保持原 JSON.parse 行为。
+   * @returns 解析出的对象；语法失败或结果不是非数组对象时抛固定 ConfigError。
    */
-  protected parseJsonObject(raw: string | undefined): Record<string, unknown> {
-    if (raw === undefined || raw.trim() === '') {
+  protected parseJsonObject(raw: string | undefined, allowBlank = true): Record<string, unknown> {
+    if (raw === undefined || (allowBlank && raw.trim() === '')) {
       return {};
     }
-    return JSON.parse(raw) as Record<string, unknown>;
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(raw) as unknown;
+    } catch {
+      throw new ConfigError(AppText.t('JSON 参数必须是合法的对象（数组或标量无效）'));
+    }
+    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw new ConfigError(AppText.t('JSON 参数必须是合法的对象（数组或标量无效）'));
+    }
+    return parsed as Record<string, unknown>;
   }
 
   /**

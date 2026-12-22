@@ -17,6 +17,12 @@
 
 2026-12-18 验证收据：`npm run verify` 全链通过；前后端判据 278 文件 / 1314 用例通过，桌面 58 条通过，真实 `serve` 冒烟验证 fragment bootstrap、一次性交换、Cookie RPC、原生内核加载、`X-Request-Id`/`X-Trace-Id` 回传与结构化 `method_not_found`，并新增 W3 的 HTTP/嵌入错误 parity、超时/断连生命周期、受控子进程 trace 字段与 RPC 运行域裸 `Error` 白名单门禁。上述结果不等于真实桌面 GUI、签名安装包或发行后升级验收。
 
+### 2026-12-22 W3/W7 CLI native/MCP JSON 参数解码收敛为固定对象错误
+
+- `CliBuildConfig.parseJsonObject` 原先直接 `JSON.parse` 并把结果断言为对象：畸形 JSON 走原生内核或 MCP 错误输出时带原始解析器正文和输入片段，数组／标量也可能进入原生工具参数或 `callTool`。现仅将语法失败和非数组对象的结果归一为固定 `ConfigError`（`JSON 参数必须是合法的对象（数组或标量无效）`），不回显解析器细节；原生审批、工具调用、MCP 调用共用该出口。MCP 参数提前到建立外部连接之前解码；未知键与嵌套对象照常解码。原生 `--submission` 保留任意合法 JSON 值供内核做结构校验，语法失败固定为 `native --submission 必须是合法 JSON`，不回显原始 `SyntaxError`。
+- 实测坏 JSON／数组／标量与合法控制样本（MCP 缺省／空白参数仍为空对象，原生显式空白参数仍视为非法）；合法原生审批样例如常返回 `allow`，合法标量提交仍到达内核的 `kind must be a string` 形状诊断。新增两条固定文案加入英文 `AppText` 分片并通过目录覆盖门禁。
+- 验证：新增 `tests/CliNativeMcpJsonBoundary.test.ts` 3 条通过；与 `AppTextCoverage.test.ts` 3 条、`CliModelRouterFileJsonBoundary.test.ts` 2 条、`UnconfiguredModel.test.ts` 2 条合计 10 条通过。六工程 `typecheck`、`typecheck:tests`、`docs:check`、`arch:modules`（965 文件/5021 导入/25 域）、`check:exports` 通过。未重跑全量；未连接成功的外部 MCP 服务器或执行真实工具副作用，本次仅覆盖本地 JSON 参数解码与诊断边界，不代表真实 CLI 进程/发行、远程 MCP 协议或完整 W3/W7 验收。
+
 ### 2026-12-22 W3/W7 OIDC JWT 与登录中间态 JSON 解码收敛为固定错误
 
 - `OidcClient.decodeJwt` 原先把解码的 JWT 头部／载荷 JSON 直接断言为对象，语法失败抛出未包装的 `SyntaxError` 及解析器原文；数组或单个非对象值反而会被当作头部／载荷放行。现仅将头部／载荷 JSON 解码语法失败归一为 `非法 JWT：头部或载荷无法解析`；成功解码后要求二者均为非数组对象，否则给出 `非法 JWT：头部或载荷必须是对象`。签名验证与 id_token 声明校验实现未改，段数校验保持；本入口仍只解码三部件、不验签。

@@ -15,6 +15,7 @@ import { NativeKernel } from '../../host/kernel/platform.ts';
 import { BuiltinDefaults } from '../../host/kernel/util.ts';
 import { RuleApproval } from '../../host/kernel/adapters-approval.ts';
 import type { LspPort } from '../../host/kernel/contracts.ts';
+import { ConfigError } from '../../host/kernel/config.ts';
 import { ArgParser, CliDefaults } from './ArgParser.ts';
 import { CliCompareCmds } from './CliCompareCmds.ts';
 
@@ -47,21 +48,18 @@ export class CliNativeCmds extends CliCompareCmds {
       }
       if (sub === 'approval') {
         const name = this.flagValue(args, '--name') ?? args[1];
-        const argsJson = this.flagValue(args, '--args') ?? '{}';
         if (name === undefined) {
           throw new Error(AppText.t('native approval 需要 --name NAME [--args JSON]'));
         }
-        const decision = kernel.approvalCheck(
-          name,
-          JSON.parse(argsJson) as Record<string, unknown>,
-        );
+        const approvalArgs = this.parseJsonObject(this.flagValue(args, '--args') ?? '{}', false);
+        const decision = kernel.approvalCheck(name, approvalArgs);
         process.stdout.write(`${JSON.stringify(decision)}\n`);
         return 0;
       }
       if (sub === 'session-submit') {
-        const submission = JSON.parse(
+        const submission = this.parseNativeSubmission(
           this.flagValue(args, '--submission') ?? args[1] ?? '{}',
-        ) as unknown;
+        );
         const ops = kernel.sessionSubmit(submission);
         process.stdout.write(`${JSON.stringify(ops)}\n`);
         return 0;
@@ -73,12 +71,12 @@ export class CliNativeCmds extends CliCompareCmds {
       }
       if (sub === 'tool-call') {
         const name = this.flagValue(args, '--name') ?? args[1];
-        const argsJson = this.flagValue(args, '--args') ?? '{}';
         const callId = this.flagValue(args, '--call-id') ?? 't1';
         if (name === undefined) {
           throw new Error(AppText.t('native tool-call 需要 --name NAME [--args JSON] [--call-id ID]'));
         }
-        const r = kernel.toolCall(name, JSON.parse(argsJson) as Record<string, unknown>, callId);
+        const callArgs = this.parseJsonObject(this.flagValue(args, '--args') ?? '{}', false);
+        const r = kernel.toolCall(name, callArgs, callId);
         process.stdout.write(
           `${JSON.stringify({ output: r.output, wrapped: r.wrapped, rejected: r.rejected })}\n`,
         );
@@ -102,6 +100,19 @@ export class CliNativeCmds extends CliCompareCmds {
       AppText.t('用法: attestkern native info|ping|tools|approval --name N [--args JSON] | session-submit --submission JSON | context | tool-call --name N [--args JSON] [--call-id ID] | bench [--iterations N]\n'),
     );
     return 2;
+  }
+
+  /**
+   * 解码 session-submit 的原始 JSON 值；语法失败固定报错，成功后的结构限制交给内核。
+   * @param raw --submission 的原始取值。
+   * @returns 解析出的任意 JSON 值。
+   */
+  private parseNativeSubmission(raw: string): unknown {
+    try {
+      return JSON.parse(raw) as unknown;
+    } catch {
+      throw new ConfigError(AppText.t('native --submission 必须是合法 JSON'));
+    }
   }
 
   /**
