@@ -17,6 +17,12 @@
 
 2026-12-18 验证收据：`npm run verify` 全链通过；前后端判据 278 文件 / 1314 用例通过，桌面 58 条通过，真实 `serve` 冒烟验证 fragment bootstrap、一次性交换、Cookie RPC、原生内核加载、`X-Request-Id`/`X-Trace-Id` 回传与结构化 `method_not_found`，并新增 W3 的 HTTP/嵌入错误 parity、超时/断连生命周期、受控子进程 trace 字段与 RPC 运行域裸 `Error` 白名单门禁。上述结果不等于真实桌面 GUI、签名安装包或发行后升级验收。
 
+### 2026-12-22 W8/W4 交付依赖准备不再透出 package.json 原始解析异常
+
+- `DeliveryEnvironmentManager.prepare` 在 lockfile 策略下直接 `JSON.parse(readFileSync(package.json))`，非 JSON 清单、尾随内容、转义错误或 BOM 前的合法对象会让原始 `SyntaxError` 逃出并夹带解析位置或输入片段。现 `readManifest` 只把语法解码故障归一为本地化固定 `validation_failed`、`effect: none`、不可重试错误，不回显解析文本；非对象仍由既有 `DeliveryInput.record` 返回固定校验错误。坏清单不调用包管理器探测／安装，不填写 `preparation`，不改写清单字节；合法清单（含缺声明时的原锁文件校验）、正常准备提交流程、manual 与缺文件的显式 no-op 保持。
+- 定向检查同时发现 `AppTextCoverage` 有三条此前遗漏的英文词条（`非法上报值：`、非法 UTF-8 补丁预览、无效证据包结构），已补齐同键精确译文，未改调用契约或错误码。
+- 验证：新增 `tests/DeliveryEnvironmentManifest.test.ts` 2 条通过（实际临时清单 + 受控 runner 覆盖语法变体、坏路径无副作用、原字节保留、合法 npm@10.0.0/lockfile 准备提交流程、非对象／缺声明兼容、manual／缺清单 no-op 及中英文固定错误）；`AppTextCoverage.test.ts` 3 条、`TaskContractEnforcer.test.ts` 7 条、`ProofVerifierBoundary.test.ts` 3 条、`ControlProof.test.ts` 4 条、`FleetPatchPreview.test.ts` 3 条通过；`DeliveryRequirements.test.ts` 仅运行环境端口/锁文件过滤邻接 1 条通过（其余 15 条跳过，不视为本轮验收）。六工程 `typecheck`、`typecheck:tests`、`docs:check`、`arch:modules`（965 文件/5019 导入/25 域）、`check:exports` 通过。未重跑全量；本次只收口清单 JSON 解码和所列本地化词条，不含真实 npm/pnpm/yarn 安装网络、读取权限故障（如目录路径）、任务中心恢复或完整 W4/W8 验收。
+
 ### 2026-12-22 W8/W4 SQLite 交付订单行与旧订单导入统一校验畸形持久文档
 
 - `SqliteDeliveryRepository` 的订单行读取此前直接 `JSON.parse(payload_json)` 并断言为 `DeliveryOrder`：`list`/`get` 对截断或尾随垃圾 JSON 抛出原始 `SyntaxError` 并可能回显存储片段；合法 JSON 的 `null`、数组、标量或缺少结构域/非法状态/负数或超安全版本/错误 id 等行会被当作有效订单返回。`add` 的幂等重放也原样返回此类载荷；首次从旧 `orders.json` 导入时 `JSON.parse` 同样漏出原始错误。现统一经 `decodeRow` 先以现有 `DeliveryStoredState.parse` 校验完整订单（保留合法扩展字段兼容），再核对 id、请求 id、状态、版本和更新时间与行内索引列一致，返回隔离克隆；非法行或损坏旧文件统一为固定 `internal`、`effect: none`、不可重试错误，不回显载荷或解析细节，不返回坏行，也不丢弃其他合法订单。

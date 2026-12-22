@@ -28,7 +28,7 @@ export class DeliveryEnvironmentManager {
 
   public async prepare(workspace: string, environment: DeliveryExecutionEnvironment, signal: AbortSignal): Promise<void> {
     if (environment.dependencyPolicy === 'manual' || !existsSync(join(workspace, 'package.json'))) return;
-    const manifest = DeliveryInput.record(JSON.parse(readFileSync(join(workspace, 'package.json'), 'utf8')) as unknown);
+    const manifest = this.readManifest(join(workspace, 'package.json'));
     const configured = typeof manifest['packageManager'] === 'string' ? manifest['packageManager'].split('@')[0] : undefined;
     const locks = [['npm', 'package-lock.json'], ['pnpm', 'pnpm-lock.yaml'], ['yarn', 'yarn.lock']].filter((row) => existsSync(join(workspace, row[1]!)));
     const manager = configured ?? (locks.length === 1 ? locks[0]?.[0] : undefined);
@@ -63,5 +63,17 @@ export class DeliveryEnvironmentManager {
       if (!DeliveryEnvironmentManager.ports.has(port)) { DeliveryEnvironmentManager.ports.add(port); return port; }
     }
     throw AppError.unavailable(AppText.t('暂时无法分配独立服务端口，请稍后重试'));
+  }
+
+  /** Decode project metadata without echoing untrusted manifest text in parser errors. */
+  private readManifest(file: string): Record<string, unknown> {
+    const raw = readFileSync(file, 'utf8');
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(raw) as unknown;
+    } catch {
+      throw AppError.validation(AppText.t('package.json 不是有效 JSON，请修正项目清单'));
+    }
+    return DeliveryInput.record(parsed);
   }
 }
