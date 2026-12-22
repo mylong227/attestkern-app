@@ -1,6 +1,7 @@
 import { AppText } from '../i18n/AppText.ts';
 import type { SessionEvent } from '../../host/kernel/contracts.ts';
 import type { StoragePort } from '../../host/kernel/contracts.ts';
+import { SessionEventValidator } from '../../host/kernel/util.ts';
 
 /**
  * 会话**导出/导入**（U3 平台互操作第一片，2026-10-31）。
@@ -145,9 +146,15 @@ export class SessionTransfer {
     if (!Array.isArray(envelope.events)) {
       throw new Error(AppText.t('attestkern 信封缺 events 数组（文件损坏或被截断）'));
     }
-    const events = envelope.events.map((event, index) =>
-      SessionTransfer.reid(event, index, workspace, sessionId),
-    );
+    const events = envelope.events.map((event, index) => {
+      if (!SessionEventValidator.isEvent(event)) {
+        throw new Error(AppText.t('attestkern 信封含无效会话事件（文件损坏或被截断）'));
+      }
+      return SessionTransfer.reid(event, index, workspace, sessionId);
+    });
+    // Validate the rewritten stream as one aggregate too: sequence gaps and duplicate
+    // candidate ids are rejected before any new session is committed to storage.
+    SessionEventValidator.assertSequence(events);
     return { events, skipped: 0 };
   }
 
@@ -230,7 +237,7 @@ export class SessionTransfer {
     const id = `evt_imp${String(index + 1).padStart(4, '0')}`;
     if (event.type === 'session_meta') {
       const payload =
-        typeof event.payload === 'object' && event.payload !== null
+        typeof event.payload === 'object' && event.payload !== null && !Array.isArray(event.payload)
           ? { ...(event.payload as Record<string, unknown>), workspace }
           : { workspace };
       return { ...event, id, sessionId, payload };

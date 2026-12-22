@@ -17,6 +17,12 @@
 
 2026-12-18 验证收据：`npm run verify` 全链通过；前后端判据 278 文件 / 1314 用例通过，桌面 58 条通过，真实 `serve` 冒烟验证 fragment bootstrap、一次性交换、Cookie RPC、原生内核加载、`X-Request-Id`/`X-Trace-Id` 回传与结构化 `method_not_found`，并新增 W3 的 HTTP/嵌入错误 parity、超时/断连生命周期、受控子进程 trace 字段与 RPC 运行域裸 `Error` 白名单门禁。上述结果不等于真实桌面 GUI、签名安装包或发行后升级验收。
 
+### 2026-12-22 W3/W4 会话信封导入按内核校验拒绝畸形事件与越界展开
+
+- `SessionTransfer.importOmni` 原先把信封 `events` 原样强转为 `SessionEvent` 并经 `reid` 写入：`string`／数组被展开为下标字段，`null` 触发裸 `TypeError`，缺 `type`／未知类型或负序号事件则可落入 `JsonlStorage`，随后被读取侧判为损坏。现仅接收 `events` 数组中的内核 `SessionEventValidator.isEvent` 有效记录，先校验每条并重编新 `id`/`sessionId`，再用同一 `SessionEventValidator.assertSequence` 拒绝重编流中的无效序号或重复标识；非法事件统一为带 `AppText` 的固定错误，不回显原始事件文本，且在任何新会话落盘前拒绝。
+- `reid` 的 `session_meta` 仅展开非数组对象 payload；数组／字符串／数字／布尔／`null` 改为干净 `{ workspace }`，不再产生伪下标字段。有效带 `seq` 的事件照常重排，元数据对象保留原有字段并归入导入工作区；Claude Code 文本投影、空文件、缺 `events` 与非信封格式原有行为保持。内核共享校验器通过生成的 `host/kernel/util.ts` 单点对外，新增固定目录文案已补英文 `AppText` 并通过 `kernel:check`（459 源文件／52 包导入）。
+- 验证：新增 `tests/SessionTransferImportBoundary.test.ts` 4 条通过（其中真实 `JsonlStorage` 导出→解析→写新存档→回读，验证原会话字节未改、重编后元数据/嵌套载荷保留且新会话可由内核读取；真实 `SessionCommand` 导入失败得到可读提示且不创建会话文件）；与 `AppTextCoverage.test.ts` 3 条、`SessionCommandList.test.ts` 1 条合计 8 条通过。六工程 `typecheck`、`typecheck:tests`、`docs:check`、`arch:modules`（965 文件/5022 导入/25 域）、`kernel:check`、`check:exports` 通过。未重跑全量；本次只覆盖这批会话信封导入形状与写入前拒绝，不代表导入后的所有工具 replay、跨设备迁移、桌面/发行验收或完整 W3/W4/W6 验收。
+
 ### 2026-12-22 W3/W7 CLI SDK `--params` 畸形 JSON 返回固定参数错误
 
 - `SdkCommand.parseParams` 原先对 `--params` 直接调用 `JSON.parse`，语法错误沿 `SDK 调用失败` 输出原始 `SyntaxError`、解析位置和输入片段；数组与标量已另行拒绝，但坏 JSON 没有走同一错误口径。现将语法失败一并归一为既有固定提示 `--params 必须是 JSON 对象`，保留英文 `AppText` 词条与退出码 1，不拼接原始解析器消息或参数文本。解码仍在建立 WebSocket 之前完成，异常参数不调用注入的 `connect`、不发送 RPC，也不输出结果。

@@ -366,6 +366,8 @@ export const CLI: Readonly<Record<string, string>> = {
   '导入文件为空': 'The import file is empty',
   'attestkern 信封缺 events 数组（文件损坏或被截断）':
     'The attestkern envelope is missing its events array (file corrupted or truncated)',
+  'attestkern 信封含无效会话事件（文件损坏或被截断）':
+    'The attestkern envelope contains invalid session events (file corrupted or truncated)',
   '——支持：attestkern.session.v1 信封 / Claude Code 会话 JSONL':
     '——supports: attestkern.session.v1 envelope / Claude Code session JSONL',
   'kv get 需要 --key KEY': 'kv get requires --key KEY',
