@@ -49,6 +49,15 @@ export class CollaborationInput {
     if (!parsed.ok) throw AppError.internal('Invalid ' + label);
     return parsed.value;
   }
+  /**
+   * Model outputs are untrusted text. Syntax failures become a fixed
+   * effect-free hand-off error; the raw output never reaches the caller.
+   */
+  public static modelJson(raw: string): unknown {
+    const parsed = this.parseJson(raw);
+    if (!parsed.ok) throw AppError.internal('Invalid model JSON; hand off for analysis', 'none');
+    return parsed.value;
+  }
   private static parseJson(raw: string): { readonly ok: true; readonly value: unknown } | { readonly ok: false } {
     let parsed: unknown;
     try {

@@ -17,6 +17,12 @@
 
 2026-12-18 验证收据：`npm run verify` 全链通过；前后端判据 278 文件 / 1314 用例通过，桌面 58 条通过，真实 `serve` 冒烟验证 fragment bootstrap、一次性交换、Cookie RPC、原生内核加载、`X-Request-Id`/`X-Trace-Id` 回传与结构化 `method_not_found`，并新增 W3 的 HTTP/嵌入错误 parity、超时/断连生命周期、受控子进程 trace 字段与 RPC 运行域裸 `Error` 白名单门禁。上述结果不等于真实桌面 GUI、签名安装包或发行后升级验收。
 
+### 2026-12-22 W8 协作诊断模型畸形 JSON 不泄露原始输出并保持原有计费
+
+- `CollaborationExecution.diagnose` 先前对模型返回文本直接 `JSON.parse`，语法损坏会抛出带原始输出片段的 `SyntaxError`；模型输出可能夹带凭据或失败上下文。现在通过 `CollaborationInput.modelJson` 统一解析模型文本：保留原有首尾空白、代码围栏剥离、合法 JSON 对象与字段归一规则；无效语法统一固定为内部、`effect: none`、不可重试的交接错误，不回显原始模型文本。顶层 `null`/数组/标量继续按对象要求拒绝为无副作用校验错误；已有字段不完整校验与越界诊断文件拒绝语义不变。
+- 诊断请求已真实调用计费模型：坏输出不追加诊断、不推进修复轮次或订单版本、不写诊断审计；但已发生的模型调用继续按既有计量结算，不伪造免费调用或释放真实成本。正常诊断重放仍复用同名证据的已存诊断而不重复调用模型。此项只覆盖模型输出语法/形状边界及本地诊断状态，不涵盖真实模型提供方、协作持久化文档损坏恢复或完整 W8 验收。
+- 验证：`tests/CollaborationRemote.test.ts` 新增 1 条（真实临时 SQLite 协作台账与真实执行服务、受控模型），与既有修复诊断/PR 恢复 2 条、`tests/DeliveryModelOutput.test.ts` 3 条共 6 条通过（畸形未闭合、缺值、尾随文本及损坏围栏 JSON 的固定错误与无标记回显、顶层非对象校验、正常字段不完整拒绝、逐次调用已结算计量与预留归零、不写诊断/修复/审计、有效诊断落库与幂等重放）；六工程 `typecheck`、`typecheck:tests`、`docs:check`、`arch:modules`（964 文件/5017 导入/25 域）、`check:exports` 通过。未重跑全量套件。
+
 ### 2026-12-22 W8 协作入口与 GitHub 上游畸形 JSON 不再外泄原始解析异常
 
 - `CollaborationTeamGateway` 的成员 `/api`、`CollaborationWebhooks.receive` 与 `GitHubDeliveryClient.call` 对请求或上游响应直接 `JSON.parse`：语法损坏会逃出原始 `SyntaxError` 及其解析正文，成员网关还会以 `effect: possible` 的内部错误返回解析器片段，上游 GitHub 响应解析失败同样绕过结构化错误边界。现 `CollaborationInput` 统一封装边界解析：成员请求和签名 webhook 的非法语法或非对象顶层转为 `validation_failed`、`effect: none`、不可重试的固定消息，鉴权与签名顺序不变，拒绝的请求不派发操作、不写 webhook 元数据、回执、审计或修复任务；成员网关返回有界 400 结构化错误。

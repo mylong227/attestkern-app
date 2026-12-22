@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { CollaborationStore } from '../src/apps/server/services/collaboration/CollaborationStore.ts';
@@ -15,6 +15,7 @@ import { DeliveryGit } from '../src/apps/server/services/delivery/DeliveryGit.ts
 import type { DeliveryCandidate } from '../src/types/delivery/DeliveryCandidate.ts';
 import type { CollaborationOrder } from '../src/types/delivery/CollaborationOrder.ts';
 import { CollaborationRepairs } from '../src/apps/server/services/collaboration/CollaborationRepairs.ts';
+import { AppError } from '../src/apps/server/runtime/AppError.ts';
 
 const owner = 'local-owner', head = 'a'.repeat(40), base = 'b'.repeat(40);
 class RemoteFixtureGit extends DeliveryGit {
@@ -60,6 +61,109 @@ test('repair diagnoses environment failures, deduplicates linked work and preser
     await assert.rejects(repairs.trigger(owner, repaired.id, 'failure after restart', true), /round limit/);
     assert.equal(execution.order(order.id).status, 'accepted');
   } finally { store.close(); }
+});
+
+test('diagnosis rejects malformed model JSON without echoing raw output while preserving ordinary billing and valid diagnoses', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-diagnosis-json-'));
+  const store = new CollaborationStore(join(root, 'state.sqlite')), access = new CollaborationAccess(store);
+  const git = new RemoteFixtureGit(join(root, 'indices')), repos = new CollaborationRepositories(store, access, git, 'project');
+  const budget = new CollaborationBudget(store, access, 'project'), plans = new CollaborationPlans(store, access, budget, 'project');
+  let text = '', modelCalls = 0;
+  const execution = new CollaborationExecution(store, access, budget, repos, git, (model) => ({
+    model: model ?? {
+      name: 'controlled', generate: async () => {
+        modelCalls++;
+        return { text, usage: { promptTokens: 3, completionTokens: 1, totalTokens: 4 } };
+      },
+    },
+    execute: async () => { throw new Error('No workspace execution is expected during diagnosis'); },
+  }), async () => { throw new Error('No project is needed for diagnosis'); }, 'project');
+  try {
+    store.change((state) => {
+      state.repositories.push({ id: 'repo', projectId: 'project', organizationId: 'default-organization', name: 'repo', path: root, target: 'main', checks: [], active: true });
+      state.projectOrganizations['project'] = 'default-organization'; state.organizations[0]!.projectIds.push('project');
+      state.organizations[0]!.repositoryIds.push('repo'); state.members[0]!.memberships[0]!.repositoryIds.push('repo');
+    });
+    const order = plans.create(owner, {
+      requestId: 'diagnosis-boundary', goal: 'Goal', acceptance: ['Pass'], budgetMicros: 1_000_000,
+      repairEnabled: true, repairRounds: 2, repairBudgetMicros: 100_000,
+      tasks: [{ id: 'a', repositoryId: 'repo', title: 'a', prompt: 'a', acceptance: ['Pass'], dependencies: [] }],
+    }, store.read().version);
+    budget.configure(owner, { model: 'controlled', inputPrice: 1_000_000, outputPrice: 1_000_000 }, store.read().version);
+    const marker = 'diagnosis-model-secret-marker';
+    const malformed: readonly [string, string, string][] = [
+      ['unterminated object', `{${marker}`, 'internal'],
+      ['missing value', `{"category":"code","hypothesis":${marker}}`, 'internal'],
+      ['trailing text', `{"category":"code","hypothesis":"ok"} trailing-${marker}`, 'internal'],
+      ['malformed fenced JSON', `\`\`\`json\n{${marker}\n\`\`\``, 'internal'],
+      ['top-level null', 'null', 'validation_failed'],
+      ['top-level array', '[]', 'validation_failed'],
+      ['top-level scalar', '7', 'validation_failed'],
+    ];
+    let calls = 0;
+    const before = store.read();
+    const firstAudit = before.audit.length, firstCharges = before.charges.length;
+    for (const [label, raw, code] of malformed) {
+      text = raw;
+      let caught: unknown;
+      try {
+        await execution.diagnose(owner, order.id, `evidence for ${label}`);
+      } catch (error) {
+        caught = error;
+      }
+      assert.ok(caught instanceof AppError, label);
+      if (!(caught instanceof AppError)) continue;
+      assert.equal(caught.appCode, code, label);
+      assert.equal(caught.effect, 'none', label);
+      assert.equal(caught.retryable, false, label);
+      assert.equal(caught.message.includes(marker), false, label);
+      assert.equal(JSON.stringify(caught).includes(marker), false, label);
+      if (caught.appCode === 'internal') assert.equal(caught.message, 'Invalid model JSON; hand off for analysis', label);
+      const state = store.read(), saved = state.orders.find((item) => item.id === order.id)!;
+      calls++;
+      assert.equal(modelCalls, calls, label);
+      assert.equal(saved.diagnoses.length, 0, label);
+      assert.equal(saved.repair.rounds, 0, label);
+      assert.equal(saved.version, order.version, label);
+      assert.equal(state.orders.length, 1, label);
+      assert.equal(state.audit.length, firstAudit, label);
+      assert.equal(state.charges.length, firstCharges + calls, label);
+      assert.equal(state.charges.at(-1)!.status, 'settled', 'the paid model call still settles after unusable output');
+      assert.equal(state.charges.at(-1)!.phase, 'repair.diagnosis', label);
+      assert.ok(state.charges.at(-1)!.actualMicros! > 0, label);
+      for (const account of state.accounts) {
+        assert.ok(Number.isSafeInteger(account.spentMicros) && Number.isSafeInteger(account.reservedMicros), label);
+        assert.equal(account.reservedMicros, 0, 'settled diagnosis does not leave reserved funds');
+      }
+      assert.equal(JSON.stringify(state).includes(marker), false, 'unusable model text is not written into the ledger');
+    }
+    // Valid JSON with incomplete fields remains an explicitly bounded diagnosis error.
+    for (const raw of ['{}', '{"category":"code"}']) {
+      text = raw;
+      await assert.rejects(execution.diagnose(owner, order.id, `incomplete ${raw}`), (error: unknown) =>
+        error instanceof AppError && error.effect === 'none' && !error.message.includes(marker));
+      assert.equal(store.read().orders.find((item) => item.id === order.id)!.diagnoses.length, 0);
+    }
+    modelCalls = 0;
+    text = JSON.stringify({ category: 'code', hypothesis: 'root cause', observation: 'observed failure', files: ['a.ts'], verification: 'rerun original checks' });
+    const evidence = 'valid evidence after malformed outputs';
+    const saved = await execution.diagnose(owner, order.id, evidence);
+    const replay = await execution.diagnose(owner, order.id, evidence);
+    assert.equal(modelCalls, 1, 'matching diagnosis evidence reuses the persisted diagnosis without paying twice');
+    assert.deepEqual(replay, saved);
+    assert.equal(saved.category, 'code');
+    assert.deepEqual(saved.files, ['a.ts']);
+    const state = store.read();
+    assert.equal(state.orders[0]!.diagnoses.length, 1);
+    assert.equal(state.orders[0]!.repair.rounds, 0);
+    assert.equal(state.audit.length, firstAudit + 1);
+    assert.equal(state.audit.at(-1)!.action, 'repair.diagnosis');
+    assert.equal(state.charges.length, firstCharges + calls + 2 + 1);
+    assert.ok(state.orders[0]!.repair.spentMicros > 0, 'repair diagnosis cost is accounted only through normal metering');
+  } finally {
+    store.close();
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 test('lost PR creation response reconciles one PR, preserves manual body, blocks stale head and reconciles lost merge', async () => {
   const root = mkdtempSync(join(tmpdir(), 'attestkern-remote-')), store = new CollaborationStore(join(root, 'state.sqlite')), access = new CollaborationAccess(store);

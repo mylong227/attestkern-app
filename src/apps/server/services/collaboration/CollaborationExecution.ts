@@ -139,7 +139,7 @@ export class CollaborationExecution {
     });
     diagnosisSignal.throwIfAborted();
     if (typeof output.text !== 'string') throw AppError.internal('Diagnosis returned no text; hand off for analysis', 'none');
-    const value = CollaborationInput.record(JSON.parse(output.text.trim().replace(/^```(?:json)?\s*|\s*```$/g, '')) as unknown);
+    const value = CollaborationInput.record(CollaborationInput.modelJson(output.text.trim().replace(/^```(?:json)?\s*|\s*```$/g, '')));
     const category = String(value['category']);
     if (!['code', 'check', 'environment', 'permission', 'service', 'requirement', 'unknown'].includes(category)) throw AppError.internal('Diagnosis is incomplete; hand off for analysis', 'none');
     const files = CollaborationInput.strings(value['files'], 'diagnosis files', 20);
