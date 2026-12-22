@@ -62,7 +62,7 @@ export class CliSkillFlags {
    * @param path JSON 文件路径（数组，或 `{ "skills": [...] }`）。
    * @param readFile 文件读取函数（注入用）。
    * @returns 该文件声明的技能清单。
-   * @throws Error 读取失败或 JSON 非法时抛出**带路径与原因**的错误（不吞成「配置错误」以外的形态）
+   * @throws Error 文件读取或 SKILL.md 解析失败保留既有诊断；JSON 语法失败抛出不含解析器原文的 ConfigError
    */
   private static loadFile(path: string, readFile: (path: string) => string): readonly SkillEntry[] {
     const source = `--skills ${path}`;
@@ -75,17 +75,20 @@ export class CliSkillFlags {
       );
     }
     let parsed: unknown;
-    try {
-      // INT-04：`--skills path/to/SKILL.md` 直接吃 Agent Skills 目录格式；JSON 路径保持原行为。
-      if (path.toLowerCase().endsWith('.md')) {
+    // INT-04：`--skills path/to/SKILL.md` 直接吃 Agent Skills 目录格式；JSON 路径保持原行为。
+    if (path.toLowerCase().endsWith('.md')) {
+      try {
         return [SkillMdCodec.parse(text, basename(path, '.md'))];
+      } catch (error) {
+        throw new Error(
+          `${source}: SKILL.md 解析失败（${error instanceof Error ? error.message : String(error)}）`,
+        );
       }
+    }
+    try {
       parsed = JSON.parse(text);
-    } catch (error) {
-      const kind = path.toLowerCase().endsWith('.md') ? 'SKILL.md' : 'JSON';
-      throw new Error(
-        `${source}: ${kind} 解析失败（${error instanceof Error ? error.message : String(error)}）`,
-      );
+    } catch {
+      throw new ConfigError(`${source}: JSON 解析失败`);
     }
     if (SkillManifestSigner.isSigned(parsed)) {
       const trustedPath = process.env[ENV.skillTrustedKey];

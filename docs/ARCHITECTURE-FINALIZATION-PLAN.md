@@ -17,6 +17,12 @@
 
 2026-12-18 验证收据：`npm run verify` 全链通过；前后端判据 278 文件 / 1314 用例通过，桌面 58 条通过，真实 `serve` 冒烟验证 fragment bootstrap、一次性交换、Cookie RPC、原生内核加载、`X-Request-Id`/`X-Trace-Id` 回传与结构化 `method_not_found`，并新增 W3 的 HTTP/嵌入错误 parity、超时/断连生命周期、受控子进程 trace 字段与 RPC 运行域裸 `Error` 白名单门禁。上述结果不等于真实桌面 GUI、签名安装包或发行后升级验收。
 
+### 2026-12-22 W3/W7 CLI `--skills` 技能包畸形 JSON 返回固定配置错误
+
+- `CliSkillFlags.loadFile` 此前把 `JSON.parse` 的 `SyntaxError` 原文拼进普通 `Error`，将解析位置、输入片段或前导 BOM 暴露到 CLI 诊断，与同路径签名／结构校验使用的 `ConfigError` 不一致。现 JSON 语法失败只抛 `ConfigError`：带 `--skills <path>` 来源与固定 `JSON 解析失败`，不回显解析器消息、位置或输入片段；不写回输入，语法失败时不执行签名信任校验与技能归一化。文件读取失败、`SKILL.md` 解析及名称/字段结构校验保持原错误语义。
+- 临时真实技能文件实测：非 JSON、截断、尾随内容、非法转义、BOM 前缀及空文件均得到 `配置错误: --skills <path>: JSON 解析失败`，原字节保留。有效数组与 `{ skills: [...] }` 包装、多文件去重／同名后值覆盖与内联合并结果、空清单、成功解码后的字段校验错误、无效 Markdown 与缺文件诊断均保持。
+- 验证：新增 `tests/CliSkillFlagsJsonBoundary.test.ts` 2 条，与 `CliFlagsDiscipline.test.ts` 3 条、`CliReasoningFlag.test.ts` 3 条合计 8 条通过；六工程 `typecheck`、`typecheck:tests`、`docs:check`、`arch:modules`（965 文件/5020 导入/25 域）、`check:exports` 通过。未重跑全量；只覆盖本地 CLI 旗标技能文件解码，不代表真实 CLI 进程/打包发行、签名信任锚配置或完整 W3/W7 验收。
+
 ### 2026-12-22 W10 归入项目的会话元数据改写拒绝展开非对象 payload
 
 - `SessionWorkspaceAssigner.assign` 原先把命中的 `session_meta` 行断言为对象后直接展开 `payload`：字符串会变成字符下标字段、数组会变成下标字段、数字/布尔变成空对象，再写入目标工作区并覆盖原行；只应是坏行跳过的数据被改写成带伪字段的新对象。现解析结果必须是真正的非数组对象、`type` 为 `session_meta`，且 `payload` 缺失、`null` 或非数组对象才在原位补写 `workspace`。字符串、数组、数字、布尔等畸形 payload 行保留原文并跳过，若没有其他可改写元数据，则按既有口径追加仅含 `workspace` 的干净 `session_meta`，仍返回 `{ ok: true, workspace: normalized }`。
