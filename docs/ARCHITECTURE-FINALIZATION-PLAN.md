@@ -17,6 +17,12 @@
 
 2026-12-18 验证收据：`npm run verify` 全链通过；前后端判据 278 文件 / 1314 用例通过，桌面 58 条通过，真实 `serve` 冒烟验证 fragment bootstrap、一次性交换、Cookie RPC、原生内核加载、`X-Request-Id`/`X-Trace-Id` 回传与结构化 `method_not_found`，并新增 W3 的 HTTP/嵌入错误 parity、超时/断连生命周期、受控子进程 trace 字段与 RPC 运行域裸 `Error` 白名单门禁。上述结果不等于真实桌面 GUI、签名安装包或发行后升级验收。
 
+### 2026-12-22 W8/W4 SQLite 交付订单行与旧订单导入统一校验畸形持久文档
+
+- `SqliteDeliveryRepository` 的订单行读取此前直接 `JSON.parse(payload_json)` 并断言为 `DeliveryOrder`：`list`/`get` 对截断或尾随垃圾 JSON 抛出原始 `SyntaxError` 并可能回显存储片段；合法 JSON 的 `null`、数组、标量或缺少结构域/非法状态/负数或超安全版本/错误 id 等行会被当作有效订单返回。`add` 的幂等重放也原样返回此类载荷；首次从旧 `orders.json` 导入时 `JSON.parse` 同样漏出原始错误。现统一经 `decodeRow` 先以现有 `DeliveryStoredState.parse` 校验完整订单（保留合法扩展字段兼容），再核对 id、请求 id、状态、版本和更新时间与行内索引列一致，返回隔离克隆；非法行或损坏旧文件统一为固定 `internal`、`effect: none`、不可重试错误，不回显载荷或解析细节，不返回坏行，也不丢弃其他合法订单。
+- 坏行拒绝发生在修改回调前，`list`/`get`/重复 `add`/`change`/`commandChange` 不写订单、序号或 outbox；失败导入保留原 `orders.json` 字节、不留 scope／订单／导入摘要，修复文件后可正常一次性导入。正常新增、修改、读取与旧文件迁移保持。
+- 验证：新增 `tests/SqliteDeliveryOrderRows.test.ts` 3 条（真实临时 SQLite 与旧文件：多种 JSON 语法/非对象/结构域/状态/版本坏载荷，所有读取与命令入口，零回调且无副作用，索引列与载荷不一致覆盖五个字段，失败导入留证和恢复）；与 `DeliveryCommandReceipts.test.ts`、`DeliveryOrderMigrationContract.test.ts` 合计 6 条通过。六工程 `typecheck`、`typecheck:tests`、`docs:check`、`arch:modules`（965 文件/5019 导入/25 域）、`check:exports` 通过。只覆盖本地 SQLite 交付订单行及导入边界，不是 RPC/任务中心端到端、磁盘损坏修复、强杀恢复或完整 W4/W8 验收；未重跑全量套件。
+
 ### 2026-12-22 W8/W4 行内 diff 评论持久记录按结构域校验并拒绝非安全行号
 
 - `DiffCommentStore`（旧 JSON 与迁移后的 SQLite）此前仅验证类型宽松上限：旧 JSON 循环对 `null` 项读属性直接让整个列表回落为空、丢失同文件有效评论；负数/小数/超出安全整数的行号、空白正文、坏时间戳和越界/绝对/含控制字符的文件路径仍会作为有效评论返回，`add` 接受超出安全整数甚至无法写入 SQLite INTEGER 的 `line`。现 JSON 与 SQLite 两后端共享 `validateRecord` 逐条校验：id 为非空白文本且无 NUL，正文非空白，侧别为 `old`/`new`，行号为非负安全整数，时间戳可解析，路径经同一个 `RepoPathGuard` 验证属于工作区并保留原始存储拼写；非法项略过且有效邻居保留，JSON/SQLite 原样留证不改写。`add` 改用非负安全整数上限，非法行号无写入；正常新增、删除、读取、旧字段语义和迁移一次性导入兼容保持。

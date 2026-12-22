@@ -13,6 +13,15 @@ import type { DeliveryOrderCommandOptions, DeliveryOrderStore } from './Delivery
 import { DeliveryOutboxPublisher } from '../../collaboration/DeliveryOutboxPublisher.ts';
 import { DeliveryCommandReceipts } from './DeliveryCommandReceipts.ts';
 
+type StoredOrderRow = {
+  readonly id: string;
+  readonly request_id: string;
+  readonly status: string;
+  readonly version: number;
+  readonly updated_at: string;
+  readonly payload_json: string;
+};
+
 /**
  * 交付台账的 SQLite 权威实现：订单按行持久化，变更、版本校验、幂等结果与 outbox 同事务；
  * 首次打开某 scope 才一次性导入 legacy orders.json，此后旧文件只读留证、不再写入。
@@ -52,7 +61,12 @@ export class SqliteDeliveryRepository implements DeliveryOrderStore {
       }
       const bytes = readFileSync(legacyFile);
       const digest = createHash('sha256').update(bytes).digest('hex');
-      const parsed = DeliveryStoredState.parse(JSON.parse(bytes.toString('utf8')) as unknown);
+      let parsed: ReturnType<typeof DeliveryStoredState.parse>;
+      try {
+        parsed = DeliveryStoredState.parse(JSON.parse(bytes.toString('utf8')) as unknown);
+      } catch {
+        throw this.corruptOrder();
+      }
       this.insertScope(0, legacyFile, digest);
       for (const order of parsed.orders) {
         this.insertOrder(order);
@@ -73,9 +87,9 @@ export class SqliteDeliveryRepository implements DeliveryOrderStore {
 
   public list(): DeliveryOrder[] {
     this.guardOpen();
-    return this.storage.all<{ payload_json: string }>(
-      'SELECT payload_json FROM delivery_orders WHERE scope_id=? ORDER BY updated_at, id', this.scopeId,
-    ).map((row) => JSON.parse(row.payload_json) as DeliveryOrder);
+    return this.storage.all<StoredOrderRow>(
+      'SELECT id,request_id,status,version,updated_at,payload_json FROM delivery_orders WHERE scope_id=? ORDER BY updated_at, id', this.scopeId,
+    ).map((row) => this.decodeRow(row));
   }
 
   public sequence(): number {
@@ -85,11 +99,11 @@ export class SqliteDeliveryRepository implements DeliveryOrderStore {
 
   public get(id: string): DeliveryOrder {
     this.guardOpen();
-    const row = this.storage.get<{ payload_json: string }>(
-      'SELECT payload_json FROM delivery_orders WHERE scope_id=? AND id=?', this.scopeId, id,
+    const row = this.storage.get<StoredOrderRow>(
+      'SELECT id,request_id,status,version,updated_at,payload_json FROM delivery_orders WHERE scope_id=? AND id=?', this.scopeId, id,
     );
     if (row === undefined) throw AppError.notFound(AppText.t('交付单不存在'));
-    return JSON.parse(row.payload_json) as DeliveryOrder;
+    return this.decodeRow(row);
   }
 
   public change(id: string, change: (order: DeliveryOrder) => void): DeliveryOrder {
@@ -141,10 +155,10 @@ export class SqliteDeliveryRepository implements DeliveryOrderStore {
   public add(order: DeliveryOrder): DeliveryOrder {
     this.guardOpen();
     const stored = this.guardStorage(() => this.storage.transaction(() => {
-      const duplicate = this.storage.get<{ payload_json: string }>(
-        'SELECT payload_json FROM delivery_orders WHERE scope_id=? AND request_id=?', this.scopeId, order.requestId,
+      const duplicate = this.storage.get<StoredOrderRow>(
+        'SELECT id,request_id,status,version,updated_at,payload_json FROM delivery_orders WHERE scope_id=? AND request_id=?', this.scopeId, order.requestId,
       );
-      if (duplicate !== undefined) return JSON.parse(duplicate.payload_json) as DeliveryOrder;
+      if (duplicate !== undefined) return this.decodeRow(duplicate);
       if (this.storage.get('SELECT id FROM delivery_orders WHERE scope_id=? AND id=?', this.scopeId, order.id) !== undefined) {
         throw AppError.conflict(AppText.t('重复交付单'));
       }
@@ -256,5 +270,30 @@ export class SqliteDeliveryRepository implements DeliveryOrderStore {
 
   private guardOpen(): void {
     if (this.closed || this.storage.closed || this.compromised) throw AppError.unavailable(AppText.t('任务中心正在关闭'));
+  }
+
+  /** Validate a persisted SQLite order and its index columns before returning a fresh snapshot. */
+  private decodeRow(row: StoredOrderRow): DeliveryOrder {
+    try {
+      const parsed = DeliveryStoredState.parse({
+        schema: 1, sequence: 0, orders: [JSON.parse(row.payload_json) as unknown],
+      });
+      const order = parsed.orders[0];
+      if (order === undefined
+        || order.id !== row.id
+        || order.requestId !== row.request_id
+        || order.status !== row.status
+        || order.version !== row.version
+        || order.updatedAt !== row.updated_at) {
+        throw this.corruptOrder();
+      }
+      return structuredClone(order);
+    } catch {
+      throw this.corruptOrder();
+    }
+  }
+
+  private corruptOrder(): AppError {
+    return AppError.internal('Malformed persisted delivery order', 'none');
   }
 }
