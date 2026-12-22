@@ -17,6 +17,12 @@
 
 2026-12-18 验证收据：`npm run verify` 全链通过；前后端判据 278 文件 / 1314 用例通过，桌面 58 条通过，真实 `serve` 冒烟验证 fragment bootstrap、一次性交换、Cookie RPC、原生内核加载、`X-Request-Id`/`X-Trace-Id` 回传与结构化 `method_not_found`，并新增 W3 的 HTTP/嵌入错误 parity、超时/断连生命周期、受控子进程 trace 字段与 RPC 运行域裸 `Error` 白名单门禁。上述结果不等于真实桌面 GUI、签名安装包或发行后升级验收。
 
+### 2026-12-22 W10 工作区切换写盘失败后恢复运行时配置并失效缓存
+
+- `ServerServices.switchWorkspace` 在重基并 `ConfigFactory.build` 出新配置后，先覆盖 `options.config` 并失效 Agent/图缓存，再让 `commitWorkspaceSwitch` 落盘。底层 Round 57 已能回滚列表与当前根，但上层 catch 原先只尝试回切所有权：实测提交写盘失败后，配置存储仍报旧根，运行时 `options.config.workspaceRoot` 和新建沙箱却停在新根，且因 `isWorkspaceSwitchNoop` 还会跳过重试。现在提交前保留旧配置引用，catch 经私有 `rollbackWorkspaceSwitch` 恢复同一旧配置、再次失效 Agent 与图缓存，再尽力回切所有权；补偿异常不覆盖原写盘错误，不改变成功切换、所有权租约与配置存储既有语义。
+- 新增真实临时目录回归，以真实 `ServerConfigStore`、`ConfigFactory.build`/`ConfigRebase` 和 `SandboxManager` 走切换路径，注入提交失败核对运行时根、配置存储当前根/列表/可读摘要、磁盘原字节及旧所有权根均回到原状；再次切换可成功写入并读回新根和列表。另覆盖所有权回切的异常隔离：原持久化错误保留，不阻断旧配置恢复和两次失效，并明确此时租约归属可能仍在新根，需要外部重启/所有权恢复。测试的运行时失效协作者及预热不计；不声称覆盖整机 `AppServer`、真实磁盘只读权限、断电/并发崩溃、`removeWorkspace` 二次写盘失败或完整 W10 验收。
+- 验证：新增 `tests/WorkspaceSwitchRollback.test.ts` 2 条通过；与 `WorkspaceRemove.test.ts` 5 条、`ServerConfigWorkspaceRollback.test.ts` 2 条合计 9 条通过。六工程 `typecheck`、`typecheck:tests`、`docs:check`、`arch:modules`（965 文件/5023 导入/25 域）、`kernel:check`、`check:exports` 通过。未重跑全量套件；本次只覆盖本地工作区切换提交失败后的上层运行时恢复，不代表完整 W10 验收。
+
 ### 2026-12-22 W10 模型厂商启用探测复用有界缓存，淘汰与相邻投影不再被绕过
 
 - `ModelCatalogService.cacheProbe`（配置启用厂商的探测入口）原先把 `probeProvider` 的结果直接写进 `probeCache` Map，绕过了 `probe()` 使用的 `rememberProbe` 容量与 FIFO 淘汰逻辑。实测配置上限为 64，连续启用 70 个不同 id 后缓存仍有 70 条；若继续由这条入口写入，进程内缓存可无界增长，后续目录投影也会遍历超出上限的条目。现 `cacheProbe` 也委托同一个 `rememberProbe`，探测结果仍写入、先入条目超界即淘汰，已缓存项更新不增加大小或改变插入顺序；`probe()` 与 `catalog()` 的接口和语义不变。

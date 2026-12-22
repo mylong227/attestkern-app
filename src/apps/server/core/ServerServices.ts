@@ -783,6 +783,7 @@ export class ServerServices {
     if (this.hasActiveSessionWork()) {
       throw AppError.conflict(AppText.t('仍有运行中的会话或操作，暂不能切换工作区'));
     }
+    const previousConfig = this.options.config;
     const cfg = this.liveRuntimeConfig();
     const file = this.configStore.fileConfig();
     const sandbox = new SandboxManager(root).build((file.sandbox ?? 'policy') as SandboxProfile);
@@ -816,12 +817,35 @@ export class ServerServices {
       const workspaces = this.configStore.commitWorkspaceSwitch(root, previous);
       return { ok: true, workspace: root, workspaces: workspaces.workspaces };
     } catch (error) {
-      try {
-        this.ownership.switchTo(previous);
-      } catch {
-        // 新工作区配置提交失败时优先保留原始错误；回切冲突由外层重启恢复，不再覆盖。
-      }
+      this.rollbackWorkspaceSwitch(previousConfig, previous);
       throw error;
+    }
+  }
+
+  /**
+   * 切换失败后的运行时补偿：恢复切换前的配置快照并再次失效 Agent/图缓存，
+   * 让可能已按新根启动的预热或下一次重建回到旧根。所有权回切与补偿本身均为尽力而为，
+   * 不覆盖原始失败；所有权租约冲突仍由外层重启恢复。
+   * @param previousConfig 切换前的运行时配置快照
+   * @param previous 切换前的工作区根
+   * @returns 无返回值；补偿错误不抛出
+   */
+  private rollbackWorkspaceSwitch(previousConfig: ResolvedConfig, previous: string): void {
+    (this.options as { config: ResolvedConfig }).config = previousConfig;
+    try {
+      this.runtime.invalidateAgent();
+    } catch {
+      // 原切换错误优先；仍尝试失效图缓存与回切所有权。
+    }
+    try {
+      this.runtime.invalidateGraph();
+    } catch {
+      // 原切换错误优先；图缓存失效失败不能阻止所有权回切。
+    }
+    try {
+      this.ownership.switchTo(previous);
+    } catch {
+      // 新工作区配置提交失败时优先保留原始错误；回切冲突由外层重启恢复，不再覆盖。
     }
   }
 
