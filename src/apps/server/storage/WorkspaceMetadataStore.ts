@@ -1,5 +1,6 @@
 import type { StorageKit } from './StorageKit.ts';
 import { StorageLayout } from './StorageLayout.ts';
+import { AppText } from '../../i18n/AppText.ts';
 import { AppError } from '../runtime/AppError.ts';
 
 /** 小型领域状态事务适配：所有读写绑定同一工作区主键，值只能是可 JSON 序列化对象。 */
@@ -44,7 +45,11 @@ export class WorkspaceMetadataStore {
       key,
     );
     if (row === undefined) return undefined;
-    return JSON.parse(row.value_json) as T;
+    try {
+      return JSON.parse(row.value_json) as T;
+    } catch {
+      throw AppError.internal(AppText.t('工作区状态记录损坏，已保留原数据'), 'none');
+    }
   }
 
   public write(workspaceRoot: string, namespace: string, key: string, value: unknown): void {

@@ -1,6 +1,7 @@
 // 应用层 en 词条分片（common）：跨层共用 / 企业 OIDC 等中等规模文案。
 // 键 = 中文原文（与 AppText.t 的调用点逐字一致）；值 = English。
 export const COMMON: Readonly<Record<string, string>> = {
+  '工作区状态记录损坏，已保留原数据': 'The workspace metadata record is corrupt; the original data was retained',
   'OIDC discovery 缺少必需端点 authorization_endpoint / token_endpoint':
     'OIDC discovery is missing required endpoints authorization_endpoint / token_endpoint',
   'OIDC token 响应缺少 access_token': 'OIDC token response is missing access_token',

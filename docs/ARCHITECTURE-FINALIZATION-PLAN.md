@@ -17,6 +17,12 @@
 
 2026-12-18 验证收据：`npm run verify` 全链通过；前后端判据 278 文件 / 1314 用例通过，桌面 58 条通过，真实 `serve` 冒烟验证 fragment bootstrap、一次性交换、Cookie RPC、原生内核加载、`X-Request-Id`/`X-Trace-Id` 回传与结构化 `method_not_found`，并新增 W3 的 HTTP/嵌入错误 parity、超时/断连生命周期、受控子进程 trace 字段与 RPC 运行域裸 `Error` 白名单门禁。上述结果不等于真实桌面 GUI、签名安装包或发行后升级验收。
 
+### 2026-12-22 W8/W10 SQLite 工作区元数据读取拒绝畸形持久 JSON 并统一错误边界
+
+- `WorkspaceMetadataStore.read` 此前直接把 `workspace_kv.value_json` 交给 `JSON.parse` 并断言泛型：存储值截断、尾随垃圾、非法转义或前导 BOM 会让原始 `SyntaxError` 逃出；`QuotaStore`（`quota/settings`）的读取与写入前的读取以及 `SessionModeStore`（`session-mode/*`）的查询、更新和清除都经同一入口透出解析位置等底层错误。现只在 JSON 解码处捕获语法故障，统一抛本地化固定 `internal`、`effect: none`、不可重试错误，不回显载荷或解析细节；缺失行仍返回 `undefined`，合法对象、数组、标量、布尔和 `null` 原样返回，未把字段形状错误或非 JSON 数据故障误归到这里。
+- 对实际 SQLite 中的坏元数据记录，直接读取、配额读/写及会话模式读/改/清均在修改前稳定失败；坏行原值、版本和同工作区的其他合法行保留，恢复合法值后同一运行时能正常读写。已将固定错误加入英文 `AppText` 分片并通过既有覆盖门禁。
+- 验证：新增 `tests/WorkspaceMetadataJsonBoundary.test.ts` 2 条通过（真实临时 SQLite、每轮注入五类语法损坏并覆盖直接读取、配额的读和写、会话模式的读改清、邻接合法会话、字节/版本保留、同一运行时恢复写入，以及合法 JSON 各标量/对象/数组与缺行兼容）；`WorkspaceMetadataMigrationContract.test.ts` 1 条、`QuotaBudgetBounds.test.ts` 2 条、`AppTextCoverage.test.ts` 3 条合计 8 条通过。六工程 `typecheck`、`typecheck:tests`、`docs:check`、`arch:modules`（965 文件/5020 导入/25 域）、`check:exports` 通过。未重跑全量；本次仅覆盖本地 SQLite `workspace_kv` 读取的 JSON 语法边界，不代表自动修复/隔离损坏库、合法 JSON 的域形状校验重做、真实 RPC/桌面、系统凭据或完整 W8/W10 验收。
+
 ### 2026-12-22 W8/W4 交付依赖准备不再透出 package.json 原始解析异常
 
 - `DeliveryEnvironmentManager.prepare` 在 lockfile 策略下直接 `JSON.parse(readFileSync(package.json))`，非 JSON 清单、尾随内容、转义错误或 BOM 前的合法对象会让原始 `SyntaxError` 逃出并夹带解析位置或输入片段。现 `readManifest` 只把语法解码故障归一为本地化固定 `validation_failed`、`effect: none`、不可重试错误，不回显解析文本；非对象仍由既有 `DeliveryInput.record` 返回固定校验错误。坏清单不调用包管理器探测／安装，不填写 `preparation`，不改写清单字节；合法清单（含缺声明时的原锁文件校验）、正常准备提交流程、manual 与缺文件的显式 no-op 保持。
