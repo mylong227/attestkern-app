@@ -163,8 +163,8 @@ export class ServerAutomations {
   public setEnabled(id: string, enabled: boolean): Automation | undefined {
     const routine = this.routineOf(id);
     if (routine === undefined) return undefined;
-    // (scope, name) 是匹配键：以「去掉再写回」实现字段更新（Routine 契约字段全 readonly）。
-    this.scheduler.remove(routine.name, 'server');
+    // 同作用域同名由调度器原子覆盖，并保留已落盘的 lastRun；先 remove 再 add 会在跨作用域
+    // 同名冲突时留下“已删除但未写回”的半更新。冲突必须在写入前整体拒绝。
     this.scheduler.add({ ...routine, enabled });
     return this.get(id);
   }

@@ -17,6 +17,12 @@
 
 2026-12-18 验证收据：`npm run verify` 全链通过；前后端判据 278 文件 / 1314 用例通过，桌面 58 条通过，真实 `serve` 冒烟验证 fragment bootstrap、一次性交换、Cookie RPC、原生内核加载、`X-Request-Id`/`X-Trace-Id` 回传与结构化 `method_not_found`，并新增 W3 的 HTTP/嵌入错误 parity、超时/断连生命周期、受控子进程 trace 字段与 RPC 运行域裸 `Error` 白名单门禁。上述结果不等于真实桌面 GUI、签名安装包或发行后升级验收。
 
+### 2026-12-22 W8 server 自动化启停改为单次原位写入，冲突失败不再先删掉任务
+
+- `ServerAutomations.setEnabled` 原先把「去掉再写回」当作 Routine 只读字段的变通：`scheduler.remove` 先独立落盘删除，随后 `scheduler.add` 再读盘写回。若持久库已存在另一 scope 的同名任务，第二次 add 的跨作用域冲突会把第一条 server 任务留在“已删除但未写回”的状态，接口抛错的同时 `automations.list` 丢失该任务。现直接调用一次 `scheduler.add({ ...routine, enabled })`，由调度器既有锁内同作用域覆盖语义原位更新；冲突在同一把锁内先检查再写，失败时两类任务及其行为都保留，不再存在删除与重加之间的半更新。
+- 实测（临时 `routines.json`，无真实定时器启动）：先落好同名 server／daemon 两条任务，用真实 `ServerAutomations.setEnabled` 触发跨作用域冲突；修复前失败后磁盘只剩 daemon 任务，修复后抛出既有 `Routine name exists in another scope` 错误，原文件字节不变、两条任务仍可读且 server 仍启用。正常通路的启停通过真实 `RoutineScheduler` 持久化后回读，`enabled` 正确更新，`lastRun`／`lastRunAt` 保留，禁用后不到期、重新启用按原上次运行时间计算到期且不会重置计时。此次不改迁移、调度器内核、RPC 模块或其他删除逻辑；不宣称验证了崩溃中断、并发写入压力或真实 daemon 调度端到端。
+- 验证：新增 `tests/ServerAutomationToggleAtomicity.test.ts` 2 条通过；与 `ServerAutomations.test.ts` 3 条、`RuntimeObservabilityW10.test.ts` 20 条合计 25 条通过。六工程 `typecheck`、`typecheck:tests`、`docs:check`、`arch:modules`（965 文件/5023 导入/25 域）、`kernel:check`、`check:exports` 通过。未重跑全量套件；本次只覆盖本地 server 自动化启停的持久状态一致性，不代表真实桌面调度、发行验收或完整 W8 完成。
+
 ### 2026-12-22 W6 HTML 嵌入审计复核脚本对畸形报告 fail-closed 且不裸抛
 
 - `AUDIT_VERIFIER_SCRIPT` 原先把 `report.records || []` 和可选 `summary`／`coverage`／`redaction` 当作可信形状：解码后的报告为顶层 `null`、记录项为 `null`，或缺少 `records`／`summary`／`source` 时，可在浏览器复核按钮里裸抛 TypeError，或静默按空链判为「链完整」。现按 `AuditReportVerifier` 的容器形状边界校验顶层报告、完整性、摘要、来源、覆盖、脱敏与每条链记录；缺字段、容器为 `null`／数组／标量均显示既有不可信徽标与 `malformed` 结论，不回显报告内容，不把空壳或坏记录判成已证明。成功文案仍只代表载荷链完整，不等于真实浏览器页面验收或文件级自指纹复核。
