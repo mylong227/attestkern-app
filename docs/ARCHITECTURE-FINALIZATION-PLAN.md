@@ -17,6 +17,12 @@
 
 2026-12-18 验证收据：`npm run verify` 全链通过；前后端判据 278 文件 / 1314 用例通过，桌面 58 条通过，真实 `serve` 冒烟验证 fragment bootstrap、一次性交换、Cookie RPC、原生内核加载、`X-Request-Id`/`X-Trace-Id` 回传与结构化 `method_not_found`，并新增 W3 的 HTTP/嵌入错误 parity、超时/断连生命周期、受控子进程 trace 字段与 RPC 运行域裸 `Error` 白名单门禁。上述结果不等于真实桌面 GUI、签名安装包或发行后升级验收。
 
+### 2026-12-22 W3 doctor 配置与权限清单畸形 JSON 返回固定诊断
+
+- `DoctorRunner` 原先在 `checkConfig`、权限清单检查与模型探测中各自 `JSON.parse` 并拼接错误正文；坏输入会把原始 `SyntaxError`、解析位置、输入片段与前导 BOM 写进配置 `error`、问题清单及 `--probe-model` 诊断。另把 `null`／数组／标量误报为 `valid: true` / 权限清单可读。现统一经 `decodeJsonObject` 只接受 JSON 对象，语法失败与非对象顶层值均得到固定 `ConfigError` 文案 `文件不是合法 JSON 对象（数组或标量无效）`，诊断展示统一使用同一固定原因，不回显解析器正文、输入片段或秘钥字段。文件读取等 I/O 错误仍保留原诊断，不改写输入；字段级有效性仍由各处原有逻辑与真实装载链判断，未宣称 doctor 变成完整配置校验器。
+- 实测 13 类坏输入（普通文本、截断、尾随垃圾、非法转义、BOM、空／空白、`null`、数组、数字、布尔、字符串）在配置与权限清单两处均只记对应固定原因，`config.valid=false` 与 `permissionsManifestReadable=false`，诊断文本不含输入 marker 或解析器词汇；原文件字节不变。合法嵌套对象、缺失权限清单、缺配置的原有报告，以及 `--probe-model` 的 mock 免联网行为保持；新增固定文案已补英文 `AppText`。
+- 验证：新增 `tests/DoctorJsonBoundary.test.ts` 3 条通过；与 `AppTextCoverage.test.ts` 3 条、`WorkspaceMetadataJsonBoundary.test.ts` 2 条合计 8 条通过。六工程 `typecheck`、`typecheck:tests`、`docs:check`、`arch:modules`（965 文件/5022 导入/25 域）、`kernel:check`、`check:exports` 通过。未重跑全量；本次只覆盖本地 doctor 的 JSON 诊断边界，未连接真实模型服务、执行发行 CLI、端到端 OS 沙箱/端口探测或完整 W3/W4 验收。
+
 ### 2026-12-22 W3/W4 会话信封导入按内核校验拒绝畸形事件与越界展开
 
 - `SessionTransfer.importOmni` 原先把信封 `events` 原样强转为 `SessionEvent` 并经 `reid` 写入：`string`／数组被展开为下标字段，`null` 触发裸 `TypeError`，缺 `type`／未知类型或负序号事件则可落入 `JsonlStorage`，随后被读取侧判为损坏。现仅接收 `events` 数组中的内核 `SessionEventValidator.isEvent` 有效记录，先校验每条并重编新 `id`/`sessionId`，再用同一 `SessionEventValidator.assertSequence` 拒绝重编流中的无效序号或重复标识；非法事件统一为带 `AppText` 的固定错误，不回显原始事件文本，且在任何新会话落盘前拒绝。

@@ -9,7 +9,7 @@ import { NetworkEgressGuard } from '../../host/kernel/adapters-sandbox.ts';
 import { SandboxCapabilityTable } from '../../host/kernel/adapters-sandbox.ts';
 import { SandboxManager } from '../../host/kernel/adapters-sandbox.ts';
 import { ToolOutputTrust } from '../../host/kernel/security.ts';
-import { providerPresets } from '../../host/kernel/config.ts';
+import { ConfigError, providerPresets } from '../../host/kernel/config.ts';
 import type { ProviderPreset } from '../../host/kernel/config.ts';
 import { ProviderProbe } from '../server/services/ProviderProbe.ts';
 import { ServeDefaults } from './ServeDefaults.ts';
@@ -140,15 +140,15 @@ export class DoctorRunner {
       }
     }
 
-    // ⑤ 权限清单可读（仅当存在时校验）
+    // ⑤ 权限清单可读（仅当存在时校验顶层 JSON 对象）
     const manifestPath = join(workspaceRoot, PERMISSIONS_MANIFEST_NAME);
     let permissionsManifestReadable = true;
     if (existsSync(manifestPath)) {
       try {
-        JSON.parse(readFileSync(manifestPath, 'utf8'));
+        this.decodeJsonObject(readFileSync(manifestPath, 'utf8'));
       } catch (error) {
         permissionsManifestReadable = false;
-        issues.push(`权限清单 JSON 非法: ${manifestPath} (${this.messageOf(error)})`);
+        issues.push(`权限清单 JSON 非法: ${manifestPath} (${this.jsonErrorDetail(error)})`);
       }
     }
 
@@ -265,18 +265,13 @@ export class DoctorRunner {
       if (path === undefined || !existsSync(path)) {
         return { attempted: false, detail: AppText.t('未找到配置文件（先运行 attestkern init）') };
       }
-      const file = JSON.parse(readFileSync(path, 'utf8')) as {
-        modelAdapter?: unknown;
-        baseUrl?: unknown;
-        apiKey?: unknown;
-        providerKeys?: Record<string, string>;
-      };
+      const file = this.decodeJsonObject(readFileSync(path, 'utf8'));
       if (file.modelAdapter === 'mock') {
         return { attempted: false, detail: AppText.t('mock 适配器（脚本化应答，无需联网）') };
       }
       const presets = providerPresets.resolve();
       const topKey = typeof file.apiKey === 'string' ? file.apiKey : undefined;
-      const keys = file.providerKeys ?? {};
+      const keys = (file['providerKeys'] ?? {}) as Record<string, string>;
       const matched =
         presets.find((p) => typeof file.baseUrl === 'string' && file.baseUrl === p.baseUrl) ??
         presets.find(
@@ -300,7 +295,7 @@ export class DoctorRunner {
           : `${preset.label} 不可达：${result.error ?? AppText.t('未知原因')}`,
       };
     } catch (error) {
-      return { attempted: true, ok: false, detail: `探测失败：${this.messageOf(error)}` };
+      return { attempted: true, ok: false, detail: `探测失败：${this.jsonErrorDetail(error)}` };
     }
   }
 
@@ -384,8 +379,7 @@ export class DoctorRunner {
       return undefined;
     }
     try {
-      const parsed: unknown = JSON.parse(readFileSync(path, 'utf8'));
-      const value = (parsed as { sandbox?: unknown }).sandbox;
+      const value = this.decodeJsonObject(readFileSync(path, 'utf8'))['sandbox'];
       return typeof value === 'string' && value.length > 0 ? value : undefined;
     } catch {
       // 配置非法已由 checkConfig 记为问题项，此处不重复报错（诊断不该因单个字段解析失败而中断）。
@@ -394,7 +388,7 @@ export class DoctorRunner {
   }
 
   /**
-   * 检查配置文件存在性与 JSON 合法性。
+   * 检查配置文件存在性与顶层 JSON 对象合法性。
    *
    * 查找顺序（2026-11-06 修）：显式 --config → 项目级向上查找 → **用户级** `~/.attestkern/attestkern.json`
    * ——`attestkern init` 写的是用户级文件，doctor 看不见它会得出「刚 init 完仍提示没配置」的自相矛盾。
@@ -416,13 +410,41 @@ export class DoctorRunner {
       return { exists: false, valid: false };
     }
     try {
-      JSON.parse(readFileSync(path, 'utf8'));
+      this.decodeJsonObject(readFileSync(path, 'utf8'));
       return { exists: true, valid: true };
     } catch (error) {
-      const msg = this.messageOf(error);
+      const msg = this.jsonErrorDetail(error);
       issues.push(`配置文件 JSON 非法: ${path} (${msg})`);
       return { exists: true, valid: false, error: msg };
     }
+  }
+
+  /**
+   * 解析文件型诊断输入：只接受 JSON 对象。
+   * @param text 已读入的 UTF-8 文本。
+   * @returns 原样解析出的 JSON 对象（字段语义由对应检查继续判断）。
+   * @throws ConfigError 语法错误或数组／标量等非对象顶层值；消息固定，不回显解析器正文或输入片段。
+   */
+  private decodeJsonObject(text: string): Record<string, unknown> {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      throw new ConfigError(AppText.t('文件不是合法 JSON 对象（数组或标量无效）'));
+    }
+    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw new ConfigError(AppText.t('文件不是合法 JSON 对象（数组或标量无效）'));
+    }
+    return parsed as Record<string, unknown>;
+  }
+
+  /**
+   * 将诊断解码失败归一为可读原因；文件读取等 I/O 故障保留原诊断。
+   * @param error 解码或读取抛出的错误。
+   * @returns 固定的解析失败说明，或原 I/O 错误消息。
+   */
+  private jsonErrorDetail(error: unknown): string {
+    return error instanceof ConfigError ? AppText.t('文件不是合法 JSON 对象（数组或标量无效）') : this.messageOf(error);
   }
 
   /**
