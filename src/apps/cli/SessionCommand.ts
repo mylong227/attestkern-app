@@ -172,21 +172,30 @@ export class SessionCommand {
     const content = await readFile(file, 'utf8');
     const lines = content.split('\n').filter((line) => line.trim() !== '');
     // 单个坏文件（首行半截写入 / 手工损坏）不应拖垮整批 session list：
-    // 与 SessionFileScanner 的坏行跳过策略一致，解析失败时退回文件名并标注。
-    let first: { sessionId?: string } | undefined;
+    // 与 SessionFileScanner 的坏行跳过策略一致：语法损坏或首行非对象记录／无效 sessionId
+    // 都退回文件名并标注，不把数组或对象强转成终端标识。
+    let sessionId: string | undefined;
+    let rawId: unknown;
     let unreadable = false;
     if (lines[0] !== undefined) {
       try {
-        first = JSON.parse(lines[0]) as { sessionId?: string };
+        const first: unknown = JSON.parse(lines[0]);
+        if (first === null || typeof first !== 'object' || Array.isArray(first)) {
+          unreadable = true;
+        } else {
+          rawId = (first as Record<string, unknown>)['sessionId'];
+        }
       } catch {
         unreadable = true;
       }
     }
-    const sessionId = first?.sessionId ?? name.replace('.jsonl', '');
+    if (typeof rawId === 'string' && rawId.trim() !== '') sessionId = rawId;
+    else if (rawId !== undefined) unreadable = true;
+    const displayId = sessionId ?? name.replace('.jsonl', '');
     const info = await stat(file);
     const mark = unreadable ? AppText.t('(首行无法解析)') : '';
     process.stdout.write(
-      `${sessionId}\t${lines.length} 事件\t${info.mtime.toISOString()}${mark ? `\t${mark}` : ''}\n`,
+      `${displayId}\t${lines.length} 事件\t${info.mtime.toISOString()}${mark ? `\t${mark}` : ''}\n`,
     );
   }
 }

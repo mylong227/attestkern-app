@@ -1,4 +1,4 @@
-﻿import { statSync } from 'node:fs';
+import { statSync } from 'node:fs';
 
 // 会话存档的**逐行解析与文件度量**：JSONL 行 → 事件对象、文件 mtime。
 //
@@ -26,7 +26,8 @@ export interface ParsedLine {
 /** 会话存档的行解析与文件度量工具。 */
 export class SessionFileScanner {
   /**
-   * 解析一行 JSONL；空行/坏行/非对象返回 undefined。
+   * 解析一行 JSONL；空行／坏行／非对象记录（包括顶层数组）返回 undefined。
+   * 载荷只保留对象记录；数组载荷省略，但对象载荷内的嵌套数组原样保留。
    * @param line 单行文本
    * @returns 解析出的事件对象；空行/坏行/非对象返回 undefined
    */
@@ -38,7 +39,7 @@ export class SessionFileScanner {
     } catch {
       return undefined;
     }
-    if (parsed === null || typeof parsed !== 'object') return undefined;
+    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return undefined;
     const obj = parsed as Record<string, unknown>;
     const out: ParsedLine = {};
     if (typeof obj['type'] === 'string') (out as { type?: string }).type = obj['type'];
@@ -46,7 +47,7 @@ export class SessionFileScanner {
       (out as { timestamp?: string }).timestamp = obj['timestamp'];
     }
     const payload = obj['payload'];
-    if (payload !== null && typeof payload === 'object') {
+    if (payload !== null && typeof payload === 'object' && !Array.isArray(payload)) {
       (out as { payload?: Record<string, unknown> }).payload = payload as Record<string, unknown>;
     }
     return out;

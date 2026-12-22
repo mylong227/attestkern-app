@@ -17,6 +17,12 @@
 
 2026-12-18 验证收据：`npm run verify` 全链通过；前后端判据 278 文件 / 1314 用例通过，桌面 58 条通过，真实 `serve` 冒烟验证 fragment bootstrap、一次性交换、Cookie RPC、原生内核加载、`X-Request-Id`/`X-Trace-Id` 回传与结构化 `method_not_found`，并新增 W3 的 HTTP/嵌入错误 parity、超时/断连生命周期、受控子进程 trace 字段与 RPC 运行域裸 `Error` 白名单门禁。上述结果不等于真实桌面 GUI、签名安装包或发行后升级验收。
 
+### 2026-12-22 W3/W4 会话 JSONL 扫描与会话列表拒绝数组记录和无效标识形状
+
+- `SessionFileScanner.parseLine` 原先只排除 `null` 与非对象标量，顶层 JSON 数组被当作空事件对象返回，数组 `payload` 也被直接断言为对象。现拒绝顶层数组并仅保留对象载荷，对象载荷内的嵌套数组保持原值；坏行仍逐行跳过，最终回退到其他有效记录而非整份历史报废。`SessionCommand.describe` 原先对 `[]`、数字或字符串首行不加标记，`sessionId` 为数字、对象或数组时会强转成字段值甚至打印 `[object Object]`。现将非对象首行与非空字符串以外的 `sessionId` 标为既有 `(首行无法解析)`，用文件名兜底且不回显输入；合法字符串 ID、无 `sessionId` 的历史首行与整批列出行为保持。
+- 实测（临时目录，未触碰真实用户会话）：纯数组、空数组与嵌套数组文件不再给摘要增加轮数或更新时间；`payload: []` 不再算作用户轮次；同目录合法会话的标签、轮次、模型和工作区仍被保留，模型用量仍正确聚合。`tests/SessionJsonlShapeBoundary.test.ts` 覆盖顶层数组和对象载荷/数组载荷、真实 `SessionCommand.run(['list'])` 的坏首行与合法邻居、真实 `SessionArchive.list/usage` 的摘要和用量。没有重写或修复任何会话文件，也未校验旁路摘要缓存；对象内部字段仍按原有行为由调用方按需读取，不能把这次修复宣称为完整 `SessionEventValidator` 校验。
+- 验证：新增 `tests/SessionJsonlShapeBoundary.test.ts` 3 条通过；与 `SessionCommandList.test.ts` 1 条、`SessionTokenUsage.test.ts` 5 条、`SessionSidecarsShape.test.ts` 2 条合计 11 条通过。六工程 `typecheck`、`typecheck:tests`、`docs:check`、`arch:modules`（965 文件/5023 导入/25 域）、`kernel:check`、`check:exports` 通过。未重跑全量；本次只覆盖本地会话扫描/列表的 JSON 形状边界，不代表真实桌面界面、完整会话格式修复、运行中会话、发行 CLI 或完整 W3/W4 验收。
+
 ### 2026-12-22 W3/W7 CLI 内联 `--model-router` 畸形 JSON 返回固定参数错误
 
 - `CliFlagTable` 的 `--model-router` 原先捕获 `JSON.parse` 失败却把原始参数 `raw` 与用法示例拼进错误消息，坏输入会透出完整参数正文；同时 `[]`、`null` 与标量也会被直接断言为 `ModelRouterConfig`。现语法失败与非数组对象顶层值统一拒绝为固定 `AppText` 错误 `--model-router 参数不是合法 JSON 对象（数组或标量无效）`，不回显原始参数、解析器正文或输入片段；合法 JSON 对象仍原样进入 `CliArgs.modelRouter`。`--model-router-file` 仍是独立路径旗标，文件解码及配置错误由既有 `CliBuildConfig` 路径负责。
