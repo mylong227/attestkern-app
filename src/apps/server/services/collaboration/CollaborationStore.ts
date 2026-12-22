@@ -33,7 +33,7 @@ export class CollaborationStore {
     if (this.compromised) throw AppError.conflict('Workstation lease was lost; stop and recover before continuing');
     this.lock?.assertHeld();
     const row = this.db.prepare('SELECT document FROM collaboration WHERE id=1').get();
-    return CollaborationStateValidator.validate(JSON.parse(String(row?.['document'])) as unknown);
+    return CollaborationStateValidator.validate(CollaborationStore.decodeDocument(row?.['document']));
   }
   public change<T>(mutate: (state: CollaborationState) => T, expectedVersion?: number): T {
     if (this.closed) throw AppError.unavailable('Collaboration store is closed');
@@ -52,6 +52,15 @@ export class CollaborationStore {
     } catch (error) { this.db.exec('ROLLBACK'); throw error; }
   }
   public close(): void { if (!this.closed) { this.closed = true; clearInterval(this.heartbeat); this.db.close(); this.lock?.release(); } }
+  /** Persisted documents are untrusted text; never let parser details escape the ledger boundary. */
+  private static decodeDocument(raw: unknown): unknown {
+    if (typeof raw !== 'string') throw AppError.internal('Malformed collaboration document', 'none');
+    try {
+      return JSON.parse(raw) as unknown;
+    } catch {
+      throw AppError.internal('Malformed collaboration document', 'none');
+    }
+  }
   private initial(): CollaborationState {
     const createdAt = new Date().toISOString();
     const settings = { currency: 'USD', timeZone: 'Asia/Shanghai', authorCannotApprove: true, strictBudget: true, organizationLimitMicros: 100_000_000, projectLimitMicros: 100_000_000, projectLimits: {}, prices: [] };

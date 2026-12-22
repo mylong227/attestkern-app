@@ -17,6 +17,11 @@
 
 2026-12-18 验证收据：`npm run verify` 全链通过；前后端判据 278 文件 / 1314 用例通过，桌面 58 条通过，真实 `serve` 冒烟验证 fragment bootstrap、一次性交换、Cookie RPC、原生内核加载、`X-Request-Id`/`X-Trace-Id` 回传与结构化 `method_not_found`，并新增 W3 的 HTTP/嵌入错误 parity、超时/断连生命周期、受控子进程 trace 字段与 RPC 运行域裸 `Error` 白名单门禁。上述结果不等于真实桌面 GUI、签名安装包或发行后升级验收。
 
+### 2026-12-22 W8 协作台账拒绝畸形持久文档并保留损坏证据
+
+- `CollaborationStore.read` 原先把 SQLite `document` 直接 `JSON.parse` 后交给状态校验器，台账文档截断、损坏或非文本时会从构造器与读写路径逃出原始 `SyntaxError`/`TypeError`，错误正文可能夹带保存的业务片段；而且宿主租约模式下失败打开后的同进程重开也会先报解析异常。现新增私有文档解码：非字符串、非法 JSON 统一抛内部、`effect: none`、不可重试的固定错误，不回显原文或解析详情，也不改原文档字节。合法 JSON 的后续状态校验规则（包括顶层非对象、未知 schema、账本余额不一致等）保持不变；读失败不会执行变更回调，事务回滚且后续恢复原文档后正常读写。
+- 验证：新增 `tests/CollaborationStoreJsonBoundary.test.ts` 2 条，与 `CollaborativeDelivery.test.ts` 的既有损坏账本失败闭合 1 条共 3 条定向通过（真实临时 SQLite；打开/租约打开/读/写各路径，文本截断与缺失内容、blob 类型、错误原字节保留、失败打开不残留租约、失效文档下的读写回滚与恢复、既有余额不一致校验邻接）。六工程 `typecheck`、`typecheck:tests`、`docs:check`、`arch:modules`（964 文件/5017 导入/25 域）、`check:exports` 通过。未重跑全量套件；这是本地协作 SQLite 文档边界修复，不是磁盘损坏自动修复、WAL 全面恢复证明、真实桌面 GUI 或完整 W8 验收完成。
+
 ### 2026-12-22 W8 协作诊断模型畸形 JSON 不泄露原始输出并保持原有计费
 
 - `CollaborationExecution.diagnose` 先前对模型返回文本直接 `JSON.parse`，语法损坏会抛出带原始输出片段的 `SyntaxError`；模型输出可能夹带凭据或失败上下文。现在通过 `CollaborationInput.modelJson` 统一解析模型文本：保留原有首尾空白、代码围栏剥离、合法 JSON 对象与字段归一规则；无效语法统一固定为内部、`effect: none`、不可重试的交接错误，不回显原始模型文本。顶层 `null`/数组/标量继续按对象要求拒绝为无副作用校验错误；已有字段不完整校验与越界诊断文件拒绝语义不变。
