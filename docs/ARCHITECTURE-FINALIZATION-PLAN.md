@@ -17,6 +17,12 @@
 
 2026-12-18 验证收据：`npm run verify` 全链通过；前后端判据 278 文件 / 1314 用例通过，桌面 58 条通过，真实 `serve` 冒烟验证 fragment bootstrap、一次性交换、Cookie RPC、原生内核加载、`X-Request-Id`/`X-Trace-Id` 回传与结构化 `method_not_found`，并新增 W3 的 HTTP/嵌入错误 parity、超时/断连生命周期、受控子进程 trace 字段与 RPC 运行域裸 `Error` 白名单门禁。上述结果不等于真实桌面 GUI、签名安装包或发行后升级验收。
 
+### 2026-12-22 W10 工作区树列举按真实路径剪枝，屏蔽越界软链和 junction
+
+- `WorkspaceTree.list` 原先只对起点调用 `WorkspaceGuard.resolveSafe`，之后把原生扫描结果直接返回，或让 JS 递归用 `stat` 跟随子目录链接。实测工作区内 junction 指向外部目录时，JS 与原生两条路径都会展示外部文件名，而 `exists` 和 `readFile` 已拒绝同一路径。现在为当前根创建同一 `WorkspaceGuard`，原生树逐节点核对词法边界与 realpath（被拒目录连同其子项剪掉），JS `scan` 在跟随目录前过滤并只对保留节点计入预算；普通文件、排序、深度和内部真实目标仍保持原行为。
+- 用隔离临时工作区、真实 junction 与真实原生 `NativeResearchFs`（本机可用，相关用例实际执行）验证根与嵌套子目录起点、内部别名保留、外部直连/嵌套链接均不泄露名字、遍历不跟随越界目录且 `exists`/安全读取继续拒绝。边界：这是列举投影的越界遏制，不删除链接、不宣称 TOCTOU 原子隔离、不覆盖外部重解析点权限失败或原生库在所有平台的符号链接行为；`WorkspaceTree.list` 与现有读取 API 的正常路径契约不变。本次未修改原生内核或第三方依赖。
+- 验证：新增 `tests/WorkspaceTreeJunctionBoundary.test.ts` 2 条通过；与 `WorkspaceTreeExists.test.ts` 1 条、`FsResearchParity.test.ts` 5 条（含真实仓库树原生差分）合计 8 条通过。六工程 `typecheck`、`typecheck:tests`、`docs:check`、`arch:modules`（965 文件/5023 导入/25 域）、`kernel:check`、`check:exports` 通过。未重跑全量套件。本轮还有并行提交 `6880a3b` 改 `.gitignore`，以及既有在途的服务配置改动，均非本轮提交内容。
+
 ### 2026-12-22 W8/W10 非 Git 变更回放仅解析文件头区并保留删除文件身份
 
 - `WorkspaceChanges.collectTurnDiff` 原先逐行把任何 `+++ ` 前缀都当作新文件头，并继续给所有 `+`/`-` 行计数。实测新增内容 `+++ nested heading` 被拆成虚假文件 `nested heading`，原文件 `notes.md` 的明细与 patch 查询为空；删除文件的标准 `--- a/obsolete.txt` / `+++ /dev/null` 被列成 `/dev/null`，按真实路径查不到 patch。现在跟踪文件头与 hunk 区域，仅在 hunk 外解析 `---`/`+++` 头并保留 `@@` 边界；hunk 中形似头部的增删正文留在原文件、对应行数正确计数。删除文件用旧路径索引并保留原始 patch，仍能按真实路径取回；同时非法或缺失的非字符串 `turn_diff.payload.diff` 直接跳过，不把类型错误带进回放。

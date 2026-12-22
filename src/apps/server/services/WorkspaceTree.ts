@@ -56,17 +56,42 @@ export class WorkspaceTree {
       : 2;
     // 不能用 `root.startsWith(base)`：`D:\w\app-secrets` 也以 `D:\w\app` 开头。
     // 复用 WorkspaceGuard：分隔符边界 + realpath（symlink/junction 逃逸）双重判定。
+    const guard = new WorkspaceGuard(base);
     let root: string;
     try {
-      root = new WorkspaceGuard(base).resolveSafe(requested);
+      root = guard.resolveSafe(requested);
     } catch {
       throw AppError.forbidden(AppText.t('路径越界工作区'));
     }
     const native = this.native?.scanTree(base, requested, maxDepth);
     if (native !== undefined) {
-      return { root, tree: native.tree };
+      return { root, tree: WorkspaceTree.insideOnly(guard, native.tree) };
     }
-    return { root, tree: await this.scan(root, maxDepth, 0, { remaining: MAX_LIST_NODES }) };
+    return { root, tree: await this.scan(root, maxDepth, 0, { remaining: MAX_LIST_NODES }, guard) };
+  }
+
+  /**
+   * 只保留仍落在工作区内的原生树节点；被跳过的目录整棵剪枝（连同其越界子项）。
+   * 原生扫描不展开真实路径，不能把工作区软链/junction 指向的目录名直接返回给 UI。
+   * @param guard 当前工作区根的路径守卫（词法 + realpath）
+   * @param nodes 原生扫描返回的节点
+   * @returns 已过滤的新节点数组，普通节点形状与内容保持不变
+   */
+  private static insideOnly(guard: WorkspaceGuard, nodes: readonly unknown[]): unknown[] {
+    const out: unknown[] = [];
+    for (const raw of nodes) {
+      if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) continue;
+      const node = raw as Record<string, unknown>;
+      const path = node['path'];
+      if (typeof path !== 'string' || !guard.isInside(path)) continue;
+      const children = node['children'];
+      out.push(
+        Array.isArray(children)
+          ? { ...node, children: WorkspaceTree.insideOnly(guard, children) }
+          : node,
+      );
+    }
+    return out;
   }
 
   /**
@@ -124,6 +149,7 @@ export class WorkspaceTree {
     maxDepth: number,
     current: number,
     budget: { remaining: number },
+    guard: WorkspaceGuard,
   ): Promise<unknown[]> {
     if (current >= maxDepth || budget.remaining <= 0) {
       return [];
@@ -148,11 +174,13 @@ export class WorkspaceTree {
       } catch {
         continue;
       }
-      budget.remaining -= 1;
       const rel = relative(base, full) || '.';
+      // stat 会跟随软链/junction：在进入目录前按真实落点剪枝，越界目标及其文件名不展示。
+      if (!guard.isInside(rel)) continue;
+      budget.remaining -= 1;
       const entry: Record<string, unknown> = { name, path: rel, type: isDir ? 'dir' : 'file' };
       if (isDir) {
-        entry['children'] = await this.scan(full, maxDepth, current + 1, budget);
+        entry['children'] = await this.scan(full, maxDepth, current + 1, budget, guard);
       }
       out.push(entry);
     }
