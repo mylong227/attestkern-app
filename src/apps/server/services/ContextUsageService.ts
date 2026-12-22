@@ -132,6 +132,9 @@ export interface ContextUsageDeps {
  * 纯读：不写事件、不改工作区、任何异常都降级为 `empty` 报告（面板宁可空白，不可抛错打断会话）。
  */
 export class ContextUsageService {
+  /** 上下文快照的六类 token 键（缺任一键不能作为完整实测值）。 */
+  private static readonly TOKEN_KEYS = ['messages', 'mcpTools', 'systemTools', 'systemPrompt', 'skills', 'other'] as const;
+
   /** 六类上下文明细分解器（实测与估算共用）。 */
   private readonly breakdown = new ContextBreakdownEstimator();
   /** 模型上下文窗口表（按模型名查窗口 token 数）。 */
@@ -207,17 +210,16 @@ export class ContextUsageService {
    * @returns 结构合法返回 true（类型收窄为 ModelContextSnapshot）。
    */
   private isSnapshot(raw: unknown): raw is ModelContextSnapshot {
-    if (raw === null || typeof raw !== 'object') return false;
+    if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return false;
     const value = raw as Record<string, unknown>;
-    if (typeof value['windowTokens'] !== 'number' || typeof value['usedTokens'] !== 'number') {
-      return false;
-    }
-    if (typeof value['mcpToolCount'] !== 'number' || typeof value['systemToolCount'] !== 'number') {
-      return false;
-    }
+    const numbers = ['windowTokens', 'usedTokens', 'mcpToolCount', 'systemToolCount'] as const;
+    if (!numbers.every((key) => Object.hasOwn(value, key) && this.finiteNonNegative(value[key]) !== undefined)) return false;
     const tokens = value['tokens'];
-    if (tokens === null || typeof tokens !== 'object') return false;
-    return typeof (tokens as Record<string, unknown>)['messages'] === 'number';
+    if (tokens === null || typeof tokens !== 'object' || Array.isArray(tokens)) return false;
+    const buckets = tokens as Record<string, unknown>;
+    return ContextUsageService.TOKEN_KEYS.every(
+      (key) => Object.hasOwn(buckets, key) && this.finiteNonNegative(buckets[key]) !== undefined,
+    );
   }
 
   /**
@@ -259,6 +261,7 @@ export class ContextUsageService {
    *    缺省即「端点没上报」，与「上报了 0」语义不同，混算会让命中率系统性偏低。
    *  - 脏 payload（`usage` 非对象、token 非有限数 / 负数）整条忽略：污染一个 NaN 就能让
    *    整会话命中率变成 NaN，进而把 UI 的 `%` 与下游告警一起毒化。
+   *  - 单条样本合法但加入后累计会溢出的不纳入统计（含调用次数与最近调用），保留此前有限合计与分因。
    *  - `cachedPromptTokens > promptTokens`（端点脏值）在该条内**钳制到 promptTokens**，
    *    使命中率天然 ≤100%，无需在除法处再特判。
    *  - `promptTokens` 合计为 0 时 `hitRate` 记 0（不产生 NaN / Infinity）。
@@ -284,8 +287,12 @@ export class ContextUsageService {
       if (event.type !== 'model') continue;
       const sample = this.cacheSampleOf(event);
       if (sample === undefined) continue;
-      promptTokens += sample.promptTokens;
-      cachedPromptTokens += sample.cachedPromptTokens;
+      const nextPrompt = promptTokens + sample.promptTokens;
+      const nextCached = cachedPromptTokens + sample.cachedPromptTokens;
+      // 成对保留分子/分母：溢出的样本不进入合计，也不污染 hitRate、调用次数或 lastCall。
+      if (!Number.isFinite(nextPrompt) || !Number.isFinite(nextCached)) continue;
+      promptTokens = nextPrompt;
+      cachedPromptTokens = nextCached;
       calls += 1;
       previous = last;
       const reuse = this.prefixReuseOf(event);

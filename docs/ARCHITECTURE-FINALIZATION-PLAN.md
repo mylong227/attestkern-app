@@ -17,6 +17,12 @@
 
 2026-12-18 验证收据：`npm run verify` 全链通过；前后端判据 278 文件 / 1314 用例通过，桌面 58 条通过，真实 `serve` 冒烟验证 fragment bootstrap、一次性交换、Cookie RPC、原生内核加载、`X-Request-Id`/`X-Trace-Id` 回传与结构化 `method_not_found`，并新增 W3 的 HTTP/嵌入错误 parity、超时/断连生命周期、受控子进程 trace 字段与 RPC 运行域裸 `Error` 白名单门禁。上述结果不等于真实桌面 GUI、签名安装包或发行后升级验收。
 
+### 2026-12-21 W10/W4 上下文用量拒绝非法快照并保持缓存累计有限
+
+- `ContextUsageService` 声明快照必须六类键齐全、数值非负，但实际只检查少量字段类型，接受缺失分类、`NaN`/无穷或负数并把它们当作 `source: 'measured'` 输出，非有限 token 还会进入上下文占比。现要求窗口、已用、工具计数与六类 token 均为自有键的有限非负数值；不合法快照不当实测数据，沿用此前合法快照或回退估算（没有可交付快照时按原口径空报）。
+- 缓存统计原先直接累计每条合法样本的 prompt/cached token，单条样本有限但累计溢出后合计与命中率会变成非有限值。现成对检查两项合计有限后才一起提交分母、分子、调用次数与最近样本；溢出样本不进入统计，此前有限合计与分因证据保留。既有脏样本整条排除、`cached ≤ prompt` 单条钳制、零分母与未上报缺省口径不变，不补零。
+- 验证：新增 `tests/ContextUsageAccounting.test.ts` 3 条与既有 `ControlContext` 7 条、`ContextUsageCacheView` 10 条、`TypeParity` 1 条共 21 条通过（合法实测/估算回退/前一个有效快照、缺键与非法值、污染样本不改变合计、累计溢出不丢先前统计、加权命中率与 UI 文本兼容）；六工程 `typecheck`、`typecheck:tests`、`docs:check`、`arch:modules`、`check:exports` 通过。未重跑全量套件；这是读取与累计边界修复，不代表真实 `context.usage` RPC 端到端、模型真实缓存统计或完整 W4/W10 验收完成。
+
 ### 2026-12-21 W8 编队补丁预览拒绝非法 UTF-8 且截断不伪造尾字符
 
 - `FleetPatchReader` 文档约定 NUL 与非法 UTF-8 都不冒充 diff，但实际只用非严格 `Buffer.toString('utf8')` 并仅查 NUL：非法字节被替换成 U+FFFD 后仍返回成功预览；512 KB 截断恰好切在合法多字节字符中时也会伪造替换字符。现使用严格 UTF-8 解码，不合法或完整文件末尾的残缺码点统一 `patch_not_text`，不进入文本预览或补丁应用；真正超过上限的文件只允许舍弃读取边界处尚不完整的尾部码点，更早的残缺序列仍拒绝。合法中文/emoji、完整恰好达到上限的末尾字符、UTF-8 BOM 原样保留，NUL 拒绝、目录/符号链接限制、完整字节数与截断标志原口径不变。
