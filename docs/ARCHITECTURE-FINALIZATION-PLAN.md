@@ -17,6 +17,11 @@
 
 2026-12-18 验证收据：`npm run verify` 全链通过；前后端判据 278 文件 / 1314 用例通过，桌面 58 条通过，真实 `serve` 冒烟验证 fragment bootstrap、一次性交换、Cookie RPC、原生内核加载、`X-Request-Id`/`X-Trace-Id` 回传与结构化 `method_not_found`，并新增 W3 的 HTTP/嵌入错误 parity、超时/断连生命周期、受控子进程 trace 字段与 RPC 运行域裸 `Error` 白名单门禁。上述结果不等于真实桌面 GUI、签名安装包或发行后升级验收。
 
+### 2026-12-22 W8/W4 行内 diff 评论持久记录按结构域校验并拒绝非安全行号
+
+- `DiffCommentStore`（旧 JSON 与迁移后的 SQLite）此前仅验证类型宽松上限：旧 JSON 循环对 `null` 项读属性直接让整个列表回落为空、丢失同文件有效评论；负数/小数/超出安全整数的行号、空白正文、坏时间戳和越界/绝对/含控制字符的文件路径仍会作为有效评论返回，`add` 接受超出安全整数甚至无法写入 SQLite INTEGER 的 `line`。现 JSON 与 SQLite 两后端共享 `validateRecord` 逐条校验：id 为非空白文本且无 NUL，正文非空白，侧别为 `old`/`new`，行号为非负安全整数，时间戳可解析，路径经同一个 `RepoPathGuard` 验证属于工作区并保留原始存储拼写；非法项略过且有效邻居保留，JSON/SQLite 原样留证不改写。`add` 改用非负安全整数上限，非法行号无写入；正常新增、删除、读取、旧字段语义和迁移一次性导入兼容保持。
+- 验证：新增 `tests/DiffCommentStoreValidation.test.ts` 3 条与 `WorkspaceMetadataMigrationContract.test.ts` 1 条共 4 条通过（真实临时旧 JSON/SQLite 文件与元数据迁移：`null`/数组/标量及各类结构域坏项逐项隔离、合法评论保留并原路径拼写不改写、损坏文件仍 fail-open、`line` 下界/小数/非有限/超安全整数拒绝且无写入、合法最大安全整数落盘、SQLite 真实约束错误不再由 guard 触发、删除与正常新增邻接）。六工程 `typecheck`、`typecheck:tests`、`docs:check`、`arch:modules`（965 文件/5019 导入/25 域）、`check:exports` 通过。这是本地评论数据校验边界及 `changes.comments` 服务层修复，不表示真实 RPC/前端面板、桌面、SQLite 磁盘损坏自动修复或完整 W4/W8 验收完成；未重跑全量套件。
+
 ### 2026-12-22 W1/W3/W8 本地 daemon PID 文件严格解码，避免尾随脏文本被当作存活进程
 
 - `DaemonStatusProbe`（`daemon.status` RPC）与 `DaemonController`（CLI daemon 外观）原各自读取 PID 文件：纯文本分支仅 `Number.parseInt(raw, 10)`，`<当前pid>garbage`、带正号／前导零或尾随字段会被截断后当作存活 PID；JSON 分支未校验启动时刻，非法/空值会被静默丢弃而仍报告 running；超出安全/系统 PID 范围的数字只在后续信号处失败。两处现在共用 `DaemonPidRecord`：纯文本只接受规范十进制正整数，JSON 只接受普通对象内明确正安全整数且不超出 Node 信号可表示范围的 `pid`；可选 `startedAt` 存在时必须是正安全整数，否则整条记录无效。兼容正常旧的纯数字 PID、JSON `{pid}` 和带合法 `startedAt` 的记录；读取失败返回未运行而不是抛异常，不修改原字节，也不把不可验证身份记录交给 stop 发送信号。

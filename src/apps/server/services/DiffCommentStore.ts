@@ -58,14 +58,7 @@ export class DiffCommentStore {
         metadata.workspaceId(this.options.workspaceRoot()),
       );
       return {
-        comments: rows.map((row): DiffCommentRecord => ({
-          id: row.id,
-          path: row.path,
-          side: row.side === DIFF_SIDE.old ? DIFF_SIDE.old : DIFF_SIDE.new,
-          line: Number(row.line),
-          text: row.text,
-          ts: row.ts,
-        })),
+        comments: rows.map((row) => this.validateRecord(row)).filter((row): row is DiffCommentRecord => row !== undefined),
       };
     }
     return { comments: this.load() };
@@ -84,7 +77,7 @@ export class DiffCommentStore {
     if (typeof rawPath !== 'string' || typeof text !== 'string' || text.trim() === '') {
       throw AppError.validation(AppText.t('changes.comments.add 需要非空 path 与 text'));
     }
-    if (typeof line !== 'number' || !Number.isInteger(line) || line < 0) {
+    if (typeof line !== 'number' || !Number.isSafeInteger(line) || line < 0) {
       throw AppError.validation(AppText.t('changes.comments.add 需要非负整数 line'));
     }
     const side: DiffSide = params['side'] === DIFF_SIDE.old ? DIFF_SIDE.old : DIFF_SIDE.new;
@@ -161,23 +154,32 @@ export class DiffCommentStore {
     try {
       const parsed: unknown = JSON.parse(readFileSync(this.file(), 'utf8'));
       if (!Array.isArray(parsed)) return [];
-      const out: DiffCommentRecord[] = [];
-      for (const item of parsed) {
-        const c = item as Partial<DiffCommentRecord>;
-        if (
-          typeof c.id === 'string' &&
-          typeof c.path === 'string' &&
-          (c.side === DIFF_SIDE.old || c.side === DIFF_SIDE.new) &&
-          typeof c.line === 'number' &&
-          typeof c.text === 'string' &&
-          typeof c.ts === 'string'
-        ) {
-          out.push({ id: c.id, path: c.path, side: c.side, line: c.line, text: c.text, ts: c.ts });
-        }
-      }
-      return out;
+      return parsed.map((item) => this.validateRecord(item)).filter((item): item is DiffCommentRecord => item !== undefined);
     } catch {
       return [];
+    }
+  }
+
+  /**
+   * Accept only records that the public write path could have produced:
+   * non-blank identity/text, a valid side/timestamp, a non-negative safe line
+   * and a path inside the workspace. Both JSON and SQLite reads share this.
+   */
+  private validateRecord(value: unknown): DiffCommentRecord | undefined {
+    if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined;
+    const row = value as Record<string, unknown>;
+    const id = row['id'], path = row['path'], side = row['side'], line = row['line'], text = row['text'], ts = row['ts'];
+    if (typeof id !== 'string' || id.trim() === '' || id.includes('\0')) return undefined;
+    if (typeof path !== 'string' || typeof text !== 'string' || text.trim() === '') return undefined;
+    if (side !== DIFF_SIDE.old && side !== DIFF_SIDE.new) return undefined;
+    if (typeof line !== 'number' || !Number.isSafeInteger(line) || line < 0) return undefined;
+    if (typeof ts !== 'string' || ts.trim() === '' || !Number.isFinite(Date.parse(ts))) return undefined;
+    try {
+      // Reuse the write-path guard for validation, but preserve the stored path spelling.
+      this.options.guard.resolve(path);
+      return { id, path, side, line, text, ts };
+    } catch {
+      return undefined;
     }
   }
 
