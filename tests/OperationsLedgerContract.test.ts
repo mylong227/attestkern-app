@@ -134,3 +134,93 @@ test('service cancel reaches canceled only from runner completion, and reports b
     rmSync(home, { recursive: true, force: true });
   }
 });
+
+test('malformed persisted operation payloads fail with a stable typed error instead of raw parser exceptions or invented records', () => {
+  const home = scratch();
+  const root = join(home, 'workspace');
+  try {
+    const storage = StorageRuntime.open({ home });
+    try {
+      const repo = new OperationsRepository(storage.database, storage.metadata);
+      const workspaceId = storage.metadata.workspaceId(root);
+      const started = repo.start({
+        workspaceId, workspaceRoot: root, kind: 'turn', idempotencyKey: 'decode',
+        input: { prompt: 'check the tree' }, ownerEpoch: 0,
+      });
+      const id = started.operation.id;
+      repo.transition(id, 1, 'running');
+      repo.transition(id, 2, 'failed', {
+        error: { code: 'unavailable', message: 'saved failure', retryable: false, effect: 'none' },
+      });
+      const healthy = repo.require(id);
+      assert.equal(healthy.ownerEpoch, 0);
+      assert.equal(healthy.input['prompt'], 'check the tree');
+      assert.deepEqual(healthy.error, { code: 'unavailable', message: 'saved failure', retryable: false, effect: 'none' });
+      const clean = () => {
+        storage.database.run('UPDATE operations SET input_json=?, progress_json=NULL, error_json=NULL, result_json=NULL WHERE id=?', JSON.stringify({ prompt: 'check the tree' }), id);
+        storage.database.run('UPDATE operation_events SET data_json=? WHERE operation_id=?', '{}', id);
+      };
+      const marker = 'malformed-operation-secret-marker';
+      const malformed: readonly [string, string, string][] = [
+        ['input JSON syntax', 'input_json', `{${marker}`],
+        ['input null', 'input_json', 'null'],
+        ['input array', 'input_json', '[]'],
+        ['input scalar', 'input_json', '7'],
+        ['progress scalar', 'progress_json', '7'],
+        ['progress null', 'progress_json', 'null'],
+        ['progress array', 'progress_json', '[]'],
+        ['error JSON syntax', 'error_json', `{${marker}`],
+        ['error null', 'error_json', 'null'],
+        ['error array', 'error_json', '[]'],
+        ['error scalar', 'error_json', '"bad"'],
+        ['result JSON syntax', 'result_json', `{${marker}`],
+      ];
+      for (const [label, column, value] of malformed) {
+        clean();
+        storage.database.run(`UPDATE operations SET ${column}=? WHERE id=?`, value, id);
+        let caught: unknown;
+        try {
+          repo.require(id);
+        } catch (error) {
+          caught = error;
+        }
+        assert.ok(caught instanceof AppError, label);
+        if (!(caught instanceof AppError)) continue;
+        assert.equal(caught.appCode, 'internal', label);
+        assert.equal(caught.effect, 'none', label);
+        assert.equal(caught.retryable, false, label);
+        assert.equal(caught.message, 'Malformed persisted operation record', label);
+        assert.equal(caught.message.includes(marker), false, label);
+      }
+      // Secondary reads — list, recovery and workspace filtering — must not return the corrupt record either.
+      clean();
+      storage.database.run('UPDATE operations SET result_json=? WHERE id=?', 'null', id);
+      const cleared = repo.require(id);
+      assert.equal(cleared.result, null, 'a legitimate persisted null result is retained');
+      storage.database.run('UPDATE operations SET result_json=? WHERE id=?', `{${marker}`, id);
+      // Put the row in states actually selected by recovery/active readers before checking those paths.
+      storage.database.run("UPDATE operations SET state='needs_reconciliation' WHERE id=?", id);
+      for (const [label, read] of [
+        ['list', () => repo.list({ workspaceId })],
+        ['recovery', () => repo.recoveryCandidates(workspaceId, 0)],
+        ['active', () => repo.activeForWorkspace(workspaceId)],
+        ['events', () => repo.events(id)],
+      ] as const) {
+        assert.throws(() => read(), (error: unknown) => error instanceof AppError && error.message === 'Malformed persisted operation record', label);
+      }
+      // Stored events and progress are records; bad JSON or scalar/array shapes must not become view records.
+      clean();
+      storage.database.run("UPDATE operations SET state='failed' WHERE id=?", id);
+      storage.database.run('UPDATE operations SET progress_json=? WHERE id=?', '{"phase":"checking"}', id);
+      assert.deepEqual(repo.require(id).progress, { phase: 'checking' });
+      for (const bad of [`{${marker}`, 'null', '[]', '7']) {
+        storage.database.run('UPDATE operation_events SET data_json=? WHERE operation_id=?', bad, id);
+        assert.throws(() => repo.events(id), (error: unknown) => error instanceof AppError && error.message === 'Malformed persisted operation record');
+      }
+    } finally {
+      storage.close();
+    }
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});

@@ -286,7 +286,7 @@ export class OperationsRepository {
       seq: Number(row.seq),
       time: row.time,
       type: row.type,
-      data: JSON.parse(row.data_json) as Record<string, unknown>,
+      data: OperationsRepository.record(row.data_json),
     }));
   }
 
@@ -352,15 +352,35 @@ export class OperationsRepository {
       state: row.state,
       ...(row.idempotency_key === null ? {} : { idempotencyKey: row.idempotency_key }),
       inputDigest: row.input_digest,
-      input: JSON.parse(row.input_json) as Record<string, unknown>,
-      ...(row.result_json === null ? {} : { result: JSON.parse(row.result_json) as unknown }),
+      input: OperationsRepository.record(row.input_json),
+      ...(row.result_json === null ? {} : { result: OperationsRepository.parseJson(row.result_json) }),
       ...(row.error_json === null ? {} : { error: OperationsRepository.errorOf(row.error_json) }),
-      ...(row.progress_json === null ? {} : { progress: JSON.parse(row.progress_json) as Record<string, unknown> }),
+      ...(row.progress_json === null ? {} : { progress: OperationsRepository.record(row.progress_json) }),
       ownerEpoch: Number(row.owner_epoch),
       version: Number(row.operation_version),
       createdAt: row.created_at,
       updatedAt: row.updated_at,
     };
+  }
+
+  /** Parse a persisted JSON value without exposing raw parser text through RPC. */
+  private static parseJson(raw: string): unknown {
+    try {
+      return JSON.parse(raw) as unknown;
+    } catch {
+      throw OperationsRepository.corruptRecord();
+    }
+  }
+
+  /** Input, progress and event payloads must be JSON object records, not arrays or scalars. */
+  private static record(raw: string): Record<string, unknown> {
+    const parsed = OperationsRepository.parseJson(raw);
+    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) throw OperationsRepository.corruptRecord();
+    return parsed as Record<string, unknown>;
+  }
+
+  private static corruptRecord(): AppError {
+    return AppError.internal('Malformed persisted operation record', 'none');
   }
 
   private appendEvent(operationId: string, type: string, data: Record<string, unknown>, time: string): void {
@@ -391,7 +411,7 @@ export class OperationsRepository {
 
   /** Stored operation errors may only carry catalog codes and known public fields. */
   private static errorOf(raw: string): NonNullable<OperationRecord['error']> {
-    const parsed = JSON.parse(raw) as Partial<NonNullable<OperationRecord['error']>>;
+    const parsed = OperationsRepository.record(raw) as Partial<NonNullable<OperationRecord['error']>>;
     const code = parsed.code !== undefined && Object.hasOwn(APP_ERROR_CATALOG, parsed.code)
       ? parsed.code
       : 'unavailable';

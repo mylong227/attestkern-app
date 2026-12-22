@@ -17,6 +17,11 @@
 
 2026-12-18 验证收据：`npm run verify` 全链通过；前后端判据 278 文件 / 1314 用例通过，桌面 58 条通过，真实 `serve` 冒烟验证 fragment bootstrap、一次性交换、Cookie RPC、原生内核加载、`X-Request-Id`/`X-Trace-Id` 回传与结构化 `method_not_found`，并新增 W3 的 HTTP/嵌入错误 parity、超时/断连生命周期、受控子进程 trace 字段与 RPC 运行域裸 `Error` 白名单门禁。上述结果不等于真实桌面 GUI、签名安装包或发行后升级验收。
 
+### 2026-12-22 W6 操作账本读取拒绝畸形持久 JSON 并保持稳定错误
+
+- `OperationsRepository` 从 SQLite 读取输入、进度、错误、结果与事件时直接 `JSON.parse` 并作类型断言。损坏或形状不符的 JSON 会向调用路径抛出原始 `SyntaxError` 或 `TypeError`，反序列化失败文本可能带出存储片段；`null`/数组输入、标量或数组进度与事件还被当成 `Record` 返回。现保留原有可合法表示的结果值（含结果 `null`、标量、数组与对象）及错误自由字段归一规则；输入、进度与事件数据必须是 JSON 对象，其余 JSON 损坏统一为内部、`effect: none`、不可重试的固定错误，不输出原始解析正文，不修改记录或状态。`require`/历史回放及列表、恢复候选、活跃读取、事件读取复用同一解码边界。
+- 验证：`tests/OperationsLedgerContract.test.ts` 新增 1 条后共 5 条通过（真实临时 SQLite 操作账本；正常输入/结构化错误及合法 `null` 结果保持、各类损坏语法和非法形状拒绝且不回显标记、畸形记录不会被列表/恢复候选/活跃查询返回、正常状态机与重启恢复/取消邻接）；六工程 `typecheck`、`typecheck:tests`、`docs:check`、`arch:modules`、`check:exports` 通过。未重跑全量套件；这是本地持久操作的读取边界修复，不代表真实 RPC/桌面崩溃后恢复端到端、源数据库磁盘损坏自动修复或完整 W6 验收完成。
+
 ### 2026-12-22 W8/W6 交付持久命令回执拒绝畸形重放快照
 
 - 两套交付仓储的重放入口都把持久化回执当成已提交订单，却没有校验响应结构：旧 `DeliveryRepository` 读文件时仅检查 `response` 是非空对象、`digest` 是字符串，畸形 `response`（如伪造状态、缺少验证项、错误订单 id 或泄露标记）仍可在重启或持锁刷新后作为成功命令结果返回；`SqliteDeliveryRepository` 仅比较回执摘要，匹配摘要的畸形响应同样被原样返回。回执形状错误、JSON 损坏或摘要非 64 位十六进制也没有统一的只读校验。
