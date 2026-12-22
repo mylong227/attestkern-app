@@ -24,7 +24,7 @@ import { NativeKernel } from '../../host/kernel/platform.ts';
 // 调用方零改动，只有真正走到那些方法的命令才付这份成本。
 import { CliSkillFlags } from './CliSkillFlags.ts';
 import { CliSubsystemSections } from './CliSubsystemSections.ts';
-import { DefaultPromptFragments } from '../../host/kernel/config.ts';
+import { ConfigError, DefaultPromptFragments } from '../../host/kernel/config.ts';
 
 import { ConsoleLiveView } from '../../host/kernel/adapters-misc.ts';
 import { PluginRegistry } from '../../host/kernel/plugin.ts';
@@ -385,13 +385,18 @@ export class CliBuildConfig extends CliCredentialBuild {
    * 解析模型路由配置（#B4）：--model-router-file 读取并 merge 到 --model-router（CLI 优先）。
    * @param args 解析后的 CLI 参数（读取 modelRouter / modelRouterFile）。
    * @returns 合并后的模型路由配置；两者均未提供时返回 undefined。
+   * @throws ConfigError 路由文件 JSON 语法失败时固定报错，不回显解析器原文或文件内容
    */
   protected async resolveModelRouter(args: CliArgs): Promise<ModelRouterConfig | undefined> {
     let merged = args.modelRouter;
     if (args.modelRouterFile !== undefined) {
-      const fileCfg = JSON.parse(
-        await readFile(resolve(args.modelRouterFile), 'utf8'),
-      ) as ModelRouterConfig;
+      const raw = await readFile(resolve(args.modelRouterFile), 'utf8');
+      let fileCfg: ModelRouterConfig;
+      try {
+        fileCfg = JSON.parse(raw) as ModelRouterConfig;
+      } catch {
+        throw new ConfigError(`--model-router-file ${args.modelRouterFile}: 模型路由文件不是合法 JSON`);
+      }
       merged = merged === undefined ? fileCfg : { ...fileCfg, ...merged };
     }
     return merged;

@@ -17,6 +17,12 @@
 
 2026-12-18 验证收据：`npm run verify` 全链通过；前后端判据 278 文件 / 1314 用例通过，桌面 58 条通过，真实 `serve` 冒烟验证 fragment bootstrap、一次性交换、Cookie RPC、原生内核加载、`X-Request-Id`/`X-Trace-Id` 回传与结构化 `method_not_found`，并新增 W3 的 HTTP/嵌入错误 parity、超时/断连生命周期、受控子进程 trace 字段与 RPC 运行域裸 `Error` 白名单门禁。上述结果不等于真实桌面 GUI、签名安装包或发行后升级验收。
 
+### 2026-12-22 W3/W7 CLI `--model-router-file` 畸形 JSON 返回固定配置错误
+
+- `CliBuildConfig.resolveModelRouter` 此前直接对路由配置文件执行 `JSON.parse`；语法错误是未包装的原始 `SyntaxError`，会把解析位置与输入片段暴露到 CLI 诊断。现只把文件内容解码的语法失败转为 `ConfigError`：带选项与该文件路径，固定 `模型路由文件不是合法 JSON`，不回显文件内容、解析器消息或解析位置；不写回文件，也不会带着坏文件路由配置进入后续装配。
+- 真实临时文件实测：普通文本、截断、尾随垃圾、非法转义与 BOM 前缀均得到同一固定配置错误，原字节不变。合法路由对象可读回，`--model-router` 的内联合并仍覆盖同名字段，无文件参数时的返回保持；文件缺失仍保留 `ENOENT` 读取错误，不混作 JSON 语法错误。成功解码后的 `modelRouter` 结构校验仍由内核负责，本次未改其规则。
+- 验证：新增 `tests/CliModelRouterFileJsonBoundary.test.ts` 2 条，与 `UnconfiguredModel.test.ts` 2 条、`CliReasoningFlag.test.ts` 3 条合计 7 条通过；六工程 `typecheck`、`typecheck:tests`、`docs:check`、`arch:modules`（965 文件/5020 导入/25 域）、`check:exports` 通过。未重跑全量；只覆盖本地 CLI 路由文件解码，不代表真实 CLI 进程/发行、内核路由校验重做或完整 W3/W7 验收。
+
 ### 2026-12-22 W3/W7 CLI `--skills` 技能包畸形 JSON 返回固定配置错误
 
 - `CliSkillFlags.loadFile` 此前把 `JSON.parse` 的 `SyntaxError` 原文拼进普通 `Error`，将解析位置、输入片段或前导 BOM 暴露到 CLI 诊断，与同路径签名／结构校验使用的 `ConfigError` 不一致。现 JSON 语法失败只抛 `ConfigError`：带 `--skills <path>` 来源与固定 `JSON 解析失败`，不回显解析器消息、位置或输入片段；不写回输入，语法失败时不执行签名信任校验与技能归一化。文件读取失败、`SKILL.md` 解析及名称/字段结构校验保持原错误语义。
