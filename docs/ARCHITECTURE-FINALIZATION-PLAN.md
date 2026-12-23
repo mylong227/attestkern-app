@@ -17,6 +17,12 @@
 
 2026-12-18 验证收据：`npm run verify` 全链通过；前后端判据 278 文件 / 1314 用例通过，桌面 58 条通过，真实 `serve` 冒烟验证 fragment bootstrap、一次性交换、Cookie RPC、原生内核加载、`X-Request-Id`/`X-Trace-Id` 回传与结构化 `method_not_found`，并新增 W3 的 HTTP/嵌入错误 parity、超时/断连生命周期、受控子进程 trace 字段与 RPC 运行域裸 `Error` 白名单门禁。上述结果不等于真实桌面 GUI、签名安装包或发行后升级验收。
 
+### 2026-12-23 W10 手动压缩写回前验证事件序号
+
+- `ContextCompactionService` 原先直接以当前最大 `seq + 1` 写压缩游标：真实 `JsonlStorage` 写入后再 `load` 复现，最大安全整数加一得到不安全且会被存储校验拒绝的游标；`Infinity` 经 JSON 写为 `null`，同样无法重载；无 `seq` 的旧存档混合时又生成会与旧记录冲突的序号。现在先检查现有带编号事件是否为安全非负整数，有编号时只写 `max + 1`；到达 `Number.MAX_SAFE_INTEGER` 或遇到小数、负数、非有限、越界及非数值序号时返回 `compaction_failed`，不写盘并释放会话锁；全为缺省的旧存档保留不带序号的游标，实际内核 `SessionRecorder` 可在后续追加时继续编号。普通压缩结果、摘要与游标编码、锁及保存失败处理不变。
+- 新增 `tests/ContextCompactionSequenceBounds.test.ts` 3 条通过：以真实 `JsonlStorage` 验证正数、零起点与混合旧事件的下一序号、保存重开和摘要解码；验证全缺省旧存档不加伪造序号且真实 `SessionRecorder` 可继续存储；逐个验证小数、负数、不安全/越界/非有限与字符串序号不触发保存、不改旧文件，原日志仍可读且锁释放。与 `ControlCompaction.test.ts` 3 条、`ControlContext.test.ts` 7 条合计 **13 条通过**。六工程 `typecheck`、`typecheck:tests`、`docs:check`、`arch:modules`（965 文件/5026 导入/25 域）、`kernel:check`、`check:exports` 通过；未重跑全量套件。
+- 边界：只修手动压缩生成游标序号及写回前拒绝，不改内核记录器/事件工厂、`JsonlStorage` 校验与锁协议、自动压缩算法、其他事件写入路径或 UI。测试未启动完整服务、浏览器/桌面或发行验收；不声称阻止所有其他路径造出坏存档。并行在途配置、关联服务及移除测试文件未暂存、未提交、未覆盖。
+
 ### 2026-12-23 W10 生命周期组件就绪摘要保留原型同名探针
 
 - `LifecycleController.snapshot` 原先把已注册组件的探针结果直接赋值给普通 `readinessComponents` 对象；真实 `registerComponent('__proto__', …)` 后，`__proto__` 只有对原型访问器的赋值，不是自有布尔项，摘要与 JSON 缺失该组件。`DiagnosticsReportBuilder.readonlyFlags` 同样按普通属性复制，进一步丢失诊断报告中的该键。现两处均以自有可枚举数据属性写入布尔结果，保留普通对象形状、组件插入次序、真实 bool 值及失败／抛错探针的 `false`，不泄漏探针异常文本；`snapshot` 仍只读，没有改状态机、draining/拒绝闸门、注册覆盖或探针判定。

@@ -163,12 +163,19 @@ export class ContextCompactionService {
       );
     }
     const state = result.state;
+    const next = ContextCompactionService.nextSeq(events);
+    if (next === undefined) {
+      return ContextCompactionService.fail(
+        COMPACTION_FAILURE.failed,
+        AppText.t('事件序号无效或已到上限，未写入压缩游标。'),
+      );
+    }
     const marker: SessionEvent = {
       id: Id.id('evt'),
       sessionId: threadId,
       type: 'system',
       timestamp: new Date().toISOString(),
-      seq: ContextCompactionService.nextSeq(events),
+      ...(next.seq === undefined ? {} : { seq: next.seq }),
       payload: { content: CompactionStateCodec.encode(state) },
     };
     try {
@@ -193,14 +200,19 @@ export class ContextCompactionService {
   /**
    * 下一条事件序号。
    * @param events 现有事件。
-   * @returns max(seq)+1；旧事件没有 seq 时用长度 +1。
+   * @returns 有编号的合法历史返回 next= max(seq)+1；全缺省时返回无 seq 的空标记；非法或到上限为 undefined。
    */
-  private static nextSeq(events: readonly SessionEvent[]): number {
+  private static nextSeq(events: readonly SessionEvent[]): { readonly seq?: number } | undefined {
     let max = 0;
+    let numbered = false;
     for (const event of events) {
-      if (typeof event.seq === 'number' && event.seq > max) max = event.seq;
+      if (event.seq === undefined) continue;
+      if (!Number.isSafeInteger(event.seq) || event.seq < 0) return undefined;
+      numbered = true;
+      if (event.seq > max) max = event.seq;
     }
-    return max + 1;
+    if (!numbered) return {};
+    return max < Number.MAX_SAFE_INTEGER ? { seq: max + 1 } : undefined;
   }
 
   /**
