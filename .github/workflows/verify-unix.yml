@@ -21,12 +21,7 @@ jobs:
           cache: npm
       - name: Install root dependencies
         timeout-minutes: 12
-        run: |
-          if [ -f desktop/package-lock.json ]; then
-            echo 'Single-lock migration is pending; optional Unix feedback refuses to install with desktop outside root workspaces.'
-            exit 1
-          fi
-          npm ci
+        run: npm ci
       - name: Pure module graph feedback
         timeout-minutes: 8
         run: node scripts/CheckModuleGraph.ts

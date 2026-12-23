@@ -12,7 +12,8 @@ if (target === undefined) {
   process.stderr.write(`desktop bridge: allowed commands are ${Object.keys(commands).join(', ')}\n`);
   process.exit(2);
 }
-if (!existsSync(join(root, 'desktop', 'node_modules', 'electron-builder', 'package.json'))) {
+if (!existsSync(join(root, 'node_modules', 'electron-builder', 'package.json'))
+  && !existsSync(join(root, 'desktop', 'node_modules', 'electron-builder', 'package.json'))) {
   process.stderr.write('desktop bridge: desktop dependencies are not installed; install dependencies at validation before running this layer\n');
   process.exit(1);
 }

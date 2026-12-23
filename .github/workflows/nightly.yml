@@ -26,12 +26,11 @@ jobs:
         with:
           node-version: '22.18.0'
           cache: npm
-      - name: Install dependencies (legacy separate lock until migration)
+      - name: Install dependencies (single lock covering desktop)
         timeout-minutes: 12
         shell: pwsh
         run: |
           npm ci
-          if (Test-Path -LiteralPath 'desktop/package-lock.json') { npm --prefix desktop ci --no-audit --no-fund }
       - name: Process and upgrade layer checks
         timeout-minutes: 55
         env:

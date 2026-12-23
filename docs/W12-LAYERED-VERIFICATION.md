@@ -1,7 +1,7 @@
 # W12 分层验证与发布元数据（实现中；2026-12-18 定向验证已记录，整包未完成）
 
 实现阶段的历史记录保留如下；2026-12-18 后续已运行全量类型检查、真实构建、定向测试、真实 serve 冒烟和 SQLite 升级/恢复。**没有运行安装或桌面安装包发布**。`docs/ARCHITECTURE-FINALIZATION-PLAN.md` 顶部为最新验证收据。
-`npm run release:check:strict` 目前会失败，这是有意保留的单锁迁移信号，不表示实现全绿。
+`npm run release:check:strict` 现通过（根单锁，0 个 deferred 项）；实际签名安装包、远端 CI 与真实桌面 GUI 验收仍独立记录，不能由严格元数据检查代替。
 
 ## 发布事实源
 
@@ -9,18 +9,21 @@
 - 当前版本为 `0.6.0-alpha.5`，根、web、desktop、contracts 与桌面更新通道共同指向这个版本。内核版本和核验的
   vendored tarball 路径在 metadata 中另列；内核仍是外部制品，不冒充应用业务代码。
 - `.node-version`、工作流 Node 版本、根 `engines.node`、npm `packageManager` 由元数据校验。根、desktop 和 web
-  的依赖声明不变；`desktop` **还没有加入 root workspaces**。
+  的依赖声明不变；`desktop` 已加入根 workspaces，由根 `package-lock.json` 统一锁定。
 - `scripts/UpdatePackageVersions.ts set <semver>` 只改发布版本字段；不再建议手工改 lock。检查在
   `scripts/CheckReleaseMetadata.ts`，把 SQL 迁移连续编号、最新版本、桌面 channel 与单向升级策略一起核验。
 - `config/release/release-metadata.schema.json` 是随仓的结构合同；依赖无需为了校验器额外装 ajv。
 
-## 单锁迁移闸（待允许安装后完成）
+## 单锁迁移（2026-12-23 已落地）
 
-`desktop/package-lock.json` 与现有根锁并存，所以当前不是单锁完成态。发布检查会打印两个 deferred 项；
-`--require-single-lock` 会将其升级为失败；分层 runner 在迁移前只推迟对应检查并省略完整 Web 层，
-不会把缺失行为打印为 PASS。
+根 `workspaces` 含 `packages/contracts`、`web`、`desktop`；根 `package-lock.json` 的 desktop workspace 条目、electron/
+electron-builder 等 hoist 依赖与三个本地 workspace link 已生成并核对，旧的 `desktop/package-lock.json` 已删除。
+`release:check:strict` 通过（0 deferred）；knip 添加 desktop workspace 入口与工具依赖说明。`StagePackageLock.mts` 从单锁生成
+生产 stage 清单/锁，移除 workspaces、devDependencies、脚本和前端 workspace link，已在临时 stage 以真实 npm ci 安装验证。
+桌面工具脚本（build/smoke/pack/installer/bridge）优先查单锁根依赖并保留旧布局回退；单锁根安装后 `npm --prefix desktop run build/test`
+可执行（桌面逻辑判据 58 条全部通过）。
 
-验证闸放开后按顺序执行（不要和正在跑的命令并行）：
+原迁移步骤保留作审计记录：
 
 1. 在根 `package.json` 的 `workspaces` 加入 `desktop`（同时保留 `packages/contracts` 和 `web`）。
 2. 在仓库根运行 `npm install --package-lock-only --ignore-scripts` 生成单根锁，人工检查 desktop workspace、本地
@@ -32,8 +35,8 @@
    workspace 声明、裁剪锁顶层 workspace/hoist 链接并按 staged root 重新解析，或由 stage 流程重新生成最小锁；
    对生成的 `.desktop-stage/harness` 真跑安装、构建和打包校验。
 5. 运行 `npm run release:check:strict`、`npm run arch:modules`、新 W12 判据、完整 `npm run verify` 和可选
-   `W12_DESKTOP_PACKAGE=1 npm run verify:desktop-official`。只有这些实际收据才允许删除独立 desktop 锁并标记
-   W12 完成；不能从本文件声称 W12 已完成。
+   `W12_DESKTOP_PACKAGE=1 npm run verify:desktop-official`。这些是发布验收项，不能用单锁完成或本地临时安装代替；
+   本文件不宣称整个 W12 发布验收完成。
 
 ## 分层命令
 

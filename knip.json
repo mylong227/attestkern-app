@@ -30,6 +30,25 @@
       "project": [
         "src/**/*.ts"
       ]
+    },
+    "desktop": {
+      "entry": [
+        "src/main/main.ts",
+        "src/preload/preload.ts"
+      ],
+      "project": [
+        "src/**/*.ts",
+        "scripts/**/*.mts"
+      ],
+      "ignoreDependencies": [
+        "@electron/asar",
+        "electron-builder",
+        "esbuild"
+      ],
+      "ignoreIssues": {
+        "src/**": ["exports", "types"],
+        "scripts/lib/**": ["exports", "types"]
+      }
     }
   },
   "ignoreDependencies": [

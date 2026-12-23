@@ -22,6 +22,7 @@ import { PackagedPayloadCheck } from './lib/PayloadCheck.mts';
 import { SigningConfig } from './lib/SigningConfig.mts';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
+const appRoot = resolve(root, '..');
 const prepackaged = join(root, 'release', 'win-unpacked');
 if (!existsSync(prepackaged)) {
   throw new Error(`缺少 ${prepackaged}：先跑 npm run pack（或 npm run dist）产出应用目录`);
@@ -30,7 +31,6 @@ if (!existsSync(prepackaged)) {
 // 2026-11-14 用户报障：这条「只重打 NSIS」的快捷路径曾复用 6 天前的 release/win-unpacked，
 // 把「外观已更新、侧车仍是旧 dist」的安装包发出去，安装版启动即失败。这里先做载荷一致性
 // 校验：与当前工作树不一致就拒绝打包，并明确告诉操作者该先跑哪条命令。
-const appRoot = resolve(root, '..');
 const backendRoot = (process.env['ATTESTKERN_BACKEND_ROOT'] ?? '').trim()
   ? resolve((process.env['ATTESTKERN_BACKEND_ROOT'] ?? '').trim())
   : appRoot;
@@ -50,7 +50,9 @@ if (payloadProblems.length > 0) {
   throw new Error('先运行 npm run pack（或 npm run dist）刷新应用目录，再运行 npm run installer');
 }
 
-const cli = join(root, 'node_modules', 'electron-builder', 'out', 'cli', 'cli.js');
+const cli = [join(appRoot, 'node_modules'), join(root, 'node_modules')]
+  .map((base) => join(base, 'electron-builder', 'out', 'cli', 'cli.js'))
+  .find((file) => existsSync(file)) ?? join(appRoot, 'node_modules', 'electron-builder', 'out', 'cli', 'cli.js');
 if (!existsSync(cli)) {
   throw new Error(`找不到 electron-builder CLI：${cli}（先 npm install）`);
 }

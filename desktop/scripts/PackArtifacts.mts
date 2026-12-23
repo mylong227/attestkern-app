@@ -40,9 +40,12 @@ interface PackOptions {
 
 /** 桌面端根（本脚本在 `desktop/scripts`）。 */
 const DESKTOP_ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
+const APP_ROOT = dirname(DESKTOP_ROOT);
 
-/** electron-builder CLI 入口。 */
-const BUILDER_CLI = join(DESKTOP_ROOT, 'node_modules', 'electron-builder', 'out', 'cli', 'cli.js');
+/** electron-builder CLI 入口（优先单锁根依赖，兼容旧的独立 desktop 安装）。 */
+const BUILDER_CLI = [join(APP_ROOT, 'node_modules'), join(DESKTOP_ROOT, 'node_modules')]
+  .map((base) => join(base, 'electron-builder', 'out', 'cli', 'cli.js'))
+  .find((file) => existsSync(file)) ?? join(APP_ROOT, 'node_modules', 'electron-builder', 'out', 'cli', 'cli.js');
 
 /**
  * 解析命令行参数。
@@ -86,7 +89,9 @@ function builderArgs(options: PackOptions, overrides: readonly string[]): readon
   args.push('--config', 'electron-builder.yml', ...overrides);
   // 本机已安装 Electron 时直接复用，避免 electron-builder 再下载一份运行时
   // （README §4.0.1 的离线口径；未安装时保持默认下载行为）。
-  const localElectron = join(DESKTOP_ROOT, 'node_modules', 'electron', 'dist');
+  const localElectron = [join(APP_ROOT, 'node_modules'), join(DESKTOP_ROOT, 'node_modules')]
+    .map((base) => join(base, 'electron', 'dist'))
+    .find((dir) => existsSync(join(dir, 'electron.exe'))) ?? join(APP_ROOT, 'node_modules', 'electron', 'dist');
   if (existsSync(join(localElectron, 'electron.exe'))) {
     args.push(`--config.electronDist=${localElectron}`);
   }

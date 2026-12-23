@@ -44,7 +44,12 @@ test('metadata check detects package version drift and reports the lock migratio
     const initial = new ReleasePackageSet(temp).check();
     assert.deepEqual(initial.errors, []);
     assert.equal(initial.ok, true);
-    assert.ok(initial.pending.some((action) => action.includes('desktop workspace')));
+    assert.deepEqual(initial.pending, []);
+    writeFileSync(join(temp, 'package-lock.json'), readFileSync(join(temp, 'package-lock.json'), 'utf8').replace('"node_modules/@attestkern/app-desktop"', '"node_modules/@attestkern/app-desktop-absent"'));
+    assert.ok(new ReleasePackageSet(temp).check().errors.some((error) => error.includes('hoisted desktop workspace link')));
+    cpSync(join(root, 'package-lock.json'), join(temp, 'package-lock.json'));
+    writeFileSync(join(temp, 'desktop/package-lock.json'), '{}');
+    assert.ok(new ReleasePackageSet(temp).check().errors.some((error) => error.includes('second lock')));
     writeFileSync(join(temp, 'desktop/package.json'), readFileSync(join(temp, 'desktop/package.json'), 'utf8').replace('"version": "0.6.0-alpha.5"', '"version": "0.6.0-alpha.4"'));
     const drifted = new ReleasePackageSet(temp).check();
     assert.ok(drifted.errors.some((error) => error.includes('desktop version differs')));

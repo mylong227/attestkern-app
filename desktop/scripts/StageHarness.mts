@@ -22,6 +22,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { PackagedPayloadCheck } from './lib/PayloadCheck.mts';
+import { StagePackageLock } from './lib/StagePackageLock.mts';
 
 const desktopRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const appRoot = resolve(desktopRoot, '..');
@@ -57,6 +58,7 @@ cpSync(join(appRoot, 'web', 'dist'), join(stage, 'web'), { recursive: true });
 cpSync(join(backendRoot, 'attestkern.json.example'), join(stage, 'attestkern.json.example'));
 cpSync(join(backendRoot, 'package.json'), join(stage, 'package.json'));
 cpSync(join(backendRoot, 'package-lock.json'), join(stage, 'package-lock.json'));
+new StagePackageLock(stage).write();
 // 内核包是 vendored tarball（`file:vendor/...`）：stage 里的 `npm ci` 必须能解析同一路径，
 // 否则打包态会在安装依赖这一步失败（2026-11-04 切到 kernel 包后的新增前提）。
 // 2026-11-06 审计：此前是 existsSync 静默跳过——缺 vendor 会拖到 npm ci 才以

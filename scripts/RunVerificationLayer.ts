@@ -63,7 +63,9 @@ for (const step of steps) {
     process.stdout.write(`DEFER ${step.id}: single-lock migration pending; required at validation\n`);
     continue;
   }
-  if (step.requiresDesktopDependencies === true && !existsSync(join(root, 'desktop/node_modules/electron-builder/package.json'))) {
+  if (step.requiresDesktopDependencies === true
+    && !existsSync(join(root, 'node_modules/electron-builder/package.json'))
+    && !existsSync(join(root, 'desktop/node_modules/electron-builder/package.json'))) {
     process.stderr.write(`BLOCKED ${step.id}: desktop dependencies are not installed\n`);
     failed = true;
     break;

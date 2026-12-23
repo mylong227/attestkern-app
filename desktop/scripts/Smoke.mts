@@ -8,9 +8,13 @@
  */
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 
-const electronCli = join(process.cwd(), 'node_modules', 'electron', 'cli.js');
+const desktopRoot = process.cwd();
+const appRoot = dirname(desktopRoot);
+const electronCli = [join(appRoot, 'node_modules'), join(desktopRoot, 'node_modules')]
+  .map((base) => join(base, 'electron', 'cli.js'))
+  .find((file) => existsSync(file)) ?? join(appRoot, 'node_modules', 'electron', 'cli.js');
 if (!existsSync(electronCli)) {
   process.stderr.write('✗ 找不到 electron（先在 desktop/ 下 npm install）\n');
   process.exit(1);
