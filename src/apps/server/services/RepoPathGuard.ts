@@ -30,7 +30,7 @@ export class RepoPathGuard {
     const ws = this.workspaceRoot();
     const abs = resolve(ws, raw);
     const rel = relative(ws, abs);
-    if (rel.startsWith('..') || isAbsolute(rel) || rel.length === 0) {
+    if (rel === '..' || rel.startsWith('..' + '\\') || rel.startsWith('..' + '/') || isAbsolute(rel) || rel.length === 0) {
       throw AppError.forbidden(AppText.t('路径越出仓库范围：') + raw);
     }
     return rel;

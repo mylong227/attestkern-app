@@ -17,6 +17,12 @@
 
 2026-12-18 验证收据：`npm run verify` 全链通过；前后端判据 278 文件 / 1314 用例通过，桌面 58 条通过，真实 `serve` 冒烟验证 fragment bootstrap、一次性交换、Cookie RPC、原生内核加载、`X-Request-Id`/`X-Trace-Id` 回传与结构化 `method_not_found`，并新增 W3 的 HTTP/嵌入错误 parity、超时/断连生命周期、受控子进程 trace 字段与 RPC 运行域裸 `Error` 白名单门禁。上述结果不等于真实桌面 GUI、签名安装包或发行后升级验收。
 
+### 2026-12-23 W10 仓库路径守卫保留工作区内以点开头的合法文件
+
+- `RepoPathGuard.resolve` 原在 `relative(workspace, absolute)` 后检查 `rel.startsWith('..')` 来拒绝父目录，但工作区内 `..draft.txt`、`...keep.txt`、`..notes/inner.txt` 的规范相对路径也以两枚点开头。真实临时目录探针确认：这些合法文件都被报 `forbidden`／`路径越出仓库范围`，导致对应的 diff 审查 stage 和行内评论被阻断；实际父目录仍应拒绝。现在只把 `..` 本身或 `../`、`..\` 开头视为父目录段，保留绝对路径、盘符和空结果的检查以及既有报错契约。
+- 新增 `tests/PathGuardLeadingDots.test.ts` 1 条通过：真实工作区根和兄弟目录中验证 `..draft.txt`、`...keep.txt`、`..notes/` 两种分隔形式合法、原位点段规范化的结果、实际父目录和相邻兄弟路径被拒、绝对路径仍校验失败；经真实 `DiffReview.stageFile` 仅 stage `..draft.txt` 而不动兄弟目录，且 `DiffCommentStore.add/list` 保留合法点开头路径和备注。与 `tests/DiffCommentStoreValidation.test.ts` 3 条、`tests/DiffReviewHunkOperations.test.ts` 3 条合计 **7 条通过**。六工程 `typecheck`、`typecheck:tests`、`docs:check`、`arch:modules`（965 文件/5026 导入/25 域）、`kernel:check`、`check:exports` 通过；未重跑全量套件。
+- 边界：只修正此仓库内相对路径守卫的父段判定，不更改命令执行、Git 路径语义、真实链接解析、SQLite/JSON 评论读写、其它文件 API 或 UI。验证限于 Windows 绝对工作区下临时目录真实 Git 服务和评论存储，未做跨平台非 ASCII 或符号链接验收；并行在途配置、关联服务及移除测试文件未暂存、未提交、未覆盖。
+
 ### 2026-12-23 W10 审计 CSV 特殊字段的裸回车不再破坏记录边界
 
 - `AuditExporter.csvCell` 的既有 CSV 转义只检查双引号、逗号和 LF，漏了裸 CR；实际格式化器探针确认 `actor: "ret\rurn"` 会不经引用直接落进 CSV，使 RFC 4180 字符读取器看到一条记录内的裸 CR。同一单元格的裸 CR 与 LF 混排时也会命中 LF 而被引用，因此原先只有含裸 CR 但没有 LF 的单元格失真。现在将 CR 纳入仅 CSV 的引用条件（JSON/TSV、四列布局、既有逗号／引号／LF 转义及字段值保持），不改写单元格，也不改变记录分隔符。
