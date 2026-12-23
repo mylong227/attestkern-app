@@ -150,9 +150,13 @@ export class LifecycleController {
     const components: Record<string, boolean> = {};
     for (const [name, probe] of this.components) {
       try {
-        components[name] = probe() === true;
+        Object.defineProperty(components, name, {
+          value: probe() === true, enumerable: true, writable: true, configurable: true,
+        });
       } catch {
-        components[name] = false;
+        Object.defineProperty(components, name, {
+          value: false, enumerable: true, writable: true, configurable: true,
+        });
       }
     }
     return {

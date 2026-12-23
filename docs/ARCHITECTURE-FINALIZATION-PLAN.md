@@ -17,6 +17,12 @@
 
 2026-12-18 验证收据：`npm run verify` 全链通过；前后端判据 278 文件 / 1314 用例通过，桌面 58 条通过，真实 `serve` 冒烟验证 fragment bootstrap、一次性交换、Cookie RPC、原生内核加载、`X-Request-Id`/`X-Trace-Id` 回传与结构化 `method_not_found`，并新增 W3 的 HTTP/嵌入错误 parity、超时/断连生命周期、受控子进程 trace 字段与 RPC 运行域裸 `Error` 白名单门禁。上述结果不等于真实桌面 GUI、签名安装包或发行后升级验收。
 
+### 2026-12-23 W10 生命周期组件就绪摘要保留原型同名探针
+
+- `LifecycleController.snapshot` 原先把已注册组件的探针结果直接赋值给普通 `readinessComponents` 对象；真实 `registerComponent('__proto__', …)` 后，`__proto__` 只有对原型访问器的赋值，不是自有布尔项，摘要与 JSON 缺失该组件。`DiagnosticsReportBuilder.readonlyFlags` 同样按普通属性复制，进一步丢失诊断报告中的该键。现两处均以自有可枚举数据属性写入布尔结果，保留普通对象形状、组件插入次序、真实 bool 值及失败／抛错探针的 `false`，不泄漏探针异常文本；`snapshot` 仍只读，没有改状态机、draining/拒绝闸门、注册覆盖或探针判定。
+- 新增 `tests/LifecycleComponentPrototypeKeys.test.ts` 3 条通过：直接验证真实 `LifecycleController` 对 `__proto__`／`constructor`／`toString`／`hasOwnProperty`／`valueOf`／普通名的布尔自有项、JSON 往返及失败探针降级；真实 `DiagnosticsReportBuilder` 的报告摘要与生命周期摘要保留相同键、顺序和值；真实 `DiagnosticsService` 读取临时日志目录，确认报告中的自有 `__proto__` 标志为正确布尔值、其他键不受影响、摘要脱敏且生成过程不改变生命周期状态或错误缓冲。与 `RuntimeObservabilityW10.test.ts`、`DiagnosticsLabelRedaction.test.ts`、`ErrorLifecycle.test.ts` 合计 4 文件 / **32 条通过**。六工程 `typecheck`、`typecheck:tests`、`docs:check`、`arch:modules`（965 文件/5026 导入/25 域）、`kernel:check`、`check:exports` 通过；未重跑全量套件。
+- 边界：只修快照与诊断摘要的组件标志物化，不改探针来源、注册名政策、状态机、诊断文本脱敏算法、真实日志轮转、RPC schema 或 UI。测试未启动完整服务、桌面端或浏览器端到端；并行在途配置、关联服务及移除测试文件未暂存、未提交、未覆盖。
+
 ### 2026-12-23 W10 图运行节点以自有项登记并仅由台账写回进度
 
 - `GraphRunRegistry.begin` 原先把工作流步骤 ID 直接赋给普通 `nodes` 对象。用真实 `WorkflowDef` 复现：合法的步骤 ID `__proto__` 因原型访问器不会被建为自有键，`describe` 丢掉该待执行步骤，JSON 也不回报；`constructor` 等虽被覆盖为节点对象，进度回调仍用普通属性查找。现以自有可枚举数据属性登记各节点，保留普通对象形状、步骤次序与 JSON 输出；新增 `updateNode`，只在对应运行中确认节点是自有项后写入进度，`GraphsModule` 的实际进度回调委托给它，不再对 `update.id` 直接索引。未知继承名及未知运行不会写节点或污染 `Object.prototype`；起终通知文本、运行保留/释放、取消 handle 与续跑重入拒绝保持不变。

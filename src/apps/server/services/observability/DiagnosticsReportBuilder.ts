@@ -158,7 +158,11 @@ export class DiagnosticsReportBuilder {
 
   private static readonlyFlags(components: Readonly<Record<string, boolean>>): Readonly<Record<string, boolean>> {
     const out: Record<string, boolean> = {};
-    for (const [name, value] of Object.entries(components)) out[name] = value === true;
+    for (const [name, value] of Object.entries(components)) {
+      Object.defineProperty(out, name, {
+        value: value === true, enumerable: true, writable: true, configurable: true,
+      });
+    }
     return out;
   }
 
