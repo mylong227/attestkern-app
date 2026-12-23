@@ -17,6 +17,12 @@
 
 2026-12-18 验证收据：`npm run verify` 全链通过；前后端判据 278 文件 / 1314 用例通过，桌面 58 条通过，真实 `serve` 冒烟验证 fragment bootstrap、一次性交换、Cookie RPC、原生内核加载、`X-Request-Id`/`X-Trace-Id` 回传与结构化 `method_not_found`，并新增 W3 的 HTTP/嵌入错误 parity、超时/断连生命周期、受控子进程 trace 字段与 RPC 运行域裸 `Error` 白名单门禁。上述结果不等于真实桌面 GUI、签名安装包或发行后升级验收。
 
+### 2026-12-23 W10 新建文件夹拒绝改写为另一路径并拦截 Windows 保留名变体
+
+- `FsExplorer.mkdir` 原先把文件夹名当文本清洗：实测真实 `fs.mkdir` 将 `foo/bar` 静默建成 `foobar`、`a:b` 建成 `ab`、`.hidden` 建成 `hidden`、`name ` 建为 `name`、`CON .txt` 被当成普通目录接受，路径式名称会生成调用方未请求的不同子目录。现在只对首尾空白做与其他路径入口一致的归一；内部路径分隔符、保留的 Windows 非法字符（`<>:"|?*`）、ASCII 控制字符、点号名称、结尾点号、超过 255 字符的名称，以及忽略大小写、首个点后忽略空格和扩展名的 `CON`/`PRN`/`AUX`/`NUL`/`COM1`–`COM9`/`LPT1`–`LPT9` 设备名一律在调用文件系统 `mkdir` 前以现有 `非法的文件夹名称` 文案拒绝。合法名称保持原名，父目录检查、已存在冲突与其他 `FsExplorer` 行为不变。
+- 新增 `tests/FsExplorerFolderNameBoundary.test.ts` 3 条通过：以真实临时目录调用 `FsExplorer.mkdir`，核实多种路径/控制字符/设备名变体/尾点/超长及已有名称均失败且不产生重定向目录；合法名（含普通空格、隐藏目录前导点、内部点、合法 Unicode 与 255 字符上界）创建后路径即所请求子项；文案和父目录/无名称错误保持。与 `AppTextCoverage.test.ts` 3 条合计 **6 条通过**。六工程 `typecheck`、`typecheck:tests`、`docs:check`、`arch:modules`（965 文件/5025 导入/25 域）、`kernel:check`、`check:exports` 通过；未重跑全量套件。
+- 边界：只修 `fs.mkdir` 的名字验证边界，不声称拒绝所有 NTFS 设备命名空间或其它 Windows 文件系统非法形态，也不更改路径 schema、目录浏览器、附件读取、任意绝对路径创建 API、权限或桌面/浏览器端到端验收；非 Windows 路径不变量由同一服务层回归验证，未在其它操作系统运行。并行在途的配置、关联服务和移除测试文件保持未暂存、未提交。
+
 ### 2026-12-23 W10 会话分页规范化小数、零区间与异常页大小，防止 RPC 空页及直接切片绕过上限
 
 - `ThreadPage.slice` 原先对正数直接 `Math.floor(limit)`：小数落在 `(0,1)` 时 `end - 0` 传进数组切片，有更早事件却返回 `items: []`、`hasMore: true`、无 `oldestId`，真实 `TurnOrchestration.getThread` 对 `0.1`／`0.5`／`0.9` 同样返回空页。直接切片对 `NaN` 因比较为假而落入无分页并取回整段，负无穷亦全量解锁；`Infinity`、极大有限数靠上限未超界。现独立处理：`undefined` 与零（含 `-0`）保留调用方显式不分页兼容；正数向下取整且至少一条，并限制到 `MAX_LIMIT`；负数、±Infinity 与 `NaN` 大小最多取 `MAX_LIMIT`，不再把 `NaN` 交给 `Array.slice` 变成 0；RPC 既有非法数值缺省 `defaultPageLimit` 的选择、合法值和 `before` 游标语义不变。

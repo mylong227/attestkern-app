@@ -108,7 +108,7 @@ export class FsExplorer {
     if (typeof nameRaw !== 'string' || nameRaw.trim() === '') {
       throw AppError.validation(AppText.t('文件夹名称不能为空'));
     }
-    const name = FsExplorer.sanitizeFolderName(nameRaw);
+    const name = FsExplorer.folderNameOf(nameRaw);
     if (name === '') {
       throw AppError.validation(AppText.t('非法的文件夹名称：') + nameRaw);
     }
@@ -300,24 +300,19 @@ export class FsExplorer {
   }
 
   /**
-   * 裁剪用户输入的文件夹名：剔除路径分隔符与前导点/非法字符。
-   * @param raw 原始名称
-   * @returns 安全名称；`''` / `'.'` / `'..'` 视为非法返回空串
+   * Validate a single folder name without rewriting it into a different path.
+   * Reject path/components, control characters, platform-invalid characters,
+   * trailing dots/spaces and Windows device names (also when followed by extensions/spaces).
+   * @param raw requested folder name
+   * @returns unchanged trimmed name when valid, otherwise empty string
    */
-  private static sanitizeFolderName(raw: string): string {
-    const name = raw
-      .trim()
-      .replace(/[\\/]+/g, '')
-      .replace(/^[\.]+|[\0<>:"|?*]/g, '');
-    if (name === '' || name === '.' || name === '..') {
-      return '';
-    }
-    // Windows 保留设备名（含带扩展名形式，如 CON.txt）在 mkdir 时会失败；
-    // 提前拒绝，给出一致的错误而非依赖平台相关的 mkdir 报错。
-    const stem = name.split('.')[0]?.toUpperCase() ?? '';
-    if (/^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$/u.test(stem)) {
-      return '';
-    }
+  private static folderNameOf(raw: string): string {
+    const name = raw.trim();
+    if (name === '') return '';
+    if (/[\u0000-\u001f\u007f/\\<>:"|?*]/u.test(name)) return '';
+    if (name === '.' || name === '..' || name.endsWith('.') || name.length > 255) return '';
+    const device = name.split('.')[0]?.trimEnd().toUpperCase() ?? '';
+    if (/^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$/u.test(device)) return '';
     return name;
   }
 
