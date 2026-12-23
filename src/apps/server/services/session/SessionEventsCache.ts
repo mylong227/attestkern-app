@@ -20,6 +20,7 @@ const CACHE_MAX_ENTRIES = RuntimeConfig.server.eventsCacheMaxEntries;
 const CACHE_TTL_MS = RuntimeConfig.server.eventsCacheTtlMs;
 
 const entries = new Map<string, { readonly at: number; readonly events: readonly SessionEvent[] }>();
+const inflight = new Map<string, Promise<readonly SessionEvent[]>>();
 
 /**
  * 带缓存的读档：命中（同 threadId 且未过 TTL）直接返回缓存数组，未命中走 loader 并写入。
@@ -33,16 +34,34 @@ export async function cachedEventsOf(
 ): Promise<readonly SessionEvent[]> {
   const hit = entries.get(threadId);
   if (hit !== undefined && Date.now() - hit.at < CACHE_TTL_MS) return hit.events;
-  const events = await loader();
-  // 冻结副本：缓存条目是共享的，调用方（排序/补拉/压缩）若原地修改会污染后续所有读档。
-  // 冻结后任何原地写入都会在开发/判据中显式抛错，而不是静默串味。
-  const snapshot = Object.freeze(events);
-  entries.set(threadId, { at: Date.now(), events: snapshot });
-  if (entries.size > CACHE_MAX_ENTRIES) {
-    const oldest = [...entries.entries()].sort((a, b) => a[1].at - b[1].at)[0]?.[0];
-    if (oldest !== undefined) entries.delete(oldest);
+  entries.delete(threadId);
+  let pending = inflight.get(threadId);
+  if (pending === undefined) {
+    const request: Promise<readonly SessionEvent[]> = Promise.resolve().then(loader).then((events) => {
+      const snapshot = Object.freeze(events);
+      // 读回期间若被失效，旧结果仍交给原调用方，但不能回填缓存。
+      if (inflight.get(threadId) === request) {
+        touch(threadId, Date.now(), snapshot);
+      }
+      return snapshot;
+    }).finally(() => {
+      if (inflight.get(threadId) === request) inflight.delete(threadId);
+    });
+    inflight.set(threadId, request);
+    pending = request;
   }
-  return events;
+  return pending;
+}
+
+/** 登记有效读档；刷新 LRU 并按推荐规则淘汰最久未使用的条目。 */
+function touch(threadId: string, at: number, events: readonly SessionEvent[]): void {
+  entries.delete(threadId);
+  entries.set(threadId, { at, events });
+  while (entries.size > CACHE_MAX_ENTRIES) {
+    const oldest = entries.keys().next();
+    if (oldest.done === true) break;
+    entries.delete(oldest.value);
+  }
 }
 
 /**
@@ -53,12 +72,15 @@ export async function cachedEventsOf(
 export function invalidateEventsCache(threadId?: string): void {
   if (threadId === undefined) {
     entries.clear();
+    inflight.clear();
     return;
   }
   entries.delete(threadId);
+  inflight.delete(threadId);
 }
 
 /** 判据辅助：清空全部（测试隔离用）。 */
 export function resetEventsCacheForTests(): void {
   entries.clear();
+  inflight.clear();
 }

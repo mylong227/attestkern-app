@@ -17,6 +17,12 @@
 
 2026-12-18 验证收据：`npm run verify` 全链通过；前后端判据 278 文件 / 1314 用例通过，桌面 58 条通过，真实 `serve` 冒烟验证 fragment bootstrap、一次性交换、Cookie RPC、原生内核加载、`X-Request-Id`/`X-Trace-Id` 回传与结构化 `method_not_found`，并新增 W3 的 HTTP/嵌入错误 parity、超时/断连生命周期、受控子进程 trace 字段与 RPC 运行域裸 `Error` 白名单门禁。上述结果不等于真实桌面 GUI、签名安装包或发行后升级验收。
 
+### 2026-12-23 W10 会话读档缓存并发失效不回填旧帧
+
+- `SessionEventsCache` 原先在未命中时直接 `await loader()`，读回后无条件写缓存；失效仅删当前缓存条目，没有约束已经起飞的异步读。真实模块的受控探针复现：旧读尚未返回时，回退/压缩/检查点回滚等调用方 `invalidateEventsCache`，新读得到新历史后，旧读返回会把旧帧重新写回，下一次读取仍拿到回退前的事件；同一会话并发冷读也各自调用 loader。现在以待定读 Promise 合并同一会话的并发未命中，只有当前登记的读回才可登记缓存（并冻结快照）；单会话失效清除对应条目及待定项，全局失效清理所有待定项，读引申的失效由后续新读重新加载。旧调用仍拿到自己读到的快照，但它不能覆盖新结果；失败/拒绝的读不缓存，后续可重试。
+- 新增 `tests/SessionEventsCacheInvalidation.test.ts` 3 条通过：以手工等待的 Promise 确定性地复现单会话失效后「旧慢读晚于新读返回」，核对新旧调用各自的结果、下一次命中保持新帧、不误清无关联会话；复现全局失效和失败重试；核对并发冷读共用一个冻结结果、TTL 到期后刷新以及命中刷新 LRU 的 4 条容量边界。与 `SessionEventsCache.test.ts` 3 条、`ThreadPageLimitBounds.test.ts` 3 条、`ThreadGetDefaultLimit.test.ts` 2 条合计 **11 条通过**。六工程 `typecheck`、`typecheck:tests`、`docs:check`、`arch:modules`（965 文件/5026 导入/25 域）、`kernel:check`、`check:exports` 通过；未重跑全量套件。
+- 边界：只修 `SessionEventsCache` 的待定读记账、失效与缓存登记，不改事件读写/回退/压缩持久化、回合编排或失效调用点、TTL/容量配置、UI 或内核。旧调用已取得的历史快照不回滚；合并只限同一模块实例的同一会话，未做多进程一致性、真实 HTTP/桌面时序或端到端验收。并行在途配置、关联服务及移除测试文件未暂存、未提交、未覆盖。
+
 ### 2026-12-23 W10 变更清单按 NUL 保留真实 Git 路径与重命名统计
 
 - `WorkspaceChanges` 原先解析默认的换行分隔 Git 输出，并去掉路径两端引号、把 ` -> ` 后段直接当实际目标。真实临时仓库复现：`core.quotePath` 默认开启时，中文已修改文件的列表路径是带引号的八进制转义串，删除的新增统计与 numstat 不匹配；中文未跟踪文件的路径同样失真，嵌套计数为零；已暂存重命名的增删数落到原路径或丢失，中文重命名显示为转义串。现整仓清单用 Git 的 `status --porcelain -z -uall` 与 `diff --numstat -z HEAD`，由私有解析器直接读取 NUL 字段；状态记录按 Git 的原路径下一字段规则跳过重命名/复制源，目标文件名保持原样（不 trim、不拆箭头、不解引号），numstat 对源路径后置字段按目标路径登记。原有链接边界、未跟踪行数、单文件预览、已跟踪 diff、非 Git 会话回退及输出字段不变。
