@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 import { WorkspaceChanges } from '../src/apps/server/services/WorkspaceChanges.ts';
+import { requireEnv } from './helpers/RequireEnv.ts';
 
 interface RepoFixture {
   readonly root: string;
@@ -29,6 +30,7 @@ function fixtureOrSkip(skip: () => void): RepoFixture | undefined {
     rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
     const code = (error as NodeJS.ErrnoException).code;
     if (code === 'EPERM' || code === 'ENOTSUP' || code === 'EACCES') {
+      if (requireEnv('ATTESTKERN_REQUIRE_SYMLINKS')) throw error;
       skip();
       return undefined;
     }
@@ -46,7 +48,10 @@ function changesOf(fixture: RepoFixture): WorkspaceChanges {
 }
 
 test('git changes list omits escaping file targets while keeping ordinary untracked workspace files', async (context) => {
-  const fixture = fixtureOrSkip(() => context.skip());
+  const fixture = fixtureOrSkip(() => {
+    if (requireEnv('ATTESTKERN_REQUIRE_SYMLINKS')) assert.fail('symlinks are required by ATTESTKERN_REQUIRE_SYMLINKS=1');
+    context.skip();
+  });
   if (fixture === undefined) return;
   try {
     const result = await changesOf(fixture).list({}) as {
@@ -75,7 +80,10 @@ test('git changes list omits escaping file targets while keeping ordinary untrac
 });
 
 test('git changes patch returns no untracked contents through external symlink or junction', async (context) => {
-  const fixture = fixtureOrSkip(() => context.skip());
+  const fixture = fixtureOrSkip(() => {
+    if (requireEnv('ATTESTKERN_REQUIRE_SYMLINKS')) assert.fail('symlinks are required by ATTESTKERN_REQUIRE_SYMLINKS=1');
+    context.skip();
+  });
   if (fixture === undefined) return;
   try {
     for (const path of ['link.txt', 'linkdir/private.txt']) {
@@ -102,7 +110,10 @@ test('git changes patch returns no untracked contents through external symlink o
 });
 
 test('an escaping link inside a tracked file fails closed without reading its target', async (context) => {
-  const fixture = fixtureOrSkip(() => context.skip());
+  const fixture = fixtureOrSkip(() => {
+    if (requireEnv('ATTESTKERN_REQUIRE_SYMLINKS')) assert.fail('symlinks are required by ATTESTKERN_REQUIRE_SYMLINKS=1');
+    context.skip();
+  });
   if (fixture === undefined) return;
   try {
     execFileSync('git', ['config', 'user.email', 'test@example.invalid'], { cwd: fixture.repo, stdio: 'ignore' });

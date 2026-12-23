@@ -17,6 +17,12 @@
 
 2026-12-18 验证收据：`npm run verify` 全链通过；前后端判据 278 文件 / 1314 用例通过，桌面 58 条通过，真实 `serve` 冒烟验证 fragment bootstrap、一次性交换、Cookie RPC、原生内核加载、`X-Request-Id`/`X-Trace-Id` 回传与结构化 `method_not_found`，并新增 W3 的 HTTP/嵌入错误 parity、超时/断连生命周期、受控子进程 trace 字段与 RPC 运行域裸 `Error` 白名单门禁。上述结果不等于真实桌面 GUI、签名安装包或发行后升级验收。
 
+### 2026-12-23 W12 快速分层门禁与 Node 运行方式恢复正常
+
+- 本地 Node 24.22 按仓库脚本运行 `npm run verify:static` 时，`RunVerificationLayer.ts` 导入带参数属性的 `ReleasePackageSet.ts`，被 Node 默认 strip-only TypeScript 处理拒绝；同一 runner 的分层命令和 CI 也没有显式启用 transform-types。现所有调用 `RunVerificationLayer.ts` 的 npm 脚本、夜间与官方验证工作流统一传 `--experimental-transform-types`，与仓库其它 `.ts` 脚本运行方式一致；未改 runner 的业务逻辑、分层目录和超时。
+- 修复 transform 后可执行 `fast` 层，并暴露三条被遮蔽的自动化回归：`ContextCompactionService` 新增的“事件序号无效或已到上限，未写入压缩游标。”缺英文分片；`ImpactReportStore.dismissalOf` 仍抛裸 `Error`；三个工作区 junction 边界判据夹具在缺符号链接能力时直接跳过且没有强制开关。已补英文词条、把持久豁免损坏统一为本文件既有的 `AppError('internal', effect='none', 影响报告豁免记录损坏)`、并给三个夹具加 `ATTESTKERN_REQUIRE_SYMLINKS=1` 牙（缺能力时抛原错，不伪造通过）。`RequireSwitches` 门禁同时收紧为 `requireEnv` 调用必须带字面量 `ATTESTKERN_REQUIRE_*` 名称，避免任意同名布尔辅助调用免责；`skipUnlessRequired` 既有语义和未知能力回落保持。
+- 验证：`npm run verify:static` 通过（release-static 仍因 W12 单锁迁移未完成按设计 DEFER）；`npm run verify:fast` 三层 13 个测试文件 / 53 条通过（后端 9 文件 25 条、web 3 文件 20 条、契约 1 文件 8 条）；`npm run verify:integration` 通过（integration-core 6 文件 22 条、integration-delivery 3 文件 30 条、生成物校验 1 步）；`npm run verify:soak` 100 周期真实 SQLite 重开/恢复通过、`npm run verify:upgrade` schema 1→3 升级/备份恢复/未来 schema 拒绝通过；`npm run verify:layers` 的执行到 process-backend 时 6 文件中 `CollaborativeDelivery.test.ts` 的双仓库真实 Git 用例在 120 秒限时内未完成（其余 42 条通过），单独重跑该用例 93 秒通过，属时限内不稳定，不能算整层通过。定向 `WorkspaceChangesJunctionBoundary`、`WorkspaceSearchJunctionBoundary`、`WorkspaceTreeJunctionBoundary` 共 8 条通过，`ATTESTKERN_REQUIRE_SYMLINKS=1` 下同一批 8 条也通过（Windows 创建 junction 可用时不会跳过）。未运行 24 小时浸泡、桌面 GUI/安装包或 GitHub CI。
+
 ### 2026-12-23 W10 厂商探测请求拒绝重定向，不绕过 SSRF 边界
 
 - `ProviderProbe.fetchModelsEndpoint`（GET `/models`）与 `probeViaChat`（POST chat）原先只对初始目标调用 `SsrfGuard.assertNotSsrf`，随后 `fetch` 采用默认跟随重定向；真实本地 HTTP 服务探针：初始 `127.0.0.1` 洞过而一个直接请求 `http://localhost:<port>/private` 被判禁止时，307 重定向仍被跟随，`fetchModelsEndpoint` 及 `probeProvider` 返回重定向目标里的模型数据。`probeViaChat` 的三次重试同样可被每个 307/308 转往不可直达的目标。现在两处实际传输调用都显式 `redirect: 'error'`，与既有 `GitHubDeliveryClient` 相同；被拒重定向不再请求目标，GET 仍抛既有的结构化 `unavailable`，chat 保持三次 POST 尝试并保留 `网络不可达` 结构化失败。校验仅在发送前进行，不宣称有通用 DNS 重绑定或连接层防护。

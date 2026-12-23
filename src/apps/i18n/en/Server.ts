@@ -160,6 +160,8 @@ export const SERVER: Readonly<Record<string, string>> = {
     'The compaction summary was degraded and no cursor was written; try again later.',
   '内核没有产生可写入的压缩游标（可能没有可折叠历史）。':
     'The kernel produced no writable compaction cursor (there may be no foldable history).',
+  '事件序号无效或已到上限，未写入压缩游标。':
+    'The event sequence is invalid or at its upper bound; no compaction cursor was written.',
   '缺少决策记录 id。': 'Missing decision record id.',
   '这个会话还没有决策记录。': 'This session has no decision records yet.',
   '这条决策已不在当前事件流里；刷新后再试。':

@@ -347,17 +347,19 @@ export class ImpactReportStore {
 
   /** Reject malformed persisted dismissal records instead of dropping or mistaking them for fresh evidence. */
   private static dismissalOf(raw: unknown): ImpactDismissal {
-    if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('invalid dismissal');
+    const corrupt = (): AppError =>
+      new AppError({ code: 'internal', effect: 'none', message: AppText.t('影响报告豁免记录损坏') });
+    if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) throw corrupt();
     const record = raw as Record<string, unknown>;
     const fields = ['reportId', 'reportHash', 'findingId', 'reason', 'actorId', 'createdAt'] as const;
     for (const field of fields) {
-      if (typeof record[field] !== 'string' || record[field].trim() === '') throw new Error('invalid dismissal');
+      if (typeof record[field] !== 'string' || record[field].trim() === '') throw corrupt();
     }
     const dismissal = record as unknown as ImpactDismissal;
     if (!/^imp_[a-f0-9-]{36}$/u.test(dismissal.reportId) || !/^[a-f0-9]{64}$/u.test(dismissal.reportHash)) {
-      throw new Error('invalid dismissal identity');
+      throw corrupt();
     }
-    if (!Number.isFinite(Date.parse(dismissal.createdAt))) throw new Error('invalid dismissal timestamp');
+    if (!Number.isFinite(Date.parse(dismissal.createdAt))) throw corrupt();
     return dismissal;
   }
 

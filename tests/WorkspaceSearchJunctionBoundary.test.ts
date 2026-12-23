@@ -6,7 +6,7 @@ import { test } from 'vitest';
 import { NativeResearchFs } from '../src/apps/server/services/NativeResearchFs.ts';
 import { WorkspaceSearchService } from '../src/apps/server/services/WorkspaceSearchService.ts';
 import type { SearchHit } from '../src/apps/server/services/WorkspaceSearchService.ts';
-import { skipUnlessRequired } from './helpers/RequireEnv.ts';
+import { requireEnv, skipUnlessRequired } from './helpers/RequireEnv.ts';
 
 interface SearchFixture {
   readonly root: string;
@@ -44,6 +44,7 @@ function fixtureOrSkip(skip: () => void): SearchFixture | undefined {
     rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
     const code = (error as NodeJS.ErrnoException).code;
     if (code === 'EPERM' || code === 'ENOTSUP' || code === 'EACCES') {
+      if (requireEnv('ATTESTKERN_REQUIRE_SYMLINKS')) throw error;
       skip();
       return undefined;
     }
@@ -82,7 +83,10 @@ function assertContained(result: { files: SearchHit[] }, expectedCount: number):
 }
 
 test('workspace path search prunes junction escapes before traversal and keeps internal aliases', async (context) => {
-  const fixture = fixtureOrSkip(() => context.skip());
+  const fixture = fixtureOrSkip(() => {
+    if (requireEnv('ATTESTKERN_REQUIRE_SYMLINKS')) assert.fail('symlinks are required by ATTESTKERN_REQUIRE_SYMLINKS=1');
+    context.skip();
+  });
   if (fixture === undefined) return;
   try {
     const service = serviceOf(fixture);
@@ -106,7 +110,10 @@ test('native workspace search returns no junction escapes even when its capped l
     return;
   }
   assert.ok(native);
-  const fixture = fixtureOrSkip(() => context.skip());
+  const fixture = fixtureOrSkip(() => {
+    if (requireEnv('ATTESTKERN_REQUIRE_SYMLINKS')) assert.fail('symlinks are required by ATTESTKERN_REQUIRE_SYMLINKS=1');
+    context.skip();
+  });
   if (fixture === undefined) return;
   try {
     const raw = native.searchPaths(fixture.workspace, 'needle', { limit: 30, maxDepth: 8, maxVisited: 6000 });
@@ -124,7 +131,10 @@ test('native workspace search returns no junction escapes even when its capped l
 });
 
 test('a native result exhausted by escaping hits falls back to guarded traversal instead of returning empty', async (context) => {
-  const fixture = fixtureOrSkip(() => context.skip());
+  const fixture = fixtureOrSkip(() => {
+    if (requireEnv('ATTESTKERN_REQUIRE_SYMLINKS')) assert.fail('symlinks are required by ATTESTKERN_REQUIRE_SYMLINKS=1');
+    context.skip();
+  });
   if (fixture === undefined) return;
   try {
     let calls = 0;

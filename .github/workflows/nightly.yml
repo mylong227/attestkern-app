@@ -37,13 +37,13 @@ jobs:
         env:
           ATTESTKERN_REQUIRE_BROWSER: '1'
           ATTESTKERN_REQUIRE_NATIVE: '1'
-        run: node scripts/RunVerificationLayer.ts process
+        run: node --experimental-transform-types scripts/RunVerificationLayer.ts process
       - name: Upgrade fixture layer
         timeout-minutes: 20
-        run: node scripts/RunVerificationLayer.ts upgrade
+        run: node --experimental-transform-types scripts/RunVerificationLayer.ts upgrade
       - name: Bounded regular soak cycle
         timeout-minutes: 20
-        run: node scripts/RunVerificationLayer.ts soak
+        run: node --experimental-transform-types scripts/RunVerificationLayer.ts soak
   soak-24h:
     if: github.event_name == 'workflow_dispatch' && inputs.run_24h_soak == true
     runs-on: [self-hosted, Windows, X64, attestkern-soak]
@@ -63,4 +63,4 @@ jobs:
         timeout-minutes: 1510
         env:
           W12_SOAK: '1'
-        run: node scripts/RunVerificationLayer.ts soak
+        run: node --experimental-transform-types scripts/RunVerificationLayer.ts soak

@@ -40,6 +40,8 @@
 一份步骤目录是 `config/verification-layers.json`；`scripts/RunVerificationLayer.ts` 定位实际配置和脚本，拒绝未知
 层、重复 step id、无超时步骤、不存在的配置或脚本。每次子步骤有独立 timeout；依赖构建按需进行并检查每步退出码。
 不将普通步骤执行成功等同于正式发行或夜间长烤完成。
+runner 自身导入带 TypeScript 参数属性的脚本，npm 脚本与 CI 调用统一带 `node --experimental-transform-types scripts/RunVerificationLayer.ts …`
+（Node 默认 strip-only 模式会拒绝该语法；`npm run verify:*` 已封装该参数，直接调用请照此写法）。
 
 | 层 | 命令 | 内容 |
 | --- | --- | --- |

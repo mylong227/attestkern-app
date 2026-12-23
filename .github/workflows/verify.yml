@@ -44,7 +44,7 @@ jobs:
         env:
           ATTESTKERN_REQUIRE_BROWSER: '1'
           ATTESTKERN_REQUIRE_NATIVE: '1'
-        run: node scripts/RunVerificationLayer.ts verify
+        run: node --experimental-transform-types scripts/RunVerificationLayer.ts verify
       - name: Aggregate gate (only step success allows release consideration)
         if: success()
         run: node -e "process.stdout.write('official verification aggregate passed\n')"

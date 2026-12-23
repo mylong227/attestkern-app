@@ -6,7 +6,7 @@ import { test } from 'vitest';
 import { NativeResearchFs } from '../src/apps/server/services/NativeResearchFs.ts';
 import { SafeFs } from '../src/apps/server/services/SafeFs.ts';
 import { WorkspaceTree } from '../src/apps/server/services/WorkspaceTree.ts';
-import { skipUnlessRequired } from './helpers/RequireEnv.ts';
+import { requireEnv, skipUnlessRequired } from './helpers/RequireEnv.ts';
 
 interface LinkFixture {
   readonly root: string;
@@ -38,6 +38,7 @@ function fixtureOrSkip(skip: () => void): LinkFixture {
       const code = (error as NodeJS.ErrnoException).code;
       if (code === 'EPERM' || code === 'ENOTSUP' || code === 'EACCES') {
         rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+        if (requireEnv('ATTESTKERN_REQUIRE_SYMLINKS')) throw error;
         skip();
         return { root, workspace, outside };
       }
@@ -51,7 +52,10 @@ function fixtureOrSkip(skip: () => void): LinkFixture {
 }
 
 test('workspace tree listing prunes junction escapes while retaining in-workspace files and links', async (context) => {
-  const fixture = fixtureOrSkip(() => context.skip());
+  const fixture = fixtureOrSkip(() => {
+    if (requireEnv('ATTESTKERN_REQUIRE_SYMLINKS')) assert.fail('symlinks are required by ATTESTKERN_REQUIRE_SYMLINKS=1');
+    context.skip();
+  });
   if (fixture.root === '') return;
   try {
     const tree = new WorkspaceTree({ workspaceRoot: () => fixture.workspace });
@@ -89,7 +93,10 @@ const nativeAvailable = NativeResearchFs.tryCreate() !== undefined;
 test.skipIf(skipUnlessRequired(nativeAvailable, 'ATTESTKERN_REQUIRE_NATIVE'))(
   'native workspace tree listing uses the same junction containment as the JS fallback',
   async (context) => {
-    const fixture = fixtureOrSkip(() => context.skip());
+    const fixture = fixtureOrSkip(() => {
+      if (requireEnv('ATTESTKERN_REQUIRE_SYMLINKS')) assert.fail('symlinks are required by ATTESTKERN_REQUIRE_SYMLINKS=1');
+      context.skip();
+    });
     if (fixture.root === '') return;
     try {
       const native = NativeResearchFs.tryCreate();

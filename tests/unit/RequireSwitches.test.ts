@@ -16,9 +16,12 @@ import { test } from 'vitest';
 const ROOTS = ['tests', join('web', 'test')];
 /** skip 关键词（含 vitest 的 skipIf / 对象 skip / 运行时 t.skip）。 */
 const SKIP_PATTERN = /\.skipIf\s*\(|\.skip\s*\(|\{\s*skip\s*:/u;
-/** 允许的开关引用（任一出现即视为已接强制开关）。 */
+/**
+ * 允许的开关引用（任一出现即视为已接强制开关）。
+ * `requireEnv(...)` requires a literal capability name so an arbitrary helper call cannot satisfy the gate.
+ */
 const GUARD_PATTERN =
-  /ATTESTKERN_REQUIRE_[A-Z_]+|requireBrowser\s*\(|requireEnv\s*\(|skipUnlessRequired\s*\(/u;
+  /ATTESTKERN_REQUIRE_[A-Z_]+|requireBrowser\s*\(|requireEnv\s*\(\s*['"]ATTESTKERN_REQUIRE_[A-Z_]+['"]\s*\)|skipUnlessRequired\s*\(/u;
 /** 平台型 skip 的显式条件：必须与 skip 同一行，避免远处无关的平台判断误放行。 */
 const PLATFORM_SKIP_PATTERN = /process\.platform\s*!==\s*['"]win32['"]/u;
 /** 邻近窗口（行）。 */
