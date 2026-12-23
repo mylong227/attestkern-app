@@ -17,6 +17,12 @@
 
 2026-12-18 验证收据：`npm run verify` 全链通过；前后端判据 278 文件 / 1314 用例通过，桌面 58 条通过，真实 `serve` 冒烟验证 fragment bootstrap、一次性交换、Cookie RPC、原生内核加载、`X-Request-Id`/`X-Trace-Id` 回传与结构化 `method_not_found`，并新增 W3 的 HTTP/嵌入错误 parity、超时/断连生命周期、受控子进程 trace 字段与 RPC 运行域裸 `Error` 白名单门禁。上述结果不等于真实桌面 GUI、签名安装包或发行后升级验收。
 
+### 2026-12-23 W10 内联 Hunk stage/revert 用有效 Git whitespace 模式且失败不残留新文件意向
+
+- `DiffReview.stageHunk` 与 `revertHunk` 把 `--whitespace=nofix` 交给真实 Git；实测 Git 2.29.1 对合法单 hunk `<path>` 均报 `unrecognized whitespace option 'nofix'`，UI 的 hunk stage/丢弃无法工作。现改为有效 `--whitespace=nowarn`（仍不修改补丁行尾空格）；真实修改 hunk 与新增文件 hunk 现能分别写入索引/还原工作树。另 `stageHunk(isNew=true)` 原先先执行 `git add -N` 再校验 hunk，缺少 `@@`、不适用或无效新文件补丁会留下 ` A` 意向条目。现在先构造并校验补丁；仅对未跟踪文件 (`??`) 建立意向，并记录本次是否新建，`apply` 失败只清除该意向，保留其它既有暂存改动与工作区文件内容。清理失败附注原错误而不掩盖。
+- 用隔离临时 `git init` 仓库与真实 `DiffReview`、`RepoPathGuard` 验证：跨两个 hunk 仅 stage 第一块，索引和缓存 diff 含新增的空格原文；revert 第二块后工作树回到与已 stage 第一块一致的内容，未修改其它文件；新文件正确标记 `A`、索引内容逐字含尾部空格；非法头、不适用补丁均不产生或残留 `A` 意向且保留此前单独 stage 的修改。仅覆盖 Windows Git 2.29.1 的真实局部操作，不改 Git 命令常量、其它 git 调用、补丁头规则或原生/UI/RPC 端到端验收；不承诺冲突/锁竞争或所有 Git 版本/行尾设置行为。
+- 验证：新增 `tests/DiffReviewHunkOperations.test.ts` 3 条通过；与 `DiffCommentStoreValidation.test.ts` 3 条、`WorkspaceMetadataMigrationContract.test.ts` 1 条合计 7 条通过。六工程 `typecheck`、`typecheck:tests`、`docs:check`、`arch:modules`（965 文件/5023 导入/25 域）、`kernel:check`、`check:exports` 通过。未重跑全量套件；非本轮的在途配置与工作区移除改动保持原样。
+
 ### 2026-12-22 W10 工作区树列举按真实路径剪枝，屏蔽越界软链和 junction
 
 - `WorkspaceTree.list` 原先只对起点调用 `WorkspaceGuard.resolveSafe`，之后把原生扫描结果直接返回，或让 JS 递归用 `stat` 跟随子目录链接。实测工作区内 junction 指向外部目录时，JS 与原生两条路径都会展示外部文件名，而 `exists` 和 `readFile` 已拒绝同一路径。现在为当前根创建同一 `WorkspaceGuard`，原生树逐节点核对词法边界与 realpath（被拒目录连同其子项剪掉），JS `scan` 在跟随目录前过滤并只对保留节点计入预算；普通文件、排序、深度和内部真实目标仍保持原行为。

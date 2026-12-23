@@ -118,7 +118,10 @@ export class DiffReview {
     }
     const ws = await this.gitRootOrFail();
     const rel = this.options.guard.resolve(raw);
-    if (params['isNew'] === true) {
+    // 先完成纯文本补丁构造与校验，再触碰 index；拒绝无效 hunk 时不能留下来源不明的意向条目。
+    const patch = this.hunkPatchText(rel, hunk);
+    let addedIntent = false;
+    if (params['isNew'] === true && (await this.fileStatus(ws, rel)) === '??') {
       // 未跟踪文件先进 index 意向区（intent-to-add），否则 --cached apply 无目标。
       const addN = await AsyncChildProcess.spawnSyncAsync('git', [GIT.add, '-N', '--', rel], {
         cwd: ws,
@@ -131,21 +134,26 @@ export class DiffReview {
           message: AppText.t('git add -N 失败：') + (addN.stderr || addN.stdout).trim(),
         });
       }
+      addedIntent = true;
     }
     const apply = await AsyncChildProcess.spawnSyncAsync(
       'git',
-      [GIT.apply, '--cached', '--recount', '--whitespace=nofix', '-'],
+      [GIT.apply, '--cached', '--recount', '--whitespace=nowarn', '-'],
       {
         cwd: ws,
         env: RequestContext.inheritedEnv(),
         encoding: 'utf8',
-        input: this.hunkPatchText(rel, hunk),
+        input: patch,
       },
     );
     if (apply.status !== 0) {
+      const cleanup = addedIntent ? await this.dropAddedIntent(ws, rel) : undefined;
       throw new AppError({
         code: 'internal',
-        message: AppText.t('git apply --cached 失败：') + (apply.stderr || apply.stdout).trim(),
+        message:
+          AppText.t('git apply --cached 失败：') +
+          (apply.stderr || apply.stdout).trim() +
+          (cleanup !== undefined && cleanup !== '' ? `（清理新文件意向失败：${cleanup}）` : ''),
       });
     }
     return { ok: true };
@@ -168,7 +176,7 @@ export class DiffReview {
     const rel = this.options.guard.resolve(raw);
     const apply = await AsyncChildProcess.spawnSyncAsync(
       'git',
-      [GIT.apply, '-R', '--recount', '--whitespace=nofix', '-'],
+      [GIT.apply, '-R', '--recount', '--whitespace=nowarn', '-'],
       {
         cwd: ws,
         env: RequestContext.inheritedEnv(),
@@ -183,6 +191,22 @@ export class DiffReview {
       });
     }
     return { ok: true };
+  }
+
+  /**
+   * 回滚本次 stageHunk 为未跟踪新文件新建的 index 意向项。
+   * 只清索引项，不动工作区内容；返回清理输出（成功为空串，失败为描述，供原 apply 错误附注）。
+   * @param ws 工作区根
+   * @param rel 仓库内相对路径
+   * @returns 清理失败描述；成功为空串
+   */
+  private async dropAddedIntent(ws: string, rel: string): Promise<string | undefined> {
+    const reset = await AsyncChildProcess.spawnSyncAsync('git', [GIT.reset, '--', rel], {
+      cwd: ws,
+      env: RequestContext.inheritedEnv(),
+      encoding: 'utf8',
+    });
+    return reset.status === 0 ? '' : (reset.stderr || reset.stdout).trim();
   }
 
   /**
