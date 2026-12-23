@@ -17,6 +17,12 @@
 
 2026-12-18 验证收据：`npm run verify` 全链通过；前后端判据 278 文件 / 1314 用例通过，桌面 58 条通过，真实 `serve` 冒烟验证 fragment bootstrap、一次性交换、Cookie RPC、原生内核加载、`X-Request-Id`/`X-Trace-Id` 回传与结构化 `method_not_found`，并新增 W3 的 HTTP/嵌入错误 parity、超时/断连生命周期、受控子进程 trace 字段与 RPC 运行域裸 `Error` 白名单门禁。上述结果不等于真实桌面 GUI、签名安装包或发行后升级验收。
 
+### 2026-12-23 W10 trace 自省并发加载不覆盖已投影的新帧
+
+- `SessionTraceService.load` 原先每个并发调用各自 `await events()`，再写入各自的 `TraceCell` 并 `install`；`install` 仅在首次按 id 建立投影器，之后保留旧闭包，所以后返回的旧 cell 不仅可能成为之后加载的起点，还不会更换已存在的投影器。真实服务探针可复现：已预热会话同时发起两笔刷新，后启动的已读到 tool 帧并完成，先启动但较晚返回的加载把 user 旧快照写入 cell；此后 `read` 仍读 tool 闭包，与 cell 分叉，下一次普通刷新无法纠正。冷启动两个加载也能因子完成顺序导致投影陈旧（旧结果最后返回才被投影，但新结果已进另一 cell）。现在同会话尚未完成的整次加载共享一个 Promise，调用不再重复读档且只有该次加载的结果能安装；完成后清掉本次登记，下一次新调用正常重读，因此后一次完成的新帧拥有最高优先级。失败/不存在仍按 0、结构化读取结果不变，失败后可重读，其他会话独立且与最多 16 个缓存会话的容量/淘汰顺序保持。
+- 新增 `tests/SessionTraceConcurrentLoads.test.ts` 3 条通过：以可控的异步事件源对真实服务验证冷启动合并、完成后可刷新、之后的下一次刷新能够替换先前投影且 `limit`/`kind` 仍生效；验证失败由同一批调用共享且只记一次、不登记缓存，下一次同会话成功恢复；验证不存在的会话不落缓存、不同会话不合并、按完成次序保持有上限的缓存淘汰。与 `tests/RuntimeObservabilityW10.test.ts` 20 条合计 **23 条通过**。六工程 `typecheck`、`typecheck:tests`、`docs:check`、`arch:modules`（965 文件/5026 导入/25 域）、`kernel:check`、`check:exports` 通过（实跑记录见本轮提交）；未重跑全量套件。
+- 边界：只改 `SessionTraceService` 的同会话进行中加载共享与释放，不改内核 `ReadonlyTraceReader`、只读投影或事件存储/失效入口、其他会话隔离和容量常量。未实现由外部写入触发的 trace 失效、跨实例协调或 HTTP/CLI 端到端验收；普通刷新只在下一次调用开始时取得新数据，不是实时订阅。并行在途配置、关联服务及移除测试文件未暂存、未提交、未覆盖。
+
 ### 2026-12-23 W10 旧版交付台账结构损坏按内部证据损坏错误上报
 
 - `DeliveryRepository` 的旧 JSON 取证口径原先只区分 JSON 语法损坏和可恢复备份；真实仓库探针写入结构非法的快照时，`DeliveryStoredState` 的字段校验抛 `validation_failed`，经构造和已启动实例的命令路径直接外泄为可定位的行内校验文案（如空验证命令、非法并发、非法交付单标识）；其他损坏则保持既有内部错误。现在统一经私有 `ledgerFailure` 将 `validation_failed` 且 `effect:none` 的已落盘形状拒绝归一为内部 `Malformed persisted delivery ledger`（`effect:none`），无 AppError 的拒绝同为结构化内部错误；JSON 语法及 DTO/回执解析、底层 I/O/失败传播和有效备份恢复语义保留。快照仍然只读验证；拒绝时原字节留存，有效备份仍与已修复的未损坏主文件同样可恢复并隔离原证据，不执行变更回调。

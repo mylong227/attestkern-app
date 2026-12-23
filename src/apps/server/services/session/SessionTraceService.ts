@@ -80,6 +80,8 @@ export class SessionTraceService {
   private readonly cells = new Map<string, TraceCell>();
   /** 会话 id → 只读投影器（与 cells 同步增删，保证同一会话复用同一端口实现实例）。 */
   private readonly readers = new Map<string, ReadonlyTraceReader>();
+  /** 正在进行的整次加载（同会话共享；防止旧读回写覆盖新帧，也避免重复读档）。 */
+  private readonly loading = new Map<string, Promise<number>>();
 
   /**
    * @param deps 事件源、存在性判定与失败记录器
@@ -96,6 +98,17 @@ export class SessionTraceService {
    * @returns 事件条数；会话不存在 / 事件源抛错时为 0（fail-soft，异常不外抛）
    */
   public async load(sessionId: string): Promise<number> {
+    const pending = this.loading.get(sessionId);
+    if (pending !== undefined) return pending;
+    const load = this.loadOnce(sessionId).finally(() => {
+      if (this.loading.get(sessionId) === load) this.loading.delete(sessionId);
+    });
+    this.loading.set(sessionId, load);
+    return load;
+  }
+
+  /** 单次加载：成功后把事件数组交给唯一的缓存单元与投影器。 */
+  private async loadOnce(sessionId: string): Promise<number> {
     try {
       if (!(await this.exists(sessionId))) {
         return 0;
