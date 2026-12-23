@@ -35,7 +35,7 @@ export class ThreadPage {
   /**
    * 切一页。
    * @param events 全部事件（时间顺序）。
-   * @param limit 页大小；undefined/0 表示不分页。
+   * @param limit 页大小；undefined/0 表示不分页，正数向下取整且至少一条，所有分页均不超过 MAX_LIMIT。
    * @param before 上一页最早事件 id（返回它之前的页）。
    * @returns 分页结果。
    */
@@ -44,10 +44,7 @@ export class ThreadPage {
     limit?: number,
     before?: string,
   ): ThreadPageSlice {
-    const size =
-      limit === undefined || limit <= 0
-        ? undefined
-        : Math.min(ThreadPage.MAX_LIMIT, Math.floor(limit));
+    const size = ThreadPage.sizeOf(limit);
     let end = events.length;
     if (before !== undefined && before !== '') {
       const index = events.findIndex((event) => event.id === before);
@@ -64,5 +61,17 @@ export class ThreadPage {
       hasMore: start > 0,
       ...(oldest !== undefined ? { oldestId: oldest } : {}),
     };
+  }
+
+  /**
+   * Normalize a page size without turning invalid numbers into an unbounded page
+   * (Array.slice coerces NaN to zero). Explicit undefined/zero retain no-paging compatibility.
+   * @param limit Requested page size
+   * @returns Positive capped integer, or undefined when explicitly unpaginated
+   */
+  private static sizeOf(limit: number | undefined): number | undefined {
+    if (limit === undefined || limit === 0) return undefined;
+    if (limit > 0) return Math.min(ThreadPage.MAX_LIMIT, Math.max(1, Math.floor(limit)));
+    return ThreadPage.MAX_LIMIT;
   }
 }

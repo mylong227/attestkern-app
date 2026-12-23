@@ -17,6 +17,12 @@
 
 2026-12-18 验证收据：`npm run verify` 全链通过；前后端判据 278 文件 / 1314 用例通过，桌面 58 条通过，真实 `serve` 冒烟验证 fragment bootstrap、一次性交换、Cookie RPC、原生内核加载、`X-Request-Id`/`X-Trace-Id` 回传与结构化 `method_not_found`，并新增 W3 的 HTTP/嵌入错误 parity、超时/断连生命周期、受控子进程 trace 字段与 RPC 运行域裸 `Error` 白名单门禁。上述结果不等于真实桌面 GUI、签名安装包或发行后升级验收。
 
+### 2026-12-23 W10 会话分页规范化小数、零区间与异常页大小，防止 RPC 空页及直接切片绕过上限
+
+- `ThreadPage.slice` 原先对正数直接 `Math.floor(limit)`：小数落在 `(0,1)` 时 `end - 0` 传进数组切片，有更早事件却返回 `items: []`、`hasMore: true`、无 `oldestId`，真实 `TurnOrchestration.getThread` 对 `0.1`／`0.5`／`0.9` 同样返回空页。直接切片对 `NaN` 因比较为假而落入无分页并取回整段，负无穷亦全量解锁；`Infinity`、极大有限数靠上限未超界。现独立处理：`undefined` 与零（含 `-0`）保留调用方显式不分页兼容；正数向下取整且至少一条，并限制到 `MAX_LIMIT`；负数、±Infinity 与 `NaN` 大小最多取 `MAX_LIMIT`，不再把 `NaN` 交给 `Array.slice` 变成 0；RPC 既有非法数值缺省 `defaultPageLimit` 的选择、合法值和 `before` 游标语义不变。
+- 新增 `tests/ThreadPageLimitBounds.test.ts` 3 条通过：真实 `ThreadPage.slice` 覆盖小数值、原始分页空当、越界和异常输入、显式不分页和合法游标；真实 `TurnOrchestration.getThread` 证明小数返回至少一条且有可读游标、非法值回既有 500 条默认、大值夹到运行时上限，保留与上一页相接的候选顺序。与既有 `ThreadGetDefaultLimit.test.ts` 2 条、`SessionExecutionIsolation.test.ts` 6 条合计 **11 条通过**。生产 Node 实跑另核对配置上限 1000 时异常输入的夹紧；测试环境实测 `MAX_LIMIT` 为 100，登记用例不硬编码该值。六工程 `typecheck`、`typecheck:tests`、`docs:check`、`arch:modules`（965 文件/5025 导入/25 域）、`kernel:check`、`check:exports` 通过；未重跑全量套件。
+- 边界：这是本地服务分页切片和真实编排方法的边界，不修改 RPC schema、协议解析、UI 下拉/浏览器加载更多、`before` ID 校验规则或持久化；未测真实桌面界面、并发事件更新或端到端验收。并行在途配置、关联服务和移除测试文件保持未暂存、未提交。
+
 ### 2026-12-23 W10 工作区路径搜索剪枝越界 junction 且原生命中经同界校验
 
 - `WorkspaceSearchService.searchFiles` 原先把原生 `fs.search_paths` 命中直接映射返回，JS 回退则用 `statSync` 跟随符号链接进入目录、未对命中的相对路径做真实落点检查。以真实临时 Windows junction 与原生件复现：工作区外文件名及其路径会从 JS BFS 与原生搜索同时出现在 `files`，而 `WorkspaceTree` 已拒绝同一越界路径。现在每次搜索以 `WorkspaceGuard` 验证命中；原生列表有任一项越界时不截断过滤，而改用带守卫的 JS 遍历以避免原生已按旧命中上限截断后返回空；`scanFiles` 在入队目录及加入命中前用同一词法/真实路径守卫剪枝，内部文件和内部别名仍可用。普通树结果、排序、命中上限与混合聊天/内容组不变。
