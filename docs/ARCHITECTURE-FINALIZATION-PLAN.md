@@ -17,6 +17,12 @@
 
 2026-12-18 验证收据：`npm run verify` 全链通过；前后端判据 278 文件 / 1314 用例通过，桌面 58 条通过，真实 `serve` 冒烟验证 fragment bootstrap、一次性交换、Cookie RPC、原生内核加载、`X-Request-Id`/`X-Trace-Id` 回传与结构化 `method_not_found`，并新增 W3 的 HTTP/嵌入错误 parity、超时/断连生命周期、受控子进程 trace 字段与 RPC 运行域裸 `Error` 白名单门禁。上述结果不等于真实桌面 GUI、签名安装包或发行后升级验收。
 
+### 2026-12-23 W10 厂商探测校验 /models 响应形状且逐项隔离坏模型条目
+
+- `ProviderProbe.fetchModelsEndpoint` 原先把厂商响应强转为 `{data?: 条目[]}` 后直接调用 `(body?.data ?? []).map`。实测 HTTP 200 返回 `{data:{...}}`、字符串、数字、布尔或顶层数组时，`probeProvider` 把内部 `TypeError` 当成实测失败文本，既不回退 chat 探测也不给出正常预设清单；spec-shaped 数据的恶意 `id` getter 也会让整次探测失败。现在 response.json 失败仍安全返回 undefined，新增私有 `extractModelIds`：仅认非数组对象上的数组 `data`，跳过空值／原始值／数组条目，只保留字符串 `id`，单一坏 getter 不阻断其它有效条目。达到已有 60 条上限立即停止遍历，不再为整个响应额外构建等长 map 数组；无效或空清单继续走原 chat 探测与既有结构化失败口径。
+- 用真实 `ProviderProbe` 与显式隔离 loopback 策略、`vi.spyOn(globalThis, 'fetch')` 全量替换传输（不解析 DNS、不建立真实连接）复现并核对：六种错误响应体均进入 `/chat/completions` 回退并成功用预设模型；混合合法/非法条目保序过滤并准确截在 60，不走 chat；抛错 id getter 只跳过该条且合法邻项返回；坏 JSON、空清单、404、401 的原有回退与失败结构保留。仅改 /models 响应解析边界，未改 SSRF、端点 URL、重试、鉴权、厂商 chat 协议或真实网络/CLI/桌面验收；response.json 生成恶意代理对象、非数组代理与其他探测入口仍如实未覆盖。
+- 验证：新增 `tests/ProviderProbeResponseShape.test.ts` 4 条通过；与 `ModelProbeCacheBounds.test.ts` 2 条、`W11SecretProvider.test.ts` 11 条合计 17 条通过。六工程 `typecheck`、`typecheck:tests`、`docs:check`、`arch:modules`（965 文件/5024 导入/25 域）、`kernel:check`、`check:exports` 通过。未重跑全量套件。
+
 ### 2026-12-23 W10 内核健康桥的故障摘要不逃出边界并脱敏凭据
 
 - `KernelHealthBridge.sectionOf` 宣称分区探针异常只降级对应分区，但 catch 原先直接取 `error.message` 或 `String(error)`；实测抛出带抛错 message getter 的 `Error`、抛错 `toString` 的对象或抛错字段的外来对象会让整个 `report()` 抛错，拖垮其它分区。正常错误文本又未经脱敏直接进入 problem detail，实测包含 Bearer / API Key 原文。现在私有 `failureSummary` 只接受 Error、字符串或标量安全转换，异常读取退回固定占位，不调用不可信对象的字符串化钩子；先脱敏、去控制字符再截到 320 字符，并保留分区名与码。

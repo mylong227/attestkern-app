@@ -20,6 +20,9 @@ import { AppError } from '../runtime/AppError.ts';
  * ProviderProbe 相关纯函数工具（C7 收口：原顶层内部函数迁入）。
  */
 export class ProviderProbe {
+  /** /models 实测最多返回的模型 id 数（超限截断为 60，避免把超长清单交给 UI/模型选择）。 */
+  private static readonly MAX_MODEL_IDS = 60;
+
   /**
    * 带 Key 请求厂商 /models 端点，返回模型 ID 清单（端点不存在返回 undefined）。
    * @param preset ProviderPreset
@@ -56,12 +59,46 @@ export class ProviderProbe {
     if (!response.ok) {
       return undefined; // 端点不存在/限流等 → 交由 chat 探测兜底
     }
-    const body = (await response.json().catch(() => undefined)) as
-      { data?: readonly { id?: unknown }[] } | undefined;
-    const ids = (body?.data ?? [])
-      .map((entry) => (typeof entry?.id === 'string' ? entry.id : undefined))
-      .filter((id): id is string => id !== undefined);
-    return ids.length > 0 ? ids.slice(0, 60) : undefined;
+    let body: unknown;
+    try {
+      body = await response.json();
+    } catch {
+      return undefined;
+    }
+    const ids = ProviderProbe.extractModelIds(body);
+    return ids.length > 0 ? ids : undefined;
+  }
+  /**
+   * 从不可信的 /models 响应里提取有效模型 id：只有数组 `data` 里的字符串 id 才可用，
+   * 非对象/非数组形状返回空清单让调用方走 chat 探测兜底，绝不把 TypeError 暴露成探测结论。
+   * 逐项检查并在集齐上限后停止，避免先为整份响应生成同长临时映射数组。
+   * @param payload response.json() 解码后的未知值
+   * @returns 最多 {@link ProviderProbe.MAX_MODEL_IDS} 个按响应顺序保留的字符串 id
+   */
+  private static extractModelIds(payload: unknown): string[] {
+    if (payload === null || typeof payload !== 'object' || Array.isArray(payload)) return [];
+    let data: unknown;
+    try {
+      data = (payload as Record<string, unknown>)['data'];
+    } catch {
+      return [];
+    }
+    if (!Array.isArray(data)) return [];
+    const ids: string[] = [];
+    for (let index = 0; index < data.length; index += 1) {
+      try {
+        const entry: unknown = data[index];
+        if (entry === null || typeof entry !== 'object' || Array.isArray(entry)) continue;
+        const id = (entry as Record<string, unknown>)['id'];
+        if (typeof id !== 'string') continue;
+        ids.push(id);
+      } catch {
+        // 单个坏条目或其会抛错的 getter 不拖垮其余实测模型。
+        continue;
+      }
+      if (ids.length >= ProviderProbe.MAX_MODEL_IDS) break;
+    }
+    return ids;
   }
   /**
    * 回退探测：1-token chat 请求（部分厂商无 /models 端点）。
