@@ -17,6 +17,12 @@
 
 2026-12-18 验证收据：`npm run verify` 全链通过；前后端判据 278 文件 / 1314 用例通过，桌面 58 条通过，真实 `serve` 冒烟验证 fragment bootstrap、一次性交换、Cookie RPC、原生内核加载、`X-Request-Id`/`X-Trace-Id` 回传与结构化 `method_not_found`，并新增 W3 的 HTTP/嵌入错误 parity、超时/断连生命周期、受控子进程 trace 字段与 RPC 运行域裸 `Error` 白名单门禁。上述结果不等于真实桌面 GUI、签名安装包或发行后升级验收。
 
+### 2026-12-23 W10 GitHub 交付响应流在四百万 UTF-8 字节处截停
+
+- `GitHubDeliveryClient.call` 原先仅把可能缺少准确 `content-length` 的整段 `Response.text()` 读完后才按 JS 字符串 `length` 判断四百万上限。真实 `Response` 探针复现：150 万个中文的响应体为 4,500,014 字节、仅 1,500,014 个 UTF-16 代码单元，仍通过上限并进入 JSON 解析；分块超量响应在最终判断前已被全部读取，未取消读取流。现在以该上限作私有 `MAX_RESPONSE_BYTES`，在字符解码前累计流分片的 `byteLength`；超限即取消 reader 并返回既有 `internal`、`effect:none`、不可重试的 `GitHub response too large`（不携带上游正文），取消失败不替换该错误；读完成按 UTF-8 分片解码并拼回原文本，清除 reader 锁。声明的超限 `content-length` 在读取正文前取消响应体；恰好等于上限的合法 JSON 保持可读（原先按 `>` 的边界保留），现有空响应返回 `{}`、格式错误及 HTTP 状态映射保留。
+- 新增 `tests/GitHubDeliveryResponseBounds.test.ts` 3 条通过：以真实 `Response`/流验证 4,500,014 字节的中文 JSON 不再绕过、1.5MB ASCII 内容与恰好 4,000,000 UTF-8 字节的 JSON 可读；验证分片超限只取消一次且取消 reject 不改变固定错误；验证声明超限不增加客户端取片且会被取消、坏 JSON 不含上游正文标记、空响应保持 `{}`。与 `tests/CollaborationRemote.test.ts` 3 条、`tests/CollaborativeDelivery.test.ts` 14 条合计 **20 条通过**。六工程 `typecheck`、`typecheck:tests`、`docs:check`、`arch:modules`（965 文件/5026 导入/25 域）、`kernel:check`、`check:exports` 通过；未重跑全量套件。
+- 边界：只修该 GitHub adapter 的响应体读取/取消与字节计数，不改分页次数、GitHub API 协议、Token 使用、协作业务状态或内核；真实 HTTP 网络传输、畸形 `content-length`、编码炸弹和端到端发布未实测。超限时此前已收到的响应头及流预取仍可能存在，取消/释放不等同于撤销对端已发送的字节。
+
 ### 2026-12-23 W10 trace 自省并发加载不覆盖已投影的新帧
 
 - `SessionTraceService.load` 原先每个并发调用各自 `await events()`，再写入各自的 `TraceCell` 并 `install`；`install` 仅在首次按 id 建立投影器，之后保留旧闭包，所以后返回的旧 cell 不仅可能成为之后加载的起点，还不会更换已存在的投影器。真实服务探针可复现：已预热会话同时发起两笔刷新，后启动的已读到 tool 帧并完成，先启动但较晚返回的加载把 user 旧快照写入 cell；此后 `read` 仍读 tool 闭包，与 cell 分叉，下一次普通刷新无法纠正。冷启动两个加载也能因子完成顺序导致投影陈旧（旧结果最后返回才被投影，但新结果已进另一 cell）。现在同会话尚未完成的整次加载共享一个 Promise，调用不再重复读档且只有该次加载的结果能安装；完成后清掉本次登记，下一次新调用正常重读，因此后一次完成的新帧拥有最高优先级。失败/不存在仍按 0、结构化读取结果不变，失败后可重读，其他会话独立且与最多 16 个缓存会话的容量/淘汰顺序保持。

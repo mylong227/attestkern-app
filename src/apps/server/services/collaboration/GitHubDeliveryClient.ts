@@ -3,6 +3,7 @@ import { AppError } from '../../runtime/AppError.ts';
 
 /** GitHub REST adapter. Tokens never enter persisted records, URLs or error bodies. */
 export class GitHubDeliveryClient {
+  private static readonly MAX_RESPONSE_BYTES = 4_000_000;
   private readonly shutdown = new AbortController();
   public constructor(private readonly request: typeof fetch = fetch) {}
   public close(): void { this.shutdown.abort('host shutdown'); }
@@ -18,10 +19,39 @@ export class GitHubDeliveryClient {
       if (result.status === 429 || result.status >= 500) throw AppError.unavailable(message);
       throw AppError.conflict(message);
     }
-    const length = result.headers.get('content-length');
-    if (length && Number(length) > 4_000_000) throw AppError.internal('GitHub response too large', 'none');
-    const text = await result.text(); if (text.length > 4_000_000) throw AppError.internal('GitHub response too large', 'none');
+    const text = await this.readText(result);
     return text ? CollaborationInput.jsonValue(text, 'GitHub JSON response') : {};
+  }
+
+  /** Read and decode response bytes incrementally, stopping and cancelling as soon as the UTF-8 byte budget is exceeded. */
+  private async readText(result: Response): Promise<string> {
+    const maxBytes = GitHubDeliveryClient.MAX_RESPONSE_BYTES;
+    const length = result.headers.get('content-length');
+    if (length && Number(length) > maxBytes) {
+      try { await result.body?.cancel(); } catch { /* the size error remains authoritative */ }
+      throw AppError.internal('GitHub response too large', 'none');
+    }
+    if (result.body === null) return '';
+    const reader = result.body.getReader();
+    const decoder = new TextDecoder();
+    const chunks: string[] = [];
+    let bytes = 0;
+    try {
+      for (;;) {
+        const part = await reader.read();
+        if (part.done) break;
+        bytes += part.value.byteLength;
+        if (bytes > maxBytes) throw AppError.internal('GitHub response too large', 'none');
+        chunks.push(decoder.decode(part.value, { stream: true }));
+      }
+      chunks.push(decoder.decode());
+      return chunks.join('');
+    } catch (error) {
+      try { await reader.cancel(); } catch { /* cancellation failure does not replace the original failure */ }
+      throw error;
+    } finally {
+      reader.releaseLock();
+    }
   }
   public async list(token: string, path: string, key?: string): Promise<Record<string, unknown>[]> {
     const result: Record<string, unknown>[] = [];
