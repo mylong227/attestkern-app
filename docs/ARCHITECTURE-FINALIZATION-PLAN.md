@@ -17,6 +17,12 @@
 
 2026-12-18 验证收据：`npm run verify` 全链通过；前后端判据 278 文件 / 1314 用例通过，桌面 58 条通过，真实 `serve` 冒烟验证 fragment bootstrap、一次性交换、Cookie RPC、原生内核加载、`X-Request-Id`/`X-Trace-Id` 回传与结构化 `method_not_found`，并新增 W3 的 HTTP/嵌入错误 parity、超时/断连生命周期、受控子进程 trace 字段与 RPC 运行域裸 `Error` 白名单门禁。上述结果不等于真实桌面 GUI、签名安装包或发行后升级验收。
 
+### 2026-12-23 W10 审计导出阻止原型键毒化分型计数并规范小数尾条数
+
+- `AuditExporter` 原先把外部审计事件类型作为普通对象的属性累加、尾部截取也直接传小数。用真实 `AuditSink` 临时 JSONL 写入并关开复核复现：`constructor`/`toString`/`hasOwnProperty`/`valueOf` 的分型计数变成“继承函数字符串 + 1”，`__proto__` 的计数不生成自有项且 JSON 序列化丢失；`queryAudit({limit: 0.9})` 因 `slice(-0.9)` 变成 `slice(0)`，返回整批而非最新一条。现在用 `Map` 累加再生成普通自有 `byType` 数值计数；正有限小数向下取整且至少取最新一条。缺省/零/负数/非有限 `limit` 保留原不分页行为，类型/会话/操作者/时间区间过滤、事件顺序、报告完整性与摘要哈希契约不变。
+- 新增 `tests/AuditExporterLimitSummaryBoundary.test.ts` 3 条通过：直接构造含原型同名类型并核对自有数值计数、空报告、摘要哈希/时间与 JSON 往返；核对微小/正常小数、缺省与异常尾条数、多条件过滤、时间范围、报告摘要与三种导出格式只保留规定尾部。另以真实哈希链 `AuditSink` 写入 7 条、关闭后重开读取，确认链校验仍通过，原型同名类型计数和异常限制再次成立。与 `ContractsParity.test.ts` 8 条、`ServerModulesParity.test.ts` 3 条合计 **14 条通过**。六工程 `typecheck`、`typecheck:tests`、`docs:check`、`arch:modules`（965 文件/5026 导入/25 域）、`kernel:check`、`check:exports` 通过；未重跑全量套件。
+- 边界：只改导出器的分型摘要生成和尾条数规范化，不改审计写入、哈希链、事件校验、RPC schema/参数解析、浏览器筛选 UI 或合规消费方；不声称审计导出可替代 `chain` 源日志完整性校验，也未做真实浏览器/桌面端到端或非 Node 环境实测。并行在途配置、关联服务及移除测试文件未暂存、未提交、未覆盖。
+
 ### 2026-12-23 W10 变更预览与未跟踪行数不再读取越界软链或 junction 的目标内容
 
 - `WorkspaceChanges` 已有 `RepoPathGuard` 只校验词法路径（拒绝 `..`、绝对路径、控制字符）。用真实 Git 临时仓库和 Windows 文件/junction 链接复现：未跟踪链接 `link.txt` 与 `linkdir/private.txt` 的 `changes.list({path})` 返回外部目标正文拼成的新增补丁；整仓列表也读取目标统计行数，受保护的 2 MiB 限读读取的是跟踪/新增文件而非越界目标。现在 `gitFilePatch` 仅对工作区内未跟踪文件读取尺寸和构造预览；`toChangeStat` 仅对通过边界的未跟踪文件统计行数，越界链接仍由 Git 报告为未跟踪且增删记 0。整仓清单可能仍含由本地链接名构成的词法条目，但不展开外部真实落点、不将目标正文或字节数置入预览。已有界读取、普通未跟踪/嵌套文件、仓库内规范化路径、已跟踪 `git diff HEAD` 及非 Git 会话回退保持不变。

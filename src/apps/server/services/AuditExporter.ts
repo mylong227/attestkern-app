@@ -41,10 +41,20 @@ export class AuditExporter {
       if (query.until !== undefined && (e.ts ?? '') > query.until) return false;
       return true;
     });
-    if (query.limit !== undefined && query.limit >= 0) {
-      out = out.slice(-query.limit);
-    }
+    const size = AuditExporter.tailSize(query.limit);
+    if (size !== undefined) out = out.slice(-size);
     return out;
+  }
+
+  /**
+   * Normalize a positive tail size; omitted, zero, invalid and non-finite limits
+   * retain the existing no-truncation contract. Fractions round down to at least one event.
+   * @param limit requested audit tail limit
+   * @returns positive integer tail size or undefined when no truncation is requested
+   */
+  private static tailSize(limit: number | undefined): number | undefined {
+    if (limit === undefined || !Number.isFinite(limit) || limit <= 0) return undefined;
+    return Math.max(1, Math.floor(limit));
   }
 
   /**
@@ -117,8 +127,9 @@ export class AuditExporter {
     chain?: AuditChainReport,
   ): ComplianceReport {
     const filtered = this.queryAudit(events, query);
-    const byType: Record<string, number> = {};
-    for (const e of filtered) byType[e.type] = (byType[e.type] ?? 0) + 1;
+    const counts = new Map<string, number>();
+    for (const e of filtered) counts.set(e.type, (counts.get(e.type) ?? 0) + 1);
+    const byType: Record<string, number> = Object.fromEntries(counts);
     const actors = Array.from(new Set(filtered.map((e) => e.actor ?? '')))
       .filter((a) => a.length > 0)
       .sort();
