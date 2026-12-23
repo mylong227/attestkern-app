@@ -49,7 +49,7 @@ export class ProviderProbe {
     await SsrfGuard.assertNotSsrf(url, SsrfGuard.ssrfOptionsFor(ssrfPolicy));
     let response: Response;
     try {
-      response = await fetch(url, { headers, signal: AbortSignal.timeout(PROBE_TIMEOUT_MS) });
+      response = await fetch(url, { headers, redirect: 'error', signal: AbortSignal.timeout(PROBE_TIMEOUT_MS) });
     } catch (error) {
       throw AppError.unavailable(`网络不可达：${error instanceof Error ? error.message : String(error)}`);
     }
@@ -144,6 +144,7 @@ export class ProviderProbe {
       response = await Retry.withRetry(
         () =>
           fetch(url, {
+            redirect: 'error',
             method: 'POST',
             headers,
             body: JSON.stringify(body),

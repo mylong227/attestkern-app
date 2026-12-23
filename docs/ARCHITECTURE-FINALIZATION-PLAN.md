@@ -17,6 +17,12 @@
 
 2026-12-18 验证收据：`npm run verify` 全链通过；前后端判据 278 文件 / 1314 用例通过，桌面 58 条通过，真实 `serve` 冒烟验证 fragment bootstrap、一次性交换、Cookie RPC、原生内核加载、`X-Request-Id`/`X-Trace-Id` 回传与结构化 `method_not_found`，并新增 W3 的 HTTP/嵌入错误 parity、超时/断连生命周期、受控子进程 trace 字段与 RPC 运行域裸 `Error` 白名单门禁。上述结果不等于真实桌面 GUI、签名安装包或发行后升级验收。
 
+### 2026-12-23 W10 厂商探测请求拒绝重定向，不绕过 SSRF 边界
+
+- `ProviderProbe.fetchModelsEndpoint`（GET `/models`）与 `probeViaChat`（POST chat）原先只对初始目标调用 `SsrfGuard.assertNotSsrf`，随后 `fetch` 采用默认跟随重定向；真实本地 HTTP 服务探针：初始 `127.0.0.1` 洞过而一个直接请求 `http://localhost:<port>/private` 被判禁止时，307 重定向仍被跟随，`fetchModelsEndpoint` 及 `probeProvider` 返回重定向目标里的模型数据。`probeViaChat` 的三次重试同样可被每个 307/308 转往不可直达的目标。现在两处实际传输调用都显式 `redirect: 'error'`，与既有 `GitHubDeliveryClient` 相同；被拒重定向不再请求目标，GET 仍抛既有的结构化 `unavailable`，chat 保持三次 POST 尝试并保留 `网络不可达` 结构化失败。校验仅在发送前进行，不宣称有通用 DNS 重绑定或连接层防护。
+- 新增 `tests/ProviderProbeRedirectBoundary.test.ts` 2 条通过：用真实本地 HTTP GET/POST 与 307 响应验证直接目标被 SSRF 禁止时，两个探测入口和 `probeProvider` 都不会命中 `/private`，只对被放行的原源站发请求，未泄漏上游标记或 Key，模型端点拒绝重定向不算有效清单；受控 transport 验证 GET 及每个 POST 重试都传 `redirect: 'error'`、结构化失败保留且不请求被禁止目标。与 `tests/ProviderProbeResponseShape.test.ts` 4 条合计 **6 条通过**。六工程 `typecheck`、`typecheck:tests`、`docs:check`、`arch:modules`（965 文件/5026 导入/25 域）、`kernel:check`、`check:exports` 通过；未重跑全量套件。
+- 边界：只改该探测器的请求重定向选项及真实/受控传输回归，不改 SSRF 地址与域名策略、模型响应形状净化、重试次数、超时、CLI/UI、内核适配器或其它网络客户端；未做真实公网、DNS 重绑定、跨主机自动重定向或发行端到端实测。并行在途配置、关联服务及移除测试文件在任务开始时已被前轮外部提交一起纳入，本任务保留现状，不覆盖额外修改。
+
 ### 2026-12-23 W10 长寿命凭据句柄分段定时不在溢出时提前失效
 
 - `SecretHandle` 接受任意正有限 TTL 并将整个 TTL 直接交给 `setTimeout`。真实 Node 探针：30 天（2,592,000,000ms）触发 `TimeoutOverflowWarning`，超过 32 位上限会被 Node 静默钳成约 1ms；定时回调并不在 2^31−1ms 上限处重排，存在定时器提前清掉仍应有效句柄的路径。现在用私有 `#scheduleExpiry` 把剩余时长拆为不超过 2,147,483,647ms 的段，段到期仍按注入时钟判断未到期才继续；普通 TTL 保持原剩余时长调度，每段使用 `unref`，取消或释放后回调与下一次调度失效，惰性 `use/metadata` 到期检查与无效 TTL 拒绝保持原样。
