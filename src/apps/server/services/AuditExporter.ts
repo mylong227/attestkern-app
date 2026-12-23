@@ -91,7 +91,7 @@ export class AuditExporter {
    * @returns 转义后的 CSV 单元格。
    */
   private csvCell(value: string): string {
-    return /[",\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
+    return /[",\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
   }
 
   /**

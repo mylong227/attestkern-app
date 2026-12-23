@@ -17,6 +17,12 @@
 
 2026-12-18 验证收据：`npm run verify` 全链通过；前后端判据 278 文件 / 1314 用例通过，桌面 58 条通过，真实 `serve` 冒烟验证 fragment bootstrap、一次性交换、Cookie RPC、原生内核加载、`X-Request-Id`/`X-Trace-Id` 回传与结构化 `method_not_found`，并新增 W3 的 HTTP/嵌入错误 parity、超时/断连生命周期、受控子进程 trace 字段与 RPC 运行域裸 `Error` 白名单门禁。上述结果不等于真实桌面 GUI、签名安装包或发行后升级验收。
 
+### 2026-12-23 W10 审计 CSV 特殊字段的裸回车不再破坏记录边界
+
+- `AuditExporter.csvCell` 的既有 CSV 转义只检查双引号、逗号和 LF，漏了裸 CR；实际格式化器探针确认 `actor: "ret\rurn"` 会不经引用直接落进 CSV，使 RFC 4180 字符读取器看到一条记录内的裸 CR。同一单元格的裸 CR 与 LF 混排时也会命中 LF 而被引用，因此原先只有含裸 CR 但没有 LF 的单元格失真。现在将 CR 纳入仅 CSV 的引用条件（JSON/TSV、四列布局、既有逗号／引号／LF 转义及字段值保持），不改写单元格，也不改变记录分隔符。
+- 新增 `tests/AuditExporterCsvBoundary.test.ts` 2 条通过：以小型 RFC 4180 字符读取器回放实际 `formatAudit('csv')`，对裸 CR、CRLF、LF、逗号、双引号、组合特殊值、制表符及首尾／单独换行验证回车只在引用单元格内、仍有表头加一行一记录且字段原值保留；JSON/TSV 参考输出与现有行为一致。以真实 `AuditSink` 写入含裸 CR 的 actor、关闭重开读取并按类型/会话过滤导出，核对特殊字段随正确事件保留、选中记录完整且不混入其他会话。与 `tests/AuditExporterLimitSummaryBoundary.test.ts` 3 条、`tests/AuditReviewFix.test.ts` 4 条合计 **9 条通过**。六工程 `typecheck`、`typecheck:tests`、`docs:check`、`arch:modules`（965 文件/5026 导入/25 域）、`kernel:check`、`check:exports` 通过；未重跑全量套件。
+- 边界：仅修复审计 CSV 导出的回车引用规则并增加回归，不修改 CSV 记录换行、JSON/TSV 导出、审计写入/链验证、查询过滤或 UI；未做 Excel 实机导入、真实大文件导出或端到端验收。上一轮 GitHub 字节上限提交本轮已重试推送成功，`ls-remote` 核对远端 `main` 与当时本地 HEAD 一致。并行在途配置、关联服务及移除测试文件未暂存、未提交、未覆盖。
+
 ### 2026-12-23 W10 GitHub 交付响应流在四百万 UTF-8 字节处截停
 
 - `GitHubDeliveryClient.call` 原先仅把可能缺少准确 `content-length` 的整段 `Response.text()` 读完后才按 JS 字符串 `length` 判断四百万上限。真实 `Response` 探针复现：150 万个中文的响应体为 4,500,014 字节、仅 1,500,014 个 UTF-16 代码单元，仍通过上限并进入 JSON 解析；分块超量响应在最终判断前已被全部读取，未取消读取流。现在以该上限作私有 `MAX_RESPONSE_BYTES`，在字符解码前累计流分片的 `byteLength`；超限即取消 reader 并返回既有 `internal`、`effect:none`、不可重试的 `GitHub response too large`（不携带上游正文），取消失败不替换该错误；读完成按 UTF-8 分片解码并拼回原文本，清除 reader 锁。声明的超限 `content-length` 在读取正文前取消响应体；恰好等于上限的合法 JSON 保持可读（原先按 `>` 的边界保留），现有空响应返回 `{}`、格式错误及 HTTP 状态映射保留。
