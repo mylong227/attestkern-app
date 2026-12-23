@@ -5,6 +5,7 @@ import { SEARCH_MAX_VISITED } from './AppLimits.ts';
 import type { NativeResearchFs } from './NativeResearchFs.ts';
 import { SEARCH_HIT_KIND } from '@attestkern/app-contracts';
 import type { SearchHitKind } from '@attestkern/app-contracts';
+import { WorkspaceGuard } from '../../../host/kernel/util.ts';
 
 /** 搜索命中条目（文件 / 聊天标题 / 对话内容 / 工作区内容）。 */
 export interface SearchHit {
@@ -154,14 +155,29 @@ export class WorkspaceSearchService {
    */
   private searchFiles(needle: string, limit: number): SearchHit[] {
     const root = this.deps.workspaceRoot();
+    const guard = new WorkspaceGuard(root);
     const native = this.deps.native?.searchPaths(root, needle, {
       limit,
       maxDepth: MAX_DEPTH,
       maxVisited: MAX_VISITED,
     });
     if (native !== undefined) {
-      return native.map((hit) => ({ kind: 'file' as const, id: hit.id, label: hit.label, hint: hit.hint }));
+      const hits = native.map((hit) => ({ kind: 'file' as const, id: hit.id, label: hit.label, hint: hit.hint }));
+      // Native hits are capped before containment filtering; fall back to guarded traversal if any escape.
+      if (hits.every((hit) => guard.isInside(hit.id))) return hits;
     }
+    return this.scanFiles(root, guard, needle, limit);
+  }
+
+  /**
+   * Bounded fallback path search: prune links that leave the workspace before reading them.
+   * @param root Workspace root
+   * @param guard Workspace boundary guard for lexical and real paths
+   * @param needle Lowercased query
+   * @param limit Maximum hits
+   * @returns In-workspace hits sorted by name rank and path length
+   */
+  private scanFiles(root: string, guard: WorkspaceGuard, needle: string, limit: number): SearchHit[] {
     const hits: SearchHit[] = [];
     let visited = 0;
     const queue: { readonly dir: string; readonly depth: number }[] = [{ dir: root, depth: 0 }];
@@ -186,14 +202,15 @@ export class WorkspaceSearchService {
         }
         if (isDir) {
           if (current.depth + 1 <= MAX_DEPTH && !SKIP_DIRS.has(name)) {
-            queue.push({ dir: absolute, depth: current.depth + 1 });
+            const relativeDir = relative(root, absolute).split(sep).join('/');
+            if (guard.isInside(relativeDir)) queue.push({ dir: absolute, depth: current.depth + 1 });
           }
           continue;
         }
         // 路径统一用正斜杠参与匹配与展示：Windows 的原生反斜杠会让「src/ui」这类
         // 用户输入永远匹配不到，也会让命中排序（按路径长度）产生平台差异。
         const relativePath = relative(root, absolute).split(sep).join('/');
-        if (relativePath.toLowerCase().includes(needle)) {
+        if (relativePath.toLowerCase().includes(needle) && guard.isInside(relativePath)) {
           hits.push({
             kind: 'file',
             id: relativePath,

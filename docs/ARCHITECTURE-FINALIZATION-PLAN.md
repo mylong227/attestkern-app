@@ -17,6 +17,12 @@
 
 2026-12-18 验证收据：`npm run verify` 全链通过；前后端判据 278 文件 / 1314 用例通过，桌面 58 条通过，真实 `serve` 冒烟验证 fragment bootstrap、一次性交换、Cookie RPC、原生内核加载、`X-Request-Id`/`X-Trace-Id` 回传与结构化 `method_not_found`，并新增 W3 的 HTTP/嵌入错误 parity、超时/断连生命周期、受控子进程 trace 字段与 RPC 运行域裸 `Error` 白名单门禁。上述结果不等于真实桌面 GUI、签名安装包或发行后升级验收。
 
+### 2026-12-23 W10 工作区路径搜索剪枝越界 junction 且原生命中经同界校验
+
+- `WorkspaceSearchService.searchFiles` 原先把原生 `fs.search_paths` 命中直接映射返回，JS 回退则用 `statSync` 跟随符号链接进入目录、未对命中的相对路径做真实落点检查。以真实临时 Windows junction 与原生件复现：工作区外文件名及其路径会从 JS BFS 与原生搜索同时出现在 `files`，而 `WorkspaceTree` 已拒绝同一越界路径。现在每次搜索以 `WorkspaceGuard` 验证命中；原生列表有任一项越界时不截断过滤，而改用带守卫的 JS 遍历以避免原生已按旧命中上限截断后返回空；`scanFiles` 在入队目录及加入命中前用同一词法/真实路径守卫剪枝，内部文件和内部别名仍可用。普通树结果、排序、命中上限与混合聊天/内容组不变。
+- 新增 `tests/WorkspaceSearchJunctionBoundary.test.ts` 3 条通过（真实临时工作区、junction 及可用的原生件；跳过规则为 `skipUnlessRequired` 且本机原生用例实际通过）。核实两层越界目录均被剪枝、内部别名和非匹配外部内容不参与命中、全量及有限上限下均无泄漏；原生列表实际含越界项时原生服务与 JS 结果逐项一致；模拟原生结果耗尽于越界项时回退遍历仍返回界内命中。与 `FsResearchParity.test.ts` 5 条（含真实仓库树与原生路径搜索差分）、`WorkspaceTreeJunctionBoundary.test.ts` 2 条、`SearchResultLimitBounds.test.ts` 3 条、`WorkspaceContentSearch.test.ts` 4 条合计 **17 条通过**。另用直接越界文件链接和内部回链探针确认排除越界、保留内部命中。六工程 `typecheck`、`typecheck:tests`、`docs:check`、`arch:modules`（965 文件/5025 导入/25 域）、`kernel:check`、`check:exports` 通过；未重跑全量套件。
+- 边界：只覆盖路径搜索服务与既有原生命中结果，不改 Rust 原生内核、`WorkspaceGuard`、目录树、其它搜索入口、`WorkspaceContentSearch` 或链接所有权；验证限于本机 Windows junction 与现有原生件，不声称不跟随链接目标、TOCTOU 原子隔离、权限异常/其它平台链接或桌面端到端。并行在途的配置、关联服务及移除测试文件保持未暂存、未提交。
+
 ### 2026-12-23 W10 接入配置模板、凭据映射与探测投影隔离原型同名键
 
 - `ProviderConfigService` 与 `ModelCatalogService` 原先把接入配置 ID 直接用于模板表、凭据表、探测表索引或普通赋值。通过真实临时用户配置与 `ModelCatalogService` 实测：`constructor`／`toString` 实例的探测状态被读成 `Object.prototype.err` 等继承字段，未保存打码 Key 也会带入继承函数；真实 `ServerConfigStore` 持久化的 `__proto__` Key 不进入配置投影，删除该实例也无法清掉其原样保留的凭据。现在模板查询、模板化凭据、探测状态、活动凭据及实例探测/解析读取都只接受自有项；新增实例的凭据键、打码映射和探测状态用自有可枚举数据属性写入，保持原有配置段形状与普通实例语义。
