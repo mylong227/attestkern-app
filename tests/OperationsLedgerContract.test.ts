@@ -88,6 +88,68 @@ test('running work becomes needs_reconciliation after restart, never replayed', 
   }
 });
 
+test('idempotency keys are isolated per workspace while legacy unscoped rows remain replayable only by their owning workspace', () => {
+  const home = scratch();
+  const rootA = join(home, 'workspace-a');
+  const rootB = join(home, 'workspace-b');
+  try {
+    const storage = StorageRuntime.open({ home });
+    try {
+      const repo = new OperationsRepository(storage.database, storage.metadata);
+      const workspaceA = storage.metadata.workspaceId(rootA);
+      const workspaceB = storage.metadata.workspaceId(rootB);
+      const input = { prompt: 'same request in each workspace' };
+      const mission = (workspaceId: string, workspaceRoot: string, key: string, payload: Record<string, unknown> = input) => ({
+        workspaceId, workspaceRoot, kind: 'turn', idempotencyKey: key, input: payload, ownerEpoch: 1,
+      });
+
+      const aFirst = repo.start(mission(workspaceA, rootA, 'shared-key'));
+      assert.equal(aFirst.created, true);
+      const bFirst = repo.start(mission(workspaceB, rootB, 'shared-key'));
+      assert.equal(bFirst.created, true, 'same key and digest in another workspace creates its own operation');
+      assert.notEqual(bFirst.operation.id, aFirst.operation.id);
+      assert.equal(bFirst.operation.workspaceId, workspaceB);
+      assert.equal(repo.start(mission(workspaceB, rootB, 'shared-key')).operation.id, bFirst.operation.id);
+      assert.throws(
+        () => repo.start(mission(workspaceA, rootA, 'shared-key', { prompt: 'changed in A' })),
+        (error: unknown) => error instanceof AppError && error.appCode === 'conflict',
+      );
+      assert.throws(
+        () => repo.start(mission(workspaceB, rootB, 'shared-key', { prompt: 'changed in B' })),
+        (error: unknown) => error instanceof AppError && error.appCode === 'conflict',
+      );
+
+      const legacy = repo.start(mission(workspaceA, rootA, 'legacy-key'));
+      assert.equal(legacy.created, true);
+      storage.database.run(
+        "UPDATE idempotency_keys SET scope='operation:turn', expires_at=NULL WHERE key='legacy-key'",
+      );
+      const legacyReplay = repo.start(mission(workspaceA, rootA, 'legacy-key'));
+      assert.equal(legacyReplay.created, false);
+      assert.equal(legacyReplay.operation.id, legacy.operation.id);
+      assert.throws(
+        () => repo.start(mission(workspaceA, rootA, 'legacy-key', { prompt: 'changed legacy input' })),
+        (error: unknown) => error instanceof AppError && error.appCode === 'conflict',
+      );
+      const bLegacyKey = repo.start(mission(workspaceB, rootB, 'legacy-key'));
+      assert.equal(bLegacyKey.created, true, 'a legacy row owned by A never blocks or leaks into B');
+      assert.equal(bLegacyKey.operation.workspaceId, workspaceB);
+      assert.equal(repo.start(mission(workspaceB, rootB, 'legacy-key')).operation.id, bLegacyKey.operation.id);
+      assert.equal(repo.start(mission(workspaceA, rootA, 'legacy-key')).operation.id, legacy.operation.id);
+      assert.equal(
+        storage.database.all<{ idempotency_key: string }>(
+          'SELECT idempotency_key FROM operations WHERE workspace_id=? AND idempotency_key=?', workspaceA, 'shared-key',
+        ).length,
+        1,
+      );
+    } finally {
+      storage.close();
+    }
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
 test('service cancel reaches canceled only from runner completion, and reports busy signal effect', async () => {
   const home = scratch();
   const root = join(home, 'workspace');

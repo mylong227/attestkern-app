@@ -76,10 +76,7 @@ export class OperationsRepository {
         throw AppError.conflict('工作区身份与操作账本不一致');
       }
       if (input.idempotencyKey !== undefined && input.idempotencyKey !== '') {
-        const existing = this.storage.get<{ operation_id: string; request_digest: string }>(
-          'SELECT operation_id,request_digest FROM idempotency_keys WHERE scope=? AND key=?',
-          `operation:${input.kind}`, input.idempotencyKey,
-        );
+        const existing = this.findIdempotency(input.workspaceId, input.kind, input.idempotencyKey);
         if (existing !== undefined) {
           if (existing.request_digest !== digest) throw AppError.conflict('幂等键已用于不同的请求内容');
           const operation = this.require(existing.operation_id);
@@ -106,7 +103,7 @@ export class OperationsRepository {
         const expiresAt = new Date(Date.parse(now) + OperationsRepository.idempotencyTtlMs).toISOString();
         this.storage.run(
           'INSERT INTO idempotency_keys(scope,key,request_digest,operation_id,created_at,expires_at) VALUES(?,?,?,?,?,?)',
-          `operation:${input.kind}`, input.idempotencyKey, digest, id, now, expiresAt,
+          OperationsRepository.idempotencyScope(input.workspaceId, input.kind), input.idempotencyKey, digest, id, now, expiresAt,
         );
       }
       this.appendEvent(id, 'operation.queued', { state: OPERATION_STATES.queued, ...input.correlation }, now);
@@ -385,6 +382,28 @@ export class OperationsRepository {
 
   private static corruptRecord(): AppError {
     return AppError.internal('Malformed persisted operation record', 'none');
+  }
+
+  /** 新记录以工作区隔离作用域；旧 `operation:<kind>` 行仅在其 operation 归属同一工作区时可重放。 */
+  private findIdempotency(
+    workspaceId: string,
+    kind: string,
+    key: string,
+  ): { readonly operation_id: string; readonly request_digest: string } | undefined {
+    for (const scope of [OperationsRepository.idempotencyScope(workspaceId, kind), `operation:${kind}`]) {
+      const existing = this.storage.get<{ operation_id: string; request_digest: string }>(
+        `SELECT k.operation_id,k.request_digest FROM idempotency_keys k
+         JOIN operations o ON o.id=k.operation_id
+         WHERE k.scope=? AND k.key=? AND o.workspace_id=?`,
+        scope, key, workspaceId,
+      );
+      if (existing !== undefined) return existing;
+    }
+    return undefined;
+  }
+
+  private static idempotencyScope(workspaceId: string, kind: string): string {
+    return `operation:${workspaceId}:${kind}`;
   }
 
   private appendEvent(operationId: string, type: string, data: Record<string, unknown>, time: string): void {
