@@ -17,6 +17,12 @@
 
 2026-12-18 验证收据：`npm run verify` 全链通过；前后端判据 278 文件 / 1314 用例通过，桌面 58 条通过，真实 `serve` 冒烟验证 fragment bootstrap、一次性交换、Cookie RPC、原生内核加载、`X-Request-Id`/`X-Trace-Id` 回传与结构化 `method_not_found`，并新增 W3 的 HTTP/嵌入错误 parity、超时/断连生命周期、受控子进程 trace 字段与 RPC 运行域裸 `Error` 白名单门禁。上述结果不等于真实桌面 GUI、签名安装包或发行后升级验收。
 
+### 2026-12-23 W10 会话模式存储仅读自有键，原型同名 ID 的写入与清除确实落盘
+
+- `SessionModeStore` 的旧 JSON 分支原先把请求带来的 `threadId`/会话 ID 直接用作普通对象索引与赋值。实测 `modes.get('constructor')` 把继承函数交给模式投影；`modes.set('__proto__', {goal,planMode:true})` 看似返回目标模式，重新读取却为空；`mode.clear('constructor')` 因读到继承值而把不存在的会话写成 `{}` 文件，且同名真实条目需要自有的安全读写/清理。现在旧 JSON 读取仅认自有键，写入用 `Object.defineProperty` 建可枚举自有数据属性，删除只操作自有项；SQLite 分支不改，自有 `__proto__` 模式与普通邻居仍可合并更新/清除。
+- 用真实 `SessionModeStore` 驱动临时旧 JSON 与真实 `StorageRuntime` SQLite：核对未存原型名不读继承对象、清除不创建文件；设置后重开实例逐项可读且磁盘只含预期自有键，逐个清除不伤其它模式；已有 `__proto__` 自有模式可取得、局部合并、清空字段删除；null/字符串等坏旧条目仍回空，保留未修改旧条目。边界是单实例同步旧 JSON 分支和 SQLite 键值适配，不包含旧文件并发写、模式 RPC 鉴权/ID 规则、前端或完整 W10 验收；普通记录的数据形状语义保持。
+- 验证：新增 `tests/SessionModePrototypeKeys.test.ts` 3 条通过；与 `WorkspaceMetadataJsonBoundary.test.ts` 2 条、`WorkspaceMetadataMigrationContract.test.ts` 1 条合计 6 条通过。六工程 `typecheck`、`typecheck:tests`、`docs:check`、`arch:modules`（965 文件/5024 导入/25 域）、`kernel:check`、`check:exports` 通过。未重跑全量套件。
+
 ### 2026-12-23 W10 配额模型的用量只读自有数值，原型同名行不再产生非数或缺失字段
 
 - `QuotaService.status` 原先用 `used.byModel[name] ?? 0` 读单模型用量。真实 `SessionArchive.dailyUsage` 会把 `constructor`、`__proto__` 等模型名作为自有键正常接受，而厂商模型目录名可出现 `toString` 等与 `Object.prototype` 同名的项；直接索引会取得继承函数或对象，令这些行出现缺失 `used`、`used:{}` 或 `remainingPercent: NaN`（JSON 成 `null`），违反 `quota.get` 数值结果契约。现在私有 `ownUsageOf` 先确认自有属性，再从属性描述符读取数据值，仅接受有限非负数，否则按零用量；不调用可能抛错的 getter，也不沿原型链取用量。普通数值、汇总口径、日预算与倍率保持原逻辑。

@@ -129,7 +129,9 @@ export class SessionModeStore {
         if (!this.metadata.isReadOnly) throw error;
       }
     }
-    return this.readAll()[sessionId];
+    // 键来自请求（会话/线程 ID）；只读自有数据，不能把 Object.prototype 成员当作已存模式。
+    const all = this.readAll();
+    return Object.prototype.hasOwnProperty.call(all, sessionId) ? all[sessionId] : undefined;
   }
 
   /** 旧 session-modes.json 首次按工作区导入；旧文件只读，SQLite 是之后的唯一写入方。 */
@@ -164,7 +166,13 @@ export class SessionModeStore {
     }
     const all = this.readAll();
     if (value === undefined) delete all[sessionId];
-    else all[sessionId] = value;
+    else
+      Object.defineProperty(all, sessionId, {
+        value,
+        enumerable: true,
+        writable: true,
+        configurable: true,
+      });
     this.writeLegacyProjection(all);
   }
 
