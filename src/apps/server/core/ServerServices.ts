@@ -858,7 +858,9 @@ export class ServerServices {
    * @returns `{ workspaces }`（移除后的项目列表；发生切换时一并给出生效的新当前根）
    */
   public removeWorkspace(raw: unknown): { workspace?: string; workspaces: string[] } {
-    const target = typeof raw === 'string' ? resolve(raw.trim()) : '';
+    // 与 configStore.removeWorkspace 同用可移植路径展开，否则 ~/ 或相对家目录的当前根无法被识别，
+    // 会走「不移除当前项目」分支而把当前根从列表删掉，下次重启又出现。
+    const target = typeof raw === 'string' ? this.configStore.projectPath(raw) : '';
     const current = this.configStore.workspace();
     const isTargetCurrent =
       target === current ||
@@ -872,10 +874,11 @@ export class ServerServices {
         AppText.t('不能移除当前项目：项目列表只剩这一个。请先添加其它项目。'),
       );
     }
+    // 切换成功后落盘的列表已是本机绝对路径；用规范化目标移除，避免 portable raw 在二次匹配时漏删。
     const switched = this.switchWorkspace(remaining[0] as string) as { workspace: string };
     return {
       workspace: switched.workspace,
-      workspaces: this.configStore.removeWorkspace(raw).workspaces,
+      workspaces: this.configStore.removeWorkspace(target).workspaces,
     };
   }
 

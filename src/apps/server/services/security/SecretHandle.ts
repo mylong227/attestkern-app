@@ -36,6 +36,8 @@ export interface SecretHandleIssue {
  * - 到期检查采用惰性 + 定时器（`unref` 不阻止进程退出）；时钟由注入决定。
  */
 export class SecretHandle {
+  /** Node timers silently shorten delays to 1ms above this bound (emits a warning). */
+  private static readonly MAX_TIMER_DELAY_MS = 2_147_483_647;
   readonly #reference: string;
   readonly #backend: SecretBackendKind;
   readonly #issuedAt: number;
@@ -54,11 +56,7 @@ export class SecretHandle {
     this.#clock = issue.clock;
     this.#onDispose = issue.onDispose;
     this.#value = issue.value;
-    const timer = setTimeout(() => {
-      this.#expireIfNeeded();
-    }, issue.ttlMs);
-    timer.unref();
-    this.#timer = timer;
+    this.#scheduleExpiry();
   }
 
   /**
@@ -141,5 +139,23 @@ export class SecretHandle {
     if (this.#active && this.#clock() >= this.#expiresAt) {
       this.dispose();
     }
+  }
+
+  /** Advance long lifetimes in bounded timer segments so the deadline is never shortened by overflow. */
+  #scheduleExpiry(): void {
+    const remaining = this.#expiresAt - this.#clock();
+    if (!(remaining > 0)) {
+      this.#expireIfNeeded();
+      return;
+    }
+    const capped = remaining > SecretHandle.MAX_TIMER_DELAY_MS;
+    const timer = setTimeout(() => {
+      if (this.#timer !== timer) return;
+      this.#timer = undefined;
+      this.#expireIfNeeded();
+      if (this.#active && capped) this.#scheduleExpiry();
+    }, capped ? SecretHandle.MAX_TIMER_DELAY_MS : remaining);
+    timer.unref();
+    this.#timer = timer;
   }
 }

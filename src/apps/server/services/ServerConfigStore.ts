@@ -258,6 +258,11 @@ export class ServerConfigStore {
    * @param userHomedir 用户级家目录覆盖（单测隔离用；缺省 `os.homedir()`）
    * @returns 本机绝对路径
    */
+  /** 将调用方或配置给出的项目路径展开为本机绝对路径（与列表返回、落盘匹配同源）。 */
+  public projectPath(raw: string): string {
+    return ServerConfigStore.absoluteProjectPath(raw, this.deps.userHomedir);
+  }
+
   private static absoluteProjectPath(entry: string, userHomedir: string | undefined): string {
     return resolve(PortablePath.expand(entry, userHomedir));
   }

@@ -16,6 +16,7 @@ import { ServerServices } from '../src/apps/server/core/ServerServices.ts';
 /** 测试壳：只保留 removeWorkspace 真正读写的两个协作者。 */
 interface RemovalShell {
   configStore: {
+    projectPath: (raw: string) => string;
     workspace: () => string;
     workspaces: () => { current: string; workspaces: string[] };
     removeWorkspace: (raw: unknown) => { current: string; workspaces: string[] };
@@ -134,6 +135,7 @@ test('移除当前项目：先切到剩余第一个，再把它从列表删掉',
   };
   const shell: RemovalShell = {
     configStore: {
+      projectPath: (raw: string) => raw.trim(),
       workspace: () => state.current,
       workspaces: () => ({ current: state.current, workspaces: [...state.workspaces] }),
       removeWorkspace: (raw: unknown) => {
@@ -164,6 +166,7 @@ test('移除当前项目且只剩一个：拒绝并给出可行动提示', () =>
   const state = { current: 'D:\\work\\alpha', workspaces: ['D:\\work\\alpha'] };
   const shell: RemovalShell = {
     configStore: {
+      projectPath: (raw: string) => raw.trim(),
       workspace: () => state.current,
       workspaces: () => ({ current: state.current, workspaces: [...state.workspaces] }),
       removeWorkspace: () => ({ current: state.current, workspaces: [...state.workspaces] }),
@@ -177,4 +180,81 @@ test('移除当前项目且只剩一个：拒绝并给出可行动提示', () =>
   assert.throws(() => remove('D:\\work\\alpha'), /只剩这一个/u);
   assert.equal(switched, false, '拒绝移除时不得尝试切换');
   assert.deepEqual(state.workspaces, ['D:\\work\\alpha'], '拒绝移除时列表不得变化');
+});
+
+function switchStoreWith(store: ServerConfigStore): {
+  shell: RemovalShell;
+  calls: unknown[];
+} {
+  const calls: unknown[] = [];
+  return {
+    calls,
+    shell: {
+      configStore: {
+        projectPath: (raw: string) => store.projectPath(raw),
+        workspace: () => store.workspace(),
+        workspaces: () => store.workspaces(),
+        removeWorkspace: (raw: unknown) => store.removeWorkspace(raw),
+      },
+      switchWorkspace: (raw: unknown) => {
+        const next = store.requireDirectory(raw);
+        calls.push(next);
+        store.commitWorkspaceSwitch(next, store.workspace());
+        return { workspace: next };
+      },
+    },
+  };
+}
+
+test('移除当前项目：真实 store 识别可移植路径、家目录相对路径与带空白路径并切走后再移除', () => {
+  const { home, projects } = isolatedStore();
+  const [alpha, beta] = projects;
+  try {
+    for (const input of ['~/alpha', 'alpha', `  ${alpha}  `]) {
+      const file = join(home, '.attestkern', 'attestkern.json');
+      writeFileSync(file, JSON.stringify({ workspace: '~/alpha', workspaces: ['~/alpha', '~/beta'] }), 'utf8');
+      const store = new ServerConfigStore({
+        displayConfig: { workspace: alpha },
+        autoApprove: false,
+        probeProvider: async () => undefined,
+        onChanged: () => undefined,
+        userHomedir: home,
+      });
+      assert.equal(store.workspace(), alpha);
+      assert.deepEqual(store.workspaces().workspaces, [alpha, beta]);
+      const { shell, calls } = switchStoreWith(store);
+      const remove = ServerServices.prototype.removeWorkspace.bind(shell as unknown as ServerServices);
+      assert.deepEqual(remove(input), { workspace: beta, workspaces: [beta] }, input);
+      assert.deepEqual(calls, [beta], `${input}: current project is switched away before removal`);
+      assert.equal(store.workspace(), beta);
+      const saved = JSON.parse(readFileSync(file, 'utf8')) as { workspace?: { workspace?: string; workspaces?: string[] } };
+      assert.notEqual(saved.workspace?.workspace, alpha, `${input}: persisted current is no longer the removed root`);
+      assert.deepEqual(store.workspaces().workspaces, [beta], `${input}: removed current stays gone until restart`);
+    }
+  } finally {
+    rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  }
+});
+
+test('移除项目：非当前路径与空值不会误触发切换或删除当前根', () => {
+  const { home, projects } = isolatedStore();
+  const [alpha, beta] = projects;
+  try {
+    const store = new ServerConfigStore({
+      displayConfig: { workspace: '~/alpha' },
+      autoApprove: false,
+      probeProvider: async () => undefined,
+      onChanged: () => undefined,
+      userHomedir: home,
+    });
+    const { shell, calls } = switchStoreWith(store);
+    const remove = ServerServices.prototype.removeWorkspace.bind(shell as unknown as ServerServices);
+    assert.deepEqual(remove(beta), { workspaces: [alpha] });
+    assert.deepEqual(calls, []);
+    assert.equal(store.workspace(), alpha);
+    assert.deepEqual(remove('   ').workspaces, [alpha]);
+    assert.deepEqual(calls, []);
+  } finally {
+    rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  }
 });
