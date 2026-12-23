@@ -17,6 +17,12 @@
 
 2026-12-18 验证收据：`npm run verify` 全链通过；前后端判据 278 文件 / 1314 用例通过，桌面 58 条通过，真实 `serve` 冒烟验证 fragment bootstrap、一次性交换、Cookie RPC、原生内核加载、`X-Request-Id`/`X-Trace-Id` 回传与结构化 `method_not_found`，并新增 W3 的 HTTP/嵌入错误 parity、超时/断连生命周期、受控子进程 trace 字段与 RPC 运行域裸 `Error` 白名单门禁。上述结果不等于真实桌面 GUI、签名安装包或发行后升级验收。
 
+### 2026-12-23 W10 推理档位标签隔离原型键，未知档位保留原文字符串
+
+- `ComposerOptions.reasoningLabel`／`reasoning()`／`ladder()` 共用 `tierLabelOf(level)`，原先用 `REASONING_LABEL_KEYS[level]` 直接索引；当后端或缓存出现原型同名的未知档位 `constructor`、`toString`、`hasOwnProperty`、`valueOf`、`__proto__` 时，`reasoningLabel` 返回继承函数或对象，`reasoning`／`ladder` 的标签也可能变成函数或对象，违反标签是字符串、未知档位原样展示的口径。现在只在标签表自有键且对应值为字符串时取翻译词条，否则保留原档位字符串；已有正常档位、兜底四档与顺序不变。
+- 新增 `web/test/ComposerOptionsPrototypeLabel.test.ts` 2 条通过，用真实 `ComposerOptions` 覆盖 `Object.getOwnPropertyNames(Object.prototype)` 全部同名未知档位的标签类型、`reasoning()` 与 `ladder()` 排布，及已知／普通未知档位文本保持；与上轮 `ComposerOptionsPrototypeKeys.test.ts` 3 条、`ComposerOptionsLadder.test.ts` 19 条、`ModelEffortPrototypeKeys.test.ts` 4 条合计 **28 条通过**。六工程 `typecheck`、`typecheck:tests`、`docs:check`、`arch:modules`（965 文件/5024 导入/25 域）、`kernel:check`、`check:exports` 通过；未重跑全量套件。
+- 边界：这是纯前端标签投影与协议存储路径的回归，不验证真实浏览器渲染、读屏播报、真实厂商返回或桌面端到端；未改后端模型目录、`i18n` 词条表、schema、权限或路由。
+
 ### 2026-12-23 W10 模型推理档位表保留原型同名键，前端只按自有数组取值
 
 - `ModelEffortTable.mapFor/mapForModels` 原先用普通赋值写模型档位表；合法自定义模型名 `__proto__` 会触发原型访问器、既不生成自有键也不进入序列化结果。真实 `ModelCatalogService` 配置该模型后，`active.models` 仍含它，但 JSON 往返的 `effortsByModel` 缺少该键。前端 `ComposerOptions.effortsFor` 又直接把 `effortsByModel?.[model]` 当档位集合：对缺失的 `constructor`、`toString` 等模型会返回继承函数而非后端厂商档位，对 `hasOwnProperty` 等返回错误值。现在服务端两处入口以自有可枚举数据属性保存四档引用，前端只在自有键上取数组值，缺失或非数组值回落厂商档位；普通模型、共享四档集合与配置协议不变。

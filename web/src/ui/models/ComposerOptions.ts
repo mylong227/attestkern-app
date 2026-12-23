@@ -40,8 +40,12 @@ const REASONING_LABEL_KEYS: Readonly<Record<string, string>> = {
  * @returns 展示标签
  */
 function tierLabelOf(level: string): string {
-  const key = REASONING_LABEL_KEYS[level];
-  return key !== undefined ? t(key) : level;
+  // Provider-supplied level names are strings, and unknown ones must remain
+  // displayed as-is. Inherited Object.prototype members are not label keys.
+  const key = Object.prototype.hasOwnProperty.call(REASONING_LABEL_KEYS, level)
+    ? REASONING_LABEL_KEYS[level]
+    : undefined;
+  return typeof key === 'string' ? t(key) : level;
 }
 
 /** 模型级档位表（model.catalog 下发的 `effortsByModel`）：模型 id → 该模型实际接受的档位。 */
