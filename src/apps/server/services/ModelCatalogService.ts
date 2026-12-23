@@ -88,7 +88,7 @@ export class ModelCatalogService {
     );
     const results = [];
     for (const preset of presets) {
-      let key = keys[preset.id];
+      let key = Object.prototype.hasOwnProperty.call(keys, preset.id) ? keys[preset.id] : undefined;
       // 活动厂商走顶层 apiKey（兼容老配置：modelAdapter+apiKey 直配）。
       if (
         key === undefined &&
@@ -179,12 +179,22 @@ export class ModelCatalogService {
     const masked: Record<string, string> = {};
     for (const [id, key] of Object.entries(file.providerKeys ?? {})) {
       if (typeof key === 'string' && key !== '') {
-        masked[id] = ProviderPresets.maskKey(key);
+        Object.defineProperty(masked, id, {
+          value: ProviderPresets.maskKey(key),
+          enumerable: true,
+          writable: true,
+          configurable: true,
+        });
       }
     }
     const probeState: Record<string, { ok: boolean; models: string[]; error?: string }> = {};
     for (const [id, entry] of this.probeCache) {
-      probeState[id] = { ok: entry.ok, models: [...entry.models] };
+      Object.defineProperty(probeState, id, {
+        value: { ok: entry.ok, models: [...entry.models] },
+        enumerable: true,
+        writable: true,
+        configurable: true,
+      });
     }
     return projectConfigs(file, masked, probeState, this.providerConfigs);
   }
@@ -220,9 +230,14 @@ export class ModelCatalogService {
     if (preset === undefined) {
       return undefined;
     }
+    const providerKeys = file.providerKeys;
+    const providerKey =
+      providerKeys !== undefined && Object.prototype.hasOwnProperty.call(providerKeys, preset.id)
+        ? providerKeys[preset.id]
+        : undefined;
     const apiKey =
       file.apiKey ??
-      file.providerKeys?.[preset.id] ??
+      providerKey ??
       (adapter === 'anthropic' ? process.env.ANTHROPIC_API_KEY : process.env.OPENAI_API_KEY);
     if (preset.needsKey && (apiKey === undefined || apiKey === '')) {
       return undefined;

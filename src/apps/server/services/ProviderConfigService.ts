@@ -114,6 +114,7 @@ const TEMPLATE_ORDER: readonly string[] = ['openai-compatible', 'anthropic', 'lo
 
 /** 模板 id → UI 展示对象。 */
 function toTemplate(id: string): ProviderTemplateView | undefined {
+  if (!Object.prototype.hasOwnProperty.call(TEMPLATE_DEFAULTS, id)) return undefined;
   const d = TEMPLATE_DEFAULTS[id];
   if (d === undefined) return undefined;
   return {
@@ -183,7 +184,14 @@ export class ProviderConfigService {
       },
     ];
     const nextKeys: Record<string, string> = { ...(file.providerKeys ?? {}) };
-    if (input.key !== undefined && input.key !== '') nextKeys[id] = input.key;
+    if (input.key !== undefined && input.key !== '') {
+      Object.defineProperty(nextKeys, id, {
+        value: input.key,
+        enumerable: true,
+        writable: true,
+        configurable: true,
+      });
+    }
     return { presets: nextPresets, keys: nextKeys };
   }
 
@@ -249,7 +257,7 @@ export function projectConfigs(
     const id = String(e['id'] ?? '');
     const notes = String(e['notes'] ?? '');
     const templateId = notes.slice(CONFIG_MARKER.length);
-    const probe = probeState[id];
+    const probe = Object.prototype.hasOwnProperty.call(probeState, id) ? probeState[id] : undefined;
     const status: ProviderConfigStatus =
       probe === undefined
         ? PROVIDER_CONFIG_STATUS.warn
@@ -263,7 +271,9 @@ export function projectConfigs(
       adapter: String(e['adapter'] ?? 'openai'),
       baseUrl: String(e['baseUrl'] ?? ''),
       needsKey: e['needsKey'] === true,
-      ...(maskedKeys[id] !== undefined ? { maskedKey: maskedKeys[id] } : {}),
+      ...(Object.prototype.hasOwnProperty.call(maskedKeys, id) && typeof maskedKeys[id] === 'string'
+        ? { maskedKey: maskedKeys[id] }
+        : {}),
       status,
       models: probe !== undefined && probe.ok ? probe.models : [],
     };

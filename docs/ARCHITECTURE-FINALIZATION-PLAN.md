@@ -17,6 +17,12 @@
 
 2026-12-18 验证收据：`npm run verify` 全链通过；前后端判据 278 文件 / 1314 用例通过，桌面 58 条通过，真实 `serve` 冒烟验证 fragment bootstrap、一次性交换、Cookie RPC、原生内核加载、`X-Request-Id`/`X-Trace-Id` 回传与结构化 `method_not_found`，并新增 W3 的 HTTP/嵌入错误 parity、超时/断连生命周期、受控子进程 trace 字段与 RPC 运行域裸 `Error` 白名单门禁。上述结果不等于真实桌面 GUI、签名安装包或发行后升级验收。
 
+### 2026-12-23 W10 接入配置模板、凭据映射与探测投影隔离原型同名键
+
+- `ProviderConfigService` 与 `ModelCatalogService` 原先把接入配置 ID 直接用于模板表、凭据表、探测表索引或普通赋值。通过真实临时用户配置与 `ModelCatalogService` 实测：`constructor`／`toString` 实例的探测状态被读成 `Object.prototype.err` 等继承字段，未保存打码 Key 也会带入继承函数；真实 `ServerConfigStore` 持久化的 `__proto__` Key 不进入配置投影，删除该实例也无法清掉其原样保留的凭据。现在模板查询、模板化凭据、探测状态、活动凭据及实例探测/解析读取都只接受自有项；新增实例的凭据键、打码映射和探测状态用自有可枚举数据属性写入，保持原有配置段形状与普通实例语义。
+- 新回归 `tests/ProviderConfigPrototypeKeys.test.ts` 4 条通过：验证仅模板表自有项可被接受；新增/删除原型同名实例时保留其他凭据、删除目标键；`projectConfigs` 只投影自有打码字符串与探测模型，未上报实例仍为待检测；`ModelCatalogService.probe/resolveOverride` 只用自有保存的 Key（包括 `__proto__`），不把继承函数传给探测，保留环境凭据回落。以真实 `ServerConfigStore` 持久化 JSON 另做集成探针验证打码输出和启用/删除；与 `ProviderConfigRoundtrip.test.ts` 9 条、`ServerConfigStorePersist.test.ts` 7 条、`ModelEffortPrototypeKeys.test.ts` 4 条合计 **24 条通过**。六工程 `typecheck`、`typecheck:tests`、`docs:check`、`arch:modules`（965 文件/5024 导入/25 域）、`kernel:check`、`check:exports` 通过；未重跑全量套件。
+- 边界：只修已提交前的两个清洁服务文件，未纳入并行在途的 `ServerConfigStore.ts` 等改动；探测测试使用替身，未验证真实厂商响应、真实请求鉴权或桌面/浏览器端到端。新增实例仍沿用现有 ID 格式校验，不改 schema、配置读写存储/DPAPI 或权限路由。
+
 ### 2026-12-23 W10 推理档位标签隔离原型键，未知档位保留原文字符串
 
 - `ComposerOptions.reasoningLabel`／`reasoning()`／`ladder()` 共用 `tierLabelOf(level)`，原先用 `REASONING_LABEL_KEYS[level]` 直接索引；当后端或缓存出现原型同名的未知档位 `constructor`、`toString`、`hasOwnProperty`、`valueOf`、`__proto__` 时，`reasoningLabel` 返回继承函数或对象，`reasoning`／`ladder` 的标签也可能变成函数或对象，违反标签是字符串、未知档位原样展示的口径。现在只在标签表自有键且对应值为字符串时取翻译词条，否则保留原档位字符串；已有正常档位、兜底四档与顺序不变。
