@@ -17,6 +17,12 @@
 
 2026-12-18 验证收据：`npm run verify` 全链通过；前后端判据 278 文件 / 1314 用例通过，桌面 58 条通过，真实 `serve` 冒烟验证 fragment bootstrap、一次性交换、Cookie RPC、原生内核加载、`X-Request-Id`/`X-Trace-Id` 回传与结构化 `method_not_found`，并新增 W3 的 HTTP/嵌入错误 parity、超时/断连生命周期、受控子进程 trace 字段与 RPC 运行域裸 `Error` 白名单门禁。上述结果不等于真实桌面 GUI、签名安装包或发行后升级验收。
 
+### 2026-12-23 W10 旧版交付台账结构损坏按内部证据损坏错误上报
+
+- `DeliveryRepository` 的旧 JSON 取证口径原先只区分 JSON 语法损坏和可恢复备份；真实仓库探针写入结构非法的快照时，`DeliveryStoredState` 的字段校验抛 `validation_failed`，经构造和已启动实例的命令路径直接外泄为可定位的行内校验文案（如空验证命令、非法并发、非法交付单标识）；其他损坏则保持既有内部错误。现在统一经私有 `ledgerFailure` 将 `validation_failed` 且 `effect:none` 的已落盘形状拒绝归一为内部 `Malformed persisted delivery ledger`（`effect:none`），无 AppError 的拒绝同为结构化内部错误；JSON 语法及 DTO/回执解析、底层 I/O/失败传播和有效备份恢复语义保留。快照仍然只读验证；拒绝时原字节留存，有效备份仍与已修复的未损坏主文件同样可恢复并隔离原证据，不执行变更回调。
+- 新增 `tests/DeliveryLedgerShapeErrors.test.ts` 2 条通过：真实 `DeliveryRepository` 快照变异覆盖根/订单数组对象及空项、负序号、非法标识、空验证命令/清单、非法并发、空任务/计划项和带标记的错误字段，经失败构造和已启动仓库命令入口只接受现有结构化内部损坏错误，主文件原字节未改、不触发回调、无有效备份时不留隔离件；验证有效备份恢复保留主文件原字节与备份并仍可读，合法的回放回执若含坏项仍保留 `Malformed delivery command receipts`。与 `tests/DeliveryLedgerJsonBoundary.test.ts` 2 条、`tests/DeliveryCommandReceipts.test.ts` 2 条合计 **6 条通过**。六工程 `typecheck`、`typecheck:tests`、`docs:check`、`arch:modules`（965 文件/5026 导入/25 域）、`kernel:check`、`check:exports` 通过；未重跑全量套件。
+- 边界：仅修改旧版 `DeliveryRepository` 的读取错误归类和回归；不更改 SQLite 路径、落盘格式、备份策略、正常命令校验/入口、锁/恢复流程或 UI。此轮对真实仓库模块做了定向/结构探针，未做进程崩溃注入、并发锁实测或端到端验收；并行在途配置、关联服务与移除测试文件未暂存、未提交、未覆盖。
+
 ### 2026-12-23 W10 会话读档缓存并发失效不回填旧帧
 
 - `SessionEventsCache` 原先在未命中时直接 `await loader()`，读回后无条件写缓存；失效仅删当前缓存条目，没有约束已经起飞的异步读。真实模块的受控探针复现：旧读尚未返回时，回退/压缩/检查点回滚等调用方 `invalidateEventsCache`，新读得到新历史后，旧读返回会把旧帧重新写回，下一次读取仍拿到回退前的事件；同一会话并发冷读也各自调用 loader。现在以待定读 Promise 合并同一会话的并发未命中，只有当前登记的读回才可登记缓存（并冻结快照）；单会话失效清除对应条目及待定项，全局失效清理所有待定项，读引申的失效由后续新读重新加载。旧调用仍拿到自己读到的快照，但它不能覆盖新结果；失败/拒绝的读不缓存，后续可重试。

@@ -136,7 +136,22 @@ export class DeliveryRepository implements DeliveryOrderStore {
       if (!(error instanceof SyntaxError)) throw error;
       throw AppError.internal('Malformed persisted delivery ledger');
     }
-    return DeliveryRepository.persisted(raw);
+    try {
+      return DeliveryRepository.persisted(raw);
+    } catch (error) {
+      if (error instanceof AppError) throw DeliveryRepository.ledgerFailure(error);
+      throw AppError.internal('Malformed persisted delivery ledger', 'none');
+    }
+  }
+
+  /**
+   * Validation failures describe caller commands, not an untrusted on-disk snapshot.
+   * Keep structured parse failures (including malformed receipts), normalize rejected
+   * stored shape to the ledger corruption error and preserve I/O/fencing failures.
+   */
+  private static ledgerFailure(error: unknown): AppError {
+    if (error instanceof AppError && (error.appCode !== 'validation_failed' || error.effect !== 'none')) return error;
+    return AppError.internal('Malformed persisted delivery ledger', 'none');
   }
 
   /** Validate both the aggregate snapshot and its durable replay records, including backup candidates. */
