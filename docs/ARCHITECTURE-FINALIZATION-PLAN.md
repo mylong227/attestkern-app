@@ -17,6 +17,12 @@
 
 2026-12-18 验证收据：`npm run verify` 全链通过；前后端判据 278 文件 / 1314 用例通过，桌面 58 条通过，真实 `serve` 冒烟验证 fragment bootstrap、一次性交换、Cookie RPC、原生内核加载、`X-Request-Id`/`X-Trace-Id` 回传与结构化 `method_not_found`，并新增 W3 的 HTTP/嵌入错误 parity、超时/断连生命周期、受控子进程 trace 字段与 RPC 运行域裸 `Error` 白名单门禁。上述结果不等于真实桌面 GUI、签名安装包或发行后升级验收。
 
+### 2026-12-23 W10 长寿命凭据句柄分段定时不在溢出时提前失效
+
+- `SecretHandle` 接受任意正有限 TTL 并将整个 TTL 直接交给 `setTimeout`。真实 Node 探针：30 天（2,592,000,000ms）触发 `TimeoutOverflowWarning`，超过 32 位上限会被 Node 静默钳成约 1ms；定时回调并不在 2^31−1ms 上限处重排，存在定时器提前清掉仍应有效句柄的路径。现在用私有 `#scheduleExpiry` 把剩余时长拆为不超过 2,147,483,647ms 的段，段到期仍按注入时钟判断未到期才继续；普通 TTL 保持原剩余时长调度，每段使用 `unref`，取消或释放后回调与下一次调度失效，惰性 `use/metadata` 到期检查与无效 TTL 拒绝保持原样。
+- 新增 `tests/SecretHandleLongLifetime.test.ts` 3 条通过，以受控定时器避免实际等待数天，验证 30 天 TTL 首段封顶、第二段余量及在真实 `SecretProvider` 中到期前可用／到点释放并移除登记；验证上限本身、加 1ms 与多段长寿命段长均为正的有限上界且只在原到期点释放；验证手动 `dispose` 清除其真实 pending timer，过时回调不能二次释放或续排。与 `tests/W11SecretProvider.test.ts` 11 条合计 **14 条通过**。六工程 `typecheck`、`typecheck:tests`、`docs:check`、`arch:modules`（965 文件/5026 导入/25 域）、`kernel:check`、`check:exports` 通过；未重跑全量套件。
+- 边界：只修短期句柄的定时调度，不改 TTL 校验、密钥明文私有字段、后端路由/脱敏、消费回调或审计/配置；未实测数天墙钟或真实 OS/Vault 后端长期驻留（使用可控计时器与内存后端）。实现修改及三个并行在途文件随后被工作区外的提交 `8fc4efafb5782e3db3f1de6f8565232d9c6e1e56` 一并提交（该提交非本任务按文件提交，未改动其内容）；本任务只追加回归与收据，不改写该外部历史。
+
 ### 2026-12-23 W10 仓库路径守卫保留工作区内以点开头的合法文件
 
 - `RepoPathGuard.resolve` 原在 `relative(workspace, absolute)` 后检查 `rel.startsWith('..')` 来拒绝父目录，但工作区内 `..draft.txt`、`...keep.txt`、`..notes/inner.txt` 的规范相对路径也以两枚点开头。真实临时目录探针确认：这些合法文件都被报 `forbidden`／`路径越出仓库范围`，导致对应的 diff 审查 stage 和行内评论被阻断；实际父目录仍应拒绝。现在只把 `..` 本身或 `../`、`..\` 开头视为父目录段，保留绝对路径、盘符和空结果的检查以及既有报错契约。
