@@ -5,17 +5,18 @@ import { CliArgReader } from './CliArgReader.ts';
 import { AppText } from '../i18n/AppText.ts';
 
 /**
- * storage 子命令：status / verify / backup / migrate / restore。
+ * storage 子命令：status / verify / backup / migrate / restore / prune。
  * 路径经 --home 显式隔离；缺省使用 ATTESTKERN_HOME 的归属根。
  */
 export class StorageCommand {
   private static readonly USAGE = [
-    '用法: attestkern storage <status|verify|backup|migrate|restore> [选项]',
+    '用法: attestkern storage <status|verify|backup|migrate|restore|prune> [选项]',
     '  status   只读查看 schema 版本、迁移摘要和待执行迁移',
     '  verify   只读校验数据库完整性与外键',
     '  backup   [--to PATH] 在线备份当前存储',
     '  migrate  [--dry-run] 前向迁移（真实迁移前自动快照）',
     '  restore  --from PATH 无活跃所有者时校验并恢复',
+    '  prune    无活跃所有者时按保留策略清理已发布 outbox、过期幂等键与终态操作事件',
     '  公共选项: --home DIR 指定 ATTESTKERN_HOME（隔离测试/运维）',
   ].join('\n');
 
@@ -59,6 +60,11 @@ export class StorageCommand {
           return 2;
         }
         const result = await maintenance.restore(resolve(from));
+        process.stdout.write(`${JSON.stringify(result)}\n`);
+        return result.ok ? 0 : 1;
+      }
+      if (action === 'prune') {
+        const result = maintenance.prune();
         process.stdout.write(`${JSON.stringify(result)}\n`);
         return result.ok ? 0 : 1;
       }

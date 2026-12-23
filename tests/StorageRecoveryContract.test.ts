@@ -8,6 +8,8 @@ import { SqliteDatabase } from '../src/apps/server/storage/SqliteDatabase.ts';
 import { StorageLayout } from '../src/apps/server/storage/StorageLayout.ts';
 import { StorageMaintenance } from '../src/apps/server/storage/StorageMaintenance.ts';
 import { StorageRuntime } from '../src/apps/server/storage/StorageRuntime.ts';
+import { WorkspaceOwnership } from '../src/apps/server/runtime/WorkspaceOwnership.ts';
+import { OperationsRepository } from '../src/apps/server/operations/OperationsRepository.ts';
 
 const scratch = (): string => mkdtempSync(join(tmpdir(), 'attestkern-storage-recovery-'));
 
@@ -98,6 +100,72 @@ test('invalid restored source is rejected before current storage is replaced', a
     assert.equal(maintenance.verify().ok, true);
     assert.equal(existsSync(layout.database), true);
     rmSync(garbage);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test('retention removes aged published outbox, expired idempotency rows and terminal events while preserving replay and active evidence', async () => {
+  const home = scratch();
+  const root = join(home, 'workspace');
+  try {
+    const storage = StorageRuntime.open({ home });
+    const repo = new OperationsRepository(storage.database, storage.metadata);
+    const workspaceId = storage.metadata.workspaceId(root);
+    const request = { workspaceId, workspaceRoot: root, kind: 'turn', idempotencyKey: 'retained', input: { prompt: 'aged' }, ownerEpoch: 1 };
+    const finished = repo.start(request).operation;
+    const active = repo.start({ ...request, idempotencyKey: 'active', input: { prompt: 'still running' } }).operation;
+    repo.transition(finished.id, 1, 'running');
+    repo.transition(finished.id, 2, 'succeeded', { result: { ok: true } });
+    repo.transition(active.id, 1, 'running');
+    const old = '2000-01-01T00:00:00.000Z';
+    storage.database.run("UPDATE idempotency_keys SET expires_at=? WHERE key='retained'", old);
+    storage.database.run("UPDATE operation_events SET time=? WHERE operation_id IN (?,?)", old, finished.id, active.id);
+    storage.database.run('UPDATE outbox SET published_at=? WHERE aggregate_id=?', old, finished.id);
+    storage.database.run('UPDATE outbox SET created_at=?', old);
+    const before = storage.database.all<{ seq: number }>('SELECT seq FROM outbox ORDER BY seq').length;
+    const readOnly = StorageRuntime.open({ home, readOnly: true });
+    try {
+      assert.deepEqual(readOnly.prune(), { outbox: 0, idempotency: 0, events: 0 }, 'read-only runtime never prunes');
+    } finally {
+      readOnly.close();
+    }
+    assert.equal(new OperationsRepository(storage.database, storage.metadata).require(finished.id).idempotencyKey, 'retained');
+    storage.close();
+
+    const maintenance = new StorageMaintenance(home);
+    const result = maintenance.prune();
+    assert.equal(result.ok, true);
+    assert.ok(result.pruned !== undefined);
+    // finished: queued/running/succeeded (3 events + 3 outbox rows) and one expired key; active keeps its 2 events + 2 outbox rows.
+    assert.deepEqual(result.pruned, { outbox: 3, idempotency: 1, events: 3 });
+    const reopened = StorageRuntime.open({ home });
+    try {
+      const replay = new OperationsRepository(reopened.database, reopened.metadata);
+      assert.equal(replay.events(finished.id).length, 0);
+      assert.equal(replay.events(active.id).length, 2, 'nonterminal active operation events survive retention');
+      assert.deepEqual(reopened.database.all<{ aggregate_id: string }>('SELECT aggregate_id FROM outbox').map((row) => row.aggregate_id), [active.id, active.id]);
+      assert.equal(replay.start(request).created, false, 'durable operation row still rejects a replayed key');
+      assert.equal(replay.start(request).operation.id, finished.id);
+      assert.equal(reopened.database.all<{ key: string }>('SELECT key FROM idempotency_keys').some((row) => row.key === 'retained'), false);
+      assert.equal(reopened.database.all<{ key: string }>('SELECT key FROM idempotency_keys').some((row) => row.key === 'active'), true);
+      assert.ok(before >= 1);
+    } finally {
+      reopened.close();
+    }
+
+    // Live owner lease refuses retention; an expired one no longer blocks explicit maintenance.
+    const owner = new WorkspaceOwnership({ root, home });
+    owner.acquire();
+    try {
+      assert.throws(() => new StorageMaintenance(home).prune(), /活跃的工作区所有者/);
+    } finally {
+      owner.release();
+    }
+    assert.equal(new StorageMaintenance(home).prune().ok, true);
+    const backup = await maintenance.backup(join(home, 'explicit.sqlite'));
+    assert.equal(backup.ok, true);
+    assert.equal(maintenance.verify().ok, true);
   } finally {
     rmSync(home, { recursive: true, force: true });
   }

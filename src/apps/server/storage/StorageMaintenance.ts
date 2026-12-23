@@ -26,6 +26,7 @@ export interface MaintenanceResult {
   readonly message: string;
   readonly status?: StorageStatus;
   readonly backup?: string;
+  readonly pruned?: { readonly outbox: number; readonly idempotency: number; readonly events: number };
 }
 
 /** 存储运维：只读状态/校验、前向迁移（dry-run）、在线备份与仅无所有者时恢复。 */
@@ -158,6 +159,23 @@ export class StorageMaintenance {
       database.close();
     }
     return { ok: true, message: `备份完成：${target}`, backup: target };
+  }
+
+  /** Explicit retention pass for terminal evidence; refuses while any workspace owner is live. */
+  public prune(): MaintenanceResult {
+    if (!existsSync(this.layout.database)) throw AppError.notFound('存储库不存在');
+    this.assertNoActiveOwners();
+    const runtime = StorageRuntime.open({ home: this.layout.home });
+    try {
+      const pruned = runtime.prune();
+      return {
+        ok: true,
+        message: `已清理 outbox ${String(pruned.outbox)} 条、过期幂等键 ${String(pruned.idempotency)} 条、终态操作事件 ${String(pruned.events)} 条`,
+        pruned,
+      };
+    } finally {
+      runtime.close();
+    }
   }
 
   /**

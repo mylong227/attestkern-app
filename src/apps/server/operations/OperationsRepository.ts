@@ -60,6 +60,9 @@ export interface StartOperationInput {
 
 /** SQLite 操作账本：意图、状态、结果与事件；唯一事务入口由 StorageKit 提供。 */
 export class OperationsRepository {
+  /** 幂等键的默认有效期；过期后仍由 operations 行保留防重与审计证据。 */
+  private static readonly idempotencyTtlMs = 30 * 86_400_000;
+
   public constructor(
     private readonly storage: StorageKit,
     private readonly metadata: WorkspaceMetadataStore,
@@ -100,9 +103,10 @@ export class OperationsRepository {
         input.idempotencyKey ?? null, digest, JSON.stringify(input.input), input.ownerEpoch, now, now,
       );
       if (input.idempotencyKey !== undefined && input.idempotencyKey !== '') {
+        const expiresAt = new Date(Date.parse(now) + OperationsRepository.idempotencyTtlMs).toISOString();
         this.storage.run(
-          'INSERT INTO idempotency_keys(scope,key,request_digest,operation_id,created_at) VALUES(?,?,?,?,?)',
-          `operation:${input.kind}`, input.idempotencyKey, digest, id, now,
+          'INSERT INTO idempotency_keys(scope,key,request_digest,operation_id,created_at,expires_at) VALUES(?,?,?,?,?,?)',
+          `operation:${input.kind}`, input.idempotencyKey, digest, id, now, expiresAt,
         );
       }
       this.appendEvent(id, 'operation.queued', { state: OPERATION_STATES.queued, ...input.correlation }, now);
