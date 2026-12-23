@@ -103,7 +103,9 @@ export class DiagnosticsMaterial {
 
   private static safeLabel(raw: unknown): string {
     if (typeof raw !== 'string' || raw.trim() === '') return 'unknown';
-    return SecretRedactor.redactText(raw.trim().slice(0, 80)).replace(/[^A-Za-z0-9_.:/@-]/gu, '_');
+    // Redact the full label first; a key beginning near the 80-char cutoff must not
+    // be truncated into an unrecognizable prefix before reaching the redactor.
+    return SecretRedactor.redactText(raw.trim()).slice(0, 80).replace(/[^A-Za-z0-9_.:/@-]/gu, '_');
   }
 
   private static readIfPresent(path: string): FileConfig {

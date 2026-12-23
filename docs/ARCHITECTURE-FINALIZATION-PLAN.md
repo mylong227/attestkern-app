@@ -17,6 +17,12 @@
 
 2026-12-18 验证收据：`npm run verify` 全链通过；前后端判据 278 文件 / 1314 用例通过，桌面 58 条通过，真实 `serve` 冒烟验证 fragment bootstrap、一次性交换、Cookie RPC、原生内核加载、`X-Request-Id`/`X-Trace-Id` 回传与结构化 `method_not_found`，并新增 W3 的 HTTP/嵌入错误 parity、超时/断连生命周期、受控子进程 trace 字段与 RPC 运行域裸 `Error` 白名单门禁。上述结果不等于真实桌面 GUI、签名安装包或发行后升级验收。
 
+### 2026-12-23 W10 诊断配置标签先脱敏全文再截断，跨边界的密钥不泄露前缀
+
+- `DiagnosticsService.safeLabel` 与 `DiagnosticsMaterial.safeLabel` 原先把原始配置标签截到 80 字符后才脱敏。`SecretRedactor` 对 `sk-` 形态密钥要求至少 16 个后缀字符；实测把它放在标签第 76 字符后，服务报告与真实 `DiagnosticsMaterial.collect` 均返回 `_sk-a` 开头片段，而全文本来能识别并替换。与此同时服务出口的最终文本脱敏无法重识残缺凭据。现在两处统一先清洗、对完整标签脱敏，再截到原有 80 字符并过滤非展示字符；厂商名称同受保护，原有正常值与输出上界保留。
+- 验证用真实 `DiagnosticsService.generate` 与 `DiagnosticsMaterial.collect` 加载 schema-valid `attestkern.json`：对模型标签和厂商键中跨越 80 边界或完整的 `sk-` 形态值，整份报告不含密钥原文或 `sk-` 前缀；有效键状态、普通模型名与长标签的上界保持不变。未改内核 `SecretRedactor`、配置读取/schema、API/CLI 调用方或其它诊断字段；未声称所有配置键、未知形态凭据、桌面 UI 或完整 W10 验收。
+- 验证：新增 `tests/DiagnosticsLabelRedaction.test.ts` 3 条通过；与 `DiagnosticsCommand.test.ts` 3 条、`RuntimeObservabilityW10.test.ts` 20 条（含真实嵌入 `/diagnostics` 认证、脱敏与日志）合计 26 条通过。六工程 `typecheck`、`typecheck:tests`、`docs:check`、`arch:modules`（965 文件/5024 导入/25 域）、`kernel:check`、`check:exports` 通过。未重跑全量套件。
+
 ### 2026-12-23 W10 厂商探测校验 /models 响应形状且逐项隔离坏模型条目
 
 - `ProviderProbe.fetchModelsEndpoint` 原先把厂商响应强转为 `{data?: 条目[]}` 后直接调用 `(body?.data ?? []).map`。实测 HTTP 200 返回 `{data:{...}}`、字符串、数字、布尔或顶层数组时，`probeProvider` 把内部 `TypeError` 当成实测失败文本，既不回退 chat 探测也不给出正常预设清单；spec-shaped 数据的恶意 `id` getter 也会让整次探测失败。现在 response.json 失败仍安全返回 undefined，新增私有 `extractModelIds`：仅认非数组对象上的数组 `data`，跳过空值／原始值／数组条目，只保留字符串 `id`，单一坏 getter 不阻断其它有效条目。达到已有 60 条上限立即停止遍历，不再为整个响应额外构建等长 map 数组；无效或空清单继续走原 chat 探测与既有结构化失败口径。

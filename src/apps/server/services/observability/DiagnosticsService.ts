@@ -146,6 +146,8 @@ export class DiagnosticsService {
 
   private static safeLabel(raw: unknown): string {
     if (typeof raw !== 'string' || raw.trim() === '') return 'unknown';
-    return raw.trim().slice(0, 80).replace(/[^A-Za-z0-9_.:/@-]/gu, '_');
+    // Redact before bounding: slicing a raw label can leave a credential prefix
+    // that the final text redactor no longer recognizes.
+    return SecretRedactor.redactText(raw.trim()).slice(0, 80).replace(/[^A-Za-z0-9_.:/@-]/gu, '_');
   }
 }
