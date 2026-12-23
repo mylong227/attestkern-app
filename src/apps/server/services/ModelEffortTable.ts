@@ -56,7 +56,7 @@ export class ModelEffortTable {
     models: readonly string[],
   ): Record<string, readonly string[]> {
     const out: Record<string, readonly string[]> = {};
-    for (const model of models) out[model] = STANDARD_EFFORTS;
+    for (const model of models) ModelEffortTable.assignEfforts(out, model);
     return out;
   }
 
@@ -73,7 +73,22 @@ export class ModelEffortTable {
     _providerEffort?: readonly string[],
   ): Record<string, readonly string[]> {
     const out: Record<string, readonly string[]> = {};
-    for (const model of models) out[model] = STANDARD_EFFORTS;
+    for (const model of models) ModelEffortTable.assignEfforts(out, model);
     return out;
+  }
+
+  /**
+   * Define an enumerable own entry even for names like `__proto__`; plain
+   * assignment would target the inherited accessor and drop the model.
+   * @param out URL-model id to efforts map
+   * @param model configured or provider-reported model id
+   */
+  private static assignEfforts(out: Record<string, readonly string[]>, model: string): void {
+    Object.defineProperty(out, model, {
+      value: STANDARD_EFFORTS,
+      enumerable: true,
+      writable: true,
+      configurable: true,
+    });
   }
 }

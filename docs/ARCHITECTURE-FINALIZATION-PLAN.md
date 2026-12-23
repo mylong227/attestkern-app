@@ -17,6 +17,12 @@
 
 2026-12-18 验证收据：`npm run verify` 全链通过；前后端判据 278 文件 / 1314 用例通过，桌面 58 条通过，真实 `serve` 冒烟验证 fragment bootstrap、一次性交换、Cookie RPC、原生内核加载、`X-Request-Id`/`X-Trace-Id` 回传与结构化 `method_not_found`，并新增 W3 的 HTTP/嵌入错误 parity、超时/断连生命周期、受控子进程 trace 字段与 RPC 运行域裸 `Error` 白名单门禁。上述结果不等于真实桌面 GUI、签名安装包或发行后升级验收。
 
+### 2026-12-23 W10 模型推理档位表保留原型同名键，前端只按自有数组取值
+
+- `ModelEffortTable.mapFor/mapForModels` 原先用普通赋值写模型档位表；合法自定义模型名 `__proto__` 会触发原型访问器、既不生成自有键也不进入序列化结果。真实 `ModelCatalogService` 配置该模型后，`active.models` 仍含它，但 JSON 往返的 `effortsByModel` 缺少该键。前端 `ComposerOptions.effortsFor` 又直接把 `effortsByModel?.[model]` 当档位集合：对缺失的 `constructor`、`toString` 等模型会返回继承函数而非后端厂商档位，对 `hasOwnProperty` 等返回错误值。现在服务端两处入口以自有可枚举数据属性保存四档引用，前端只在自有键上取数组值，缺失或非数组值回落厂商档位；普通模型、共享四档集合与配置协议不变。
+- 新增 `tests/ModelEffortPrototypeKeys.test.ts` 4 条（真实 `ModelCatalogService` 与 `ModelEffortTable`；mixed catalog 用显式隔离 loopback 策略并以 `vi.spyOn(globalThis,'fetch')` 只替身 `/models` 响应，不解析 DNS 或发真实请求）通过；`web/test/ComposerOptionsPrototypeKeys.test.ts` 3 条通过，核对 JSON 往返后的自有 `__proto__` 条目、继承值隔离、空数组优先和坏自有值回落。连同既有 `ModelEffortTable.test.ts` 10 条、`ModelProbeCacheBounds.test.ts` 2 条、`web/test/ComposerOptionsLadder.test.ts` 19 条，共 **38 条通过**。六工程 `typecheck`、`typecheck:tests`、`docs:check`、`arch:modules`（965 文件/5024 导入/25 域）、`kernel:check`、`check:exports` 通过；未重跑全量套件。
+- 边界：以上是服务投影与纯前端逻辑及 stubbed 传输验证，未验证真实厂商目录返回、浏览器渲染/弹窗或桌面端到端；未改预设 schema、模型适配器、权限/路由或其它档位入口。上轮 Unicode 摘录修复的本地提交仍为前置提交，是否已推送以本轮收尾的远端核对为准。
+
 ### 2026-12-23 W10 会话内容搜索用原文坐标摘录命中，Unicode 大小写展开不丢片段
 
 - `SessionContentSearch` 原先在小写化文本里 `indexOf` 后，直接把该下标交给原文 `slice`。默认小写转换会改变 UTF-16 长度：实测 `İ` 重复 60 次后接 `needle`，小写命中下标为 120，而原文仅 66 长度，命中的 `snippet`／`excerpt` 都退化成 `…`；短文本也可能被错剪或虚构省略号。现在匹配仍在小写文本进行并保持查询长度及计数规则，新增 `originalMatch` 按原文字母序列累计每个码点的小写长度，把命中映射回原文范围，再由原范围摘录。如实保留原文拼写、大小写与邻接字符；计数和匹配口径不变。

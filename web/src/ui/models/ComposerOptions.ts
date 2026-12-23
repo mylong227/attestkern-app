@@ -172,8 +172,13 @@ export class ComposerOptions {
     effortsByModel?: EffortsByModel,
     providerEffort?: readonly string[],
   ): readonly string[] | undefined {
-    const hit = effortsByModel?.[model];
-    if (hit !== undefined) return hit;
+    // Catalog/map model ids are server or user strings. Never read Object.prototype
+    // entries such as constructor/toString as an effort source.
+    const hit =
+      effortsByModel !== undefined && Object.prototype.hasOwnProperty.call(effortsByModel, model)
+        ? effortsByModel[model]
+        : undefined;
+    if (Array.isArray(hit)) return hit;
     return providerEffort;
   }
 
