@@ -267,7 +267,11 @@ export class SessionArchive {
     const doc = this.sidecars.readOrderDoc();
     const keyed = sessions.map((s) => ({
       s,
-      key: SessionRanking.sortKey(doc.rank[s.sessionId], s.mtimeMs, doc.at),
+      key: SessionRanking.sortKey(
+        Object.prototype.hasOwnProperty.call(doc.rank, s.sessionId) ? doc.rank[s.sessionId] : undefined,
+        s.mtimeMs,
+        doc.at,
+      ),
     }));
     keyed.sort((a, b) => SessionRanking.compare(a.key, b.key));
     return { dir, sessions: keyed.map((k) => k.s) };
@@ -316,7 +320,7 @@ export class SessionArchive {
     ) {
       return undefined;
     }
-    const t = titles[id];
+    const t = Object.prototype.hasOwnProperty.call(titles, id) ? titles[id] : undefined;
     return {
       sessionId: id,
       ...parsed,
@@ -431,7 +435,13 @@ export class SessionArchive {
     const map = this.sidecars.readTitles();
     const t = title.trim();
     if (t === '') delete map[sessionId];
-    else map[sessionId] = t.slice(0, 200);
+    else
+      Object.defineProperty(map, sessionId, {
+        value: t.slice(0, 200),
+        enumerable: true,
+        writable: true,
+        configurable: true,
+      });
     this.sidecars.writeTitles(map);
     return { ok: true };
   }

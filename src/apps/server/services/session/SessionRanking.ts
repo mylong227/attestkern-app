@@ -40,7 +40,7 @@ export class SessionRanking {
       // v1 兼容：数组下标即名次；`at = 0` ⇒ 所有会话都算「历史未登记」（不凭空把它们提到最前）。
       const rank: Record<string, number> = {};
       parsed.forEach((id, i) => {
-        if (typeof id === 'string') rank[id] = i;
+        if (typeof id === 'string') SessionRanking.setRank(rank, id, i);
       });
       return { rank, at: 0 };
     }
@@ -50,7 +50,7 @@ export class SessionRanking {
       const rank: Record<string, number> = {};
       if (raw !== null && typeof raw === 'object' && !Array.isArray(raw)) {
         for (const [id, v] of Object.entries(raw as Record<string, unknown>)) {
-          if (typeof v === 'number' && Number.isFinite(v)) rank[id] = v;
+          if (typeof v === 'number' && Number.isFinite(v)) SessionRanking.setRank(rank, id, v);
         }
       }
       const at = typeof obj['at'] === 'number' && Number.isFinite(obj['at']) ? obj['at'] : 0;
@@ -101,13 +101,29 @@ export class SessionRanking {
     for (const id of submitted) {
       if (seen.has(id)) continue;
       seen.add(id);
-      rank[id] = next++;
+      SessionRanking.setRank(rank, id, next++);
     }
     // 未提交但有名次的：按原名次升序接在后面（保序、不丢）。
     const rest = Object.keys(prev.rank)
       .filter((id) => !seen.has(id))
       .sort((a, b) => (prev.rank[a] ?? 0) - (prev.rank[b] ?? 0));
-    for (const id of rest) rank[id] = next++;
+    for (const id of rest) SessionRanking.setRank(rank, id, next++);
     return { rank, at: now };
+  }
+
+  /**
+   * Store one own rank even for names like `__proto__`; plain assignment would
+   * mutate the prototype instead, losing a legitimate ordered session.
+   * @param rank 构建中的名次表
+   * @param id 目标会话 ID
+   * @param value 有限名次
+   */
+  private static setRank(rank: Record<string, number>, id: string, value: number): void {
+    Object.defineProperty(rank, id, {
+      value,
+      enumerable: true,
+      writable: true,
+      configurable: true,
+    });
   }
 }

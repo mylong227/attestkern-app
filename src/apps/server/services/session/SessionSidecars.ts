@@ -60,7 +60,7 @@ export class SessionSidecars {
     if (parsed === undefined || parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
     const out: Record<string, string> = {};
     for (const [k, v] of Object.entries(parsed as Record<string, unknown>)) {
-      if (typeof v === 'string') out[k] = v;
+      if (typeof v === 'string') SessionSidecars.ownEntry(out, k, v);
     }
     return out;
   }
@@ -157,9 +157,10 @@ export class SessionSidecars {
     const parsed = this.readJson(name);
     const raw = Array.isArray(parsed)
       ? parsed
-      : parsed !== null && typeof parsed === 'object'
-        ? ((parsed as Record<string, unknown>)['ids'] ?? [])
-        : [];
+      : parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed) &&
+          Object.prototype.hasOwnProperty.call(parsed, 'ids')
+        ? (parsed as Record<string, unknown>)['ids']
+        : undefined;
     if (!Array.isArray(raw)) return [];
     return raw.filter((x): x is string => typeof x === 'string');
   }
@@ -277,5 +278,20 @@ export class SessionSidecars {
       if (typeof rev === 'number' && Number.isFinite(rev)) return rev;
     }
     return 0;
+  }
+
+  /**
+   * 只作为自有可枚举数据写入键，避免 `__proto__` 等合法会话 ID 修改映射原型或丢键。
+   * @param target 待填充的映射
+   * @param key 会话 ID
+   * @param value 对应记录
+   */
+  private static ownEntry<T>(target: Record<string, T>, key: string, value: T): void {
+    Object.defineProperty(target, key, {
+      value,
+      enumerable: true,
+      writable: true,
+      configurable: true,
+    });
   }
 }

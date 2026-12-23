@@ -17,6 +17,12 @@
 
 2026-12-18 验证收据：`npm run verify` 全链通过；前后端判据 278 文件 / 1314 用例通过，桌面 58 条通过，真实 `serve` 冒烟验证 fragment bootstrap、一次性交换、Cookie RPC、原生内核加载、`X-Request-Id`/`X-Trace-Id` 回传与结构化 `method_not_found`，并新增 W3 的 HTTP/嵌入错误 parity、超时/断连生命周期、受控子进程 trace 字段与 RPC 运行域裸 `Error` 白名单门禁。上述结果不等于真实桌面 GUI、签名安装包或发行后升级验收。
 
+### 2026-12-23 W10 会话标题与拖拽名次以自有键落盘，并隔离侧车读取的继承值
+
+- `SessionSidecars` 与 `SessionArchive` 原先把合法原型同名会话 ID 直接赋值/索引。实测真实归档列出未设标题的 `constructor`、`toString`、`__proto__` 会把继承函数或对象当作 `label`；`rename('__proto__', …)` 看似成功却没有写入该键，清空标题/名次也可能丢失真实自有值。`SessionRanking.parse/densify` 的同名项和 `SessionSidecars.readIdList` 读取 `ids` 同样不隔离原型。现在标题、归档/置顶 ID 与名次以自有可枚举数据属性写入（保持 JSON 形状），标题、排序名次和 ID 读取仅取自有有效值，未知/继承项不充当记录；`__proto__` 可精确改名、清空、拖拽后重读，未提交但已登记项仍保序。此改动针对旧 JSON 侧车读写，不涉及原生/UI 端到端、并发写入协议或其它持久源。
+- 新回归 `tests/SessionArchiveOwnSidecars.test.ts` 以真实临时归档、侧车 JSON、排序与改名路径覆盖未设标题、回读、保留邻项、跨边界名次、`__proto__` 自有值清除和旧 v1/v2 解析；与既有侧车形状及配额邻居测试组合运行。仅改会话服务侧车边界，不改外壳、协议或并发锁契约。
+- 验证：新增 4 条通过；与 `SessionSidecarsShape.test.ts` 2 条、`QuotaPrototypeKeyUsage.test.ts` 3 条合计 9 条通过。六工程 `typecheck`、`typecheck:tests`、`docs:check`、`arch:modules`（965 文件/5024 导入/25 域）、`kernel:check`、`check:exports` 通过。未重跑全量套件；并行在途配置/移除文件未纳入提交。
+
 ### 2026-12-23 W10 会话模式存储仅读自有键，原型同名 ID 的写入与清除确实落盘
 
 - `SessionModeStore` 的旧 JSON 分支原先把请求带来的 `threadId`/会话 ID 直接用作普通对象索引与赋值。实测 `modes.get('constructor')` 把继承函数交给模式投影；`modes.set('__proto__', {goal,planMode:true})` 看似返回目标模式，重新读取却为空；`mode.clear('constructor')` 因读到继承值而把不存在的会话写成 `{}` 文件，且同名真实条目需要自有的安全读写/清理。现在旧 JSON 读取仅认自有键，写入用 `Object.defineProperty` 建可枚举自有数据属性，删除只操作自有项；SQLite 分支不改，自有 `__proto__` 模式与普通邻居仍可合并更新/清除。
