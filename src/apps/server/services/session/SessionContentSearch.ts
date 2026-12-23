@@ -145,14 +145,18 @@ export class SessionContentSearch {
         break;
       }
       const readable = SessionContentSearch.readableTextOf(event);
-      const at = readable.toLowerCase().indexOf(needle);
-      if (at < 0) continue;
+      const lowered = readable.toLowerCase();
+      // Lowercasing can expand one UTF-16 code unit (İ -> i + combining dot),
+      // so a lowercase offset is not an index into the original readable text.
+      const loweredAt = lowered.indexOf(needle);
+      if (loweredAt < 0) continue;
+      const matched = SessionContentSearch.originalMatch(readable, loweredAt, needle.length);
       matchCount += 1;
       if (matches.length < CONTENT_SEARCH_LIMITS.matchesKeptPerSession) {
         matches.push({
           eventId: event.id,
           type: event.type,
-          excerpt: SessionContentSearch.excerptOf(readable, at, needle.length),
+          excerpt: SessionContentSearch.excerptOf(readable, matched.start, matched.length),
         });
       }
     }
@@ -187,16 +191,50 @@ export class SessionContentSearch {
   }
 
   /**
+   * 将小写文本中的命中区间映射回原可读文本，保留原始大小写与字符边界。
+   * ECMAScript 默认小写转换按码点展开（如 İ、部分 astral 字母），希腊终结 σ
+   * 依上下文变化但码元数不变；因此展开长度必须以原文本每个码点为准。
+   * @param text 原可读文本
+   * @param loweredStart 命中在小写文本中的起始 UTF-16 下标
+   * @param loweredLength 小写查询词的 UTF-16 长度
+   * @returns 原文本内命中覆盖的 [start, start + length) UTF-16 范围
+   */
+  private static originalMatch(
+    text: string,
+    loweredStart: number,
+    loweredLength: number,
+  ): { readonly start: number; readonly length: number } {
+    const loweredEnd = loweredStart + loweredLength;
+    let originalOffset = 0;
+    let loweredOffset = 0;
+    let start: number | undefined;
+    for (const codePoint of text) {
+      const nextOriginal = originalOffset + codePoint.length;
+      const nextLowered = loweredOffset + codePoint.toLowerCase().length;
+      if (start === undefined && loweredStart < nextLowered) start = originalOffset;
+      if (loweredEnd <= nextLowered) {
+        const matchedStart = start ?? originalOffset;
+        return { start: matchedStart, length: Math.max(0, nextOriginal - matchedStart) };
+      }
+      originalOffset = nextOriginal;
+      loweredOffset = nextLowered;
+    }
+    // 命中来自此文本的小写结果；仅防御异常输入下不完整映射，仍限制在原字符串内。
+    const fallbackStart = Math.min(start ?? loweredStart, text.length);
+    return { start: fallbackStart, length: text.length - fallbackStart };
+  }
+
+  /**
    * 命中词居中的片段截断（两侧各 30 字符，越界补省略号）。
-   * @param text 可读文本
-   * @param at 命中起始下标（小写化口径）
-   * @param needleLength 查询词长度
+   * @param text 原可读文本
+   * @param at 命中在原文本中的起始下标
+   * @param matchedLength 本次命中覆盖的原文字符数
    * @returns 片段
    */
-  private static excerptOf(text: string, at: number, needleLength: number): string {
+  private static excerptOf(text: string, at: number, matchedLength: number): string {
     const half = CONTENT_SEARCH_LIMITS.excerptRadius;
     const start = Math.max(0, Math.min(at - half, at));
-    const end = Math.min(text.length, Math.max(start + half * 2 + needleLength, at + needleLength));
+    const end = Math.min(text.length, Math.max(start + half * 2 + matchedLength, at + matchedLength));
     return (start > 0 ? '…' : '') + text.slice(start, end) + (end < text.length ? '…' : '');
   }
 }

@@ -17,6 +17,11 @@
 
 2026-12-18 验证收据：`npm run verify` 全链通过；前后端判据 278 文件 / 1314 用例通过，桌面 58 条通过，真实 `serve` 冒烟验证 fragment bootstrap、一次性交换、Cookie RPC、原生内核加载、`X-Request-Id`/`X-Trace-Id` 回传与结构化 `method_not_found`，并新增 W3 的 HTTP/嵌入错误 parity、超时/断连生命周期、受控子进程 trace 字段与 RPC 运行域裸 `Error` 白名单门禁。上述结果不等于真实桌面 GUI、签名安装包或发行后升级验收。
 
+### 2026-12-23 W10 会话内容搜索用原文坐标摘录命中，Unicode 大小写展开不丢片段
+
+- `SessionContentSearch` 原先在小写化文本里 `indexOf` 后，直接把该下标交给原文 `slice`。默认小写转换会改变 UTF-16 长度：实测 `İ` 重复 60 次后接 `needle`，小写命中下标为 120，而原文仅 66 长度，命中的 `snippet`／`excerpt` 都退化成 `…`；短文本也可能被错剪或虚构省略号。现在匹配仍在小写文本进行并保持查询长度及计数规则，新增 `originalMatch` 按原文字母序列累计每个码点的小写长度，把命中映射回原文范围，再由原范围摘录。如实保留原文拼写、大小写与邻接字符；计数和匹配口径不变。
+- 新增 `tests/SessionContentSearchUnicode.test.ts` 4 条通过，用真实 `SessionContentSearch` 与事件输入复现并覆盖 `İ` 前缀后的 ASCII 命中、含展开字符的查询、短内容不虚构省略号、`ΟΣ` 与 astral 码点、多事件计数与摘录；与 `SessionSearch.test.ts` 7 条、`SearchResultLimitBounds.test.ts` 3 条合计 14 条通过。边界限于服务摘录投影，未改 UI 高亮、RPC schema、索引/存储或搜索访问权限；摘录半径仍为 UTF-16 码元窗口，未声明全部 Unicode 文本分段或桌面端到端验收。
+
 ### 2026-12-23 W10 会话标题与拖拽名次以自有键落盘，并隔离侧车读取的继承值
 
 - `SessionSidecars` 与 `SessionArchive` 原先把合法原型同名会话 ID 直接赋值/索引。实测真实归档列出未设标题的 `constructor`、`toString`、`__proto__` 会把继承函数或对象当作 `label`；`rename('__proto__', …)` 看似成功却没有写入该键，清空标题/名次也可能丢失真实自有值。`SessionRanking.parse/densify` 的同名项和 `SessionSidecars.readIdList` 读取 `ids` 同样不隔离原型。现在标题、归档/置顶 ID 与名次以自有可枚举数据属性写入（保持 JSON 形状），标题、排序名次和 ID 读取仅取自有有效值，未知/继承项不充当记录；`__proto__` 可精确改名、清空、拖拽后重读，未提交但已登记项仍保序。此改动针对旧 JSON 侧车读写，不涉及原生/UI 端到端、并发写入协议或其它持久源。
