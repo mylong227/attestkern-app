@@ -66,7 +66,7 @@ export class CollaborationCommandValidator {
   public static legacy(input: unknown): CollaborationCommand {
     const root = this.object(input, 'input');
     const op = root['op'];
-    if (typeof op !== 'string' || schemas[op] === undefined) throw new CollaborationCommandValidationError('op', 'unknown collaboration operation');
+    if (typeof op !== 'string' || this.schemaOf(op) === undefined) throw new CollaborationCommandValidationError('op', 'unknown collaboration operation');
     return this.operation(op, root, true) as unknown as CollaborationCommand;
   }
 
@@ -82,16 +82,17 @@ export class CollaborationCommandValidator {
 
   /** Published strict schema metadata for a scoped command (same closed field set as runtime validation). */
   public static fieldsOf(method: string): readonly { readonly name: string; readonly rule: string; readonly required: boolean }[] {
+    if (typeof method !== 'string') return [];
     const definition = CollaborationRpcMethods.find(method);
     if (definition === undefined) return [];
-    const schema = schemas[definition.op];
+    const schema = this.schemaOf(definition.op);
     if (schema === undefined) return [];
     const names = new Set<string>(['id', ...Object.keys(schema.fields), ...(schema.versionRequired ? ['version', 'expectedVersion'] : []), ...(schema.required.includes('orderVersion') ? ['orderVersion'] : []), 'repo']);
     return [...names].map((name) => ({ name, rule: schema.fields[name] ?? (name === 'version' || name === 'expectedVersion' || name === 'orderVersion' ? 'integer' : 'string'), required: schema.required.includes(name) || (schema.versionRequired && (name === 'version' || name === 'expectedVersion')) }));
   }
 
   private static operation(op: string, root: Record<string, unknown>, legacy: boolean): Record<string, unknown> {
-    const schema = schemas[op];
+    const schema = this.schemaOf(op);
     if (schema === undefined) throw new CollaborationCommandValidationError('op', 'unknown collaboration operation');
     const fields: Record<string, Rule> = { ...schema.fields };
     if (!legacy && schema.required.includes('id')) fields['id'] = text();
@@ -133,6 +134,11 @@ export class CollaborationCommandValidator {
     const orderVersion = root['orderVersion'];
     if (orderVersion !== undefined) this.integer(orderVersion, 'orderVersion', 1);
     return { ...root, ...(version === undefined ? {} : { version }) };
+  }
+
+  /** Prototype-named operation strings are unknown operations unless the schema table owns them. */
+  private static schemaOf(op: string): OperationSchema | undefined {
+    return Object.hasOwn(schemas, op) ? schemas[op] : undefined;
   }
 
   private static value(rule: Rule, value: unknown, path: string, legacy: boolean): void {

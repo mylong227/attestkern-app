@@ -17,6 +17,12 @@
 
 2026-12-18 验证收据：`npm run verify` 全链通过；前后端判据 278 文件 / 1314 用例通过，桌面 58 条通过，真实 `serve` 冒烟验证 fragment bootstrap、一次性交换、Cookie RPC、原生内核加载、`X-Request-Id`/`X-Trace-Id` 回传与结构化 `method_not_found`，并新增 W3 的 HTTP/嵌入错误 parity、超时/断连生命周期、受控子进程 trace 字段与 RPC 运行域裸 `Error` 白名单门禁。上述结果不等于真实桌面 GUI、签名安装包或发行后升级验收。
 
+### 2026-12-23 W10 严格协作命令校验仅解析真实操作 schema
+
+- `CollaborationCommandValidator` 原先用普通对象直接按调用方 `op` 查 `schemas`，并只在 `legacy` 判 `undefined`，未核对自有键。真实输入 `{op:'constructor'}` 等导致 `schemas[op]` 命中继承函数，随后在 `schemas[op].fields` 抛未包装 `TypeError`，穿过协作边界而非稳定校验错误。现新增私有 `schemaOf`，只在整个自有 schema 表中查找；`legacy`、`operation` 与发布字段元数据均采用该入口。原型同名操作统一判为未知操作，真实 `CollaborationInput.command` / `CollaborationService.dispatch` 返回带 `validation_failed`、`effect: none`、不可重试的 `AppError`，没有状态变更；普通合法 legacy create/plan、scoped start 及其规范化字段、严格多余／缺失字段检查与 `fieldsOf` 对正常方法的规则不变。
+- 新增 `tests/CollaborationCommandPrototypeKeys.test.ts` 3 条通过：直接验证 `constructor`、`toString`、`valueOf`、`hasOwnProperty`、`__proto__` 作为操作名均被原始校验器和真实应用适配层拒绝、稳定文案不泄漏输入，内置对象原型不受影响；合法旧 create/plan、scoped 命令及 `fieldsOf` 正常行为保留，未知或非字符串方法名安全拒绝；真实 `CollaborationService` 与 SQLite `CollaborationStore` 验证拒绝后存储字节不变，并仍可获取合法快照。与 `CollaborationScopedStateContract.test.ts` 3 条、`CollaborationGovernance.test.ts` 9 条、`ContractsParity.test.ts` 8 条合计 **23 条通过**。六工程 `typecheck`、`typecheck:tests`、`docs:check`、`arch:modules`（965 文件/5026 导入/25 域）、`kernel:check`、`check:exports` 通过；未重跑全量套件。
+- 边界：只修共享契约校验器的 schema 自有键查询，不改命令 schema、权限、业务执行、HTTP/WS/RPC 传输、生成契约或 UI；未声称覆盖所有非法操作字段、浏览器/桌面端到端或发行验收。并行在途配置、关联服务及移除测试文件未暂存、未提交、未覆盖。
+
 ### 2026-12-23 W10 手动压缩写回前验证事件序号
 
 - `ContextCompactionService` 原先直接以当前最大 `seq + 1` 写压缩游标：真实 `JsonlStorage` 写入后再 `load` 复现，最大安全整数加一得到不安全且会被存储校验拒绝的游标；`Infinity` 经 JSON 写为 `null`，同样无法重载；无 `seq` 的旧存档混合时又生成会与旧记录冲突的序号。现在先检查现有带编号事件是否为安全非负整数，有编号时只写 `max + 1`；到达 `Number.MAX_SAFE_INTEGER` 或遇到小数、负数、非有限、越界及非数值序号时返回 `compaction_failed`，不写盘并释放会话锁；全为缺省的旧存档保留不带序号的游标，实际内核 `SessionRecorder` 可在后续追加时继续编号。普通压缩结果、摘要与游标编码、锁及保存失败处理不变。
