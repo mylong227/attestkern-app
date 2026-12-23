@@ -17,6 +17,12 @@
 
 2026-12-18 验证收据：`npm run verify` 全链通过；前后端判据 278 文件 / 1314 用例通过，桌面 58 条通过，真实 `serve` 冒烟验证 fragment bootstrap、一次性交换、Cookie RPC、原生内核加载、`X-Request-Id`/`X-Trace-Id` 回传与结构化 `method_not_found`，并新增 W3 的 HTTP/嵌入错误 parity、超时/断连生命周期、受控子进程 trace 字段与 RPC 运行域裸 `Error` 白名单门禁。上述结果不等于真实桌面 GUI、签名安装包或发行后升级验收。
 
+### 2026-12-23 W10 内核健康桥的故障摘要不逃出边界并脱敏凭据
+
+- `KernelHealthBridge.sectionOf` 宣称分区探针异常只降级对应分区，但 catch 原先直接取 `error.message` 或 `String(error)`；实测抛出带抛错 message getter 的 `Error`、抛错 `toString` 的对象或抛错字段的外来对象会让整个 `report()` 抛错，拖垮其它分区。正常错误文本又未经脱敏直接进入 problem detail，实测包含 Bearer / API Key 原文。现在私有 `failureSummary` 只接受 Error、字符串或标量安全转换，异常读取退回固定占位，不调用不可信对象的字符串化钩子；先脱敏、去控制字符再截到 320 字符，并保留分区名与码。
+- 验证用真实 `KernelHealthBridge`：对抛错 message getter、toString 对象与外来 getter 核对报告不抛出、各分区仍有序、budget/sandbox/context 降级并保留 `HEALTH_SECTION_FAILED`、sessions/plugins 正常；覆盖含 Bearer 与 API Key 的错误、控制字符、超长错误及无法转成文字的异常，确认报告序列化不含原文、detail 有界且保留正常诊断文本。另验证正常 probe、预算明细、语义召回开启/生效/缺席的原有状态语义不变。未修改探针自身、`AppError` 或全局错误格式；不保证所有诊断端点/渠道的脱敏、完整 W10 或真实浏览器/桌面验收。
+- 验证：新增 `tests/KernelHealthBridgeFailureBoundary.test.ts` 4 条通过；与 `KernelHealthBridge.test.ts` 4 条、`ContextUsageAccounting.test.ts` 4 条合计 12 条通过。六工程 `typecheck`、`typecheck:tests`、`docs:check`、`arch:modules`（965 文件/5024 导入/25 域）、`kernel:check`、`check:exports` 通过。未重跑全量套件。
+
 ### 2026-12-23 W10 内联 Hunk stage/revert 用有效 Git whitespace 模式且失败不残留新文件意向
 
 - `DiffReview.stageHunk` 与 `revertHunk` 把 `--whitespace=nofix` 交给真实 Git；实测 Git 2.29.1 对合法单 hunk `<path>` 均报 `unrecognized whitespace option 'nofix'`，UI 的 hunk stage/丢弃无法工作。现改为有效 `--whitespace=nowarn`（仍不修改补丁行尾空格）；真实修改 hunk 与新增文件 hunk 现能分别写入索引/还原工作树。另 `stageHunk(isNew=true)` 原先先执行 `git add -N` 再校验 hunk，缺少 `@@`、不适用或无效新文件补丁会留下 ` A` 意向条目。现在先构造并校验补丁；仅对未跟踪文件 (`??`) 建立意向，并记录本次是否新建，`apply` 失败只清除该意向，保留其它既有暂存改动与工作区文件内容。清理失败附注原错误而不掩盖。

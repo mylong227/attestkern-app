@@ -1,4 +1,5 @@
 import { KERNEL_HEALTH } from '@attestkern/app-contracts';
+import { SecretRedactor } from '../../../host/kernel/util.ts';
 import { AppText } from '../../i18n/AppText.ts';
 /**
  * 内核健康桥（2026-11-15）：把「本进程实际可观测的运行态」聚合成一份机读健康报告，
@@ -155,17 +156,47 @@ export class KernelHealthBridge {
         ...(result.detail !== undefined ? { detail: result.detail } : {}),
       };
     } catch (error) {
+      const detail = KernelHealthBridge.failureSummary(name, error);
       return {
         name,
         status: KERNEL_HEALTH.degraded,
         problems: [
           {
             code: 'HEALTH_SECTION_FAILED',
-            detail: `${name}: ${error instanceof Error ? error.message : String(error)}`,
+            detail,
           },
         ],
       };
     }
+  }
+
+  /**
+   * 截取并脱敏探针错误摘要。读取原异常的 message / 强转字符串可能再次抛错，
+   * 所以降级摘要本身也在保护内；先脱敏再截断，避免凭据尾部因截断漏过识别。
+   * @param name 发生故障的分区名
+   * @param error 探针抛出的未知异常
+   * @returns 带分区名、无凭据原文的有限长度摘要
+   */
+  private static failureSummary(name: string, error: unknown): string {
+    let raw = 'unprintable_error';
+    try {
+      if (error instanceof Error) {
+        raw = error.message;
+      } else if (typeof error === 'string') {
+        raw = error;
+      } else if (typeof error === 'number' || typeof error === 'boolean' || typeof error === 'bigint') {
+        raw = String(error);
+      }
+    } catch {
+      raw = 'unprintable_error';
+    }
+    let redacted = '[redacted]';
+    try {
+      redacted = SecretRedactor.redactText(raw.replace(/[\u0000-\u001f\u007f]+/gu, ' ').trim());
+    } catch {
+      redacted = '[redacted]';
+    }
+    return `${name}: ${redacted.slice(0, 320)}`;
   }
 
   /** 回执链分区：本应用按回合签名回执（proof.*），没有内核全局链 ⇒ absent。 */
