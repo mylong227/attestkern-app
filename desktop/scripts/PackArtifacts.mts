@@ -93,7 +93,10 @@ function builderArgs(options: PackOptions, overrides: readonly string[]): readon
     .map((base) => join(base, 'electron', 'dist'))
     .find((dir) => existsSync(join(dir, 'electron.exe'))) ?? join(APP_ROOT, 'node_modules', 'electron', 'dist');
   if (existsSync(join(localElectron, 'electron.exe'))) {
+    const electronManifest = JSON.parse(readFileSync(join(localElectron, '..', 'package.json'), 'utf8')) as { version?: unknown };
+    if (typeof electronManifest.version !== 'string') throw new Error('Electron package version is missing');
     args.push(`--config.electronDist=${localElectron}`);
+    args.push(`--config.electronVersion=${electronManifest.version}`);
   }
   if (options.publish === 'never') args.push('--publish', 'never');
   return args;

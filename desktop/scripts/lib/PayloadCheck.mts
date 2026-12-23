@@ -49,6 +49,9 @@ const PAYLOAD_TOP_FILES: readonly { source: 'backend' | 'web'; sourcePath: strin
     Object.freeze({ source: 'backend', sourcePath: 'package.json', payloadPath: 'package.json' }),
   ]);
 
+/** Electron packaging omits source maps; validate that omission only for files in declared payload trees. */
+const PAYLOAD_OMITTED_SOURCE_MAP = /\.map$/u;
+
 /** 桌面壳 `app.asar` 里必须存在、且与 `desktop/dist` 一致的脚本文件后缀。 */
 const DESKTOP_SCRIPT_EXTENSIONS = /\.(?:cjs|js|mjs|json)$/u;
 
@@ -146,6 +149,13 @@ export class PackagedPayloadCheck {
   public static treeHashes(sources: PayloadSources): Record<string, string> {
     const files: Record<string, string> = {};
     for (const entry of PAYLOAD_TOP_FILES) {
+      if (entry.payloadPath === 'package.json') {
+        // stage trims workspace/development scripts from the manifest; the packaged copy is not byte-identical to the repo manifest.
+        const sourcePath = join(PackagedPayloadCheck.sourceRoot(sources, entry.source), entry.sourcePath);
+        const expected = PackagedPayloadCheck.payloadManifest(PackagedPayloadCheck.readJson(sourcePath));
+        files[entry.payloadPath] = createHash('sha256').update(JSON.stringify(expected)).digest('hex');
+        continue;
+      }
       const sourcePath = join(PackagedPayloadCheck.sourceRoot(sources, entry.source), entry.sourcePath);
       const hash = PackagedPayloadCheck.hashFile(sourcePath);
       if (hash === null) {
@@ -159,6 +169,7 @@ export class PackagedPayloadCheck {
         throw new Error(`缺少载荷目录：${tree.sourceDir}（先运行 npm run build / npm run build:web）`);
       }
       for (const rel of PackagedPayloadCheck.walk(dir)) {
+        if (PAYLOAD_OMITTED_SOURCE_MAP.test(rel)) continue;
         const hash = PackagedPayloadCheck.hashFile(join(dir, rel));
         if (hash === null) throw new Error(`读取载荷文件失败：${tree.sourceDir}/${rel}`);
         files[tree.payloadPrefix === '' ? rel : `${tree.payloadPrefix}/${rel}`] = hash;
@@ -234,6 +245,15 @@ export class PackagedPayloadCheck {
         problems.push(`harness 的 BUILD_INFO.json 不可解析：${String(error)}`);
       }
     }
+    if (info !== null) {
+      try {
+        const packaged = PackagedPayloadCheck.payloadManifest(PackagedPayloadCheck.readJson(join(payloadDir, 'package.json')));
+        const source = PackagedPayloadCheck.payloadManifest(PackagedPayloadCheck.readJson(join(sources.backendRoot, 'package.json')));
+        if (JSON.stringify(packaged) !== JSON.stringify(source)) problems.push('harness package.json differs from the canonical runtime manifest');
+      } catch (error) {
+        problems.push(`harness package.json is unreadable: ${String(error)}`);
+      }
+    }
     let expectedFiles: Record<string, string>;
     try {
       expectedFiles = PackagedPayloadCheck.treeHashes(sources);
@@ -242,7 +262,17 @@ export class PackagedPayloadCheck {
       return { problems, info };
     }
     for (const [payloadPath, expected] of Object.entries(expectedFiles)) {
-      const actual = PackagedPayloadCheck.hashFile(join(payloadDir, payloadPath));
+      let actual: string | null;
+      if (payloadPath === 'package.json') {
+        try {
+          const manifest = PackagedPayloadCheck.readJson(join(payloadDir, payloadPath));
+          actual = createHash('sha256').update(JSON.stringify(PackagedPayloadCheck.payloadManifest(manifest))).digest('hex');
+        } catch {
+          actual = null;
+        }
+      } else {
+        actual = PackagedPayloadCheck.hashFile(join(payloadDir, payloadPath));
+      }
       if (actual === null) {
         problems.push(`载荷缺少 ${payloadPath}`);
       } else if (actual !== expected) {
@@ -254,7 +284,8 @@ export class PackagedPayloadCheck {
       }
     }
     // 载荷里多出来的文件（旧模块残留）同样可疑：stage 是整目录重建，不应出现。
-    const extras = Object.keys(info?.files ?? {}).filter((path) => expectedFiles[path] === undefined);
+    const extras = Object.keys(info?.files ?? {}).filter((path) =>
+      expectedFiles[path] === undefined && !PAYLOAD_OMITTED_SOURCE_MAP.test(path));
     for (const path of extras) problems.push(`BUILD_INFO.json 记录了当前工作树不存在的 ${path}`);
     return { problems, info };
   }
@@ -326,6 +357,16 @@ export class PackagedPayloadCheck {
    */
   public static sourceRoot(sources: PayloadSources, source: 'backend' | 'web'): string {
     return source === 'web' ? sources.webRoot : sources.backendRoot;
+  }
+
+  /** Canonical runtime manifest; the repository copy is trimmed by StagePackageLock before installation. */
+  private static payloadManifest(raw: Record<string, unknown>): Record<string, unknown> {
+    const manifest = structuredClone(raw);
+    delete manifest['workspaces'];
+    delete manifest['devDependencies'];
+    delete manifest['scripts'];
+    delete manifest['allowScripts'];
+    return manifest;
   }
 
   /**
