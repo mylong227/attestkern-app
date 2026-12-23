@@ -17,6 +17,12 @@
 
 2026-12-18 验证收据：`npm run verify` 全链通过；前后端判据 278 文件 / 1314 用例通过，桌面 58 条通过，真实 `serve` 冒烟验证 fragment bootstrap、一次性交换、Cookie RPC、原生内核加载、`X-Request-Id`/`X-Trace-Id` 回传与结构化 `method_not_found`，并新增 W3 的 HTTP/嵌入错误 parity、超时/断连生命周期、受控子进程 trace 字段与 RPC 运行域裸 `Error` 白名单门禁。上述结果不等于真实桌面 GUI、签名安装包或发行后升级验收。
 
+### 2026-12-23 W10 变更预览与未跟踪行数不再读取越界软链或 junction 的目标内容
+
+- `WorkspaceChanges` 已有 `RepoPathGuard` 只校验词法路径（拒绝 `..`、绝对路径、控制字符）。用真实 Git 临时仓库和 Windows 文件/junction 链接复现：未跟踪链接 `link.txt` 与 `linkdir/private.txt` 的 `changes.list({path})` 返回外部目标正文拼成的新增补丁；整仓列表也读取目标统计行数，受保护的 2 MiB 限读读取的是跟踪/新增文件而非越界目标。现在 `gitFilePatch` 仅对工作区内未跟踪文件读取尺寸和构造预览；`toChangeStat` 仅对通过边界的未跟踪文件统计行数，越界链接仍由 Git 报告为未跟踪且增删记 0。整仓清单可能仍含由本地链接名构成的词法条目，但不展开外部真实落点、不将目标正文或字节数置入预览。已有界读取、普通未跟踪/嵌套文件、仓库内规范化路径、已跟踪 `git diff HEAD` 及非 Git 会话回退保持不变。
+- 新增 `tests/WorkspaceChangesJunctionBoundary.test.ts` 3 条通过，实际构造 Git 仓库、外部文件链接、外部目录 junction 与普通嵌套未跟踪文件，验证越界链接单文件补丁为空、整仓无外部正文/绝对路径、链接增删为零而界内文件正常计数；显式越界/控制字符请求仍返回空补丁，合法点段规范化仍工作；跟踪文件后直接改动保持正常。与 `WorkspaceTurnDiffParsing.test.ts` 3 条、`WorkspaceSearchJunctionBoundary.test.ts` 3 条、`SearchResultLimitBounds.test.ts` 3 条合计 **12 条通过**。另以真实临时树探针确认普通未跟踪补丁及 JS/原生 `WorkspaceContentSearch` 不输出该外部文件。六工程 `typecheck`、`typecheck:tests`、`docs:check`、`arch:modules`（965 文件/5026 导入/25 域）、`kernel:check`、`check:exports` 通过；未重跑全量套件。
+- 边界：只修改 `WorkspaceChanges.ts` 的未跟踪读取/行数分支，保留 Git 清单的路径与状态报告，不隐藏链接目录名条目；未改 `RepoPathGuard`、内容搜索、内核或链接归属，也不声称防 TOCTOU、防外部目标重命名、跨操作系统实测或浏览器/桌面端到端验收。并行在途配置、关联服务及移除测试文件未暂存、未提交、未覆盖。
+
 ### 2026-12-23 W10 新建文件夹拒绝改写为另一路径并拦截 Windows 保留名变体
 
 - `FsExplorer.mkdir` 原先把文件夹名当文本清洗：实测真实 `fs.mkdir` 将 `foo/bar` 静默建成 `foobar`、`a:b` 建成 `ab`、`.hidden` 建成 `hidden`、`name ` 建为 `name`、`CON .txt` 被当成普通目录接受，路径式名称会生成调用方未请求的不同子目录。现在只对首尾空白做与其他路径入口一致的归一；内部路径分隔符、保留的 Windows 非法字符（`<>:"|?*`）、ASCII 控制字符、点号名称、结尾点号、超过 255 字符的名称，以及忽略大小写、首个点后忽略空格和扩展名的 `CON`/`PRN`/`AUX`/`NUL`/`COM1`–`COM9`/`LPT1`–`LPT9` 设备名一律在调用文件系统 `mkdir` 前以现有 `非法的文件夹名称` 文案拒绝。合法名称保持原名，父目录检查、已存在冲突与其他 `FsExplorer` 行为不变。

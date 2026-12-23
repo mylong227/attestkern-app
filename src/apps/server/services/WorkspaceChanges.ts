@@ -6,6 +6,7 @@ import { AsyncChildProcess } from '../../../host/kernel/util.ts';
 import { GIT } from './GitCommand.ts';
 import { RepoPathGuard } from './RepoPathGuard.ts';
 import { RequestContext } from '../runtime/RequestContext.ts';
+import { WorkspaceGuard } from '../../../host/kernel/util.ts';
 
 /**
  * 未跟踪文件预览/统计上限（2 MiB）。
@@ -93,6 +94,7 @@ export class WorkspaceChanges {
     // `..` 穿越与控制字符。git 自身 pathspec 虽已挡越界，但 fileParam 会拼进下方
     // 补丁头文本（`+++ ${path}`），显式守卫同时挡住换行注入补丁头这一层。
     const guard = new RepoPathGuard(() => ws);
+    const boundary = new WorkspaceGuard(ws);
     let path: string;
     try {
       path = guard.resolve(fileParam);
@@ -110,6 +112,7 @@ export class WorkspaceChanges {
     );
     if (status.stdout.startsWith('??')) {
       const target = resolve(ws, path);
+      if (!boundary.isInside(path)) return { source: 'git', patch: '' };
       let size = 0;
       try {
         size = statSync(target).size;
@@ -165,10 +168,11 @@ export class WorkspaceChanges {
       encoding: 'utf8',
     });
     const stats = WorkspaceChanges.parseNumstat(numstat.stdout ?? '');
+    const boundary = new WorkspaceGuard(ws);
     const files: ChangeStat[] = status.stdout
       .split('\n')
       .filter((l) => l.trim() !== '')
-      .map((line) => WorkspaceChanges.toChangeStat(line, stats, ws));
+      .map((line) => WorkspaceChanges.toChangeStat(line, stats, ws, boundary));
     return { source: 'git', branch, files };
   }
 
@@ -275,6 +279,7 @@ export class WorkspaceChanges {
     line: string,
     stats: Map<string, { additions: number; deletions: number }>,
     ws: string,
+    boundary: WorkspaceGuard,
   ): ChangeStat {
     const status = line.slice(0, 2).trim() || 'M';
     let path = line.slice(3).trim();
@@ -287,7 +292,11 @@ export class WorkspaceChanges {
     }
     if (status === 'A' || status === '??') {
       // 新增文件：numstat 不含未跟踪，按行数记 +
-      return { path, status, additions: WorkspaceChanges.countLines(ws, path), deletions: 0 };
+      return {
+        path, status,
+        additions: boundary.isInside(path) ? WorkspaceChanges.countLines(ws, path) : 0,
+        deletions: 0,
+      };
     }
     return { path, status, additions: 0, deletions: 0 };
   }
