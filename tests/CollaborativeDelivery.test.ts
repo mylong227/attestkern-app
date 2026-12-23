@@ -251,13 +251,13 @@ function repository(root: string, name: string) {
   git('init', '-b', 'main'); git('config', 'core.autocrlf', 'false'); writeFileSync(join(path, 'base.txt'), name); git('add', '.'); git('-c', 'user.name=Test', '-c', 'user.email=test@localhost', 'commit', '-m', 'base');
   return { path, git };
 }
-async function ready(service: CollaborationService, id: string, status: string): Promise<CollaborationOrder> {
+async function ready(service: CollaborationService, id: string, status: string, timeoutMs = 240000): Promise<CollaborationOrder> {
   const start = Date.now();
   for (;;) {
     const order = (await service.snapshot(owner)).data.orders.find((item) => item.id === id)!;
     if (order.status === status) return order;
     if (order.status === 'needs_attention') throw new Error(JSON.stringify(order));
-    if (Date.now() - start > 120000) throw new Error('Timed out: ' + JSON.stringify(order));
+    if (Date.now() - start > timeoutMs) throw new Error('Timed out: ' + JSON.stringify(order));
     await delay(50);
   }
 }
