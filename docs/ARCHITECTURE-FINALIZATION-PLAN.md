@@ -17,6 +17,12 @@
 
 2026-12-18 验证收据：`npm run verify` 全链通过；前后端判据 278 文件 / 1314 用例通过，桌面 58 条通过，真实 `serve` 冒烟验证 fragment bootstrap、一次性交换、Cookie RPC、原生内核加载、`X-Request-Id`/`X-Trace-Id` 回传与结构化 `method_not_found`，并新增 W3 的 HTTP/嵌入错误 parity、超时/断连生命周期、受控子进程 trace 字段与 RPC 运行域裸 `Error` 白名单门禁。上述结果不等于真实桌面 GUI、签名安装包或发行后升级验收。
 
+### 2026-12-23 W10 变更清单按 NUL 保留真实 Git 路径与重命名统计
+
+- `WorkspaceChanges` 原先解析默认的换行分隔 Git 输出，并去掉路径两端引号、把 ` -> ` 后段直接当实际目标。真实临时仓库复现：`core.quotePath` 默认开启时，中文已修改文件的列表路径是带引号的八进制转义串，删除的新增统计与 numstat 不匹配；中文未跟踪文件的路径同样失真，嵌套计数为零；已暂存重命名的增删数落到原路径或丢失，中文重命名显示为转义串。现整仓清单用 Git 的 `status --porcelain -z -uall` 与 `diff --numstat -z HEAD`，由私有解析器直接读取 NUL 字段；状态记录按 Git 的原路径下一字段规则跳过重命名/复制源，目标文件名保持原样（不 trim、不拆箭头、不解引号），numstat 对源路径后置字段按目标路径登记。原有链接边界、未跟踪行数、单文件预览、已跟踪 diff、非 Git 会话回退及输出字段不变。
+- 新增 `tests/WorkspaceChangesGitNames.test.ts` 2 条通过：在真实 Git 临时仓库中确认旧格式确有八进制带引号路径；通过公开 `list` 验证中文已修改/已删除/嵌套未跟踪文件的字面路径与真实增删统计、原始已跟踪 diff 返回和只读性；验证暂存重命名（纯重命名、重命名加修改及 Unicode 名称）只保留目标路径并正确匹配 numstat 增删。与 `WorkspaceChangesUntrackedLineCount.test.ts` 1 条、`WorkspaceChangesJunctionBoundary.test.ts` 3 条、`WorkspaceTurnDiffParsing.test.ts` 3 条合计 **9 条通过**。六工程 `typecheck`、`typecheck:tests`、`docs:check`、`arch:modules`（965 文件/5026 导入/25 域）、`kernel:check`、`check:exports` 通过；未重跑全量套件。
+- 边界：只改 `WorkspaceChanges` 的 Git 清单取数与解析，不改变单文件预览取数方式、未跟踪计数公式、缓存/刷新策略、链接边界、内核、共享协议或 UI；未做浏览器/桌面端到端、其他 Git 版本或跨平台实测，也不声称覆盖任意异常 NUL 输出。并行在途配置、关联服务及移除测试文件未暂存、未提交、未覆盖。
+
 ### 2026-12-23 W10 未跟踪新文件的预览行数不再多计末尾换行
 
 - `WorkspaceChanges.countLines` 原先直接以 `readFileSync(...).split('\n').length` 统计预览行数，把行结束符后的空串也算作一行。真实临时 Git 仓库对比：空文件的未跟踪预览显示 `additions: 1`，Git `numstat` 是 `0`；以单个 `\n` 结尾的单行、两行和多行文件都各多计一行，CRLF 文件也同样多计末尾一行。现在空文本记 0，非空文本先按 `\n` 分段，存在末尾 `\n` 时只扣掉该分隔符后的空分段；文件内空行、仅空白字符行、带与不带终止换行、混合 CRLF/LF 的真实行数保留。仍沿用原 2 MiB 预览上限，读不到或超限回退 0；不改变预览正文或统计格式。
