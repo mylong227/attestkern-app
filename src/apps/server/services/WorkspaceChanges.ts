@@ -314,7 +314,9 @@ export class WorkspaceChanges {
     const target = resolve(ws, path);
     try {
       if (statSync(target).size > MAX_UNTRACKED_BYTES) return 0;
-      return readFileSync(target, 'utf8').split('\n').length;
+      const content = readFileSync(target, 'utf8');
+      if (content === '') return 0;
+      return content.split('\n').length - (content.endsWith('\n') ? 1 : 0);
     } catch {
       return 0;
     }

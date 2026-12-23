@@ -17,6 +17,12 @@
 
 2026-12-18 验证收据：`npm run verify` 全链通过；前后端判据 278 文件 / 1314 用例通过，桌面 58 条通过，真实 `serve` 冒烟验证 fragment bootstrap、一次性交换、Cookie RPC、原生内核加载、`X-Request-Id`/`X-Trace-Id` 回传与结构化 `method_not_found`，并新增 W3 的 HTTP/嵌入错误 parity、超时/断连生命周期、受控子进程 trace 字段与 RPC 运行域裸 `Error` 白名单门禁。上述结果不等于真实桌面 GUI、签名安装包或发行后升级验收。
 
+### 2026-12-23 W10 未跟踪新文件的预览行数不再多计末尾换行
+
+- `WorkspaceChanges.countLines` 原先直接以 `readFileSync(...).split('\n').length` 统计预览行数，把行结束符后的空串也算作一行。真实临时 Git 仓库对比：空文件的未跟踪预览显示 `additions: 1`，Git `numstat` 是 `0`；以单个 `\n` 结尾的单行、两行和多行文件都各多计一行，CRLF 文件也同样多计末尾一行。现在空文本记 0，非空文本先按 `\n` 分段，存在末尾 `\n` 时只扣掉该分隔符后的空分段；文件内空行、仅空白字符行、带与不带终止换行、混合 CRLF/LF 的真实行数保留。仍沿用原 2 MiB 预览上限，读不到或超限回退 0；不改变预览正文或统计格式。
+- 新增 `tests/WorkspaceChangesUntrackedLineCount.test.ts` 1 条通过：在真实临时 Git 仓库中通过公开 `WorkspaceChanges.list` 逐项验证空文件、仅换行、单行/多行有无终止换行、CRLF、混合换行、内部空行、连续空行与空白行，并与把新文件加入索引后实际 `git diff --numstat HEAD` 的增删数对照；确认未跟踪预览正文形态、未修改的已跟踪文件不进清单、已修改已跟踪文件保持原统计，以及暂存后新文件变为 `A` 且计数保持正确。与 `WorkspaceChangesJunctionBoundary.test.ts` 3 条、`WorkspaceTurnDiffParsing.test.ts` 3 条合计 **7 条通过**。六工程 `typecheck`、`typecheck:tests`、`docs:check`、`arch:modules`（965 文件/5026 导入/25 域）、`kernel:check`、`check:exports` 通过；未重跑全量套件。
+- 边界：只修 `countLines` 的未跟踪/新增文件行数分支，不改变 Git `numstat` 解析、已跟踪差异、会话 `turn_diff` 回退、2 MiB 上限、链接隔离、排序/状态或 UI；未做浏览器/桌面端到端或跨平台实测。并行在途配置、关联服务及移除测试文件未暂存、未提交、未覆盖。
+
 ### 2026-12-23 W10 严格协作命令校验仅解析真实操作 schema
 
 - `CollaborationCommandValidator` 原先用普通对象直接按调用方 `op` 查 `schemas`，并只在 `legacy` 判 `undefined`，未核对自有键。真实输入 `{op:'constructor'}` 等导致 `schemas[op]` 命中继承函数，随后在 `schemas[op].fields` 抛未包装 `TypeError`，穿过协作边界而非稳定校验错误。现新增私有 `schemaOf`，只在整个自有 schema 表中查找；`legacy`、`operation` 与发布字段元数据均采用该入口。原型同名操作统一判为未知操作，真实 `CollaborationInput.command` / `CollaborationService.dispatch` 返回带 `validation_failed`、`effect: none`、不可重试的 `AppError`，没有状态变更；普通合法 legacy create/plan、scoped start 及其规范化字段、严格多余／缺失字段检查与 `fieldsOf` 对正常方法的规则不变。
