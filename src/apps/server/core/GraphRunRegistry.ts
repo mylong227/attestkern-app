@@ -30,6 +30,15 @@ export interface GraphRunHandle {
   readonly signal: AbortSignal;
 }
 
+/** 图运行节点的进度更新（只写已登记的节点）。 */
+export interface GraphNodeUpdate {
+  readonly id: string;
+  readonly status: GraphRunState['nodes'][string]['status'];
+  readonly error?: string | undefined;
+  readonly steps?: number | undefined;
+  readonly durationMs?: number | undefined;
+}
+
 /**
  * 图运行台账（无 IO、纯内存）。
  */
@@ -84,7 +93,12 @@ export class GraphRunRegistry {
       startedAt: Date.now(),
     };
     for (const step of def.steps) {
-      state.nodes[step.id] = { id: step.id, status: STATUS.pending };
+      Object.defineProperty(state.nodes, step.id, {
+        value: { id: step.id, status: STATUS.pending },
+        enumerable: true,
+        writable: true,
+        configurable: true,
+      });
     }
     this.runs.set(runId, state);
     while (this.runs.size > GraphRunRegistry.MAX_RUNS) {
@@ -153,6 +167,22 @@ export class GraphRunRegistry {
    */
   public release(runId: string): void {
     this.aborts.delete(runId);
+  }
+
+  /**
+   * 更新已登记节点的进度；只接受本次运行节点的自有项，未登记的继承同名键不参与。
+   * @param runId 运行标识
+   * @param update 节点更新
+   * @returns 无返回值
+   */
+  public updateNode(runId: string, update: GraphNodeUpdate): void {
+    const run = this.runs.get(runId);
+    if (run === undefined || !Object.hasOwn(run.nodes, update.id)) return;
+    const node = run.nodes[update.id]!;
+    node.status = update.status;
+    node.error = update.error;
+    node.steps = update.steps;
+    node.durationMs = update.durationMs;
   }
 
   /**

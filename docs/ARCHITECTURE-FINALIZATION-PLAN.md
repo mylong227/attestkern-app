@@ -17,6 +17,12 @@
 
 2026-12-18 验证收据：`npm run verify` 全链通过；前后端判据 278 文件 / 1314 用例通过，桌面 58 条通过，真实 `serve` 冒烟验证 fragment bootstrap、一次性交换、Cookie RPC、原生内核加载、`X-Request-Id`/`X-Trace-Id` 回传与结构化 `method_not_found`，并新增 W3 的 HTTP/嵌入错误 parity、超时/断连生命周期、受控子进程 trace 字段与 RPC 运行域裸 `Error` 白名单门禁。上述结果不等于真实桌面 GUI、签名安装包或发行后升级验收。
 
+### 2026-12-23 W10 图运行节点以自有项登记并仅由台账写回进度
+
+- `GraphRunRegistry.begin` 原先把工作流步骤 ID 直接赋给普通 `nodes` 对象。用真实 `WorkflowDef` 复现：合法的步骤 ID `__proto__` 因原型访问器不会被建为自有键，`describe` 丢掉该待执行步骤，JSON 也不回报；`constructor` 等虽被覆盖为节点对象，进度回调仍用普通属性查找。现以自有可枚举数据属性登记各节点，保留普通对象形状、步骤次序与 JSON 输出；新增 `updateNode`，只在对应运行中确认节点是自有项后写入进度，`GraphsModule` 的实际进度回调委托给它，不再对 `update.id` 直接索引。未知继承名及未知运行不会写节点或污染 `Object.prototype`；起终通知文本、运行保留/释放、取消 handle 与续跑重入拒绝保持不变。
+- 新增 `tests/GraphRunRegistryPrototypeKeys.test.ts` 3 条通过：核对 `__proto__` 与多个原型同名步骤实际建为自有 pending 项、JSON 往返与状态投影不丢失；验证未知及继承名更新无效，所有登记项可写状态/步数/耗时/错误。第三条通过 `graphsModuleFor().register` 的真实注册和回调路径，用 `vi.spyOn(WorkflowRunner.prototype, 'run')` 替身运行器，捕获实际传入的 `onNodeUpdate`，确认进度写入对应节点、完成事件及取消/续跑/释放约束。与 `ControlRoom.test.ts` 9 条、`CheckModuleGraph.test.ts` 2 条、`ServerModulesParity.test.ts` 3 条合计 **17 条通过**。六工程 `typecheck`、`typecheck:tests`、`docs:check`、`arch:modules`（965 文件/5026 导入/25 域）、`kernel:check`、`check:exports` 通过；未重跑全量套件。
+- 边界：只改图运行台账与进度结果的接线，不改工作流 runner、DAG 校验/调度、存档格式、图存储、前端渲染或 RPC schema；测试替身不执行工作流或模型，不声称完整图执行、浏览器/桌面端到端或发行验收。并行在途配置、关联服务及移除测试文件未暂存、未提交、未覆盖。
+
 ### 2026-12-23 W10 审计导出阻止原型键毒化分型计数并规范小数尾条数
 
 - `AuditExporter` 原先把外部审计事件类型作为普通对象的属性累加、尾部截取也直接传小数。用真实 `AuditSink` 临时 JSONL 写入并关开复核复现：`constructor`/`toString`/`hasOwnProperty`/`valueOf` 的分型计数变成“继承函数字符串 + 1”，`__proto__` 的计数不生成自有项且 JSON 序列化丢失；`queryAudit({limit: 0.9})` 因 `slice(-0.9)` 变成 `slice(0)`，返回整批而非最新一条。现在用 `Map` 累加再生成普通自有 `byType` 数值计数；正有限小数向下取整且至少取最新一条。缺省/零/负数/非有限 `limit` 保留原不分页行为，类型/会话/操作者/时间区间过滤、事件顺序、报告完整性与摘要哈希契约不变。

@@ -165,13 +165,7 @@ async function startGraphRun(
     persist: true,
     runId,
     onNodeUpdate: (update) => {
-      const node = state.nodes[update.id];
-      if (node !== undefined) {
-        node.status = update.status;
-        node.error = update.error;
-        node.steps = update.steps;
-        node.durationMs = update.durationMs;
-      }
+      deps.graphRuns.updateNode(runId, update);
       deps.notify(NOTIFY.graph.progress, { runId, ...update });
     },
   });
