@@ -17,6 +17,12 @@
 
 2026-12-18 验证收据：`npm run verify` 全链通过；前后端判据 278 文件 / 1314 用例通过，桌面 58 条通过，真实 `serve` 冒烟验证 fragment bootstrap、一次性交换、Cookie RPC、原生内核加载、`X-Request-Id`/`X-Trace-Id` 回传与结构化 `method_not_found`，并新增 W3 的 HTTP/嵌入错误 parity、超时/断连生命周期、受控子进程 trace 字段与 RPC 运行域裸 `Error` 白名单门禁。上述结果不等于真实桌面 GUI、签名安装包或发行后升级验收。
 
+### 2026-12-23 W10 配额模型的用量只读自有数值，原型同名行不再产生非数或缺失字段
+
+- `QuotaService.status` 原先用 `used.byModel[name] ?? 0` 读单模型用量。真实 `SessionArchive.dailyUsage` 会把 `constructor`、`__proto__` 等模型名作为自有键正常接受，而厂商模型目录名可出现 `toString` 等与 `Object.prototype` 同名的项；直接索引会取得继承函数或对象，令这些行出现缺失 `used`、`used:{}` 或 `remainingPercent: NaN`（JSON 成 `null`），违反 `quota.get` 数值结果契约。现在私有 `ownUsageOf` 先确认自有属性，再从属性描述符读取数据值，仅接受有限非负数，否则按零用量；不调用可能抛错的 getter，也不沿原型链取用量。普通数值、汇总口径、日预算与倍率保持原逻辑。
+- 用真实 `QuotaStore` 和临时 `.attestkern/sessions` 归档驱动 `SessionArchive` 与 `QuotaService`：核对合法的 `constructor`／`hasOwnProperty`／`__proto__` 档案用量进入各自行，未见用量的目录名 `toString`／`valueOf`／`isPrototypeOf` 为零且显示满额，每行 `used` 与 `remainingPercent` 有限，整体合计不变；另核对注入用量无自有键、原型继承值与 getter 不会充当用量，有效自有数值与隐藏数据属性保持可用。仅覆盖配额输出投影，未改会话扫描/缓存、配额持久化、协议 schema 或前端渲染，不声称真实厂商模型名、完整 W10 或桌面端到端验收。
+- 验证：新增 `tests/QuotaPrototypeKeyUsage.test.ts` 3 条通过；与 `QuotaBudgetBounds.test.ts` 2 条、`SessionTokenUsage.test.ts` 5 条合计 10 条通过。六工程 `typecheck`、`typecheck:tests`、`docs:check`、`arch:modules`（965 文件/5024 导入/25 域）、`kernel:check`、`check:exports` 通过。未重跑全量套件。
+
 ### 2026-12-23 W10 诊断配置标签先脱敏全文再截断，跨边界的密钥不泄露前缀
 
 - `DiagnosticsService.safeLabel` 与 `DiagnosticsMaterial.safeLabel` 原先把原始配置标签截到 80 字符后才脱敏。`SecretRedactor` 对 `sk-` 形态密钥要求至少 16 个后缀字符；实测把它放在标签第 76 字符后，服务报告与真实 `DiagnosticsMaterial.collect` 均返回 `_sk-a` 开头片段，而全文本来能识别并替换。与此同时服务出口的最终文本脱敏无法重识残缺凭据。现在两处统一先清洗、对完整标签脱敏，再截到原有 80 字符并过滤非展示字符；厂商名称同受保护，原有正常值与输出上界保留。

@@ -105,7 +105,7 @@ export class QuotaService {
     const used = this.safeDailyUsage(day);
     const names = this.modelNames(used.byModel);
     const rows: QuotaModelRow[] = names.map((name) => {
-      const modelUsed = used.byModel[name] ?? 0;
+      const modelUsed = QuotaService.ownUsageOf(used.byModel, name);
       return {
         name,
         used: modelUsed,
@@ -191,6 +191,23 @@ export class QuotaService {
       names.add(name);
     }
     return [...names];
+  }
+
+  /**
+   * 只读取调用方映射自有的有效用量；不沿原型链取函数/对象当作 token 数。
+   * 模型目录和用量 map 都可能出现 `constructor`、`__proto__` 等合法名称，
+   * 没有自有记录或数据不适用的行按零用量显示，保持该行额度完整。
+   * @param usage 按模型索引的用量映射（来自缓存扫描或注入的依赖）
+   * @param name 当前模型名
+   * @returns 有限非负自有数值；否则 0
+   */
+  private static ownUsageOf(
+    usage: Readonly<Record<string, number>>,
+    name: string,
+  ): number {
+    if (!Object.prototype.hasOwnProperty.call(usage, name)) return 0;
+    const value = Object.getOwnPropertyDescriptor(usage, name)?.value;
+    return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : 0;
   }
 
   /**
