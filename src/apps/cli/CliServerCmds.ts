@@ -38,6 +38,8 @@ import { configFile } from '../../host/kernel/config.ts';
 import type { FileConfig } from '../../host/kernel/config.ts';
 import { ServeTrust } from './ServeTrust.ts';
 import { CompositeLiveView, ConsoleLiveView } from '../../host/kernel/adapters-misc.ts';
+import { SecretProvider } from '../server/services/security/SecretProvider.ts';
+import type { VaultPort } from '../../host/kernel/contracts.ts';
 import { WebLiveView } from '../../host/extensions/kernel/adapters/live/WebLiveView.ts';
 import { PluginProfileStore } from '../../host/kernel/plugin.ts';
 import { ArgParser } from './ArgParser.ts';
@@ -295,6 +297,8 @@ export class CliServerCmds extends CliIdentityDaemonCmds {
     events: ServerEventBridge;
     config: ResolvedConfig;
     subagentTree: import('../../host/kernel/contracts.ts').SubagentTreePort;
+    vault?: VaultPort;
+    managedSecrets?: SecretProvider;
   }> {
     const bridge = new HttpBridgeTransport(auth);
     const metrics = new Metrics();
@@ -303,15 +307,30 @@ export class CliServerCmds extends CliIdentityDaemonCmds {
     // 父子树必须在 buildConfig 之前创建：内核在构造 subagent 工具时就绑定它。
     const { SubagentTree } = await import('../../host/kernel/core.ts');
     const subagentTree = new SubagentTree();
-    const config = await this.buildConfig(args, {
-      userResponder: events.questionPort(),
-      events: events.eventPort(),
-      // 常驻服务（桌面端侧车的唯一入口）必须能在「尚未配置 API Key」时正常起来：
-      // 否则侧车就绪前退出 ⇒ 主进程弹启动失败并退出，用户连设置页都进不去（2026-11-08 用户报障）。
-      allowUnconfiguredModel: true,
-      subagentTree,
+    const vault = await this.buildServeVault(args);
+    const secrets = SecretProvider.openHost({
+      credentialFile: join(AttestHome.dir(), 'credentials', 'model-credentials.json'),
+      ...(vault === undefined ? {} : { vault }),
     });
-    return { bridge, metrics, events, config, subagentTree };
+    try {
+      const config = await this.buildConfig(args, {
+        userResponder: events.questionPort(),
+        events: events.eventPort(),
+        // 常驻服务（桌面端侧车的唯一入口）必须能在「尚未配置 API Key」时正常起来：
+        // 否则侧车就绪前退出 ⇒ 主进程弹启动失败并退出，用户连设置页都进不去（2026-11-08 用户报障）。
+        allowUnconfiguredModel: true,
+        subagentTree,
+        ...(secrets === undefined ? {} : { managedSecrets: secrets }),
+      });
+      return {
+        bridge, metrics, events, config, subagentTree,
+        ...(vault === undefined ? {} : { vault }),
+        ...(secrets === undefined ? {} : { managedSecrets: secrets }),
+      };
+    } catch (error) {
+      await secrets?.close().catch(() => undefined);
+      throw error;
+    }
   }
   /**
    * 按命名插件集 profile 收敛运行时插件集（serve 启动后的一步；G-E 5.1）。
@@ -432,36 +451,44 @@ export class CliServerCmds extends CliIdentityDaemonCmds {
       }
       const audit = this.createAudit(serveArgs);
       const upstream = await this.buildServeUpstream(args, auth, audit);
-      const { bridge, metrics, events, config, subagentTree } = upstream;
+      const { bridge, metrics, events, config, subagentTree, vault, managedSecrets } = upstream;
       const displayConfig = CliServerCmds.displayConfigOf(loadedFile, args, wsRoot);
       const pluginsDir = this.flagValue(serveArgs, '--dir') ?? join(AttestHome.dir(), 'plugins');
       // #B3 web：serve 模式下，把工具参数增量实时广播给 Web UI（WebLiveView 经 bridge 推送），
       // 同时保留 ConsoleLiveView（TTY 实时刷新）；运行时其余路径不受影响。
       const live = new CompositeLiveView([new ConsoleLiveView(), new WebLiveView(bridge)]);
       const { AppServer } = await import('../server/core/AppServer.ts');
-      const app = new AppServer(
-        await this.serveAppOptions({
-          args,
-          serveArgs,
-          wsRoot,
-          configPath,
-          pluginsDir,
-          config: { ...config, live },
-          bridge,
-          events,
-          metrics,
-          audit,
-          displayConfig,
-          subagentTree,
-          locale: loadedFile.locale ?? 'zh',
-        }),
-      );
-      // 启动优化（D1，2026-10-25）：插件加载 + Profile 应用不再挡在 HTTP listen 之前，
-      // 就绪闸门的登记抽到 registerPluginsReady（runServe 体量顶到铁律基线，见其注释）。
-      this.registerPluginsReady(app, serveArgs, loadedFile, wsRoot);
-      // 起 HTTP 服务并常驻到退出（绑定地址/令牌、端口冲突诊断与按需接管、打印 UI 地址）。
-      // 抽成方法的原因：runServe 体量顶到铁律基线（见 applyPluginProfile 的说明）。
-      return await this.runHttpServe(app, bridge, metrics, serveArgs, config, auth !== undefined);
+      let app: AppServer | undefined;
+      try {
+        app = new AppServer(
+          this.serveAppOptions({
+            args,
+            serveArgs,
+            wsRoot,
+            configPath,
+            pluginsDir,
+            config: { ...config, live },
+            bridge,
+            events,
+            metrics,
+            audit,
+            displayConfig,
+            subagentTree,
+            locale: loadedFile.locale ?? 'zh',
+            ...(vault === undefined ? {} : { vault }),
+            ...(managedSecrets === undefined ? {} : { managedSecrets }),
+          }),
+        );
+        // 启动优化（D1，2026-10-25）：插件加载 + Profile 应用不再挡在 HTTP listen 之前，
+        // 就绪闸门的登记抽到 registerPluginsReady（runServe 体量顶到铁律基线，见其注释）。
+        this.registerPluginsReady(app, serveArgs, loadedFile, wsRoot);
+        // 起 HTTP 服务并常驻到退出（绑定地址/令牌、端口冲突诊断与按需接管、打印 UI 地址）。
+        // 抽成方法的原因：runServe 体量顶到铁律基线（见 applyPluginProfile 的说明）。
+        return await this.runHttpServe(app, bridge, metrics, serveArgs, config, auth !== undefined);
+      } finally {
+        if (app === undefined) await managedSecrets?.close().catch(() => undefined);
+        else await app.shutdown();
+      }
     } finally {
       // 退出（含 Ctrl-C / SIGTERM / 早期 return）复原全局 fetch 包装并关闭 MCP 网关子进程（补齐 serve 路径不变量）。
       restoreEgress();
@@ -537,7 +564,7 @@ export class CliServerCmds extends CliIdentityDaemonCmds {
    * @param deps 启动四件套与已建端口（bridge/events/metrics/audit/displayConfig/config）。
    * @returns AppServer 构造选项（含 vault/automations 等异步件）。
    */
-  private async serveAppOptions(deps: {
+  private serveAppOptions(deps: {
     readonly args: CliArgs;
     readonly serveArgs: readonly string[];
     readonly wsRoot: string;
@@ -553,7 +580,9 @@ export class CliServerCmds extends CliIdentityDaemonCmds {
     readonly locale: AppLocale;
     /** 子代理父子树（alpha.21）：与 buildConfig 期注入的是同一实例。 */
     readonly subagentTree: import('../../host/kernel/contracts.ts').SubagentTreePort;
-  }): Promise<AppServerOptions> {
+    readonly vault?: VaultPort;
+    readonly managedSecrets?: SecretProvider;
+  }): AppServerOptions {
     const { args, serveArgs, wsRoot, configPath, pluginsDir } = deps;
     const serveProfile = this.flagValue(serveArgs, '--profile');
     const readOnly = serveArgs.includes('--read-only');
@@ -580,8 +609,9 @@ export class CliServerCmds extends CliIdentityDaemonCmds {
       // 会让「面板查询到的审计」与「桥落盘的审计」分叉），故不可走 composedServerCore 的那份。
       ...this.composedServerCore({ args: serveArgs, pluginsDir, startupApproval: args.approval }),
       audit: deps.audit,
-      // 凭据保险库（vault.list/set/delete 的后端）：无主密钥来源时不注入，面板如实显示"未接线"。
-      vault: await this.buildServeVault(args),
+      // 与模型启动共用同一个真实保险库和 SecretProvider；由 AppServer 负责关闭。
+      ...(deps.vault === undefined ? {} : { vault: deps.vault }),
+      ...(deps.managedSecrets === undefined ? {} : { managedSecrets: deps.managedSecrets }),
       // 自动化任务：用户级文件 + 30s 调度；任务触发即新建一个普通会话。只读实例不启调度。
       ...(readOnly
         ? {}

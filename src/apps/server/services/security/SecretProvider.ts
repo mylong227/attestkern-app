@@ -2,6 +2,10 @@ import { AppError } from '../../runtime/AppError.ts';
 import { SecretHandle } from './SecretHandle.ts';
 import { SecretReference } from './SecretReference.ts';
 import type { SecretBackend, SecretBackendKind } from './SecretBackend.ts';
+import { OsCredentialBackend } from './OsCredentialBackend.ts';
+import { OsDpapiCredentialStore } from './OsDpapiCredentialStore.ts';
+import { VaultSecretBackend } from './VaultSecretBackend.ts';
+import type { VaultPort } from '../../../../host/kernel/contracts.ts';
 
 /** 安全的状态投影：只表达存在/缺失、引用与实际后端，不含明文。 */
 export interface SecretStatus {
@@ -56,6 +60,27 @@ export class SecretProvider {
     this.os = deps.os;
     this.vault = deps.vault;
     this.clock = deps.clock ?? Date.now;
+  }
+
+  /**
+   * Compose the real host backends that are available, without creating a Vault.
+   * Windows contributes its user-scoped DPAPI store; an explicitly injected
+   * VaultPort is always wired as the fallback. The returned provider owns both
+   * backends and closes them through close().
+   */
+  public static openHost(options: {
+    readonly credentialFile: string;
+    readonly vault?: VaultPort | undefined;
+  }): SecretProvider | undefined {
+    const os = OsDpapiCredentialStore.isAvailable()
+      ? new OsCredentialBackend(new OsDpapiCredentialStore(options.credentialFile))
+      : undefined;
+    const vault = options.vault === undefined ? undefined : new VaultSecretBackend(options.vault);
+    if (os === undefined && vault === undefined) return undefined;
+    return new SecretProvider({
+      ...(os === undefined ? {} : { os }),
+      ...(vault === undefined ? {} : { vault }),
+    });
   }
 
   /**

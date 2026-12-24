@@ -71,6 +71,7 @@ import type { EventPort } from '../../host/kernel/contracts.ts';
 import { UnconfiguredModel } from './UnconfiguredModel.ts';
 import { CredentialBackedModel } from '../server/services/CredentialBackedModel.ts';
 import { ModelCredentialStore } from '../server/services/ModelCredentialStore.ts';
+import { SecretProvider } from '../server/services/security/SecretProvider.ts';
 import { AppError } from '../server/runtime/AppError.ts';
 import { ENV } from '@attestkern/app-contracts';
 
@@ -109,6 +110,8 @@ export interface BuildModelOptions {
    * 一次性 CLI 执行保持 false——在开跑前就报错比跑一半再报错更清楚。
    */
   readonly allowUnconfigured?: boolean;
+  /** Host-owned provider shared with the server; it stays open until server shutdown. */
+  readonly managedSecrets?: SecretProvider | undefined;
 }
 
 /** ExecCli 继承链根基类：共享接线与配置装配。 */
@@ -274,6 +277,8 @@ export class CliBuildConfig extends CliCredentialBuild {
        * 内核在构造 subagent 工具时把编排器与树绑定；构建后再塞进 ResolvedConfig 无效。
        */
       readonly subagentTree?: import('../../host/kernel/contracts.ts').SubagentTreePort;
+      /** Host-owned provider shared with the server; the server closes it. */
+      readonly managedSecrets?: SecretProvider | undefined;
     } = {},
   ): Promise<ResolvedConfig> {
     if (args.native && !new NativeKernel().available()) {
@@ -285,6 +290,7 @@ export class CliBuildConfig extends CliCredentialBuild {
     await this.hydrateCredentials(args);
     const model = this.buildModel(args, {
       allowUnconfigured: overrides.allowUnconfiguredModel === true,
+      ...(overrides.managedSecrets === undefined ? {} : { managedSecrets: overrides.managedSecrets }),
     });
     // 三个相互独立的装配分支并行（2026-11-20 批次四 4.7）：各自是磁盘 IO（自定义工具目录
     // 扫描 / 存档目录就绪）与模型路由文件读取——串行时每个都挡 readyz。hydrateCredentials
@@ -533,14 +539,22 @@ export class CliBuildConfig extends CliCredentialBuild {
     }
     const baseUrl = args.baseUrl ?? defaults.baseUrl;
     if (CredentialBackedModel.isReference(apiKey)) {
-      const credentials = ModelCredentialStore.openOsDpapi(AttestHome.dir());
-      if (credentials === undefined) {
+      const ownedHere = options.managedSecrets === undefined;
+      const provider = options.managedSecrets ?? SecretProvider.openHost({
+        credentialFile: join(AttestHome.dir(), 'credentials', 'model-credentials.json'),
+      });
+      if (provider === undefined) {
         if (options.allowUnconfigured === true) {
           return new UnconfiguredModel({ adapter: spec.id, model, apiKeyEnv: defaults.apiKeyEnv });
         }
         throw AppError.unavailable('The Windows credential store is unavailable for this model key');
       }
-      return credentials.modelForReference(apiKey, args.modelAdapter, baseUrl, model);
+      try {
+        return new ModelCredentialStore(provider).modelForReference(apiKey, args.modelAdapter, baseUrl, model);
+      } catch (error) {
+        if (ownedHere) void provider.close().catch(() => undefined);
+        throw error;
+      }
     }
     return spec.create({ baseUrl, model, apiKey });
   }

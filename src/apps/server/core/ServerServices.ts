@@ -71,8 +71,6 @@ import { StorageRuntime } from '../storage/StorageRuntime.ts';
 import { OperationsRepository } from '../operations/OperationsRepository.ts';
 import { OperationService } from '../operations/OperationService.ts';
 import { SecretProvider } from '../services/security/SecretProvider.ts';
-import { OsCredentialBackend } from '../services/security/OsCredentialBackend.ts';
-import { OsDpapiCredentialStore } from '../services/security/OsDpapiCredentialStore.ts';
 import { ModelCredentialStore } from '../services/ModelCredentialStore.ts';
 
 /**
@@ -116,13 +114,25 @@ export class ServerServices {
     if (this.secretsClosed) return;
     this.secretsClosed = true;
     try {
-      await this.secrets?.close();
+      const boundary = this.secrets ?? this.handedSecrets;
+      if (boundary !== undefined) await boundary.close();
+      else await this.options.vault?.close();
     } catch {
       // Errors are sanitized at the SecretProvider boundary; storage cleanup must still complete.
     }
   }
   public async closeOperations(): Promise<void> { await this.operations.close(); }
   public async closeImpact(): Promise<void> { await this.impact.close(); }
+
+  /** Build the shared credential boundary from the host's available OS store and injected Vault. */
+  private static managedSecrets(options: AppServerOptions, credentialFile: string): SecretProvider | undefined {
+    if (options.modelOverrideEnabled === false) return undefined;
+    if (options.managedSecrets !== undefined) return options.managedSecrets;
+    return SecretProvider.openHost({
+      credentialFile,
+      ...(options.vault === undefined ? {} : { vault: options.vault }),
+    });
+  }
 
   /** 关闭最后阶段：CHECKPOINT 后关闭 StorageKit；必须在业务服务停止后调用。 */
   public closeStorage(): void {
@@ -183,6 +193,8 @@ export class ServerServices {
   readonly secrets: SecretProvider | undefined;
   /** Opaque references used by the config store before persistence. */
   readonly modelCredentials: ModelCredentialStore | undefined;
+  /** Host-composed provider handed to this server; closed even when model overrides are disabled. */
+  private readonly handedSecrets: SecretProvider | undefined;
   private secretsClosed = false;
   /** 配置存储（UI 覆盖 + 落盘 + 工作区列表）。 */
   readonly configStore: ServerConfigStore;
@@ -310,10 +322,8 @@ export class ServerServices {
       workspaceRoot,
       ...(this.nativeResearchFs !== undefined ? { native: this.nativeResearchFs } : {}),
     });
-    const osSecretBackend = options.modelOverrideEnabled !== false && OsDpapiCredentialStore.isAvailable()
-      ? new OsCredentialBackend(new OsDpapiCredentialStore(join(this.runtimeRootDirectory('credentials'), 'model-credentials.json')))
-      : undefined;
-    this.secrets = osSecretBackend === undefined ? undefined : new SecretProvider({ os: osSecretBackend });
+    this.handedSecrets = options.managedSecrets;
+    this.secrets = ServerServices.managedSecrets(options, join(this.runtimeRootDirectory('credentials'), 'model-credentials.json'));
     // Only mint references when the matching read path is available to CLI startup as well.
     this.modelCredentials = this.secrets === undefined ? undefined : new ModelCredentialStore(this.secrets);
     this.modelCatalog = new ModelCatalogService({

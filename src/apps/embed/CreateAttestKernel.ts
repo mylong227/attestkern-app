@@ -10,6 +10,7 @@ import type {
   ResolvedConfig,
   SandboxPort,
   StoragePort,
+  VaultPort,
 } from '../../host/kernel/contracts.ts';
 import { MockModel } from '../../host/kernel/adapters-model.ts';
 import { AutoApproval } from '../../host/kernel/adapters-approval.ts';
@@ -23,6 +24,7 @@ import { HttpBridgeTransport } from '../server/transport/HttpBridgeTransport.ts'
 import { ServerEventBridge } from '../server/core/ServerEventBridge.ts';
 import { HttpServer } from '../server/transport/HttpServer.ts';
 import { LineTransport, type Transport } from '../../host/kernel/runtime.ts';
+import type { SecretProvider } from '../server/services/security/SecretProvider.ts';
 
 export { defineModule };
 export type { ServerModule };
@@ -89,6 +91,10 @@ export interface AttestKernelInput {
   readonly runtimeHome?: string;
   /** 关闭阶段共享总预算（毫秒；缺省 8000，嵌入方/测试可注入短值）。 */
   readonly shutdownBudgetMs?: number;
+  /** Existing real vault exposed by the vault RPC and used as the model-credential fallback; closed with the host. */
+  readonly vault?: VaultPort;
+  /** Host-composed credential boundary that owns its backends; closed with the host even when overrides are disabled. */
+  readonly managedSecrets?: SecretProvider;
 }
 
 /** createAttestKernel 的句柄：常驻与收尾。 */
@@ -206,6 +212,8 @@ export async function createAttestKernel(input: AttestKernelInput = {}): Promise
       // 否则 `resolveOverride()` 会读本机用户级配置（modelAdapter 非 mock 时）拿真实凭据构造
       // 真适配器——「缺省即安全可用」的承诺被开发者本机配置静默击穿（2026-11-06 审计 P1）。
       modelOverrideEnabled: input.allowModelOverride === true,
+      ...(input.vault === undefined ? {} : { vault: input.vault }),
+      ...(input.managedSecrets === undefined ? {} : { managedSecrets: input.managedSecrets }),
     };
     const app = new AppServer(options);
     const server = new HttpServer({
@@ -270,6 +278,8 @@ export async function createAttestKernel(input: AttestKernelInput = {}): Promise
     modules: input.modules,
     // 同 http 模式：嵌入方的 model 即生效模型，缺省不许本机配置覆盖。
     modelOverrideEnabled: input.allowModelOverride === true,
+    ...(input.vault === undefined ? {} : { vault: input.vault }),
+    ...(input.managedSecrets === undefined ? {} : { managedSecrets: input.managedSecrets }),
   };
   const app = new AppServer(options);
   await app.loadPlugins();

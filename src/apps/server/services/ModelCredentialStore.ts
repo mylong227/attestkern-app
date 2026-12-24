@@ -1,7 +1,5 @@
 import { CredentialBackedModel } from './CredentialBackedModel.ts';
 import { SecretProvider } from './security/SecretProvider.ts';
-import { OsCredentialBackend } from './security/OsCredentialBackend.ts';
-import { OsDpapiCredentialStore } from './security/OsDpapiCredentialStore.ts';
 import { join } from 'node:path';
 
 /** Owns creation and retirement of non-sensitive references to model credentials. */
@@ -10,10 +8,10 @@ export class ModelCredentialStore {
 
   /** Open the real Windows user-scoped store at the canonical runtime root. */
   public static openOsDpapi(runtimeRoot: string): ModelCredentialStore | undefined {
-    if (!OsDpapiCredentialStore.isAvailable()) return undefined;
-    return new ModelCredentialStore(new SecretProvider({
-      os: new OsCredentialBackend(new OsDpapiCredentialStore(join(runtimeRoot, 'credentials', 'model-credentials.json'))),
-    }));
+    const secrets = SecretProvider.openHost({
+      credentialFile: join(runtimeRoot, 'credentials', 'model-credentials.json'),
+    });
+    return secrets === undefined ? undefined : new ModelCredentialStore(secrets);
   }
 
   /** Construct a real model port that resolves this opaque reference on every call. */
