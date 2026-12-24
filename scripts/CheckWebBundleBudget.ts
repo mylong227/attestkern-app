@@ -57,6 +57,15 @@ interface BudgetCheck {
   readonly pass: boolean;
 }
 
+interface BudgetGrowth {
+  readonly metric: string;
+  readonly actual: number;
+  readonly baseline: number;
+  readonly increaseBps: number;
+  readonly limitBps: number;
+  readonly pass: boolean;
+}
+
 interface BundleReport {
   readonly dist: string;
   readonly manifest: string;
@@ -79,6 +88,7 @@ interface BundleReport {
   };
   readonly budgetFile?: string | undefined;
   readonly checks: readonly BudgetCheck[];
+  readonly growth: readonly BudgetGrowth[];
   readonly passed: boolean;
 }
 
@@ -192,8 +202,24 @@ function readBudget(path: string): BudgetFile {
   }
   if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) throw new Error('budget invalid: expected object');
   const budget = parsed as Record<string, unknown>;
-  const allowed = ['$schema', '$comment', 'baseline', 'entryRawBytes', 'entryGzipBytes', 'initialRawBytes', 'initialGzipBytes', 'totalRawBytes', 'totalGzipBytes', 'largestGzipBytes'];
+  const allowed = ['$schema', '$comment', 'baseline', 'maxBaselineGrowthBps', 'entryRawBytes', 'entryGzipBytes', 'initialRawBytes', 'initialGzipBytes', 'totalRawBytes', 'totalGzipBytes', 'largestGzipBytes'];
   for (const key of Object.keys(budget)) if (!allowed.includes(key)) throw new Error(`budget invalid: unknown key ${key}`);
+  const baseline = budget['baseline'];
+  if (baseline !== undefined) {
+    if (typeof baseline !== 'object' || baseline === null || Array.isArray(baseline)) throw new Error('budget invalid: baseline must be an object');
+    const baselineAllowed = ['measuredAt', 'basis', 'notes', 'entryRawBytes', 'entryGzipBytes', 'initialRawBytes', 'initialGzipBytes', 'totalRawBytes', 'totalGzipBytes', 'largestGzipBytes'];
+    for (const key of Object.keys(baseline)) if (!baselineAllowed.includes(key)) throw new Error(`budget invalid: unknown baseline key ${key}`);
+    for (const key of ['entryRawBytes', 'entryGzipBytes', 'initialRawBytes', 'initialGzipBytes', 'totalRawBytes', 'totalGzipBytes', 'largestGzipBytes'] as const) {
+      const value = (baseline as Record<string, unknown>)[key];
+      if (value !== undefined && (typeof value !== 'number' || !Number.isFinite(value) || value <= 0)) {
+        throw new Error(`budget invalid: baseline.${key} must be a positive number`);
+      }
+    }
+  }
+  const growth = budget['maxBaselineGrowthBps'];
+  if (growth !== undefined && (typeof growth !== 'number' || !Number.isInteger(growth) || growth < 0)) {
+    throw new Error('budget invalid: maxBaselineGrowthBps must be a nonnegative integer');
+  }
   for (const key of ['entryRawBytes', 'entryGzipBytes', 'initialRawBytes', 'initialGzipBytes', 'totalRawBytes', 'totalGzipBytes', 'largestGzipBytes'] as const) {
     const value = budget[key];
     if (value !== undefined && (typeof value !== 'number' || !Number.isFinite(value) || value <= 0)) {
@@ -238,12 +264,23 @@ function buildReport(dist: string, budgetPath: string | undefined): BundleReport
     largestGzipBytes: largest?.gzipBytes ?? 0,
   };
   const checks: BudgetCheck[] = [];
+  const growth: BudgetGrowth[] = [];
   const validatedBudget = budgetPath === undefined ? undefined : readBudget(budgetPath);
   if (validatedBudget !== undefined) {
     for (const metric of ['entryRawBytes', 'entryGzipBytes', 'initialRawBytes', 'initialGzipBytes', 'totalRawBytes', 'totalGzipBytes', 'largestGzipBytes'] as const) {
       const limit = validatedBudget[metric];
       if (limit === undefined) continue;
       checks.push({ metric, actual: totals[metric], limit, pass: totals[metric] <= limit });
+    }
+    const maxGrowthBps = validatedBudget.maxBaselineGrowthBps;
+    if (maxGrowthBps !== undefined) {
+      if (validatedBudget.baseline === undefined) throw new Error('budget invalid: maxBaselineGrowthBps requires baseline');
+      for (const metric of ['entryRawBytes', 'entryGzipBytes', 'initialRawBytes', 'initialGzipBytes', 'totalRawBytes', 'totalGzipBytes', 'largestGzipBytes'] as const) {
+        const baseline = validatedBudget.baseline[metric];
+        if (baseline === undefined) continue;
+        const increaseBps = Math.floor(((totals[metric] - baseline) / baseline) * 10_000);
+        growth.push({ metric, actual: totals[metric], baseline, increaseBps, limitBps: maxGrowthBps, pass: increaseBps <= maxGrowthBps });
+      }
     }
   }
   return {
@@ -258,7 +295,8 @@ function buildReport(dist: string, budgetPath: string | undefined): BundleReport
     totals,
     ...(budgetPath === undefined ? {} : { budgetFile: relative(ROOT, budgetPath) }),
     checks,
-    passed: checks.every((check) => check.pass),
+    growth,
+    passed: checks.every((check) => check.pass) && growth.every((check) => check.pass),
   };
 }
 
@@ -275,6 +313,9 @@ function formatHuman(report: BundleReport): string {
   if (report.checks.length === 0) lines.push('budget: no budget file supplied — report only');
   for (const check of report.checks) {
     lines.push(`${check.pass ? 'PASS' : 'FAIL'} ${check.metric}: ${kb(check.actual)} (${String(check.actual)} bytes) / limit ${kb(check.limit)}`);
+  }
+  for (const check of report.growth) {
+    lines.push(`${check.pass ? 'PASS' : 'FAIL'} ${check.metric} growth: ${String(check.increaseBps / 100)}% / baseline ${kb(check.baseline)}; limit ${String(check.limitBps / 100)}%`);
   }
   return lines.join('\n');
 }

@@ -105,3 +105,36 @@ test('预算超出：报告 passed=false 并产出 FAIL 明细；预算畸形 fa
     assert.throws(() => buildReport(dir, noFile), /budget missing/u);
   });
 });
+
+test('预算相对回归：超 10% 基线增长即使绝对预算达标也失败；缺基线与非法策略 fail-closed', () => {
+  withTemp((dir) => {
+    const content = 'x'.repeat(10_000);
+    fixture(dir, { 'assets/index.js': content }, { 'src/main.ts': { file: 'assets/index.js', isEntry: true } });
+    const budgetPath = join(dir, 'budget.json');
+    const policy = {
+      entryRawBytes: 1_000_000,
+      baseline: { entryRawBytes: 9000 },
+      maxBaselineGrowthBps: 1000,
+    };
+    writeFileSync(budgetPath, JSON.stringify(policy));
+    const report = buildReport(dir, budgetPath);
+    assert.equal(report.checks.every((check) => check.pass), true, '绝对预算仍可通过');
+    assert.equal(report.passed, false, '相对增长超 10% 必须判红');
+    assert.equal(report.growth.find((check) => check.metric === 'entryRawBytes')?.pass, false);
+    assert.equal(report.growth.find((check) => check.metric === 'entryRawBytes')?.increaseBps, 1111);
+    assert.match(formatHuman(report), /FAIL entryRawBytes growth: 11\.11%/u);
+
+    writeFileSync(budgetPath, JSON.stringify({ ...policy, baseline: { entryRawBytes: 9100 } }));
+    assert.equal(buildReport(dir, budgetPath).passed, true, '恰好 9.9% 应通过');
+    for (const invalid of [
+      { maxBaselineGrowthBps: 1000 },
+      { baseline: { entryRawBytes: 9000 }, maxBaselineGrowthBps: -1 },
+      { baseline: { entryRawBytes: 9000 }, maxBaselineGrowthBps: 1.5 },
+      { baseline: { entryRawBytes: 0 }, maxBaselineGrowthBps: 1000 },
+      { baseline: { entryRawBytes: 9000, mystery: 1 }, maxBaselineGrowthBps: 1000 },
+    ]) {
+      writeFileSync(budgetPath, JSON.stringify(invalid));
+      assert.throws(() => buildReport(dir, budgetPath), /budget invalid/u);
+    }
+  });
+});
