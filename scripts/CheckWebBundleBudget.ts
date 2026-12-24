@@ -34,6 +34,8 @@ interface ManifestChunk {
 }
 
 interface BudgetFile {
+  readonly baseline?: Readonly<Partial<Record<BudgetMetric, number>>>;
+  readonly maxBaselineGrowthBps?: number;
   readonly entryRawBytes?: number;
   readonly entryGzipBytes?: number;
   readonly initialRawBytes?: number;
@@ -42,6 +44,8 @@ interface BudgetFile {
   readonly totalGzipBytes?: number;
   readonly largestGzipBytes?: number;
 }
+
+type BudgetMetric = 'entryRawBytes' | 'entryGzipBytes' | 'initialRawBytes' | 'initialGzipBytes' | 'totalRawBytes' | 'totalGzipBytes' | 'largestGzipBytes';
 
 interface AssetMeasure {
   readonly file: string;
