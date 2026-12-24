@@ -1,9 +1,15 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
+import { createHash, generateKeyPairSync, sign } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
+import { CliAuthCmds } from '../src/apps/cli/CliAuthCmds.ts';
+import { CliArgReader } from '../src/apps/cli/CliArgReader.ts';
+import { OpenIdClientFlow } from '../src/apps/enterprise/OpenIdClientFlow.ts';
+import { OidcLoginStateStore } from '../src/apps/server/services/security/OidcLoginStateStore.ts';
+import type { AuthState } from '../src/host/contracts/ports/enterprise/AuthState.ts';
 import { createAttestKernel } from '../src/apps/embed/CreateAttestKernel.ts';
 import { CredentialBackedModel } from '../src/apps/server/services/CredentialBackedModel.ts';
 import { CliBuildConfig } from '../src/apps/cli/CliBuildConfig.ts';
@@ -774,5 +780,271 @@ test('W11 doctor：受管凭据探针用真实 DPAPI 解析一次，失败不做
     await secrets.close();
     await new Promise<void>((resolve, reject) => server.close((error) => error === undefined ? resolve() : reject(error)));
     rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('W11 OIDC：DPAPI 保护完整登录中间态，真实回调核验 PKCE、state 和 nonce 后清除', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'attestkern-w11-oidc-'));
+  const runtimeHome = runtimeHomeFor(directory);
+  const credentialFile = join(runtimeHome, 'credentials', 'oidc-login-state.json');
+  const oldLegacyFile = join(runtimeHome, 'auth-state.json');
+  const oldHome = process.env[ENV.home];
+  process.env[ENV.home] = runtimeHome;
+  const clientSecret = `w11-oidc-client-secret-${process.pid}-${Date.now()}-${'c'.repeat(24)}`;
+  const clientId = 'w11-oidc-client';
+  const redirectUri = 'http://127.0.0.1/oidc-callback';
+  const tokenRequests: Array<Record<string, string>> = [];
+  const keys = generateKeyPairSync('rsa', { modulusLength: 2048 });
+  const publicJwk = keys.publicKey.export({ format: 'jwk' });
+  const requests: Array<{ url: string; method: string; body?: string }> = [];
+  const tokens = [
+    ['access-token-', 'one-for-successful-callback'].join(''),
+    ['access-token-', 'two-for-rejected-attempt'].join(''),
+  ];
+  let nextToken = 0;
+  const server = createServer((req, res) => {
+    const url = new URL(req.url ?? '/', 'http://127.0.0.1');
+    let body = '';
+    req.on('data', (chunk: Buffer) => { body += chunk.toString('utf8'); });
+    req.on('end', () => {
+      requests.push({ url: url.pathname, method: req.method ?? 'GET', ...(body.length > 0 ? { body } : {}) });
+      const issuer = `http://127.0.0.1:${String(serverPort())}`;
+      res.setHeader('content-type', 'application/json');
+      if (url.pathname === '/.well-known/openid-configuration') {
+        res.end(JSON.stringify({
+          issuer,
+          authorization_endpoint: `${issuer}/authorize`,
+          token_endpoint: `${issuer}/token`,
+          jwks_uri: `${issuer}/jwks`,
+          response_types_supported: ['code'],
+          subject_types_supported: ['public'],
+          id_token_signing_alg_values_supported: ['RS256'],
+        }));
+        return;
+      }
+      if (url.pathname === '/jwks') {
+        res.end(JSON.stringify({ keys: [{ ...publicJwk, kid: 'w11', alg: 'RS256', use: 'sig' }] }));
+        return;
+      }
+      if (url.pathname === '/token' && req.method === 'POST') {
+        const parameters = Object.fromEntries(new URLSearchParams(body).entries());
+        tokenRequests.push(parameters);
+        const access = tokens[nextToken]!;
+        nextToken += 1;
+        const authorizeNonce = nonceFromLastAuthorization;
+        const verified = challengeFromLastAuthorization ===
+          createHash('sha256').update(parameters['code_verifier'] ?? '').digest('base64url');
+        if (!verified || parameters['client_secret'] !== clientSecret) {
+          res.statusCode = 401;
+          res.end(JSON.stringify({ error: 'invalid_client' }));
+          return;
+        }
+        const header = Buffer.from(JSON.stringify({ alg: 'RS256', kid: 'w11', typ: 'JWT' })).toString('base64url');
+        const payload = Buffer.from(JSON.stringify({
+          iss: issuer, sub: 'w11-user', aud: clientId,
+          nonce: nonceOverride ?? authorizeNonce,
+          iat: Math.floor(Date.now() / 1000), exp: Math.floor(Date.now() / 1000) + 300,
+        })).toString('base64url');
+        const signingInput = `${header}.${payload}`;
+        const signature = sign('RSA-SHA256', Buffer.from(signingInput), keys.privateKey).toString('base64url');
+        res.end(JSON.stringify({
+          access_token: access, token_type: 'Bearer', expires_in: 60,
+          id_token: `${signingInput}.${signature}`,
+        }));
+        return;
+      }
+      res.statusCode = 404;
+      res.end('{}');
+    });
+  });
+  const serverPort = (): number => {
+    const address = server.address();
+    if (address === null || typeof address === 'string') throw new Error('missing loopback address');
+    return address.port;
+  };
+  let nonceFromLastAuthorization = '';
+  let challengeFromLastAuthorization = '';
+  let nonceOverride: string | undefined;
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const issuer = `http://127.0.0.1:${String(serverPort())}`;
+  const invoke = async (args: readonly string[]): Promise<{ code: number; stdout: string; stderr: string }> => {
+    const standardOut = process.stdout.write;
+    const standardError = process.stderr.write;
+    let stdout = '';
+    let stderr = '';
+    process.stdout.write = ((chunk: string | Uint8Array): boolean => {
+      stdout += typeof chunk === 'string' ? chunk : Buffer.from(chunk).toString('utf8');
+      return true;
+    }) as typeof process.stdout.write;
+    process.stderr.write = ((chunk: string | Uint8Array): boolean => {
+      stderr += typeof chunk === 'string' ? chunk : Buffer.from(chunk).toString('utf8');
+      return true;
+    }) as typeof process.stderr.write;
+    try {
+      const code = await new CliAuthCmds({
+        flagValue: (rest, flag) => new CliArgReader(rest).value(flag),
+        createOidcFlow: () => new OpenIdClientFlow({ insecureHttp: true }),
+      }).run(args);
+      return { code, stdout, stderr };
+    } finally {
+      process.stdout.write = standardOut;
+      process.stderr.write = standardError;
+    }
+  };
+  try {
+    writeFileSync(oldLegacyFile, JSON.stringify({ clientSecret: 'retired' }), 'utf8');
+    const login = await invoke(['login', '--issuer', issuer, '--client-id', clientId,
+      '--client-secret', clientSecret, '--redirect-uri', redirectUri, '--scope', 'openid profile']);
+    assert.equal(login.code, 0);
+    assert.equal(existsSync(oldLegacyFile), false, 'legacy plaintext intermediate state is removed');
+    const authorizationUrl = new URL(login.stdout.split('\n\n')[1] ?? '');
+    assert.equal(authorizationUrl.pathname, '/authorize');
+    const state = authorizationUrl.searchParams.get('state') ?? '';
+    const challenge = authorizationUrl.searchParams.get('code_challenge') ?? '';
+    nonceFromLastAuthorization = authorizationUrl.searchParams.get('nonce') ?? '';
+    challengeFromLastAuthorization = challenge;
+    assert.equal(state.length, 32);
+    assert.equal(challenge.length > 20, true);
+    assert.equal(nonceFromLastAuthorization.length, 32);
+    assert.equal(login.stdout.includes(clientSecret), false);
+    const plainDocument = readFileSync(credentialFile, 'utf8');
+    assert.equal(plainDocument.includes(state), false, 'script state must not be plaintext');
+    assert.equal(plainDocument.includes(clientSecret), false, 'script client secret must not be plaintext');
+    assert.equal(plainDocument.includes(nonceFromLastAuthorization), false, 'script nonce must not be plaintext');
+    const freshStore = OidcLoginStateStore.openOsDpapi(runtimeHome);
+    assert.ok(freshStore !== undefined);
+    try {
+      const saved = await freshStore.load();
+      assert.ok(saved);
+      assert.equal(saved.state, state);
+      assert.equal(saved.clientSecret, clientSecret);
+      assert.equal(saved.nonce, nonceFromLastAuthorization);
+      assert.equal(saved.codeVerifier.length >= 43, true);
+      assert.equal(createHash('sha256').update(saved.codeVerifier).digest('base64url'), challenge);
+      assert.equal((freshStore as unknown as { secrets: { handles: Set<unknown> } }).secrets.handles.size, 0);
+    } finally {
+      await freshStore.close();
+    }
+    const rejected = await invoke(['callback', '--code', 'authorization-code', '--state', 'stale-state']);
+    assert.equal(rejected.code, 1);
+    assert.match(rejected.stderr, /state/u);
+    assert.equal(requests.some((entry) => entry.url === '/token'), false);
+    nonceOverride = 'different-nonce';
+    await assert.rejects(
+      () => invoke(['callback', '--code', 'authorization-code', '--state', state]),
+      (error: unknown) => {
+        assert.ok(error instanceof Error);
+        assert.match(error.message, /unexpected JWT claim value/u);
+        assert.equal(error.message.includes(clientSecret), false);
+        assert.equal(error.message.includes(nonceFromLastAuthorization), false);
+        assert.equal(error.message.includes('different-nonce'), false);
+        assert.equal(error.message.includes(tokens[0]!), false);
+        return true;
+      },
+      'a nonce-mismatched signed id_token is rejected by the real OIDC flow',
+    );
+    nonceOverride = undefined;
+    assert.equal(tokenRequests.length, 1);
+    assert.equal(tokenRequests[0]?.['state'] ?? 'absent', 'absent', 'the OIDC state stays in the callback URL rather than the token body');
+    const callback = await invoke(['callback', '--code', 'authorization-code', '--state', state]);
+    assert.equal(callback.code, 0);
+    assert.match(callback.stdout, /^登录成功（access_token \w{6}…\w{4}，token_type Bearer，有效期 60s）\nid_token 已获取\n$/u);
+    assert.equal(callback.stdout.includes(clientSecret), false);
+    assert.equal(callback.stdout.includes(nonceFromLastAuthorization), false);
+    assert.equal(callback.stdout.includes(tokens[0]!), false, 'only a masked access token is printed');
+    const tokenRequest = requests.find((entry) => entry.url === '/token');
+    assert.ok(tokenRequest?.body !== undefined);
+    const parameters = new URLSearchParams(tokenRequest.body);
+    assert.equal(parameters.get('client_secret'), clientSecret);
+    assert.equal(parameters.get('code'), 'authorization-code');
+    assert.equal(parameters.get('redirect_uri'), redirectUri);
+    assert.equal(parameters.get('client_id'), clientId);
+    assert.equal(parameters.get('grant_type'), 'authorization_code');
+    assert.ok((parameters.get('code_verifier') ?? '').length >= 43);
+    assert.equal(callback.stderr, '');
+    assert.equal(tokenRequests.length, 2, 'a nonce-mismatched response was rejected before a valid one');
+    const after = OidcLoginStateStore.openOsDpapi(runtimeHome);
+    assert.ok(after !== undefined);
+    try {
+      await assert.rejects(() => after.load(), /不存在/u);
+    } finally {
+      await after.close();
+    }
+    const replay = await invoke(['callback', '--code', 'authorization-code', '--state', state]);
+    assert.equal(replay.code, 1);
+    assert.match(replay.stderr, /不存在/u);
+    assert.equal(requests.filter((entry) => entry.url === '/token').length, 2);
+    nonceOverride = undefined;
+    // A corrupted protected entry fails closed and does not send an exchange request.
+    const secondLogin = await invoke(['login', '--issuer', issuer, '--client-id', clientId,
+      '--client-secret', clientSecret, '--redirect-uri', redirectUri]);
+    assert.equal(secondLogin.code, 0);
+    const damaged = readFileSync(credentialFile, 'utf8');
+    writeFileSync(credentialFile, damaged.slice(0, -1) + (damaged.endsWith('0') ? '1' : '0'), 'utf8');
+    const secondState = new URL(secondLogin.stdout.split('\n\n')[1] ?? '').searchParams.get('state') ?? '';
+    const corrupt = await invoke(['callback', '--code', 'authorization-code', '--state', secondState]);
+    assert.equal(corrupt.code, 1);
+    assert.equal(corrupt.stderr.includes(clientSecret), false);
+    assert.equal(corrupt.stderr.includes('DPAPI'), false);
+    assert.equal(requests.filter((entry) => entry.url === '/token').length, 2);
+    // Restore the last valid protected document before testing TTL on a genuinely persisted entry.
+    writeFileSync(credentialFile, damaged, 'utf8');
+    // An expired already-persisted entry is rejected before discovery or exchange.
+    const old = Date.now() - 11 * 60 * 1000;
+    const stale: AuthState = {
+      issuer, clientId, state: secondState, codeVerifier: 'pkce-verifier', createdAt: new Date(old).toISOString(),
+    };
+    const saveStore = OidcLoginStateStore.openOsDpapi(runtimeHome);
+    assert.ok(saveStore !== undefined);
+    try {
+      await assert.rejects(() => saveStore.save(stale), /过期|expired|invalid timestamp/u, 'expired values cannot be newly saved');
+    } finally {
+      await saveStore.close();
+    }
+    // Only the clock advances in this probe; the expiry boundary is checked on real reads.
+    const realNow = Date.now;
+    const expiredSecrets = new SecretProvider({
+      os: new OsCredentialBackend(new OsDpapiCredentialStore(credentialFile)),
+    });
+    try {
+      Date.now = () => old;
+      const clocked = new OidcLoginStateStore(expiredSecrets);
+      await clocked.save(stale);
+      Date.now = realNow;
+      const denied = await invoke(['callback', '--code', 'authorization-code', '--state', secondState]);
+      assert.equal(denied.code, 1);
+      assert.match(denied.stderr, /过期|expired/u);
+      assert.equal(denied.stderr.includes(clientSecret), false);
+      assert.equal(requests.filter((entry) => entry.url === '/token').length, 2);
+      // The OS entry was really persisted, but the TTL denies consumption without another exchange.
+      const expiryStore = OidcLoginStateStore.openOsDpapi(runtimeHome);
+      assert.ok(expiryStore !== undefined);
+      try {
+        await assert.rejects(() => expiryStore.load(), /过期|expired|invalid timestamp/u);
+      } finally {
+        await expiryStore.close();
+      }
+    } finally {
+      Date.now = realNow;
+      await expiredSecrets.close();
+    }
+    // Updating any secret entry in the protected document invalidates authentication as well.
+    const secondDamaged = readFileSync(credentialFile, 'utf8');
+    const document = JSON.parse(secondDamaged) as { entries: Record<string, string> };
+    const keyName = 'oidc.login.state';
+    const encrypted = document.entries[keyName];
+    assert.ok(encrypted !== undefined);
+    document.entries[keyName] = encrypted.slice(0, -1) + (encrypted.endsWith('0') ? '1' : '0');
+    writeFileSync(credentialFile, JSON.stringify(document), 'utf8');
+    const afterDamagedPath = await invoke(['callback', '--code', 'authorization-code', '--state', secondState]);
+    assert.equal(afterDamagedPath.code, 1);
+    assert.equal(afterDamagedPath.stderr.includes(clientSecret), false);
+    assert.equal(afterDamagedPath.stderr.includes(secondState), false);
+    assert.equal(requests.filter((entry) => entry.url === '/token').length, 2);
+  } finally {
+    if (oldHome === undefined) delete process.env[ENV.home];
+    else process.env[ENV.home] = oldHome;
+    await new Promise<void>((resolve, reject) => server.close((error) => error === undefined ? resolve() : reject(error)));
+    rmSync(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   }
 });

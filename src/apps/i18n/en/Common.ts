@@ -20,6 +20,23 @@ export const COMMON: Readonly<Record<string, string>> = {
     'Invalid auth state: missing issuer/clientId/state/codeVerifier/createdAt',
   'auth state 已过期（超过 10 分钟），请重新 auth login':
     'Auth state has expired (older than 10 minutes); run auth login again',
+  'OIDC 登录需要 Windows DPAPI（当前环境无法安全保存中间态）\n':
+    'OIDC login requires Windows DPAPI; this environment cannot safely persist intermediate state\n',
+  '无法清除旧的明文 OIDC 登录中间态': 'Could not remove the legacy plaintext OIDC login state',
+  '无法安全读取 OIDC 登录中间态': 'Could not securely read the OIDC login state',
+  '警告：登录成功但未能清除受保护的 OIDC 登录中间态；请重新执行 auth login\n':
+    'Warning: login succeeded but the protected OIDC login state could not be removed; run auth login again\n',
+  'OIDC 登录中间态格式非法，请重新执行 auth login':
+    'Invalid OIDC login state; run auth login again',
+  '无法安全保存 OIDC 登录中间态': 'Could not securely save the OIDC login state',
+  'OIDC 登录中间态不存在，请先执行 auth login':
+    'No OIDC login state exists; run auth login first',
+  '未能清除 OIDC 登录中间态，请重新执行 auth login':
+    'Could not remove the OIDC login state; run auth login again',
+  'OIDC 登录中间态暂时不可用，请重新执行 auth login':
+    'The OIDC login state is temporarily unavailable; run auth login again',
+  'OIDC 登录中间态已过期或时间无效，请重新执行 auth login':
+    'The OIDC login state has expired or has an invalid timestamp; run auth login again',
   'discovery 未提供 jwks_uri': 'Discovery did not provide jwks_uri',
   'OIDC discovery 文档与已装配配置不一致（issuer/authorization_endpoint）':
     'OIDC discovery document does not match the assembled configuration (issuer/authorization_endpoint)',
