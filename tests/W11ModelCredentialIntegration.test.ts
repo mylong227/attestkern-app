@@ -16,6 +16,7 @@ import { OsDpapiCredentialStore } from '../src/apps/server/services/security/OsD
 import { SecretProvider } from '../src/apps/server/services/security/SecretProvider.ts';
 import type { SecretBackend } from '../src/apps/server/services/security/SecretBackend.ts';
 import { ENV } from '@attestkern/app-contracts';
+import { DoctorRunner } from '../src/apps/cli/DoctorRunner.ts';
 
 function storeFor(directory: string, credentials: ModelCredentialStore): ServerConfigStore {
   const runtimeHome = runtimeHomeFor(directory);
@@ -697,6 +698,80 @@ test('W11 探测失败：缺失、解码失败或后端不可用的受管引用�
     }
   } finally {
     await realSecrets.close();
+    await new Promise<void>((resolve, reject) => server.close((error) => error === undefined ? resolve() : reject(error)));
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('W11 doctor：受管凭据探针用真实 DPAPI 解析一次，失败不做匿名请求或泄漏引用', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'attestkern-w11-doctor-'));
+  const runtimeHome = runtimeHomeFor(directory);
+  const workspace = join(directory, 'workspace');
+  mkdirSync(join(runtimeHome, 'plugins'), { recursive: true });
+  mkdirSync(workspace, { recursive: true });
+  const credentialFile = join(runtimeHome, 'credentials', 'model-credentials.json');
+  const secret = `sk-w11-doctor-${process.pid}-${Date.now()}-${'d'.repeat(22)}`;
+  const requests: Array<{ url?: string; authorization?: string }> = [];
+  const server = createServer((req, res) => {
+    requests.push({
+      ...(req.url !== undefined ? { url: req.url } : {}),
+      ...(req.headers.authorization !== undefined ? { authorization: req.headers.authorization } : {}),
+    });
+    res.setHeader('content-type', 'application/json');
+    res.end(JSON.stringify({ data: [{ id: 'doctor-real-model' }] }));
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const address = server.address();
+  assert.ok(address !== null && typeof address !== 'string');
+  const endpoint = `http://127.0.0.1:${String(address.port)}/v1`;
+  const secrets = new SecretProvider({ os: new OsCredentialBackend(new OsDpapiCredentialStore(credentialFile)) });
+  const creator = new ModelCredentialStore(secrets);
+  const oldHome = process.env[ENV.home];
+  process.env[ENV.home] = runtimeHome;
+  try {
+    const reference = await creator.create('top', secret);
+    const configPath = join(runtimeHome, 'attestkern.json');
+    writeFileSync(configPath, JSON.stringify({
+      modelAdapter: 'openai', baseUrl: endpoint, model: 'doctor-model',
+      apiKey: reference,
+      providerPresets: [{
+        id: 'openai', label: 'Doctor loopback', adapter: 'openai', baseUrl: endpoint,
+        defaultModel: 'doctor-model', models: ['doctor-model'], needsKey: true,
+        reasoningEffort: [], notes: 'test-preset',
+      }],
+    }), 'utf8');
+    // Doctor reaches the loopback provider with a short-lived decrypted key.
+    const healthy = await DoctorRunner.runDoctor({ workspaceRoot: workspace, configPath, probeModel: true });
+    assert.equal(healthy.modelProbe?.attempted, true);
+    assert.equal(healthy.modelProbe?.ok, true, JSON.stringify(healthy.modelProbe));
+    assert.equal(healthy.modelProbe?.detail?.includes(reference), false);
+    assert.equal(JSON.stringify(healthy).includes(secret), false);
+    assert.deepEqual(requests.map((request) => [request.url, request.authorization]), [
+      ['/v1/models', `Bearer ${secret}`],
+    ]);
+    // Corrupt the DPAPI document; doctor fails closed without parser text or anonymous fallback.
+    const damaged = readFileSync(credentialFile, 'utf8');
+    writeFileSync(credentialFile, damaged.slice(0, -1) + (damaged.endsWith('0') ? '1' : '0'));
+    const corrupt = await DoctorRunner.runDoctor({ workspaceRoot: workspace, configPath, probeModel: true });
+    assert.equal(corrupt.modelProbe?.attempted, true);
+    assert.equal(corrupt.modelProbe?.ok, false);
+    assert.equal(corrupt.modelProbe?.detail, 'Doctor loopback 不可达：受管模型凭据暂不可用，请重新保存 API Key');
+    assert.equal(JSON.stringify(corrupt).includes(reference), false);
+    assert.equal(JSON.stringify(corrupt).includes('DPAPI'), false);
+    assert.equal(requests.length, 1, 'doctor does not fall back to anonymous probing');
+    // Restore to verify a later doctor probe can succeed again.
+    writeFileSync(credentialFile, damaged);
+    const restored = await DoctorRunner.runDoctor({ workspaceRoot: workspace, configPath, probeModel: true });
+    assert.equal(restored.modelProbe?.ok, true);
+    assert.equal(requests.length, 2);
+    // A raw config with an unavailable credential must remain non-network as well.
+    const plain = await DoctorRunner.runDoctor({ workspaceRoot: workspace, configPath: join(workspace, 'no-config.json'), probeModel: true });
+    assert.equal(plain.modelProbe?.attempted, false);
+    assert.equal(requests.length, 2);
+  } finally {
+    if (oldHome === undefined) delete process.env[ENV.home];
+    else process.env[ENV.home] = oldHome;
+    await secrets.close();
     await new Promise<void>((resolve, reject) => server.close((error) => error === undefined ? resolve() : reject(error)));
     rmSync(directory, { recursive: true, force: true });
   }

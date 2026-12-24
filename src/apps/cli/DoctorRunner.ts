@@ -9,9 +9,14 @@ import { NetworkEgressGuard } from '../../host/kernel/adapters-sandbox.ts';
 import { SandboxCapabilityTable } from '../../host/kernel/adapters-sandbox.ts';
 import { SandboxManager } from '../../host/kernel/adapters-sandbox.ts';
 import { ToolOutputTrust } from '../../host/kernel/security.ts';
-import { ConfigError, providerPresets } from '../../host/kernel/config.ts';
+import { ConfigError, configFile, providerPresets } from '../../host/kernel/config.ts';
 import type { ProviderPreset } from '../../host/kernel/config.ts';
 import { ProviderProbe } from '../server/services/ProviderProbe.ts';
+import { CredentialBackedModel } from '../server/services/CredentialBackedModel.ts';
+import { OsCredentialBackend } from '../server/services/security/OsCredentialBackend.ts';
+import { OsDpapiCredentialStore } from '../server/services/security/OsDpapiCredentialStore.ts';
+import { SecretProvider } from '../server/services/security/SecretProvider.ts';
+import { SsrfPolicy } from '../../host/kernel/security.ts';
 import { ServeDefaults } from './ServeDefaults.ts';
 import {
   InjectionSelfCheck,
@@ -161,7 +166,7 @@ export class DoctorRunner {
     // ⑧ 模型连通性探测（2026-11 新增）：仅 `--probe-model` 时发一次 /models；
     // 结果只作 info（网络问题不该让「环境诊断」退出码变红——那是配置/安装问题的信号）。
     const modelProbe = opts.probeModel === true
-      ? await this.probeModel(workspaceRoot)
+      ? await this.probeModel(workspaceRoot, opts.configPath)
       : { attempted: false, detail: AppText.t('未开启（--probe-model 可探测模型连通性）') };
 
     return {
@@ -259,19 +264,27 @@ export class DoctorRunner {
    * @param workspaceRoot 工作区根（向上找配置文件）。
    * @returns 探测结果。
    */
-  private async probeModel(workspaceRoot: string): Promise<ModelProbeStatus> {
+  private async probeModel(workspaceRoot: string, configPath?: string): Promise<ModelProbeStatus> {
     try {
-      const path = this.findConfig(workspaceRoot) ?? this.userConfigPath();
+      const path = configPath ?? this.findConfig(workspaceRoot) ?? this.userConfigPath();
       if (path === undefined || !existsSync(path)) {
         return { attempted: false, detail: AppText.t('未找到配置文件（先运行 attestkern init）') };
       }
-      const file = this.decodeJsonObject(readFileSync(path, 'utf8'));
-      if (file.modelAdapter === 'mock') {
+      // Keep the mock short-circuit independent of full runtime schema validation.
+      const raw = this.decodeJsonObject(readFileSync(path, 'utf8'));
+      if (raw['modelAdapter'] === 'mock') {
         return { attempted: false, detail: AppText.t('mock 适配器（脚本化应答，无需联网）') };
       }
-      const presets = providerPresets.resolve();
+      // Use the runtime's layered, trusted and DPAPI-aware loading instead of
+      // treating a sealed ciphertext or managed reference as a Bearer token.
+      const file = configFile.loadLayered({
+        workspace: workspaceRoot,
+        ...(configPath === undefined ? {} : { configPath }),
+        trust: { grant: false },
+      });
+      const presets = providerPresets.resolve(file.providerPresets);
       const topKey = typeof file.apiKey === 'string' ? file.apiKey : undefined;
-      const keys = (file['providerKeys'] ?? {}) as Record<string, string>;
+      const keys = file.providerKeys ?? {};
       const matched =
         presets.find((p) => typeof file.baseUrl === 'string' && file.baseUrl === p.baseUrl) ??
         presets.find(
@@ -286,7 +299,13 @@ export class DoctorRunner {
       }
       const preset: ProviderPreset = matched;
       const key = keys[preset.id] ?? topKey;
-      const result = await ProviderProbe.probeProvider(preset, key);
+      const policy = SsrfPolicy.resolveSsrfPolicy(file.ssrfPolicy);
+      let result: Awaited<ReturnType<typeof ProviderProbe.probeProvider>>;
+      if (CredentialBackedModel.isReference(key)) {
+        result = await this.probeManagedModel(preset, key, policy);
+      } else {
+        result = await ProviderProbe.probeProvider(preset, key, policy);
+      }
       return {
         attempted: true,
         ok: result.ok,
@@ -296,6 +315,35 @@ export class DoctorRunner {
       };
     } catch (error) {
       return { attempted: true, ok: false, detail: `探测失败：${this.jsonErrorDetail(error)}` };
+    }
+  }
+
+  /** Resolve a managed model reference for one diagnostic probe and release it immediately. */
+  private async probeManagedModel(
+    preset: ProviderPreset,
+    reference: string,
+    policy: ReturnType<typeof SsrfPolicy.resolveSsrfPolicy>,
+  ): Promise<Awaited<ReturnType<typeof ProviderProbe.probeProvider>>> {
+    const unavailable = {
+      id: preset.id, label: preset.label, configured: true, ok: false, models: preset.models,
+      source: 'none' as const, error: AppText.t('受管模型凭据暂不可用，请重新保存 API Key'),
+    };
+    if (!OsDpapiCredentialStore.isAvailable()) return unavailable;
+    const secrets = new SecretProvider({
+      os: new OsCredentialBackend(new OsDpapiCredentialStore(join(AttestHome.dir(), 'credentials', 'model-credentials.json'))),
+    });
+    let handle: Awaited<ReturnType<SecretProvider['issueHandle']>>;
+    try {
+      handle = await secrets.issueHandle(reference);
+    } catch {
+      await secrets.close().catch(() => undefined);
+      return unavailable;
+    }
+    try {
+      return await handle.use((secret) => ProviderProbe.probeProvider(preset, secret, policy));
+    } finally {
+      handle.dispose();
+      await secrets.close().catch(() => undefined);
     }
   }
 
