@@ -8,6 +8,10 @@ import { ModelEffortTable } from './ModelEffortTable.ts';
 import { ProviderProbe } from './ProviderProbe.ts';
 import { ProviderConfigService, projectConfigs } from './ProviderConfigService.ts';
 import { SsrfPolicy } from '../../../host/kernel/security.ts';
+import { AppText } from '../../i18n/AppText.ts';
+import { AppError } from '../runtime/AppError.ts';
+import { PROVIDER_PROBE_SOURCE } from '@attestkern/app-contracts';
+import type { ProviderProbeResult } from './ProviderProbe.ts';
 
 /** 单厂商实测缓存项。 */
 export interface ProviderProbeCacheEntry {
@@ -104,11 +108,11 @@ export class ModelCatalogService {
       ) {
         key = file.apiKey;
       }
-      const probed = await this.withResolvedKey(key, (resolved) => ProviderProbe.probeProvider(
+      const probed = await this.probeWithKey(
         preset,
-        resolved,
+        key,
         SsrfPolicy.resolveSsrfPolicy(file.ssrfPolicy),
-      ));
+      );
       results.push(probed);
       this.rememberProbe(preset.id, { ok: probed.ok, models: probed.models });
     }
@@ -271,26 +275,63 @@ export class ModelCatalogService {
   public async cacheProbe(preset: ProviderPreset, key: string | undefined): Promise<void> {
     // 启用即实测：探测真实 /models 清单进缓存，Composer 下拉立即显示真实可用模型。
     // 探测失败不阻断启用（fail-open 到预设清单），错误由下次「检测」刷新。
-    const probed = await this.withResolvedKey(key, (resolved) => ProviderProbe.probeProvider(
+    const probed = await this.probeWithKey(
       preset,
-      resolved,
+      key,
       SsrfPolicy.resolveSsrfPolicy(this.fileConfig().ssrfPolicy),
-    ));
+    );
     this.rememberProbe(preset.id, { ok: probed.ok, models: probed.models });
   }
 
-  /** Resolve a stored credential only for the duration of one network probe. */
-  private async withResolvedKey<T>(key: string | undefined, consume: (key: string | undefined) => Promise<T>): Promise<T> {
-    if (CredentialBackedModel.isReference(key)) {
-      if (this.secrets === undefined) return consume(undefined);
-      const handle = await this.secrets.issueHandle(key);
-      try {
-        return await handle.use((secret) => consume(secret));
-      } finally {
-        handle.dispose();
-      }
+  /**
+   * Resolve one managed reference only while its network probe is in flight.
+   * A missing/unavailable reference is an unavailable credential, never an
+   * anonymous probe or an error that aborts the rest of the provider list.
+   */
+  private async probeWithKey(
+    preset: ProviderPreset,
+    key: string | undefined,
+    ssrfPolicy: SsrfPolicy,
+  ): Promise<ProviderProbeResult> {
+    if (!CredentialBackedModel.isReference(key)) {
+      return ProviderProbe.probeProvider(preset, key, ssrfPolicy);
     }
-    return consume(key);
+    if (this.secrets === undefined) return this.unavailableCredential(preset);
+    let handle: Awaited<ReturnType<SecretProvider['issueHandle']>>;
+    try {
+      handle = await this.secrets.issueHandle(key);
+    } catch (error) {
+      if (error instanceof AppError) return this.unavailableCredential(preset);
+      throw error;
+    }
+    try {
+      return await handle.use(async (secret) => {
+        try {
+          return await ProviderProbe.probeProvider(preset, secret, ssrfPolicy);
+        } catch (error) {
+          if (error instanceof AppError) return this.unavailableCredential(preset);
+          throw error;
+        }
+      });
+    } catch (error) {
+      if (error instanceof AppError) return this.unavailableCredential(preset);
+      throw error;
+    } finally {
+      handle.dispose();
+    }
+  }
+
+  /** Fixed probe failure for stored credentials that cannot be resolved; never include the reference or backend error. */
+  private unavailableCredential(preset: ProviderPreset): ProviderProbeResult {
+    return {
+      id: preset.id,
+      label: preset.label,
+      configured: true,
+      ok: false,
+      models: preset.models,
+      source: PROVIDER_PROBE_SOURCE.none,
+      error: AppText.t('受管模型凭据暂不可用，请重新保存 API Key'),
+    };
   }
 
   /**

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -14,6 +14,7 @@ import { ServerConfigStore } from '../src/apps/server/services/ServerConfigStore
 import { OsCredentialBackend } from '../src/apps/server/services/security/OsCredentialBackend.ts';
 import { OsDpapiCredentialStore } from '../src/apps/server/services/security/OsDpapiCredentialStore.ts';
 import { SecretProvider } from '../src/apps/server/services/security/SecretProvider.ts';
+import type { SecretBackend } from '../src/apps/server/services/security/SecretBackend.ts';
 import { ENV } from '@attestkern/app-contracts';
 
 function storeFor(directory: string, credentials: ModelCredentialStore): ServerConfigStore {
@@ -557,6 +558,145 @@ test('W11 AppServer：config.update 生成真实 DPAPI 引用，下一回合用�
     await harness.close();
     const internals = harness.app as unknown as { services?: { secretsClosed?: boolean } };
     assert.equal(internals.services?.secretsClosed, true);
+    await new Promise<void>((resolve, reject) => server.close((error) => error === undefined ? resolve() : reject(error)));
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('W11 探测失败：缺失、解码失败或后端不可用的受管引用不发送匿名请求或伪造成功', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'attestkern-w11-probe-fail-'));
+  const runtimeHome = runtimeHomeFor(directory);
+  const credentialFile = join(runtimeHome, 'credentials', 'model-credentials.json');
+  const secret = `sk-w11-probe-backend-failure-${process.pid}-${Date.now()}-${'f'.repeat(22)}`;
+  const realSecrets = new SecretProvider({ os: new OsCredentialBackend(new OsDpapiCredentialStore(credentialFile)) });
+  const requests: Array<{ url?: string; authorization?: string }> = [];
+  const server = createServer((req, res) => {
+    requests.push({
+      ...(req.url !== undefined ? { url: req.url } : {}),
+      ...(req.headers.authorization !== undefined ? { authorization: req.headers.authorization } : {}),
+    });
+    res.setHeader('content-type', 'application/json');
+    res.end(JSON.stringify({ data: [{ id: 'must-not-be-probed-anonymously' }] }));
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const address = server.address();
+  assert.ok(address !== null && typeof address !== 'string');
+  const endpoint = `http://127.0.0.1:${String(address.port)}/v1`;
+  try {
+    const creator = new ModelCredentialStore(realSecrets);
+    const validRef = await creator.create('provider', secret);
+    const damagedRef = await creator.create('provider', `${secret}-damaged`);
+    const missingRef = 'modelcred.provider.' + 'b'.repeat(24);
+    // Corrupt the real DPAPI ciphertext, then mix unavailable, missing and valid providers.
+    const document = JSON.parse(readFileSync(credentialFile, 'utf8')) as {
+      version: number;
+      entries: Record<string, string>;
+    };
+    const key = damagedRef;
+    const sealed = document.entries[key] ?? '';
+    assert.ok(sealed.length > 16);
+    document.entries[key] = sealed.slice(0, -1) + (sealed.endsWith('0') ? '1' : '0');
+    writeFileSync(credentialFile, JSON.stringify(document));
+    const noProvider = 'modelcred.provider.' + 'd'.repeat(24);
+    const definitions = [
+      { id: 'w11-probe-missing', ref: missingRef, ok: false },
+      { id: 'w11-probe-corrupt', ref: damagedRef, ok: false },
+      { id: 'w11-probe-no-secrets', ref: noProvider, ok: false },
+      { id: 'w11-probe-healthy', ref: validRef, ok: true },
+    ] as const;
+    const presets = definitions.map((item) => ({
+      id: item.id,
+      label: item.id,
+      adapter: 'openai' as const,
+      baseUrl: endpoint,
+      defaultModel: `${item.id}-fallback`,
+      needsKey: true,
+      models: [`${item.id}-preset-fallback`],
+      reasoningEffort: [],
+      notes: 'attestkern-provider-config:openai-compatible',
+    }));
+    const providerKeys = Object.fromEntries(definitions.map((item) => [item.id, item.ref]));
+    const withSecrets = new ModelCatalogService({
+      fileConfig: () => ({ modelAdapter: 'openai', baseUrl: endpoint, providerPresets: presets, providerKeys }),
+      adapterOverride: () => undefined,
+      secrets: realSecrets,
+    });
+    const missing = await withSecrets.probe({ provider: 'w11-probe-missing' }) as {
+      providers: Array<{ id: string; configured: boolean; ok: boolean; source: string; error?: string; models: string[] }>;
+    };
+    assert.equal(missing.providers[0]?.configured, true);
+    assert.equal(missing.providers[0]?.ok, false);
+    assert.equal(missing.providers[0]?.source, 'none');
+    assert.deepEqual(missing.providers[0]?.models, ['w11-probe-missing-preset-fallback']);
+    const corrupt = await withSecrets.probe({ provider: 'w11-probe-corrupt' }) as typeof missing;
+    assert.equal(corrupt.providers[0]?.configured, true);
+    assert.equal(corrupt.providers[0]?.ok, false);
+    assert.equal(corrupt.providers[0]?.source, 'none');
+    assert.equal(JSON.stringify(corrupt).includes('must-not-be-probed-anonymously'), false);
+    assert.equal(JSON.stringify(corrupt).includes('Corrupt') || JSON.stringify(corrupt).includes('decrypt'), false);
+    assert.equal(requests.length, 0, 'unavailable managed credentials never become anonymous requests');
+    // A missing SecretProvider is also not equivalent to an intentionally anonymous local provider.
+    const noSecrets = new ModelCatalogService({
+      fileConfig: () => ({ modelAdapter: 'openai', baseUrl: endpoint, providerPresets: presets, providerKeys }),
+      adapterOverride: () => undefined,
+      secrets: undefined,
+    });
+    const isolated = await noSecrets.probe({ provider: 'w11-probe-no-secrets' }) as typeof missing;
+    assert.equal(isolated.providers[0]?.ok, false);
+    assert.equal(isolated.providers[0]?.configured, true);
+    assert.equal(requests.length, 0, 'reference without a credential host does not send anonymous requests');
+    // Restore a valid DPAPI credential so a real probe can resolve and release its handle.
+    document.entries[key] = sealed;
+    writeFileSync(credentialFile, JSON.stringify(document));
+    const all = await withSecrets.probe({}) as typeof missing;
+    const definitionIds = new Set<string>(definitions.map((item) => item.id));
+    assert.deepEqual(
+      all.providers.filter((entry) => definitionIds.has(entry.id)).map((entry) => [entry.id, entry.ok]),
+      definitions.map((item) => [item.id, item.id === 'w11-probe-corrupt' ? true : item.ok]),
+    );
+    assert.deepEqual(
+      requests.map((request) => [request.url, request.authorization]).sort(),
+      [
+        ['/v1/models', `Bearer ${secret}`],
+        ['/v1/models', `Bearer ${secret}-damaged`],
+      ].sort(),
+      'only the two restored provider credentials are probed',
+    );
+    assert.equal(JSON.stringify(all).includes(secret), false);
+    assert.equal(JSON.stringify(all).includes('modelcred.'), false);
+    assert.equal((realSecrets as unknown as { handles: Set<unknown> }).handles.size, 0);
+    // Ensure cacheProbe also uses the same unavailable failure without leaking backend errors.
+    const mixed = new SecretProvider({ os: (() => {
+      const backend = new OsCredentialBackend(new OsDpapiCredentialStore(credentialFile));
+      const original = backend.get.bind(backend);
+      backend.get = async (name: string) => {
+        if (name === 'modelcred.provider.' + 'e'.repeat(24)) throw new Error(`backend leak ${secret}`);
+        return original(name);
+      };
+      return backend;
+    })() as SecretBackend });
+    try {
+      const backendRef = 'modelcred.provider.' + 'e'.repeat(24);
+      const failing = new ModelCatalogService({
+        fileConfig: () => ({
+          modelAdapter: 'openai', baseUrl: endpoint, providerPresets: [presets[0]!],
+          providerKeys: { [presets[0]!.id]: backendRef },
+        }),
+        adapterOverride: () => undefined,
+        secrets: mixed,
+      });
+      await failing.cacheProbe(presets[0]!, backendRef);
+      const catalog = failing.catalog() as { configs: Array<{ status: string; error?: string }> };
+      assert.equal(catalog.configs[0]?.status, 'err');
+      assert.equal(JSON.stringify(failing.catalog()).includes(secret), false);
+      assert.equal(JSON.stringify(failing.catalog()).includes(backendRef), false);
+      assert.equal(requests.length, 2);
+      assert.equal((mixed as unknown as { handles: Set<unknown> }).handles.size, 0);
+    } finally {
+      await mixed.close();
+    }
+  } finally {
+    await realSecrets.close();
     await new Promise<void>((resolve, reject) => server.close((error) => error === undefined ? resolve() : reject(error)));
     rmSync(directory, { recursive: true, force: true });
   }

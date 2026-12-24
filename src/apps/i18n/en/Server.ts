@@ -136,6 +136,7 @@ export const SERVER: Readonly<Record<string, string>> = {
   '不支持的文件类型：': 'Unsupported file type: ',
   '读取失败：': 'Read failed: ',
   '未配置 API Key': 'API key is not configured',
+  '受管模型凭据暂不可用，请重新保存 API Key': 'The managed model credential is unavailable. Save the API key again.',
   '读取失败: ': 'Read failed: ',
   'trace.read 需要非空 sessionId': 'trace.read requires a non-empty sessionId',
   '【本会话目标】': '[Session goal]',
