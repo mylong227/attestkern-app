@@ -10,6 +10,8 @@ import { StorageRuntime } from '../src/apps/server/storage/StorageRuntime.ts';
 import { CollaborationCommandValidator } from '../packages/contracts/src/collaboration/CollaborationCommandValidator.ts';
 import { CollaborationRpcMethods } from '../packages/contracts/src/collaboration/CollaborationRpcMethods.ts';
 import { CollaborationInput } from '../src/apps/server/services/collaboration/CollaborationInput.ts';
+import { READ_ONLY_RPC_METHODS } from '../src/apps/server/core/RpcAccessPolicy.ts';
+import { RPC } from '@attestkern/app-contracts';
 import type { DeliveryOrder } from '../src/types/delivery/DeliveryOrder.ts';
 
 function order(id: string, requestId: string): DeliveryOrder {
@@ -56,7 +58,10 @@ test('delivery order state matrix rejects skipping lifecycle and freezes accepte
 test('collaboration scoped commands reject unknown fields and legacy op smuggling', () => {
   assert.equal(CollaborationRpcMethods.find('collaboration.order.start')?.op, COLLAB_OP.delivery.start);
   assert.equal(CollaborationRpcMethods.readOnly().includes('collaboration.order.start'), false);
-  assert.equal(CollaborationRpcMethods.readOnly().includes('collaboration.snapshot'), true);
+  assert.equal(CollaborationRpcMethods.readOnly().includes('collaboration.snapshot'), false, 'snapshot persists refresh receipts and cannot be exposed to read-only instances');
+  assert.equal(CollaborationRpcMethods.readOnly().includes('collaboration.pr.sync'), false, 'PR sync writes remote check state and cannot be exposed to read-only instances');
+  assert.equal(READ_ONLY_RPC_METHODS.has(RPC.collaboration.snapshot), false);
+  assert.equal(READ_ONLY_RPC_METHODS.has(RPC.collaboration.pr.sync), false);
   const valid = CollaborationCommandValidator.scoped('collaboration.order.start', { id: 'o1', orderVersion: 1 });
   assert.equal(valid.op, COLLAB_OP.delivery.start);
   assert.throws(() => CollaborationCommandValidator.scoped('collaboration.order.start', { id: 'o1', orderVersion: 1, unexpected: true }), /Invalid collaboration command/);

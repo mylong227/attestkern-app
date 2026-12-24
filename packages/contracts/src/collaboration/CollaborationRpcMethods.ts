@@ -106,9 +106,9 @@ export class CollaborationRpcMethods {
 
   public static all(): readonly CollaborationRpcDefinition[] { return this.definitions; }
 
-  /** Methods that never mutate durable state; candidates for READ_ONLY_RPC_METHODS. */
+  /** Read-only RPC allowlist: snapshot/sync persist refresh receipts, so they are intentionally excluded. */
   public static readOnly(): readonly string[] {
-    return this.definitions.filter((entry) => ['snapshot', 'delivery.inspect', 'budget.estimate', 'pr.sync'].includes(entry.op)).map((entry) => entry.method);
+    return this.definitions.filter((entry) => ['delivery.inspect', 'budget.estimate'].includes(entry.op)).map((entry) => entry.method);
   }
 
   public static find(method: string): CollaborationRpcDefinition | undefined {

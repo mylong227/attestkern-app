@@ -72,8 +72,6 @@ export const READ_ONLY_RPC_METHODS: ReadonlySet<string> = new Set([
   RPC.operations.events,
   RPC.collaboration.budget.estimate,
   RPC.collaboration.order.inspect,
-  RPC.collaboration.pr.sync,
-  RPC.collaboration.snapshot,
   RPC.trace.read,
   RPC.usage.stats,
   RPC.vault.list,
