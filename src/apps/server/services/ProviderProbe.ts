@@ -175,16 +175,27 @@ export class ProviderProbe {
     if (preset.needsKey && (apiKey === undefined || apiKey.length === 0)) {
       throw new ConfigError(`厂商 ${preset.label} 未配置 API Key，无法启用（fail-closed）`);
     }
+    return ProviderProbe.buildModelForAdapter(preset.adapter, preset.baseUrl, apiKey ?? '', pickedModel, preset.label);
+  }
+
+  /** Build a real adapter from an already effective endpoint and a short-lived credential. */
+  public static buildModelForAdapter(
+    adapter: string,
+    baseUrl: string,
+    apiKey: string,
+    model: string,
+    label: string = adapter,
+  ): ModelPort {
     // 适配器名 → 构造器走一张表（`adapters/model/modelAdapterRegistry.ts`）：此前本函数自带
     // `if (preset.adapter === 'anthropic') …` 分支，与 cliBuildConfig.buildModel / configBuilder
     // 各写一遍（审计 §3.4）。此处只需把厂商预设端点与 Key 交给表。
-    const spec = modelAdapterRegistry.get(preset.adapter);
+    const spec = modelAdapterRegistry.get(adapter);
     if (spec === undefined) {
       throw new ConfigError(
-        `厂商 ${preset.label} 的 adapter "${preset.adapter}" 未登记于模型适配器注册表`,
+        `厂商 ${label} 的 adapter "${adapter}" 未登记于模型适配器注册表`,
       );
     }
-    return spec.create({ baseUrl: preset.baseUrl, apiKey: apiKey ?? '', model: pickedModel });
+    return spec.create({ baseUrl, apiKey, model });
   }
 
   /**

@@ -324,6 +324,7 @@ export class AppServer {
         { name: 'wait-for-turns', required: true, run: (signal) => this.waitForActiveTurns(signal) },
         { name: 'release-session-leases', required: true, run: () => { this.services.closeSessionLeases(); } },
         { name: 'stop-plugins', required: true, run: () => this.services.plugins.shutdown() },
+        { name: 'close-secrets', required: true, run: () => this.services.closeSecrets?.() },
       ],
     });
     try {
@@ -341,6 +342,7 @@ export class AppServer {
         this.lifecycle.markFailed('shutdown_incomplete');
       }
     } finally {
+      await this.services.closeSecrets?.();
       // 关闭存储不可被超时跳过；未完成的运行期操作已在 DrainController 各阶段尝试收尾。
       this.services.closeStorage();
       this.runtimeLog?.close();

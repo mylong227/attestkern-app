@@ -70,6 +70,10 @@ import { AppError } from '../runtime/AppError.ts';
 import { StorageRuntime } from '../storage/StorageRuntime.ts';
 import { OperationsRepository } from '../operations/OperationsRepository.ts';
 import { OperationService } from '../operations/OperationService.ts';
+import { SecretProvider } from '../services/security/SecretProvider.ts';
+import { OsCredentialBackend } from '../services/security/OsCredentialBackend.ts';
+import { OsDpapiCredentialStore } from '../services/security/OsDpapiCredentialStore.ts';
+import { ModelCredentialStore } from '../services/ModelCredentialStore.ts';
 
 /**
  * AppServer 共享服务门面 —— 原 6 层继承链（Base/Handlers/Surface/Governance/Observability/Vault）
@@ -105,6 +109,17 @@ export class ServerServices {
   }
 
   public async closeDeliveries(): Promise<void> { await this.deliveryCache?.close(); }
+
+  /** Release credential handles and owned backends after dependent work has settled. */
+  public async closeSecrets(): Promise<void> {
+    if (this.secretsClosed) return;
+    this.secretsClosed = true;
+    try {
+      await this.secrets?.close();
+    } catch {
+      // Errors are sanitized at the SecretProvider boundary; storage cleanup must still complete.
+    }
+  }
   public async closeOperations(): Promise<void> { await this.operations.close(); }
   public async closeImpact(): Promise<void> { await this.impact.close(); }
 
@@ -163,6 +178,11 @@ export class ServerServices {
   readonly workspaceTree: WorkspaceTree;
   /** 模型目录与厂商探测。 */
   readonly modelCatalog: ModelCatalogService;
+  /** Unified credential boundary for model credentials; absent when disabled or no backend exists. */
+  readonly secrets: SecretProvider | undefined;
+  /** Opaque references used by the config store before persistence. */
+  readonly modelCredentials: ModelCredentialStore | undefined;
+  private secretsClosed = false;
   /** 配置存储（UI 覆盖 + 落盘 + 工作区列表）。 */
   readonly configStore: ServerConfigStore;
   /** 会话存档读取（用量 / 列表）。 */
@@ -289,10 +309,17 @@ export class ServerServices {
       workspaceRoot,
       ...(this.nativeResearchFs !== undefined ? { native: this.nativeResearchFs } : {}),
     });
+    const osSecretBackend = options.modelOverrideEnabled !== false && OsDpapiCredentialStore.isAvailable()
+      ? new OsCredentialBackend(new OsDpapiCredentialStore(join(this.runtimeRootDirectory('credentials'), 'model-credentials.json')))
+      : undefined;
+    this.secrets = osSecretBackend === undefined ? undefined : new SecretProvider({ os: osSecretBackend });
+    // Only mint references when the matching read path is available to CLI startup as well.
+    this.modelCredentials = this.secrets === undefined ? undefined : new ModelCredentialStore(this.secrets);
     this.modelCatalog = new ModelCatalogService({
       fileConfig: () => this.configStore.fileConfig(),
       adapterOverride: () => this.configStore.adapterOverride(),
       modelDirty: () => this.configStore.modelDirty(),
+      ...(this.secrets === undefined ? {} : { secrets: this.secrets }),
     });
     this.configStore = new ServerConfigStore({
       displayConfig: options.displayConfig ?? {},
@@ -302,6 +329,7 @@ export class ServerServices {
       ...(options.profile !== undefined ? { profile: options.profile } : {}),
       autoApprove: options.autoApprove ?? false,
       probeProvider: (preset, key) => this.modelCatalog.cacheProbe(preset, key),
+      ...(this.modelCredentials === undefined ? {} : { credentials: this.modelCredentials }),
       // 档位/模型等配置变更同时失效图运行端口集：graphPorts 的审批端口按生效档位
       // 解析并随缓存烘焙，只失效 Agent 会让「切档后图运行仍用旧档位」再开一条不生效通路。
       onChanged: () => {

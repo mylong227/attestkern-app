@@ -33,6 +33,11 @@ export class OsDpapiCredentialStore implements OsCredentialStore {
     }
   }
 
+  /** Whether the user-scoped Windows DPAPI backend is available on this host. */
+  public static isAvailable(): boolean {
+    return DpapiCredentialCodec.available();
+  }
+
   public async get(name: string): Promise<string | undefined> {
     OsDpapiCredentialStore.validateName(name);
     const sealed = await this.read();

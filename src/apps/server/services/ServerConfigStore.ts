@@ -10,6 +10,8 @@ import { ProviderConfigService } from './ProviderConfigService.ts';
 import { RuntimeRootConfigLoader } from './RuntimeRootConfigLoader.ts';
 import { UserLevelConfigStore } from './UserLevelConfigStore.ts';
 import { AppError } from '../runtime/AppError.ts';
+import type { ModelCredentialStore } from './ModelCredentialStore.ts';
+import { CredentialBackedModel } from './CredentialBackedModel.ts';
 
 /**
  * 由 config.update 特殊动作**整段构造**的凭据/实例段：按段替换而非深合并。
@@ -52,6 +54,8 @@ export interface ServerConfigStoreDeps {
    * 与 `userHomedir` 同时给出时，配置定位以本项为准；路径展开仍使用 `userHomedir`。
    */
   readonly runtimeConfigRoot?: string | undefined;
+  /** Unified credential backend; isolated stores omit it and retain legacy file-only behavior. */
+  readonly credentials?: ModelCredentialStore | undefined;
 }
 
 /**
@@ -71,6 +75,7 @@ export class ServerConfigStore {
   private readonly runtimeRootConfigs = new RuntimeRootConfigLoader();
   /** 模板化接入配置服务（模板清单 + 实例 patch 计算，无状态）。 */
   private readonly providerConfigs = new ProviderConfigService();
+  private readonly credentials: ModelCredentialStore | undefined;
   /** UI 经 config.update 写入的字段覆盖（落盘 + 实时合并进 fileConfig）。 */
   private overrides: Partial<FileConfig> = {};
 
@@ -92,6 +97,58 @@ export class ServerConfigStore {
    */
   private modelConfigDirty = false;
 
+  /** Provider-managed references reachable from one configuration view. */
+  private secretReferencesIn(config: Partial<FileConfig>): Set<string> {
+    const references = new Set<string>();
+    if (CredentialBackedModel.isReference(config.apiKey)) references.add(config.apiKey);
+    for (const value of Object.values(config.providerKeys ?? {})) {
+      if (CredentialBackedModel.isReference(value)) references.add(value);
+    }
+    return references;
+  }
+
+  /** Replace plaintext candidates with opaque references before any JSON persistence. */
+  private async protectModelSecrets(next: Partial<FileConfig>, created: string[]): Promise<void> {
+    const credentials = this.credentials;
+    if (credentials === undefined) return;
+    const providerKeys = next.providerKeys;
+    const protectedByPlaintext = new Map<string, string>();
+    if (providerKeys !== undefined) {
+      const protectedKeys: Record<string, string> = {};
+      for (const [id, value] of Object.entries(providerKeys)) {
+        if (typeof value !== 'string' || value === '') continue;
+        const reference = credentials.isReference(value) ? value : await credentials.create('provider', value);
+        if (!credentials.isReference(value)) {
+          created.push(reference);
+          if (!protectedByPlaintext.has(value)) protectedByPlaintext.set(value, reference);
+        }
+        Object.defineProperty(protectedKeys, id, { value: reference, enumerable: true, writable: true, configurable: true });
+      }
+      Object.defineProperty(next, 'providerKeys', { value: protectedKeys, enumerable: true, writable: true, configurable: true });
+    }
+    if (typeof next.apiKey === 'string' && next.apiKey !== '' && !credentials.isReference(next.apiKey)) {
+      const matchingProvider = protectedByPlaintext.get(next.apiKey);
+      const reference = matchingProvider ?? await credentials.create('top', next.apiKey);
+      if (matchingProvider === undefined) created.push(reference);
+      Object.defineProperty(next, 'apiKey', { value: reference, enumerable: true, writable: true, configurable: true });
+    }
+  }
+
+  /**
+   * Include durable user-level secrets that this update did not touch, so a
+   * model-only save also migrates legacy plaintext and cannot erase prior keys.
+   */
+  private seedDurableSecrets(next: Partial<FileConfig>, cleared: readonly string[]): void {
+    const durable = this.userLevel.load();
+    for (const key of ['apiKey', 'providerKeys'] as const) {
+      if (cleared.includes(key) || next[key] !== undefined) continue;
+      const value = durable[key];
+      if (value !== undefined) {
+        Object.defineProperty(next, key, { value, enumerable: true, writable: true, configurable: true });
+      }
+    }
+  }
+
   /**
    * @param deps 摘要、初始路径、autoApprove、探测回调与变更回调
    */
@@ -100,6 +157,7 @@ export class ServerConfigStore {
     this.projectReadPath = deps.configPath;
     this.auto = deps.autoApprove;
     this.userLevel = new UserLevelConfigStore(deps.userHomedir, deps.runtimeConfigRoot);
+    this.credentials = deps.credentials;
   }
 
   /** 当前 autoApprove 开关（UI「工具全部自动放行」）。 */
@@ -118,6 +176,11 @@ export class ServerConfigStore {
    */
   public modelDirty(): boolean {
     return this.modelConfigDirty;
+  }
+
+  /** True when effective configuration contains provider-managed model references. */
+  public hasManagedCredentials(): boolean {
+    return this.secretReferencesIn(this.fileConfig()).size > 0;
   }
 
   /**
@@ -321,15 +384,27 @@ export class ServerConfigStore {
           if (key in patch) (next as Record<string, unknown>)[key] = patch[key];
         }
       }
-      this.overrides = next;
-      this.clearedKeys = cleared;
+      if (this.credentials !== undefined) this.seedDurableSecrets(next, cleared);
+      const previousReferences = this.secretReferencesIn(this.userLevel.load());
+      const createdReferences: string[] = [];
       try {
+        if (this.credentials !== undefined) {
+          await this.protectModelSecrets(next, createdReferences);
+        }
+        this.overrides = next;
+        this.clearedKeys = cleared;
         this.persist();
       } catch (error) {
         this.overrides = previousOverrides;
         this.clearedKeys = previousCleared;
+        await this.credentials?.discard(createdReferences);
         throw error;
       }
+      // Only durable user-level references can be retired. A reference from a
+      // lower config layer or one left in the file by an unrelated update stays readable.
+      const remainingReferences = this.secretReferencesIn(this.userLevel.load());
+      const retired = [...previousReferences].filter((reference) => !remainingReferences.has(reference));
+      await this.credentials?.discard(retired);
       if (changesModelIdentity) this.modelConfigDirty = true;
       this.clearedKeys = [];
       AppText.setLocale(next.locale ?? 'zh');

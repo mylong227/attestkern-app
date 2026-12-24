@@ -69,6 +69,9 @@ import type { ExtraTool } from '../../host/kernel/contracts.ts';
 import type { UserResponder } from '../../host/kernel/contracts.ts';
 import type { EventPort } from '../../host/kernel/contracts.ts';
 import { UnconfiguredModel } from './UnconfiguredModel.ts';
+import { CredentialBackedModel } from '../server/services/CredentialBackedModel.ts';
+import { ModelCredentialStore } from '../server/services/ModelCredentialStore.ts';
+import { AppError } from '../server/runtime/AppError.ts';
 import { ENV } from '@attestkern/app-contracts';
 
 /**
@@ -528,7 +531,18 @@ export class CliBuildConfig extends CliCredentialBuild {
       }
       throw new Error(`${spec.id} 适配器需要 --api-key 或环境变量 ${defaults.apiKeyEnv ?? ''}`);
     }
-    return spec.create({ baseUrl: args.baseUrl ?? defaults.baseUrl, model, apiKey });
+    const baseUrl = args.baseUrl ?? defaults.baseUrl;
+    if (CredentialBackedModel.isReference(apiKey)) {
+      const credentials = ModelCredentialStore.openOsDpapi(AttestHome.dir());
+      if (credentials === undefined) {
+        if (options.allowUnconfigured === true) {
+          return new UnconfiguredModel({ adapter: spec.id, model, apiKeyEnv: defaults.apiKeyEnv });
+        }
+        throw AppError.unavailable('The Windows credential store is unavailable for this model key');
+      }
+      return credentials.modelForReference(apiKey, args.modelAdapter, baseUrl, model);
+    }
+    return spec.create({ baseUrl, model, apiKey });
   }
 
   /**

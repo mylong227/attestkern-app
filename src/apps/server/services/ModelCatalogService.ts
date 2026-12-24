@@ -1,6 +1,8 @@
 import { RuntimeConfig } from '../../config/RuntimeConfig.ts';
 import type { FileConfig } from '../../../host/kernel/config.ts';
 import type { ModelPort } from '../../../host/kernel/contracts.ts';
+import { CredentialBackedModel } from './CredentialBackedModel.ts';
+import type { SecretProvider } from './security/SecretProvider.ts';
 import { ProviderPresets, providerPresets, type ProviderPreset } from './ProviderPresets.ts';
 import { ModelEffortTable } from './ModelEffortTable.ts';
 import { ProviderProbe } from './ProviderProbe.ts';
@@ -27,6 +29,8 @@ export interface ModelCatalogDeps {
    * （重试/熔断/成本预算）。否则 UI 只要打开过设置页，熔断与预算就被裸适配器绕过。
    */
   readonly modelDirty?: (() => boolean) | undefined;
+  /** Shared credential boundary used for short-lived model-key handles. */
+  readonly secrets?: SecretProvider | undefined;
 }
 
 /**
@@ -46,6 +50,7 @@ export class ModelCatalogService {
   private readonly adapterOverride: () => string | undefined;
   /** 模型身份是否被本进程改过（未改则继续用启动装配的装饰模型）。 */
   private readonly modelDirty: () => boolean;
+  private readonly secrets: SecretProvider | undefined;
   /**
    * 探测结果缓存：厂商 id → 实测连通状态与真实模型清单。
    * 「检测」按钮与「启用此厂商」时填充；model.catalog 用它把 Composer 下拉
@@ -72,6 +77,7 @@ export class ModelCatalogService {
     this.fileConfig = deps.fileConfig;
     this.adapterOverride = deps.adapterOverride;
     this.modelDirty = deps.modelDirty ?? (() => true);
+    this.secrets = deps.secrets;
   }
 
   /**
@@ -98,11 +104,11 @@ export class ModelCatalogService {
       ) {
         key = file.apiKey;
       }
-      const probed = await ProviderProbe.probeProvider(
+      const probed = await this.withResolvedKey(key, (resolved) => ProviderProbe.probeProvider(
         preset,
-        key,
+        resolved,
         SsrfPolicy.resolveSsrfPolicy(file.ssrfPolicy),
-      );
+      ));
       results.push(probed);
       this.rememberProbe(preset.id, { ok: probed.ok, models: probed.models });
     }
@@ -239,11 +245,20 @@ export class ModelCatalogService {
       file.apiKey ??
       providerKey ??
       (adapter === 'anthropic' ? process.env.ANTHROPIC_API_KEY : process.env.OPENAI_API_KEY);
+    const effectivePreset =
+      file.baseUrl !== undefined ? { ...preset, baseUrl: file.baseUrl } : preset;
+    if (CredentialBackedModel.isReference(apiKey)) {
+      return this.secrets === undefined ? undefined : new CredentialBackedModel(
+        this.secrets,
+        apiKey,
+        effectivePreset.adapter,
+        effectivePreset.baseUrl,
+        file.model !== undefined && file.model.length > 0 ? file.model : effectivePreset.defaultModel,
+      );
+    }
     if (preset.needsKey && (apiKey === undefined || apiKey === '')) {
       return undefined;
     }
-    const effectivePreset =
-      file.baseUrl !== undefined ? { ...preset, baseUrl: file.baseUrl } : preset;
     return ProviderProbe.buildModelForProvider(effectivePreset, apiKey ?? undefined, file.model);
   }
 
@@ -256,12 +271,26 @@ export class ModelCatalogService {
   public async cacheProbe(preset: ProviderPreset, key: string | undefined): Promise<void> {
     // 启用即实测：探测真实 /models 清单进缓存，Composer 下拉立即显示真实可用模型。
     // 探测失败不阻断启用（fail-open 到预设清单），错误由下次「检测」刷新。
-    const probed = await ProviderProbe.probeProvider(
+    const probed = await this.withResolvedKey(key, (resolved) => ProviderProbe.probeProvider(
       preset,
-      key,
+      resolved,
       SsrfPolicy.resolveSsrfPolicy(this.fileConfig().ssrfPolicy),
-    );
+    ));
     this.rememberProbe(preset.id, { ok: probed.ok, models: probed.models });
+  }
+
+  /** Resolve a stored credential only for the duration of one network probe. */
+  private async withResolvedKey<T>(key: string | undefined, consume: (key: string | undefined) => Promise<T>): Promise<T> {
+    if (CredentialBackedModel.isReference(key)) {
+      if (this.secrets === undefined) return consume(undefined);
+      const handle = await this.secrets.issueHandle(key);
+      try {
+        return await handle.use((secret) => consume(secret));
+      } finally {
+        handle.dispose();
+      }
+    }
+    return consume(key);
   }
 
   /**
