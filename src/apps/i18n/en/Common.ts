@@ -29,6 +29,10 @@ export const COMMON: Readonly<Record<string, string>> = {
   'OIDC 登录中间态格式非法，请重新执行 auth login':
     'Invalid OIDC login state; run auth login again',
   '无法安全保存 OIDC 登录中间态': 'Could not securely save the OIDC login state',
+  '无法安全保存 GitHub 凭据，请重新连接': 'Could not securely save the GitHub credential; reconnect GitHub',
+  '请重新连接 GitHub（当前会话未保存可用凭据）': 'Reconnect GitHub; no usable credential is saved for this session',
+  'GitHub 凭据不可用，请重新连接': 'GitHub credential is unavailable; reconnect GitHub',
+  'GitHub 凭据暂时不可用，请稍后重试或重新连接': 'GitHub credential is temporarily unavailable; retry or reconnect GitHub',
   'OIDC 登录中间态不存在，请先执行 auth login':
     'No OIDC login state exists; run auth login first',
   '未能清除 OIDC 登录中间态，请重新执行 auth login':

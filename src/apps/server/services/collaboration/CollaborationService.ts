@@ -24,6 +24,14 @@ import { CollaborationOrganizations } from './CollaborationOrganizations.ts';
 import { CollaborationWebhooks } from './CollaborationWebhooks.ts';
 import { DIGEST_ALGORITHM, DIGEST_ENCODING } from '../DigestAlgorithm.ts';
 import { AppError } from '../../runtime/AppError.ts';
+import { GitHubConnectionStore } from '../security/GitHubConnectionStore.ts';
+import type { GitHubDeliveryClient } from './GitHubDeliveryClient.ts';
+
+/** Optional host wiring for GitHub credentials and API transport. */
+export interface CollaborationServiceOptions {
+  readonly githubCredentials?: GitHubConnectionStore | undefined;
+  readonly githubClient?: GitHubDeliveryClient | undefined;
+}
 
 /** Project facade: the private owner RPC and the member gateway share business rules, not credentials. */
 export class CollaborationService {
@@ -39,7 +47,7 @@ export class CollaborationService {
   private readonly references: CollaborationReferences;
   private readonly organizations: CollaborationOrganizations;
   private readonly webhooks: CollaborationWebhooks;
-  public constructor(private readonly root: string, directory: string, private readonly store: CollaborationStore, private readonly runtime: (model?: ModelPort) => DeliveryRuntimeFactory, project: (repo: string, scope: string, factory: () => DeliveryRuntimeFactory) => Promise<DeliveryProject>, checksCapacity = new DeliveryCapacity(1)) {
+  public constructor(private readonly root: string, directory: string, private readonly store: CollaborationStore, private readonly runtime: (model?: ModelPort) => DeliveryRuntimeFactory, project: (repo: string, scope: string, factory: () => DeliveryRuntimeFactory) => Promise<DeliveryProject>, checksCapacity = new DeliveryCapacity(1), options: CollaborationServiceOptions = {}) {
     this.projectId = createHash(DIGEST_ALGORITHM.sha256).update(process.platform === 'win32' ? root.toLowerCase() : root).digest(DIGEST_ENCODING.hex).slice(0, 24);
     const git = new DeliveryGit(join(directory, 'indices'));
     this.access = new CollaborationAccess(store, this.projectId);
@@ -48,7 +56,8 @@ export class CollaborationService {
     this.budget = new CollaborationBudget(store, this.access, this.projectId);
     this.plans = new CollaborationPlans(store, this.access, this.budget, this.projectId);
     this.execution = new CollaborationExecution(store, this.access, this.budget, this.repositories, git, runtime, project, this.projectId, checksCapacity, directory);
-    this.pulls = new CollaborationPullRequests(store, this.access, this.repositories, this.execution, git);
+    const credentials = options.githubCredentials ?? GitHubConnectionStore.sessionOnly();
+    this.pulls = new CollaborationPullRequests(store, this.access, this.repositories, this.execution, git, options.githubClient, credentials, options.githubCredentials === undefined);
     this.repairs = new CollaborationRepairs(store, this.access, this.plans, this.execution);
     this.organizations = new CollaborationOrganizations(store, this.access, this.projectId);
     this.webhooks = new CollaborationWebhooks(store, this.access, this.repositories, this.execution, this.repairs, directory);
@@ -68,7 +77,7 @@ export class CollaborationService {
       switch (op) {
         case COLLAB_OP.snapshot: break;
         case COLLAB_OP.repository.add: result = await this.repositories.register(actor, input, version()); break;
-        case COLLAB_OP.repository.update: result = await this.repositories.update(actor, id(), input, version()); this.pulls.disconnect(actor, id()); if ('remoteOwner' in input || 'remoteRepository' in input) this.webhooks.disable(actor, id(), this.store.read().version); break;
+        case COLLAB_OP.repository.update: result = await this.repositories.update(actor, id(), input, version()); await this.pulls.disconnect(actor, id()); if ('remoteOwner' in input || 'remoteRepository' in input) this.webhooks.disable(actor, id(), this.store.read().version); break;
         case COLLAB_OP.repository.deactivate: this.repositories.get(id()); this.repositories.deactivate(actor, id(), version()); this.webhooks.disable(actor, id(), this.store.read().version); break;
         case COLLAB_OP.delivery.create: result = this.plans.create(actor, input, version(), await this.references.capture(actor, input)); break;
         case COLLAB_OP.delivery.plan: result = this.plans.save(actor, id(), input, orderVersion()); break;
@@ -97,7 +106,7 @@ export class CollaborationService {
         }
         case COLLAB_OP.team.stop: if (this.access.role(actor) !== COLLAB_ROLE.owner) throw AppError.forbidden('Only the workstation owner may stop the listener'); await this.gateway.close(); this.store.change((state) => { state.settings.team.enabled = false; }); break;
         case COLLAB_OP.github.connect: await this.pulls.connect(actor, id(), CollaborationInput.text(input['token'], 'GitHub token', 1000)); break;
-        case COLLAB_OP.github.disconnect: this.pulls.disconnect(actor, id()); break;
+        case COLLAB_OP.github.disconnect: await this.pulls.disconnect(actor, id()); break;
         case COLLAB_OP.webhook.configure: result = this.webhooks.configure(actor, input, version()); break;
         case COLLAB_OP.webhook.disable: this.webhooks.disable(actor, CollaborationInput.text(input['repositoryId'], 'repository id', 100), version()); break;
         case COLLAB_OP.pr.preview: result = await this.pulls.preview(actor, id(), CollaborationInput.text(input['repositoryId'], 'repository id', 100)); break;

@@ -16,6 +16,7 @@ import { AppError } from '../../runtime/AppError.ts';
 import type { WorkspaceMetadataStore } from '../../storage/WorkspaceMetadataStore.ts';
 import { SqliteDeliveryRepository } from './SqliteDeliveryRepository.ts';
 import type { DeliveryOrderStore } from './DeliveryOrderStore.ts';
+import { GitHubConnectionStore } from '../security/GitHubConnectionStore.ts';
 
 /** Application-wide admission and project registry; active projects stay bound. */
 export class DeliveryService {
@@ -27,6 +28,7 @@ export class DeliveryService {
   private closed = false;
   private readonly collaborations = new Map<string, CollaborationService>();
   private collaborationStore: CollaborationStore | undefined;
+  private githubCredentials: GitHubConnectionStore | undefined;
   public constructor(
     private readonly workspace: () => string,
     private readonly ports: () => Promise<SubagentPortsShape>,
@@ -34,6 +36,7 @@ export class DeliveryService {
     private readonly notify: (event: string, params: Record<string, unknown>) => void,
     private readonly directory = join(AttestHome.dir(), 'deliveries'),
     private readonly metadata?: WorkspaceMetadataStore | undefined,
+    private readonly githubCredentialFile?: string | undefined,
   ) { this.git = new DeliveryGit(join(directory, 'indices')); }
 
   /**
@@ -80,6 +83,7 @@ export class DeliveryService {
   public async close(): Promise<void> {
     this.closed = true;
     await Promise.all([...this.collaborations.values()].map((service) => service.close()));
+    await this.githubCredentials?.close();
     await Promise.allSettled([...this.pending.values()]);
     await Promise.all([...this.projects.values()].map((project) => project.close()));
     this.collaborationStore?.close();
@@ -95,10 +99,18 @@ export class DeliveryService {
         this.collaborationStore = new CollaborationStore(join(this.directory, 'collaboration.sqlite'), true);
         this.collaborationStore.change((state) => { state.settings.team.enabled = false; state.settings.team.port = 0; });
       }
-      service = new CollaborationService(root, this.directory, this.collaborationStore, this.factory, (repo, scope, factory) => this.scopedProject(repo, scope, factory), this.validationCapacity);
+      service = new CollaborationService(root, this.directory, this.collaborationStore, this.factory, (repo, scope, factory) => this.scopedProject(repo, scope, factory), this.validationCapacity, { githubCredentials: this.githubConnectionStore(this.collaborationStore) });
       this.collaborations.set(key, service);
     }
     return service;
+  }
+  /** One shared DPAPI-backed store per host so project scopes cannot overwrite each other's encrypted entries. */
+  private githubConnectionStore(store: CollaborationStore): GitHubConnectionStore {
+    if (this.githubCredentials !== undefined) return this.githubCredentials;
+    this.githubCredentials = this.githubCredentialFile === undefined
+      ? GitHubConnectionStore.sessionOnly()
+      : GitHubConnectionStore.openOsDpapi(this.githubCredentialFile, store.githubCredentialBindings()) ?? GitHubConnectionStore.sessionOnly();
+    return this.githubCredentials;
   }
   private async scopedProject(repo: string, scope: string, factory: () => DeliveryRuntimeFactory): Promise<DeliveryProject> {
     if (this.closed) throw AppError.unavailable('Task center is closing');

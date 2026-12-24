@@ -6,6 +6,8 @@ import type { CollaborationState } from '../../../../types/delivery/Collaboratio
 import { CollaborationStateValidator } from './CollaborationStateValidator.ts';
 import { FileLock } from '../../../../host/kernel/util.ts';
 import { AppError } from '../../runtime/AppError.ts';
+import type { GitHubCredentialBindings } from '../security/GitHubConnectionStore.ts';
+import { GitHubConnectionStore } from '../security/GitHubConnectionStore.ts';
 
 /** SQLite serializes cross-account mutations; no transaction remains open across I/O. */
 export class CollaborationStore {
@@ -14,6 +16,7 @@ export class CollaborationStore {
   private compromised = false;
   private readonly lock: FileLock | undefined;
   private readonly heartbeat: ReturnType<typeof setInterval> | undefined;
+  private readonly githubBindings: GitHubCredentialBindings;
   public constructor(file: string, hostLease = false) {
     mkdirSync(dirname(file), { recursive: true });
     this.lock = hostLease ? new FileLock(file, { leaseMs: 30000, waitMs: 0 }) : undefined;
@@ -26,9 +29,38 @@ export class CollaborationStore {
       this.db.exec('PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000; PRAGMA synchronous=FULL; CREATE TABLE IF NOT EXISTS collaboration (id INTEGER PRIMARY KEY CHECK(id=1), document TEXT NOT NULL)');
       this.db.exec('CREATE TABLE IF NOT EXISTS collaboration_effect_receipts (key TEXT PRIMARY KEY, digest TEXT NOT NULL, result TEXT NOT NULL)');
       this.db.exec("CREATE TABLE IF NOT EXISTS collaboration_repair_intents (key TEXT PRIMARY KEY, repository_id TEXT NOT NULL, pull_id TEXT NOT NULL, order_id TEXT NOT NULL, actor_id TEXT NOT NULL, evidence TEXT NOT NULL, source TEXT NOT NULL, state TEXT NOT NULL CHECK(state IN ('pending','done','failed')), attempts INTEGER NOT NULL DEFAULT 0, result TEXT, error TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)");
+      this.db.exec('CREATE TABLE IF NOT EXISTS collaboration_github_credentials (repository_id TEXT PRIMARY KEY, reference TEXT NOT NULL, updated_at TEXT NOT NULL)');
       this.db.prepare('INSERT OR IGNORE INTO collaboration(id,document) VALUES(1,?)').run(JSON.stringify(this.initial()));
+      // SQLite stores only opaque references; tokens and ciphertext remain in the OS credential store.
+      this.githubBindings = {
+        get: (repositoryId) => {
+          this.assertBindingAccess();
+          const row = this.db.prepare('SELECT reference FROM collaboration_github_credentials WHERE repository_id=?').get(repositoryId);
+          const reference = row?.['reference'];
+          return typeof reference === 'string' && GitHubConnectionStore.isReference(reference) ? reference : undefined;
+        },
+        set: (repositoryId, reference) => {
+          this.assertBindingAccess();
+          if (!GitHubConnectionStore.isReference(reference)) throw AppError.validation('Invalid GitHub credential reference');
+          this.db.prepare('INSERT INTO collaboration_github_credentials(repository_id,reference,updated_at) VALUES(?,?,?) ON CONFLICT(repository_id) DO UPDATE SET reference=excluded.reference,updated_at=excluded.updated_at').run(repositoryId, reference, new Date().toISOString());
+        },
+        remove: (repositoryId) => {
+          this.assertBindingAccess();
+          this.db.prepare('DELETE FROM collaboration_github_credentials WHERE repository_id=?').run(repositoryId);
+        },
+        ids: () => {
+          this.assertBindingAccess();
+          return this.db.prepare('SELECT repository_id FROM collaboration_github_credentials ORDER BY repository_id').all().map((row) => String(row['repository_id']));
+        },
+      };
       this.read();
     } catch (error) { this.closed = true; clearInterval(this.heartbeat); database?.close(); this.lock?.release(); throw error; }
+  }
+  public githubCredentialBindings(): GitHubCredentialBindings { return this.githubBindings; }
+  private assertBindingAccess(): void {
+    if (this.closed) throw AppError.unavailable('Collaboration store is closed');
+    if (this.compromised) throw AppError.conflict('Workstation lease was lost; stop and recover before continuing');
+    this.lock?.assertHeld();
   }
   public read(): CollaborationState {
     if (this.closed) throw AppError.unavailable('Collaboration store is closed');

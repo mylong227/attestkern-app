@@ -104,6 +104,7 @@ export class ServerServices {
       (event, params) => this.options.transport.send(jsonRpc.notify(event, params)),
       this.runtimeRootDirectory('deliveries'),
       this.storage.metadata,
+      join(this.runtimeRootDirectory('credentials'), 'github-connections.json'),
     );
     return this.deliveryCache;
   }
