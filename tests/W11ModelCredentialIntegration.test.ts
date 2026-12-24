@@ -4,6 +4,7 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
+import { createAttestKernel } from '../src/apps/embed/CreateAttestKernel.ts';
 import { CredentialBackedModel } from '../src/apps/server/services/CredentialBackedModel.ts';
 import { CliBuildConfig } from '../src/apps/cli/CliBuildConfig.ts';
 import type { CliArgs } from '../src/apps/cli/ArgParser.ts';
@@ -196,6 +197,23 @@ test('W11 模型引用：真实 DPAPI + loopback HTTP 发送解密后的凭据�
     assert.equal(statuses.length, 1);
     assert.equal(statuses[0]?.configured, true);
     assert.equal(JSON.stringify(statuses).includes(secret), false);
+    const previousHome = process.env[ENV.home];
+    process.env[ENV.home] = runtimeHome;
+    try {
+      const cliModel = new StartupModelProbe().modelFor({
+        modelAdapter: 'openai', apiKey: saved.apiKey, model: 'gpt-4o-mini', baseUrl: endpoint,
+      });
+      assert.equal(cliModel instanceof CredentialBackedModel, true);
+      assert.equal((await cliModel.generate({
+        messages: [{ role: 'user', content: 'from CLI startup' }],
+        tools: [],
+      })).text, 'real-adapter-ok');
+    } finally {
+      if (previousHome === undefined) delete process.env[ENV.home];
+      else process.env[ENV.home] = previousHome;
+    }
+    assert.equal(requests.length, 2);
+    assert.equal(requests[1]?.authorization, `Bearer ${secret}`);
   } finally {
     await readerSecrets.close();
     await new Promise<void>((resolve, reject) => server.close((error) => error === undefined ? resolve() : reject(error)));
@@ -206,3 +224,213 @@ test('W11 模型引用：真实 DPAPI + loopback HTTP 发送解密后的凭据�
 function savedReference(store: ServerConfigStore): string {
   return store.fileConfig().apiKey ?? '';
 }
+
+test('W11 配置回滚：真实 DPAPI 新建后校验失败，恢复内存/磁盘并清掉新建密文', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'attestkern-w11-rollback-'));
+  const runtimeHome = runtimeHomeFor(directory);
+  const credentialFile = join(runtimeHome, 'credentials', 'model-credentials.json');
+  const keptSecret = `sk-w11-kept-${process.pid}-${Date.now()}-${'k'.repeat(20)}`;
+  const rejectedSecret = `sk-w11-rejected-${process.pid}-${Date.now()}-${'r'.repeat(20)}`;
+  const store = storeFor(directory, credentialStoreFor(directory));
+  const inspect = new SecretProvider({ os: new OsCredentialBackend(new OsDpapiCredentialStore(credentialFile)) });
+  try {
+    await store.update({ apiKey: keptSecret, modelAdapter: 'openai', model: 'gpt-4o-mini' });
+    const keptRef = store.fileConfig().apiKey ?? '';
+    assert.equal(CredentialBackedModel.isReference(keptRef), true);
+    const configBytesBefore = readFileSync(join(runtimeHome, 'attestkern.json'), 'utf8');
+    const credentialBytesBefore = readFileSync(credentialFile, 'utf8');
+    await assert.rejects(
+      store.update({ apiKey: rejectedSecret, modelCircuitBreaker: 'invalid' }),
+      /模型熔断|modelCircuitBreaker|布尔|boolean/i,
+    );
+    assert.equal(store.fileConfig().apiKey, keptRef);
+    assert.equal(store.fileConfig().modelCircuitBreaker, undefined);
+    assert.equal(readFileSync(join(runtimeHome, 'attestkern.json'), 'utf8'), configBytesBefore);
+    assert.deepEqual(await inspect.listStatus(), [
+      { reference: keptRef, configured: true, backend: 'os' },
+    ]);
+    assert.equal(readFileSync(credentialFile, 'utf8').includes(Buffer.from(rejectedSecret).toString('hex')), false);
+    // The original handle remains valid; the rejected one was disposed rather than left active.
+    await inspect.clearMemory();
+    const valid = await inspect.issueHandle(keptRef);
+    try {
+      assert.equal(valid.use((value) => value === keptSecret), true);
+    } finally {
+      valid.dispose();
+    }
+    assert.equal(readFileSync(credentialFile, 'utf8'), credentialBytesBefore);
+  } finally {
+    await inspect.close();
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('W11 探测：托管厂商引用经短期句柄真实请求 /models，结束后不保留句柄', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'attestkern-w11-probe-'));
+  const runtimeHome = runtimeHomeFor(directory);
+  const credentialFile = join(runtimeHome, 'credentials', 'model-credentials.json');
+  const secret = `sk-w11-probe-${process.pid}-${Date.now()}-${'p'.repeat(22)}`;
+  const requests: Array<{ url?: string; authorization?: string }> = [];
+  const server = createServer((req, res) => {
+    requests.push({
+      ...(req.url !== undefined ? { url: req.url } : {}),
+      ...(req.headers.authorization !== undefined ? { authorization: req.headers.authorization } : {}),
+    });
+    res.setHeader('content-type', 'application/json');
+    res.end(JSON.stringify({ data: [{ id: 'w11-managed-model-a' }, { id: 'w11-managed-model-b' }] }));
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const address = server.address();
+  assert.ok(address !== null && typeof address !== 'string');
+  const endpoint = `http://127.0.0.1:${String(address.port)}/v1`;
+  const secrets = new SecretProvider({ os: new OsCredentialBackend(new OsDpapiCredentialStore(credentialFile)) });
+  const credentials = new ModelCredentialStore(secrets);
+  try {
+    const reference = await credentials.create('provider', secret);
+    const preset = {
+      id: 'w11-loopback-provider',
+      label: 'W11 loopback',
+      adapter: 'openai' as const,
+      baseUrl: endpoint,
+      defaultModel: 'w11-managed-model-a',
+      needsKey: true,
+      models: ['fallback-only'],
+      reasoningEffort: [],
+      notes: 'attestkern-provider-config:openai-compatible',
+    };
+    const catalog = new ModelCatalogService({
+      fileConfig: () => ({
+        modelAdapter: 'openai',
+        baseUrl: endpoint,
+        model: 'w11-managed-model-a',
+        providerPresets: [preset],
+        providerKeys: { [preset.id]: reference },
+      }),
+      adapterOverride: () => undefined,
+      secrets,
+    });
+    const result = await catalog.probe({ provider: preset.id }) as {
+      providers: Array<{ id: string; configured: boolean; ok: boolean; models: string[]; source: string }>;
+    };
+    assert.equal(result.providers.length, 1);
+    assert.equal(result.providers[0]?.configured, true);
+    assert.equal(result.providers[0]?.ok, true);
+    assert.equal(result.providers[0]?.source, 'models-endpoint');
+    assert.deepEqual(result.providers[0]?.models, ['w11-managed-model-a', 'w11-managed-model-b']);
+    assert.equal(requests.length, 1);
+    assert.equal(requests[0]?.url, '/v1/models');
+    assert.equal(requests[0]?.authorization, `Bearer ${secret}`);
+    assert.equal(JSON.stringify(result).includes(secret), false);
+    assert.equal(JSON.stringify(result).includes(reference), false);
+    assert.equal((secrets as unknown as { handles: Set<unknown> }).handles.size, 0);
+    const live = catalog.catalog() as {
+      configs: Array<{ id: string; status: string; maskedKey?: string; models: string[] }>;
+    };
+    assert.equal(live.configs[0]?.id, preset.id);
+    assert.equal(live.configs[0]?.status, 'ok');
+    assert.deepEqual(live.configs[0]?.models, ['w11-managed-model-a', 'w11-managed-model-b']);
+    assert.equal(JSON.stringify(live).includes(secret), false);
+    assert.equal(JSON.stringify(live).includes(reference), false);
+  } finally {
+    await secrets.close();
+    await new Promise<void>((resolve, reject) => server.close((error) => error === undefined ? resolve() : reject(error)));
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('W11 AppServer：config.update 生成真实 DPAPI 引用，下一回合用该凭据访问 loopback 模型', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'attestkern-w11-appserver-'));
+  const runtimeHome = runtimeHomeFor(directory);
+  const workspace = join(directory, 'workspace');
+  const pluginsDir = join(directory, 'plugins');
+  mkdirSync(workspace, { recursive: true });
+  mkdirSync(pluginsDir, { recursive: true });
+  const secret = `sk-w11-appserver-${process.pid}-${Date.now()}-${'a'.repeat(22)}`;
+  const requests: Array<{ url?: string; authorization?: string; body: unknown }> = [];
+  const server = createServer((req, res) => {
+    let body = '';
+    req.on('data', (chunk: Buffer) => { body += chunk.toString('utf8'); });
+    req.on('end', () => {
+      requests.push({
+        ...(req.url !== undefined ? { url: req.url } : {}),
+        ...(req.headers.authorization !== undefined ? { authorization: req.headers.authorization } : {}),
+        body: JSON.parse(body) as unknown,
+      });
+      res.setHeader('content-type', 'application/json');
+      if ((JSON.parse(body) as { stream?: boolean }).stream === true) {
+        res.setHeader('content-type', 'text/event-stream');
+        res.write(`data: ${JSON.stringify({
+          choices: [{ delta: { role: 'assistant', content: 'appserver-real-adapter-ok' }, finish_reason: 'stop' }],
+        })}\n\n`);
+        res.end('data: [DONE]\n\n');
+      } else {
+        res.end(JSON.stringify({
+          choices: [{ message: { role: 'assistant', content: 'appserver-real-adapter-ok' }, finish_reason: 'stop' }],
+          usage: { prompt_tokens: 3, completion_tokens: 2, total_tokens: 5 },
+        }));
+      }
+    });
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const address = server.address();
+  assert.ok(address !== null && typeof address !== 'string');
+  const endpoint = `http://127.0.0.1:${String(address.port)}/v1`;
+  const token = 'w11-appserver-token';
+  const harness = await createAttestKernel({
+    workspace,
+    pluginsDir,
+    runtimeHome,
+    transport: { http: { port: 0, token } },
+    allowModelOverride: true,
+  });
+  const rpc = async <T>(method: string, params: Record<string, unknown>): Promise<T> => {
+    const response = await fetch(new URL('/rpc', harness.url), {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+    });
+    const body = await response.json() as { result?: T; error?: unknown };
+    assert.equal(body.error, undefined, JSON.stringify(body.error));
+    return body.result as T;
+  };
+  try {
+    await rpc('config.update', { apiKey: secret, modelAdapter: 'openai', baseUrl: endpoint, model: 'gpt-4o-mini' });
+    const configText = readFileSync(join(runtimeHome, 'attestkern.json'), 'utf8');
+    const internals = harness.app as unknown as {
+      services?: {
+        secrets?: { handles?: Set<unknown> };
+        secretsClosed?: boolean;
+        configStore?: { fileConfig: () => { apiKey?: string } };
+      };
+      configStore?: { fileConfig: () => { apiKey?: string } };
+    };
+    const liveReference = internals.services?.configStore?.fileConfig().apiKey
+      ?? internals.configStore?.fileConfig().apiKey;
+    const reference = liveReference;
+    assert.equal(CredentialBackedModel.isReference(reference), true);
+    assert.equal(configText.includes(secret), false);
+    const credentialText = readFileSync(join(runtimeHome, 'credentials', 'model-credentials.json'), 'utf8');
+    assert.equal(credentialText.includes(secret), false);
+    assert.equal(credentialText.includes(Buffer.from(secret).toString('hex')), false);
+    const publicView = await rpc<Record<string, unknown>>('config.get', {});
+    assert.equal(JSON.stringify(publicView).includes(secret), false);
+    assert.equal(JSON.stringify(publicView).includes('modelcred.'), false);
+
+    const turn = await rpc<{ threadId: string }>('turns.run', { threadId: 'w11-real-model-turn', prompt: 'hello' });
+    assert.equal(turn.threadId, 'w11-real-model-turn');
+    assert.equal(requests.length, 1, 'exactly one real model request');
+    assert.equal(requests[0]?.url, '/v1/chat/completions');
+    assert.equal(requests[0]?.authorization, `Bearer ${secret}`);
+    assert.equal((requests[0]?.body as { model?: string }).model, 'gpt-4o-mini');
+    const thread = await rpc<Record<string, unknown>>('threads.get', { threadId: turn.threadId });
+    assert.equal(JSON.stringify(thread).includes('appserver-real-adapter-ok'), true);
+    assert.equal(internals.services?.secrets?.handles?.size ?? 0, 0);
+    assert.equal(internals.services?.secretsClosed, false);
+  } finally {
+    await harness.close();
+    const internals = harness.app as unknown as { services?: { secretsClosed?: boolean } };
+    assert.equal(internals.services?.secretsClosed, true);
+    await new Promise<void>((resolve, reject) => server.close((error) => error === undefined ? resolve() : reject(error)));
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
