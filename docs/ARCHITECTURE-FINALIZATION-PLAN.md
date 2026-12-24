@@ -17,6 +17,12 @@
 
 2026-12-18 验证收据：`npm run verify` 全链通过；前后端判据 278 文件 / 1314 用例通过，桌面 58 条通过，真实 `serve` 冒烟验证 fragment bootstrap、一次性交换、Cookie RPC、原生内核加载、`X-Request-Id`/`X-Trace-Id` 回传与结构化 `method_not_found`，并新增 W3 的 HTTP/嵌入错误 parity、超时/断连生命周期、受控子进程 trace 字段与 RPC 运行域裸 `Error` 白名单门禁。上述结果不等于真实桌面 GUI、签名安装包或发行后升级验收。
 
+### 2026-12-24 W11 模型凭据 DPAPI 托管、更新排队与失败关闭
+
+- **真实托管与重启读取（提交 `637955c`、`8d29626`）**：Windows DPAPI 真实密文存储只在生成与读取路径可用时启用；模型顶层与厂商 Key 经 `SecretProvider` 短期句柄解析，配置和 API 视图只保留或打码引用，不让密文或引用充当 Bearer。验证包括真实临时 DPAPI 文件读写/重启/删除不可达密文、损坏校验失败回滚、并发更新按序提交、保存失败后旧引用仍可解密而本次新建密文清理、真实 loopback 模型流式回合、`/models` 管理引用探测及本次 doctor 后的统一探针失败分类；请求确含解密后 Bearer，释放后的参与者句柄计数为 0，状态与错误不含明文、引用或底层解析文本。实现边界：模型 Key 的这份接线不等于 OIDC、webhook SecretVault、GitHub 或插件隔离已完成；Vault 回退、嵌入方禁用模型覆盖时的兼容路径和真实公网厂商尚未逐项验收。
+- **配置更新顺序与回滚（提交 `f5e6bd1`）**：`ServerConfigStore.update` 串行执行异步 DPAPI 准备与持久化；候选提交时重新合入同步工作区变更，`persist()` 失败恢复先前覆盖与清除状态并丢弃本次新建引用。真实 DPAPI 回归覆盖并发更新、同步保存抛错以及准备期间新增工作区的留痕；不声称跨进程写锁或故障注入覆盖所有磁盘断电情形。
+- **探测不可用凭据的 fail-closed 与 doctor 迁移（提交 `a6da6dd`、`718d569`）**：缺失、损坏、无凭据宿主或后端失败的模型引用返回结构化不可用状态，不查询匿名端点、不让整个厂商列表或 `cacheProbe` 失败丢项、不泄漏引用。doctor `--probe-model` 改走真实分层且经 DPAPI 解密的配置与已配置厂商覆盖，通过一次性句柄真实 GET `/models`，成功后释放；损坏密文返回结构化失败，恢复后仍可探测。针对性执行真实 DPAPI 回归、普通引导、探针边界与文案门禁；官方 `verify:static`、`verify:integration` 与 `verify:process` 在该批之后的 `a6da6dd` 实际跑过并通过（doctor 是随后提交，最终定向套件及 `verify:fast` 另过，未在 `718d569` 重跑整条 process）；`release:check:strict` 已通过，单锁迁移的提交为 `42d690f`/`5713134`。**仍未完成/未取得收据**：公网真实厂商、完整 `verify:web`/正式桌面 GUI/签名安装包、GitHub CI 的成功结果（最近 public verify runs 报 failure 且匿名 jobs 0，根因未定）、以及当前在途 24 小时浸泡的最终结果（未到时或未产出报告前不记通过）。本批文档不是发行完成或 W4–W12 全量验收声明。
+
 ### 2026-12-23 W4 显式保留清理与 W6 操作幂等键工作区隔离
 
 - **W4 保留清理（提交 `57d7ef9`）**：`SqliteDatabase.prune` 已有终态操作事件、过期幂等键、已发布 outbox 的保留策略，前轮 `StorageRuntime.prune()` 只有接口没有运维入口；真实 SQLite 探针显示 `OperationsRepository.start` 插入幂等键从未写 `expires_at`，所以过期键清理永远清不到。现新操作的幂等键写入 30 天 `expires_at`；`StorageMaintenance.prune()` 作为显式运维操作在存在 live workspace owner 时拒绝（复用现有 owner 扫描与结构化冲突错误），否则通过 `StorageRuntime.prune()` 清理并返回计数；`StorageCommand` 的 `storage prune [--home]` 及帮助已接线。`StorageRuntime` 的只读实例不执行 prune；运行中/未终态操作、未发布 outbox、审计记录、对象引用不触碰；不增加定时 GC 或自动清理。清理后过期幂等键依赖仍保留的 `operations` 行(workspace/kind/key 唯一)继续拒绝重放，旧键不会因删除幂等行而获得新操作。验证：`tests/StorageRecoveryContract.test.ts` 5 条通过，其中新增真实 SQLite 清理、重开校验与持有 owner 拒绝/释放后执行、备份后完整性通过 1 条；`tests/UpgradeSoak.test.ts` 3 条、既有四份存储恢复契约全部通过。
