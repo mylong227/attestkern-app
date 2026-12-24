@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'vitest';
-import { ENV, ProtocolValidator, protocolDocument } from '@attestkern/app-contracts';
+import { COLLAB_RPC, ENV, ProtocolValidator, protocolDocument, RPC_METHODS } from '@attestkern/app-contracts';
 import { RpcProtocolGuard } from '../src/apps/server/core/RpcProtocolGuard.ts';
 import { RpcDispatcher, type RpcDispatcherDependencies } from '../src/apps/server/core/RpcDispatcher.ts';
 import { RequestContext } from '../src/apps/server/runtime/RequestContext.ts';
-import { registerModules, type RpcHandler, type ServerModule } from '../src/apps/server/core/ServerModule.ts';
+import { registerModules, type RpcHandler, type ServerModule, type ServerModuleContext } from '../src/apps/server/core/ServerModule.ts';
+import { coreModules } from '../src/apps/server/modules/index.ts';
 import type { AppServerOptions } from '../src/apps/server/core/AppServerState.ts';
 import type { RpcMessage, RpcRequest } from '../src/host/kernel/runtime.ts';
 import { jsonRpc } from '../src/host/kernel/runtime.ts';
@@ -126,5 +127,38 @@ describe('W7 protocol boundary hooks', () => {
     const doc = protocolDocument();
     assert.equal(doc.methods['operations.get']?.strict, true);
     assert.deepEqual(ProtocolValidator.validate(doc.methods['operations.get']!.result, operation()), []);
+  });
+
+  it('the removed collaboration aggregate is method_not_found beside real scoped collaboration routes', async () => {
+    const handlers = new Map<string, RpcHandler>();
+    for (const module of coreModules()) {
+      const ctx = {
+        rpc: (method: string, handler: RpcHandler) => handlers.set(method, handler),
+        notify: () => undefined, services: { options: { registry: {} } }, messageOf: String,
+      } as unknown as ServerModuleContext;
+      module.register(ctx);
+    }
+    assert.equal(handlers.has('delivery.collaboration'), false);
+    assert.equal(handlers.has(COLLAB_RPC.snapshot), true);
+    assert.equal(RPC_METHODS.includes('delivery.collaboration' as never), false);
+    const out: RpcMessage[] = [];
+    const dispatch = new RpcDispatcher({
+      handlers,
+      notifier: { send: (message) => out.push(message) },
+      ownership: { role: 'owner', assertHeld: () => undefined },
+      lifecycle: { assertAccepting: () => undefined }, pluginHandlerOf: () => undefined,
+    } as RpcDispatcherDependencies);
+    const originalWarn = log.warn;
+    log.warn = () => undefined;
+    try {
+      await dispatch.handle({ jsonrpc: '2.0', id: 1, method: 'delivery.collaboration', params: { op: 'snapshot' } } as unknown as RpcRequest);
+    } finally {
+      log.warn = originalWarn;
+    }
+    assert.equal(out.length, 1);
+    const error = (out[0] as { error?: { message?: string; data?: { appError?: { code?: string } } } }).error;
+    assert.ok(error);
+    assert.equal(error.data?.appError?.code, 'method_not_found');
+    assert.match(error.message ?? '', /方法不存在/u);
   });
 });

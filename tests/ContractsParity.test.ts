@@ -4,7 +4,7 @@
  * `packages/contracts/src/rpc-manifest.json` / `RpcMethods.ts` 由
  * `scripts/generateContracts.ts` 从 `coreModules()` 生成。本判据保证：
  *  ① 生成物与代码注册**逐方法**一致（新增/删除/改名必须重跑脚本并一起提交）；
- *  ② Web 端 `RpcMethod` 联合能覆盖全部 182 个方法（前端类型不会少方法）。
+ *  ② Web 端 `RpcMethod` 联合能覆盖全部 181 个方法（前端类型不会少方法）。
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
@@ -48,10 +48,10 @@ test('契约清单与 coreModules 注册逐方法一致', () => {
   for (const row of actual) {
     assert.equal(RPC_OWNERS[row.name as keyof typeof RPC_OWNERS], row.owner);
   }
-  assert.equal(actual.length, 182, 'RPC 方法总数变化必须走有意识的契约变更');
+  assert.equal(actual.length, 181, 'RPC 方法总数变化必须走有意识的契约变更');
 });
 
-test('182 个方法都有参数 schema 条目，且边界校验按声明类型拒绝', () => {
+test('181 个方法都有参数 schema 条目，且边界校验按声明类型拒绝', () => {
   for (const method of RPC_METHODS) {
     assert.ok(RPC_PARAM_SCHEMAS[method] !== undefined, `缺少参数 schema：${method}`);
   }

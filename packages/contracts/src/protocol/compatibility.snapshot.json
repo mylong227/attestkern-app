@@ -1174,9 +1174,6 @@
       "request": {
         "type": "object",
         "properties": {
-          "id": {
-            "type": "string"
-          },
           "currency": {
             "type": "string"
           },
@@ -1230,8 +1227,7 @@
           }
         },
         "required": [
-          "version",
-          "expectedVersion"
+          "version"
         ],
         "additionalProperties": true
       },
@@ -1269,9 +1265,6 @@
       "request": {
         "type": "object",
         "properties": {
-          "id": {
-            "type": "string"
-          },
           "model": {
             "type": "string"
           },
@@ -1330,13 +1323,13 @@
       "request": {
         "type": "object",
         "properties": {
-          "id": {
-            "type": "string"
-          },
           "amountMicros": {
             "type": "number"
           },
           "receipt": {
+            "type": "string"
+          },
+          "id": {
             "type": "string"
           },
           "version": {
@@ -1350,11 +1343,10 @@
           }
         },
         "required": [
-          "id",
           "amountMicros",
           "receipt",
-          "version",
-          "expectedVersion"
+          "id",
+          "version"
         ],
         "additionalProperties": true
       },
@@ -1392,10 +1384,10 @@
       "request": {
         "type": "object",
         "properties": {
-          "id": {
+          "token": {
             "type": "string"
           },
-          "token": {
+          "id": {
             "type": "string"
           },
           "repo": {
@@ -1403,8 +1395,8 @@
           }
         },
         "required": [
-          "id",
-          "token"
+          "token",
+          "id"
         ],
         "additionalProperties": true
       },
@@ -1488,9 +1480,6 @@
       "request": {
         "type": "object",
         "properties": {
-          "id": {
-            "type": "string"
-          },
           "name": {
             "type": "string"
           },
@@ -1535,8 +1524,7 @@
         "required": [
           "name",
           "role",
-          "version",
-          "expectedVersion"
+          "version"
         ],
         "additionalProperties": true
       },
@@ -1589,8 +1577,7 @@
         },
         "required": [
           "id",
-          "version",
-          "expectedVersion"
+          "version"
         ],
         "additionalProperties": true
       },
@@ -1631,12 +1618,16 @@
           "id": {
             "type": "string"
           },
+          "snapshot": {
+            "type": "string"
+          },
           "repo": {
             "type": "string"
           }
         },
         "required": [
-          "id"
+          "id",
+          "snapshot"
         ],
         "additionalProperties": true
       },
@@ -1674,14 +1665,14 @@
       "request": {
         "type": "object",
         "properties": {
-          "id": {
-            "type": "string"
-          },
           "discard": {
             "type": "boolean"
           },
           "confirmed": {
             "type": "boolean"
+          },
+          "id": {
+            "type": "string"
           },
           "repo": {
             "type": "string"
@@ -1726,9 +1717,6 @@
       "request": {
         "type": "object",
         "properties": {
-          "id": {
-            "type": "string"
-          },
           "requestId": {
             "type": "string"
           },
@@ -1803,8 +1791,7 @@
           "acceptance",
           "tasks",
           "budgetMicros",
-          "version",
-          "expectedVersion"
+          "version"
         ],
         "additionalProperties": true
       },
@@ -1842,10 +1829,10 @@
       "request": {
         "type": "object",
         "properties": {
-          "id": {
+          "taskId": {
             "type": "string"
           },
-          "taskId": {
+          "id": {
             "type": "string"
           },
           "repo": {
@@ -1853,8 +1840,8 @@
           }
         },
         "required": [
-          "id",
-          "taskId"
+          "taskId",
+          "id"
         ],
         "additionalProperties": true
       },
@@ -1988,9 +1975,6 @@
       "request": {
         "type": "object",
         "properties": {
-          "id": {
-            "type": "string"
-          },
           "requestId": {
             "type": "string"
           },
@@ -2052,6 +2036,9 @@
           "planVersion": {
             "type": "number"
           },
+          "id": {
+            "type": "string"
+          },
           "orderVersion": {
             "type": "number"
           },
@@ -2060,8 +2047,8 @@
           }
         },
         "required": [
-          "id",
           "tasks",
+          "id",
           "orderVersion"
         ],
         "additionalProperties": true
@@ -2196,9 +2183,6 @@
       "request": {
         "type": "object",
         "properties": {
-          "id": {
-            "type": "string"
-          },
           "name": {
             "type": "string"
           },
@@ -2214,8 +2198,7 @@
         },
         "required": [
           "name",
-          "version",
-          "expectedVersion"
+          "version"
         ],
         "additionalProperties": true
       },
@@ -2253,9 +2236,6 @@
       "request": {
         "type": "object",
         "properties": {
-          "id": {
-            "type": "string"
-          },
           "confirmed": {
             "type": "boolean"
           },
@@ -2270,8 +2250,7 @@
           }
         },
         "required": [
-          "version",
-          "expectedVersion"
+          "version"
         ],
         "additionalProperties": true
       },
@@ -2309,9 +2288,6 @@
       "request": {
         "type": "object",
         "properties": {
-          "id": {
-            "type": "string"
-          },
           "name": {
             "type": "string"
           },
@@ -2327,8 +2303,7 @@
         },
         "required": [
           "name",
-          "version",
-          "expectedVersion"
+          "version"
         ],
         "additionalProperties": true
       },
@@ -2366,9 +2341,6 @@
       "request": {
         "type": "object",
         "properties": {
-          "id": {
-            "type": "string"
-          },
           "newOwnerId": {
             "type": "string"
           },
@@ -2384,8 +2356,7 @@
         },
         "required": [
           "newOwnerId",
-          "version",
-          "expectedVersion"
+          "version"
         ],
         "additionalProperties": true
       },
@@ -2423,22 +2394,22 @@
       "request": {
         "type": "object",
         "properties": {
-          "id": {
-            "type": "string"
-          },
           "head": {
             "type": "string"
           },
           "authorized": {
             "type": "boolean"
           },
+          "id": {
+            "type": "string"
+          },
           "repo": {
             "type": "string"
           }
         },
         "required": [
-          "id",
-          "head"
+          "head",
+          "id"
         ],
         "additionalProperties": true
       },
@@ -2476,10 +2447,10 @@
       "request": {
         "type": "object",
         "properties": {
-          "id": {
+          "repositoryId": {
             "type": "string"
           },
-          "repositoryId": {
+          "id": {
             "type": "string"
           },
           "repo": {
@@ -2487,8 +2458,8 @@
           }
         },
         "required": [
-          "id",
-          "repositoryId"
+          "repositoryId",
+          "id"
         ],
         "additionalProperties": true
       },
@@ -2526,9 +2497,6 @@
       "request": {
         "type": "object",
         "properties": {
-          "id": {
-            "type": "string"
-          },
           "authorizePush": {
             "type": "boolean"
           },
@@ -2538,12 +2506,19 @@
           "ready": {
             "type": "boolean"
           },
+          "id": {
+            "type": "string"
+          },
+          "snapshot": {
+            "type": "string"
+          },
           "repo": {
             "type": "string"
           }
         },
         "required": [
-          "id"
+          "id",
+          "snapshot"
         ],
         "additionalProperties": true
       },
@@ -2627,22 +2602,22 @@
       "request": {
         "type": "object",
         "properties": {
-          "id": {
-            "type": "string"
-          },
           "evidence": {
             "type": "string"
           },
           "authorized": {
             "type": "boolean"
           },
+          "id": {
+            "type": "string"
+          },
           "repo": {
             "type": "string"
           }
         },
         "required": [
-          "id",
-          "evidence"
+          "evidence",
+          "id"
         ],
         "additionalProperties": true
       },
@@ -2680,9 +2655,6 @@
       "request": {
         "type": "object",
         "properties": {
-          "id": {
-            "type": "string"
-          },
           "name": {
             "type": "string"
           },
@@ -2721,8 +2693,7 @@
           "name",
           "path",
           "checks",
-          "version",
-          "expectedVersion"
+          "version"
         ],
         "additionalProperties": true
       },
@@ -2775,8 +2746,7 @@
         },
         "required": [
           "id",
-          "version",
-          "expectedVersion"
+          "version"
         ],
         "additionalProperties": true
       },
@@ -2814,9 +2784,6 @@
       "request": {
         "type": "object",
         "properties": {
-          "id": {
-            "type": "string"
-          },
           "name": {
             "type": "string"
           },
@@ -2841,6 +2808,9 @@
           "remoteRepository": {
             "type": "string"
           },
+          "id": {
+            "type": "string"
+          },
           "version": {
             "type": "number"
           },
@@ -2853,8 +2823,7 @@
         },
         "required": [
           "id",
-          "version",
-          "expectedVersion"
+          "version"
         ],
         "additionalProperties": true
       },
@@ -2892,9 +2861,6 @@
       "request": {
         "type": "object",
         "properties": {
-          "id": {
-            "type": "string"
-          },
           "repo": {
             "type": "string"
           }
@@ -2935,14 +2901,17 @@
       "request": {
         "type": "object",
         "properties": {
-          "id": {
-            "type": "string"
-          },
           "port": {
             "type": "number"
           },
           "webRoot": {
             "type": "string"
+          },
+          "version": {
+            "type": "number"
+          },
+          "expectedVersion": {
+            "type": "number"
           },
           "repo": {
             "type": "string"
@@ -2984,8 +2953,11 @@
       "request": {
         "type": "object",
         "properties": {
-          "id": {
-            "type": "string"
+          "version": {
+            "type": "number"
+          },
+          "expectedVersion": {
+            "type": "number"
           },
           "repo": {
             "type": "string"
@@ -3027,9 +2999,6 @@
       "request": {
         "type": "object",
         "properties": {
-          "id": {
-            "type": "string"
-          },
           "repositoryId": {
             "type": "string"
           },
@@ -3061,8 +3030,7 @@
         "required": [
           "repositoryId",
           "secret",
-          "version",
-          "expectedVersion"
+          "version"
         ],
         "additionalProperties": true
       },
@@ -3100,9 +3068,6 @@
       "request": {
         "type": "object",
         "properties": {
-          "id": {
-            "type": "string"
-          },
           "repositoryId": {
             "type": "string"
           },
@@ -3118,8 +3083,7 @@
         },
         "required": [
           "repositoryId",
-          "version",
-          "expectedVersion"
+          "version"
         ],
         "additionalProperties": true
       },
@@ -4200,64 +4164,6 @@
       "timeoutMs": 60000,
       "cancel": "none",
       "effect": "write",
-      "strict": false,
-      "idempotency": "none",
-      "sensitivity": "user",
-      "scope": "workspace"
-    },
-    "delivery.collaboration": {
-      "version": 1,
-      "owner": "delivery",
-      "description": "delivery domain method delivery.collaboration",
-      "request": {
-        "type": "object",
-        "properties": {
-          "op": {
-            "type": "string"
-          },
-          "repo": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "op"
-        ],
-        "additionalProperties": true
-      },
-      "result": {
-        "type": "object",
-        "properties": {
-          "snapshot": {
-            "type": "object"
-          },
-          "result": {}
-        },
-        "required": [
-          "snapshot"
-        ]
-      },
-      "errors": [
-        "aborted",
-        "conflict",
-        "forbidden",
-        "internal",
-        "invalid_request",
-        "method_not_found",
-        "not_found",
-        "parse_error",
-        "rate_limited",
-        "timeout",
-        "unauthorized",
-        "unavailable",
-        "validation_failed"
-      ],
-      "timeoutMs": 60000,
-      "cancel": "none",
-      "effect": "write",
-      "deprecated": {
-        "since": "0.7.0",
-        "replacement": "collaboration computed op validation"
-      },
       "strict": false,
       "idempotency": "none",
       "sensitivity": "user",
@@ -10643,7 +10549,6 @@
       "delivery.applyDraft",
       "delivery.archive",
       "delivery.cancelTask",
-      "delivery.collaboration",
       "delivery.conversation",
       "delivery.create",
       "delivery.criteria",

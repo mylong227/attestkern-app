@@ -256,7 +256,6 @@ const OVERRIDES: Readonly<Record<string, Readonly<Record<string, FieldOverride>>
   [RPC.delivery.log]: { repo: text(false), id: id(), evidenceId: id() },
   [RPC.delivery.conversation]: { repo: text(false), id: id(), taskId: id(), attemptId: id() },
   [RPC.delivery.report]: { repo: text(false), id: id() },
-  [RPC.delivery.collaboration]: { op: text(), repo: text(false) },
 
   // ---- 服务端 handler 消费点收紧（2026-12-14 批次）----
   // 依据：各域模块 handler 实际读取的 params 字段（消费点即契约）。显式登记「无入参」方法
@@ -592,7 +591,7 @@ const COLLAB_SCHEMAS = new Map<string, Record<string, FieldOverride>>(Collaborat
       : ['integer', 'nonnegative'].includes(field.rule) ? number(field.required)
         : ['strings', 'tasks', 'checks', 'directories', 'repairSourceList'].includes(field.rule) ? { type: 'array', required: field.required, items: { type: field.rule === 'strings' ? 'string' : 'object', required: false } }
           : field.rule === 'readFiles' ? { type: 'object', required: field.required, additionalProperties: true }
-            : field.rule === 'role' ? { type: 'string', required: field.required, enum: ['admin', 'developer', 'reviewer', 'observer', 'budget'] }
+              : field.rule === 'role' ? { type: 'string', required: field.required, enum: ['admin', 'developer', 'reviewer', 'observer', 'budget'] }
               : { type: 'string', required: field.required };
     rows[field.name] = base;
   }

@@ -19,6 +19,7 @@ import { DeliveryService } from '../src/apps/server/services/delivery/DeliverySe
 import type { CollaborationOrder } from '../src/types/delivery/CollaborationOrder.ts';
 import type { CollaborationService } from '../src/apps/server/services/collaboration/CollaborationService.ts';
 import type { ModelPort, SubagentPortsShape } from '../src/host/kernel/contracts.ts';
+import { scopedDispatch } from './helpers/scopedCollaboration.ts';
 
 const owner = 'local-owner';
 function ledger() {
@@ -178,8 +179,8 @@ test('an invalid SQLite file preserves its bytes and releases a failed host leas
 test('member gateway rejects owner RPC, file routes, cross-origin calls and revoked tokens', async () => {
   const { root, store, access } = ledger(); const web = join(root, 'web'); mkdirSync(web); writeFileSync(join(web, 'index.html'), '<div id="root"></div>');
   const member = access.invite(owner, { name: 'reader', role: 'observer', repositoryIds: ['repo'] }, store.read().version);
-  let seen = '';
-  const gateway = new CollaborationTeamGateway(access, async (actor) => { seen = actor; return { snapshot: {} as never }; });
+  let seen = '', seenMethod = '';
+  const gateway = new CollaborationTeamGateway(access, async (actor, method) => { seen = actor; seenMethod = method; return { snapshot: {} as never }; });
   try {
     const address = new URL(await gateway.start(0, web)).origin;
     assert.equal((await fetch(address + '/rpc', { method: 'POST' })).status, 404);
@@ -188,7 +189,9 @@ test('member gateway rejects owner RPC, file routes, cross-origin calls and revo
     assert.equal((await fetch(address + '/api', { method: 'POST', body: '{}' })).status, 401);
     const headers = { Authorization: 'Bearer ' + member.token, 'Content-Type': 'application/json' };
     assert.equal((await fetch(address + '/api', { method: 'POST', headers: { ...headers, Origin: 'https://evil.example' }, body: '{}' })).status, 403);
-    assert.equal((await fetch(address + '/api', { method: 'POST', headers, body: '{"actorId":"local-owner"}' })).status, 200);
+    const scoped = await fetch(address + '/api', { method: 'POST', headers, body: JSON.stringify({ method: 'collaboration.snapshot', params: {} }) });
+    assert.equal(scoped.status, 200);
+    assert.equal(seenMethod, 'collaboration.snapshot');
     assert.equal(seen, member.id);
     // Malformed authenticated request text is a bounded 400, not a raw parser exception or echoed input.
     const marker = 'member-body-marker-do-not-echo';
@@ -276,30 +279,30 @@ test('two real repositories: pinned contract, separate candidates, acceptance, r
   let host = make();
   try {
     let service = await host.collaboration();
-    for (const repo of [a, b, reference]) await service.dispatch(owner, { op: 'repository.add', version: (await service.snapshot(owner)).data.version, name: basename(repo.path), path: repo.path, target: 'main', checks: [{ name: 'native node', command: 'node -e "process.exit(0)"', timeoutMs: 30000 }] });
+    for (const repo of [a, b, reference]) await scopedDispatch(service, owner, { op: 'repository.add', version: (await service.snapshot(owner)).data.version, name: basename(repo.path), path: repo.path, target: 'main', checks: [{ name: 'native node', command: 'node -e "process.exit(0)"', timeoutMs: 30000 }] });
     let state = await service.snapshot(owner); const [ra, rb, rr] = state.data.repositories;
-    await service.dispatch(owner, { op: 'budget.configure', version: state.data.version, model: 'controlled', inputPrice: 1000000, outputPrice: 1000000 });
+    await scopedDispatch(service, owner, { op: 'budget.configure', version: state.data.version, model: 'controlled', inputPrice: 1000000, outputPrice: 1000000 });
     state = await service.snapshot(owner);
-    const created = await service.dispatch(owner, { op: 'delivery.create', version: state.data.version, requestId: 'complete', goal: 'deliver two repositories', acceptance: ['a and b exist'], readRepositoryIds: [rr!.id], readFiles: { [rr!.id]: ['base.txt'] }, tasks: [spec('a', ra!.id), spec('b', rb!.id, [{ taskId: 'a', kind: 'contract' }])], jointChecks: [{ name: 'repository combination', command: 'node -e "const r=JSON.parse(process.env.ATTESTKERN_DELIVERY_REPOSITORIES); const f=require(\'node:fs\'),p=require(\'node:path\'); if(r.length!==2||!r.some(x=>f.existsSync(p.join(x.workspace,\'a.txt\')))||!r.some(x=>f.existsSync(p.join(x.workspace,\'b.txt\'))))process.exit(1)"', timeoutMs: 30000 }], budgetMicros: 1000000 });
+    const created = await scopedDispatch(service, owner, { op: 'delivery.create', version: state.data.version, requestId: 'complete', goal: 'deliver two repositories', acceptance: ['a and b exist'], readRepositoryIds: [rr!.id], readFiles: { [rr!.id]: ['base.txt'] }, tasks: [spec('a', ra!.id), spec('b', rb!.id, [{ taskId: 'a', kind: 'contract' }])], jointChecks: [{ name: 'repository combination', command: 'node -e "const r=JSON.parse(process.env.ATTESTKERN_DELIVERY_REPOSITORIES); const f=require(\'node:fs\'),p=require(\'node:path\'); if(r.length!==2||!r.some(x=>f.existsSync(p.join(x.workspace,\'a.txt\')))||!r.some(x=>f.existsSync(p.join(x.workspace,\'b.txt\'))))process.exit(1)"', timeoutMs: 30000 }], budgetMicros: 1000000 });
     const order = created.snapshot.data.orders[0]!;
     writeFileSync(join(reference.path, 'base.txt'), 'updated-reference'); reference.git('add', '.'); reference.git('-c', 'user.name=Test', '-c', 'user.email=test@localhost', 'commit', '-m', 'reference advanced');
-    await service.dispatch(owner, { op: 'delivery.start', id: order.id, orderVersion: order.version });
+    await scopedDispatch(service, owner, { op: 'delivery.start', id: order.id, orderVersion: order.version });
     const completed = await ready(service, order.id, 'draft');
     assert.deepEqual(calls, ['a', 'b']); assert.ok(completed.tasks.every((item) => item.status === 'ready'));
     assert.ok(completed.tasks[1]!.consumed['a']);
-    await service.dispatch(owner, { op: 'delivery.integrate', id: order.id, orderVersion: completed.version });
+    await scopedDispatch(service, owner, { op: 'delivery.integrate', id: order.id, orderVersion: completed.version });
     const candidate = await ready(service, order.id, 'awaiting_acceptance');
     assert.equal(candidate.candidates.length, 2);
     assert.equal(candidate.jointEvidence[0]!.status, 'passed'); assert.equal(candidate.jointSnapshot, (await service.snapshot(owner)).snapshots[order.id]);
     const before = await service.snapshot(owner);
-    await assert.rejects(service.dispatch(owner, { op: 'delivery.accept', id: order.id, snapshot: 'stale' }), /changed/);
+    await assert.rejects(scopedDispatch(service, owner, { op: 'delivery.accept', id: order.id, snapshot: 'stale' }), /changed/);
     const publicRoot = join(root, 'public'); mkdirSync(publicRoot); writeFileSync(join(publicRoot, 'index.html'), '<div id="root"></div>');
-    const invited = await service.dispatch(owner, { op: 'member.invite', version: before.data.version, name: 'independent reviewer', role: 'reviewer', repositoryIds: [ra!.id, rb!.id, rr!.id] });
+    const invited = await scopedDispatch(service, owner, { op: 'member.invite', version: before.data.version, name: 'independent reviewer', role: 'reviewer', repositoryIds: [ra!.id, rb!.id, rr!.id] });
     const reviewer = (invited.result as { id: string }).id;
-    await service.dispatch(owner, { op: 'team.start', webRoot: publicRoot });
-    await assert.rejects(service.dispatch(owner, { op: 'delivery.accept', id: order.id, snapshot: before.snapshots[order.id] }), /Author cannot approve/);
-    await assert.rejects(service.dispatch(reviewer, { op: 'delivery.start', id: order.id, orderVersion: candidate.version }), /Permission denied/);
-    await service.dispatch(reviewer, { op: 'delivery.accept', id: order.id, snapshot: before.snapshots[order.id] });
+    await scopedDispatch(service, owner, { op: 'team.start', webRoot: publicRoot });
+    await assert.rejects(scopedDispatch(service, owner, { op: 'delivery.accept', id: order.id, snapshot: before.snapshots[order.id] }), /Author cannot approve/);
+    await assert.rejects(scopedDispatch(service, reviewer, { op: 'delivery.start', id: order.id, orderVersion: candidate.version }), /Permission denied/);
+    await scopedDispatch(service, reviewer, { op: 'delivery.accept', id: order.id, snapshot: before.snapshots[order.id] });
     assert.equal(a.git('rev-parse', 'HEAD'), baselineA); assert.equal(b.git('rev-parse', 'HEAD'), baselineB);
     assert.equal(readFileSync(join(a.path, 'base.txt'), 'utf8'), '接口 仓库');
     assert.equal(existsSync(join(b.path, 'b.txt')), false);
@@ -307,7 +310,7 @@ test('two real repositories: pinned contract, separate candidates, acceptance, r
     await host.close(); host = make(); service = await host.collaboration();
     const restored = (await service.snapshot(owner)).data.orders[0]!;
     assert.equal(restored.status, 'accepted'); assert.equal(restored.approvals.length, 1);
-    await assert.rejects(service.dispatch(owner, { op: 'delivery.start', id: order.id, orderVersion: restored.version }), /immutable/);
+    await assert.rejects(scopedDispatch(service, owner, { op: 'delivery.start', id: order.id, orderVersion: restored.version }), /immutable/);
     assert.ok((await service.snapshot(owner)).data.charges.every((item) => item.status === 'settled'));
   } finally { await host.close(); }
 });
@@ -323,12 +326,12 @@ test('automatic code repair reuses the failed workspace and charges diagnosis, e
   } }), () => {}, join(root, 'data'));
   try {
     const service = await host.collaboration();
-    await service.dispatch(owner, { op: 'repository.add', version: (await service.snapshot(owner)).data.version, name: 'repo', path: repo.path, checks: [{ name: 'original required check', command: 'node -e "if(require(\'node:fs\').readFileSync(\'a.txt\',\'utf8\')!==\'fixed\')process.exit(1)"', timeoutMs: 30000 }] });
-    await service.dispatch(owner, { op: 'budget.configure', version: (await service.snapshot(owner)).data.version, model: 'controlled', inputPrice: 1000000, outputPrice: 1000000 });
+    await scopedDispatch(service, owner, { op: 'repository.add', version: (await service.snapshot(owner)).data.version, name: 'repo', path: repo.path, checks: [{ name: 'original required check', command: 'node -e "if(require(\'node:fs\').readFileSync(\'a.txt\',\'utf8\')!==\'fixed\')process.exit(1)"', timeoutMs: 30000 }] });
+    await scopedDispatch(service, owner, { op: 'budget.configure', version: (await service.snapshot(owner)).data.version, model: 'controlled', inputPrice: 1000000, outputPrice: 1000000 });
     const state = await service.snapshot(owner);
-    const result = await service.dispatch(owner, { op: 'delivery.create', version: state.data.version, requestId: 'repair', goal: 'write fixed file', acceptance: ['file fixed'], tasks: [spec('a', state.data.repositories[0]!.id)], budgetMicros: 1000000, repairEnabled: true, repairRounds: 2, repairBudgetMicros: 200000 });
+    const result = await scopedDispatch(service, owner, { op: 'delivery.create', version: state.data.version, requestId: 'repair', goal: 'write fixed file', acceptance: ['file fixed'], tasks: [spec('a', state.data.repositories[0]!.id)], budgetMicros: 1000000, repairEnabled: true, repairRounds: 2, repairBudgetMicros: 200000 });
     const order = result.snapshot.data.orders[0]!;
-    await service.dispatch(owner, { op: 'delivery.start', id: order.id, orderVersion: order.version });
+    await scopedDispatch(service, owner, { op: 'delivery.start', id: order.id, orderVersion: order.version });
     const start = Date.now(); let completed: CollaborationOrder;
     for (;;) { completed = (await service.snapshot(owner)).data.orders[0]!; if (completed.status === 'draft' && completed.tasks[0]!.status === 'ready') break; if (Date.now() - start > 120000) throw new Error(JSON.stringify(completed)); await delay(50); }
     assert.equal(attempts, 2); assert.equal(workspaces[0], workspaces[1]); assert.equal(completed.repair.rounds, 1); assert.equal(completed.diagnoses[0]!.category, 'code');
@@ -346,18 +349,18 @@ test('revoking a running member aborts its attempt and preserves the workspace w
   } }), () => {}, join(root, 'data'));
   try {
     const service = await host.collaboration();
-    await service.dispatch(owner, { op: 'repository.add', version: (await service.snapshot(owner)).data.version, name: 'repo', path: repo.path, checks: [{ name: 'check', command: 'node -e "process.exit(0)"', timeoutMs: 30000 }] });
-    await service.dispatch(owner, { op: 'budget.configure', version: (await service.snapshot(owner)).data.version, model: 'controlled', inputPrice: 1000000, outputPrice: 1000000 });
+    await scopedDispatch(service, owner, { op: 'repository.add', version: (await service.snapshot(owner)).data.version, name: 'repo', path: repo.path, checks: [{ name: 'check', command: 'node -e "process.exit(0)"', timeoutMs: 30000 }] });
+    await scopedDispatch(service, owner, { op: 'budget.configure', version: (await service.snapshot(owner)).data.version, model: 'controlled', inputPrice: 1000000, outputPrice: 1000000 });
     const state = await service.snapshot(owner), repoId = state.data.repositories[0]!.id;
-    const invited = await service.dispatch(owner, { op: 'member.invite', version: state.data.version, name: 'developer', role: 'developer', repositoryIds: [repoId] }), actor = (invited.result as { id: string }).id;
-    const created = await service.dispatch(actor, { op: 'delivery.create', version: invited.snapshot.data.version, requestId: 'revoke', goal: 'test stop', acceptance: ['stop safely'], tasks: [spec('a', repoId)], budgetMicros: 1000000 }), order = created.snapshot.data.orders[0]!;
-    await service.dispatch(actor, { op: 'delivery.start', id: order.id, orderVersion: order.version });
+    const invited = await scopedDispatch(service, owner, { op: 'member.invite', version: state.data.version, name: 'developer', role: 'developer', repositoryIds: [repoId] }), actor = (invited.result as { id: string }).id;
+    const created = await scopedDispatch(service, actor, { op: 'delivery.create', version: invited.snapshot.data.version, requestId: 'revoke', goal: 'test stop', acceptance: ['stop safely'], tasks: [spec('a', repoId)], budgetMicros: 1000000 }), order = created.snapshot.data.orders[0]!;
+    await scopedDispatch(service, actor, { op: 'delivery.start', id: order.id, orderVersion: order.version });
     const started = Date.now(); while (!workspace) { if (Date.now() - started > 60000) throw new Error('Execution did not start'); await delay(50); }
-    await service.dispatch(owner, { op: 'member.revoke', version: (await service.snapshot(owner)).data.version, id: actor });
+    await scopedDispatch(service, owner, { op: 'member.revoke', version: (await service.snapshot(owner)).data.version, id: actor });
     while ((await service.snapshot(owner)).data.orders[0]!.status === 'running') { if (Date.now() - started > 65000) throw new Error('Revoked execution did not stop'); await delay(50); }
     const stopped = (await service.snapshot(owner)).data.orders[0]!; assert.equal(stopped.status, 'needs_attention'); assert.equal(paid, 1);
     assert.equal(readFileSync(join(workspace, 'saved.txt'), 'utf8'), 'preserve'); assert.equal(existsSync(join(repo.path, 'saved.txt')), false);
-    await assert.rejects(service.dispatch(actor, { op: 'delivery.start', id: order.id, orderVersion: stopped.version }), /revoked/);
+    await assert.rejects(scopedDispatch(service, actor, { op: 'delivery.start', id: order.id, orderVersion: stopped.version }), /revoked/);
   } finally { await host.close(); }
 });
 
@@ -367,12 +370,12 @@ test('directory write permission is enforced after isolated execution and preser
   const host = new DeliveryService(() => repo.path, async () => ({ workspaceRoot: repo.path } as SubagentPortsShape), (override) => ({ model: override ?? model, execute: async (workspace, sessionId) => { writeFileSync(join(workspace, 'outside.txt'), 'denied'); return { sessionId, steps: 1, events: [] }; } }), () => {}, join(root, 'data'));
   try {
     const service = await host.collaboration();
-    await service.dispatch(owner, { op: 'repository.add', version: (await service.snapshot(owner)).data.version, name: 'repo', path: repo.path, checks: [{ name: 'noop', command: 'node -e "process.exit(0)"', timeoutMs: 30000 }] });
-    await service.dispatch(owner, { op: 'budget.configure', version: (await service.snapshot(owner)).data.version, model: 'controlled', inputPrice: 1000000, outputPrice: 1000000 });
+    await scopedDispatch(service, owner, { op: 'repository.add', version: (await service.snapshot(owner)).data.version, name: 'repo', path: repo.path, checks: [{ name: 'noop', command: 'node -e "process.exit(0)"', timeoutMs: 30000 }] });
+    await scopedDispatch(service, owner, { op: 'budget.configure', version: (await service.snapshot(owner)).data.version, model: 'controlled', inputPrice: 1000000, outputPrice: 1000000 });
     const state = await service.snapshot(owner), repositoryId = state.data.repositories[0]!.id;
-    const invited = await service.dispatch(owner, { op: 'member.invite', version: state.data.version, name: 'scoped developer', role: 'developer', repositoryIds: [repositoryId], directoryPermissions: [{ repositoryId, read: ['allowed'], write: ['allowed'] }] }), actor = (invited.result as { id: string }).id;
-    const created = await service.dispatch(actor, { op: 'delivery.create', version: invited.snapshot.data.version, requestId: 'path-scope', goal: 'write only allowed', acceptance: ['scope enforced'], tasks: [spec('a', repositoryId)], budgetMicros: 1000000 }), order = created.snapshot.data.orders[0]!;
-    await service.dispatch(actor, { op: 'delivery.start', id: order.id, orderVersion: order.version });
+    const invited = await scopedDispatch(service, owner, { op: 'member.invite', version: state.data.version, name: 'scoped developer', role: 'developer', repositoryIds: [repositoryId], directoryPermissions: [{ repositoryId, read: ['allowed'], write: ['allowed'] }] }), actor = (invited.result as { id: string }).id;
+    const created = await scopedDispatch(service, actor, { op: 'delivery.create', version: invited.snapshot.data.version, requestId: 'path-scope', goal: 'write only allowed', acceptance: ['scope enforced'], tasks: [spec('a', repositoryId)], budgetMicros: 1000000 }), order = created.snapshot.data.orders[0]!;
+    await scopedDispatch(service, actor, { op: 'delivery.start', id: order.id, orderVersion: order.version });
     const start = Date.now(); let finished: CollaborationOrder;
     for (;;) { finished = (await service.snapshot(owner)).data.orders.find((item) => item.id === order.id)!; if (finished.status === 'needs_attention') break; if (Date.now() - start > 90000) throw new Error(JSON.stringify(finished)); await delay(50); }
     assert.equal(finished.tasks[0]!.status, 'failed'); assert.match(finished.tasks[0]!.error ?? '', /Write path denied/);

@@ -34,8 +34,10 @@ interface CollaborationDirectoryCommandInput {
 type Envelope = CollaborationCommandEnvelope;
 
 /**
- * Strict, discriminated collaboration commands. `op` is required on the legacy
- * `delivery.collaboration` surface and omitted by independently scoped RPC methods.
+ * Strict, discriminated collaboration commands. The scoped RPC method selects
+ * the union member; `op` is the server's internal semantic code and is rejected
+ * as a client request field. The legacy `delivery.collaboration` aggregate was
+ * removed after consumers moved to the independently scoped methods.
  */
 export type CollaborationCommand =
   | (Envelope & { readonly op: typeof COLLAB_OP.snapshot })

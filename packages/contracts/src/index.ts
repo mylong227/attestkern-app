@@ -15,6 +15,9 @@ export { createAppRpcClient } from './Client.ts';
 export type { AppRpcClient, RpcCall, RpcParams, TypedRpcCall } from './Client.ts';
 export type { ApprovalRequest, QuestionRequest } from './ui/Models.ts';
 export type { RpcParamsOf } from './RpcParamsOf.ts';
+export { COLLAB_RPC } from './collaboration/CollaborationRpcMethods.ts';
+export type { CollaborationRpcMethod } from './collaboration/CollaborationRpcMethods.ts';
+export { CollaborationCommandValidator } from './collaboration/CollaborationCommandValidator.ts';
 export {
   APP_ERROR_CATALOG,
   APP_ERROR_CATEGORIES,

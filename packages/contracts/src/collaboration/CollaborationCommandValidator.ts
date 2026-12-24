@@ -8,6 +8,7 @@ interface OperationSchema {
   readonly fields: Readonly<Record<string, Rule>>;
   readonly required: readonly string[];
   readonly versionRequired: boolean;
+  readonly optionalVersion?: boolean;
 }
 const text = (): Rule => 'text';
 const str = (): Rule => 'string';
@@ -48,8 +49,8 @@ const schemas: Readonly<Record<string, OperationSchema>> = {
   [COLLAB_OP.organization.delete]: { fields: { confirmed: bool() }, required: [], versionRequired: true },
   [COLLAB_OP.member.invite]: { fields: { name: text(), role: 'role', repositoryIds: strings(), directoryPermissions: 'directories', days: int(), memberId: text() }, required: ['name', 'role'], versionRequired: true },
   [COLLAB_OP.member.revoke]: { fields: {}, required: ['id'], versionRequired: true },
-  [COLLAB_OP.team.start]: { fields: { port: nonnegative(), webRoot: str() }, required: [], versionRequired: false },
-  [COLLAB_OP.team.stop]: { fields: {}, required: [], versionRequired: false },
+  [COLLAB_OP.team.start]: { fields: { port: nonnegative(), webRoot: str() }, required: [], versionRequired: false, optionalVersion: true },
+  [COLLAB_OP.team.stop]: { fields: {}, required: [], versionRequired: false, optionalVersion: true },
   [COLLAB_OP.github.connect]: { fields: { token: str() }, required: ['id', 'token'], versionRequired: false },
   [COLLAB_OP.github.disconnect]: { fields: {}, required: ['id'], versionRequired: false },
   [COLLAB_OP.webhook.configure]: { fields: { repositoryId: text(), secret: str(), repairSources: 'repairSourceList', autoRepair: bool(), enabled: bool() }, required: ['repositoryId', 'secret'], versionRequired: true },
@@ -62,21 +63,13 @@ const schemas: Readonly<Record<string, OperationSchema>> = {
 
 /** Strict, bounded custom validator: no schema dependency, no value/value-secret reflection in errors. */
 export class CollaborationCommandValidator {
-  /** Legacy aggregation surface: `op` is part of the discriminated union. */
-  public static legacy(input: unknown): CollaborationCommand {
-    const root = this.object(input, 'input');
-    const op = root['op'];
-    if (typeof op !== 'string' || this.schemaOf(op) === undefined) throw new CollaborationCommandValidationError('op', 'unknown collaboration operation');
-    return this.operation(op, root, true) as unknown as CollaborationCommand;
-  }
-
   /** Scoped RPC surface: method selects the union member; an `op` smuggling field is rejected. */
   public static scoped(method: string, input: unknown): CollaborationCommand {
     const definition = CollaborationRpcMethods.find(method);
     if (definition === undefined) throw new CollaborationCommandValidationError('method', 'unknown collaboration method');
     const root = this.object(input, 'input');
     if (Object.prototype.hasOwnProperty.call(root, 'op')) throw new CollaborationCommandValidationError('op', 'not allowed on a scoped collaboration method');
-    const normalized = this.operation(definition.op, root, false);
+    const normalized = this.operation(definition.op, root);
     return { ...normalized, op: definition.op } as unknown as CollaborationCommand;
   }
 
@@ -87,36 +80,39 @@ export class CollaborationCommandValidator {
     if (definition === undefined) return [];
     const schema = this.schemaOf(definition.op);
     if (schema === undefined) return [];
-    const names = new Set<string>(['id', ...Object.keys(schema.fields), ...(schema.versionRequired ? ['version', 'expectedVersion'] : []), ...(schema.required.includes('orderVersion') ? ['orderVersion'] : []), 'repo']);
-    return [...names].map((name) => ({ name, rule: schema.fields[name] ?? (name === 'version' || name === 'expectedVersion' || name === 'orderVersion' ? 'integer' : 'string'), required: schema.required.includes(name) || (schema.versionRequired && (name === 'version' || name === 'expectedVersion')) }));
+    const fields = this.fieldsFor(schema);
+    const names = new Set<string>([...Object.keys(fields), ...(schema.versionRequired || schema.optionalVersion === true ? ['version', 'expectedVersion'] : []), ...(schema.required.includes('orderVersion') ? ['orderVersion'] : []), 'repo']);
+    return [...names].map((name) => ({ name, rule: fields[name] ?? (name === 'version' || name === 'expectedVersion' || name === 'orderVersion' ? 'integer' : 'string'), required: schema.required.includes(name) || (schema.versionRequired && name === 'version') }));
   }
 
-  private static operation(op: string, root: Record<string, unknown>, legacy: boolean): Record<string, unknown> {
+  /** Fields accepted for a command, including the required envelope fields `id` and `snapshot`. */
+  private static fieldsFor(schema: OperationSchema): Record<string, Rule> {
+    const fields: Record<string, Rule> = { ...schema.fields };
+    if (schema.required.includes('id')) fields['id'] = envelope['id']!;
+    if (schema.required.includes('snapshot')) fields['snapshot'] = envelope['snapshot']!;
+    return fields;
+  }
+
+  private static operation(op: string, root: Record<string, unknown>): Record<string, unknown> {
     const schema = this.schemaOf(op);
     if (schema === undefined) throw new CollaborationCommandValidationError('op', 'unknown collaboration operation');
-    const fields: Record<string, Rule> = { ...schema.fields };
-    if (!legacy && schema.required.includes('id')) fields['id'] = text();
+    const fields = this.fieldsFor(schema);
     const scopedEnvelope = [
-      ...(schema.versionRequired ? ['version', 'expectedVersion'] : []),
+      ...(schema.versionRequired || schema.optionalVersion === true ? ['version', 'expectedVersion'] : []),
       ...(schema.required.includes('orderVersion') ? ['orderVersion'] : []),
       'repo',
     ];
     const allowed = new Set([
       ...Object.keys(fields),
-      ...Object.keys(envelope).filter((key) => legacy || scopedEnvelope.includes(key)),
-      ...(legacy ? ['op'] : []),
+      ...Object.keys(envelope).filter((key) => scopedEnvelope.includes(key)),
     ]);
-    // The legacy web bundle still sends broad create payloads when opening a plan modal.
-    if (legacy && op === COLLAB_OP.delivery.plan) { Object.assign(fields, deliveryCreateFields); for (const key of Object.keys(deliveryCreateFields)) allowed.add(key); allowed.add('planVersion'); }
     for (const key of Object.keys(root)) {
       if (!allowed.has(key)) throw new CollaborationCommandValidationError(key, 'unknown field');
       const value = root[key];
       if (value === undefined) continue;
       const rule = fields[key] ?? envelope[key];
       if (rule === undefined) throw new CollaborationCommandValidationError(key, 'unknown field');
-      // The legacy UI action envelope sends an empty id when no delivery is selected.
-      if (legacy && key === 'id' && value === '') continue;
-      this.value(rule, value, key, legacy);
+      this.value(rule, value, key);
     }
     for (const key of schema.required) {
       if (root[key] === undefined) throw new CollaborationCommandValidationError(key, 'required field missing');
@@ -125,7 +121,7 @@ export class CollaborationCommandValidator {
     if (root['version'] !== undefined && root['expectedVersion'] !== undefined && root['version'] !== root['expectedVersion']) {
       throw new CollaborationCommandValidationError('expectedVersion', 'must equal version when both are supplied');
     }
-    if (schema.versionRequired) {
+    if (schema.versionRequired || (schema.optionalVersion === true && version !== undefined)) {
       if (version === undefined) throw new CollaborationCommandValidationError('version', 'required field missing');
       this.integer(version, 'version', 1);
     }
@@ -138,10 +134,10 @@ export class CollaborationCommandValidator {
 
   /** Prototype-named operation strings are unknown operations unless the schema table owns them. */
   private static schemaOf(op: string): OperationSchema | undefined {
-    return Object.hasOwn(schemas, op) ? schemas[op] : undefined;
+    return Object.prototype.hasOwnProperty.call(schemas, op) ? schemas[op] : undefined;
   }
 
-  private static value(rule: Rule, value: unknown, path: string, legacy: boolean): void {
+  private static value(rule: Rule, value: unknown, path: string): void {
     switch (rule) {
       case 'text':
         if (typeof value !== 'string' || value.trim() === '' || value.includes('\0')) throw new CollaborationCommandValidationError(path, 'must be a non-empty string');
@@ -162,7 +158,7 @@ export class CollaborationCommandValidator {
         if (!Array.isArray(value) || value.length > 100) throw new CollaborationCommandValidationError(path, 'must be a string array');
         value.forEach((item, index) => { if (typeof item !== 'string' || item.includes('\0')) throw new CollaborationCommandValidationError(`${path}[${String(index)}]`, 'must be a string'); });
         return;
-      case 'tasks': this.tasks(value, path, legacy); return;
+      case 'tasks': this.tasks(value, path); return;
       case 'checks': this.checks(value, path); return;
       case 'directories': this.directories(value, path); return;
       case 'readFiles': this.readFiles(value, path); return;
@@ -175,11 +171,11 @@ export class CollaborationCommandValidator {
   private static integer(value: unknown, path: string, min: number): void {
     if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < min) throw new CollaborationCommandValidationError(path, 'must be a safe integer in range');
   }
-  private static tasks(value: unknown, path: string, legacy: boolean): void {
+  private static tasks(value: unknown, path: string): void {
     if (!Array.isArray(value) || value.length < 1 || value.length > 5) throw new CollaborationCommandValidationError(path, 'must contain 1-5 tasks');
     value.forEach((item, index) => {
       const task = this.object(item, `${path}[${String(index)}]`), prefix = `${path}[${String(index)}]`;
-      const allowed = new Set(['id', 'repositoryId', 'title', 'prompt', 'acceptance', 'dependencies', 'contract', 'budgetMicros', ...(legacy ? ['budget'] : [])]);
+      const allowed = new Set(['id', 'repositoryId', 'title', 'prompt', 'acceptance', 'dependencies', 'contract', 'budgetMicros']);
       for (const key of Object.keys(task)) if (!allowed.has(key)) throw new CollaborationCommandValidationError(`${prefix}.${key}`, 'unknown field');
       for (const key of ['id', 'repositoryId', 'title', 'prompt']) {
         const field = task[key]; if (typeof field !== 'string' || field.trim() === '' || field.includes('\0')) throw new CollaborationCommandValidationError(`${prefix}.${key}`, 'must be a non-empty string');
@@ -189,7 +185,6 @@ export class CollaborationCommandValidator {
       acceptance.forEach((line, lineIndex) => { if (typeof line !== 'string' || line.trim() === '' || line.includes('\0')) throw new CollaborationCommandValidationError(`${prefix}.acceptance[${String(lineIndex)}]`, 'must be a non-empty string'); });
       if (task['contract'] !== undefined && (typeof task['contract'] !== 'string' || task['contract'].includes('\0'))) throw new CollaborationCommandValidationError(`${prefix}.contract`, 'must be a string');
       if (task['budgetMicros'] !== undefined) this.integer(task['budgetMicros'], `${prefix}.budgetMicros`, 1);
-      if (legacy && task['budget'] !== undefined && typeof task['budget'] !== 'string') throw new CollaborationCommandValidationError(`${prefix}.budget`, 'must be a string');
       if (task['dependencies'] !== undefined) {
         const dependencies = task['dependencies']; if (!Array.isArray(dependencies) || dependencies.length > 5) throw new CollaborationCommandValidationError(`${prefix}.dependencies`, 'must be an array');
         dependencies.forEach((edge: unknown, edgeIndex) => {

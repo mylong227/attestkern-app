@@ -1,4 +1,4 @@
-/** Collaboration scoped RPC method names. These are literal strings until the generated RPC registry is regenerated. */
+/** Collaboration scoped RPC method names, all present in the generated RPC registry. */
 export const COLLAB_RPC = {
   snapshot: 'collaboration.snapshot',
   repository: {
@@ -44,7 +44,13 @@ export const COLLAB_RPC = {
   webhook: { configure: 'collaboration.webhook.configure', disable: 'collaboration.webhook.disable' },
 } as const;
 
-/** Compatibility operation names of the legacy delivery.collaboration adapter. */
+/** Every published scoped collaboration method name (derived from the single method registry). */
+type CollaborationRpcMethodOf<T> = {
+  readonly [K in keyof T]: T[K] extends string ? T[K] : CollaborationRpcMethodOf<T[K]>;
+}[keyof T];
+export type CollaborationRpcMethod = CollaborationRpcMethodOf<typeof COLLAB_RPC>;
+
+/** Semantic collaboration operation names retained for schema keys, audit facts and UI action intent. */
 type CollaborationOpName =
   | 'snapshot'
   | 'repository.add' | 'repository.update' | 'repository.deactivate'
@@ -60,6 +66,7 @@ type CollaborationOpName =
 /** One scoped method, its legacy operation, and the authorization intent applied by the service. */
 export interface CollaborationRpcDefinition {
   readonly method: string;
+  /** Internal semantic code; never accepted as a request field on a scoped method. */
   readonly op: CollaborationOpName;
   readonly capability: 'read' | 'run' | 'approve' | 'repositories' | 'members' | 'budget' | 'publish' | 'webhooks' | 'merge';
 }
@@ -114,4 +121,6 @@ export class CollaborationRpcMethods {
   public static find(method: string): CollaborationRpcDefinition | undefined {
     return this.definitions.find((entry) => entry.method === method);
   }
+
+
 }

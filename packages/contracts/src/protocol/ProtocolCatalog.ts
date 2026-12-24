@@ -199,11 +199,6 @@ const RESULT_SCHEMAS: Readonly<Record<string, JsonSchema>> = {
     properties: { threadId: { type: 'string' }, finalText: { type: 'string' }, steps: { type: 'number' } },
     required: ['threadId'],
   },
-  'delivery.collaboration': {
-    type: 'object',
-    properties: { snapshot: { type: 'object' }, result: {} },
-    required: ['snapshot'],
-  },
   'approval.respond': { type: 'object', properties: { ok: { type: 'boolean' } }, required: ['ok'] },
   'question.respond': {
     type: 'object', properties: { ok: { type: 'boolean' }, error: { type: 'string' } }, required: ['ok'],
@@ -338,9 +333,6 @@ export function buildProtocolDocument(): ProtocolDocument {
     const params = RPC_PARAM_SCHEMAS[method as RpcMethod];
     if (params === undefined) throw new Error(`缺少请求 schema：${key}`);
     const longRunning = LONG_RUNNING.has(key);
-    const deprecated = key === 'delivery.collaboration'
-      ? { since: '0.7.0', replacement: 'collaboration computed op validation' }
-      : undefined;
     methods[key] = {
       version: 1,
       owner: RPC_OWNERS[method as RpcMethod],
@@ -351,7 +343,6 @@ export function buildProtocolDocument(): ProtocolDocument {
       timeoutMs: longRunning ? LONG_TIMEOUT_MS : SHORT_TIMEOUT_MS,
       cancel: key === 'operations.cancel' ? 'operation' : longRunning ? 'signal' : 'none',
       effect: READ_ONLY.has(key) ? 'read' : longRunning ? 'long-running' : 'write',
-      ...(deprecated === undefined ? {} : { deprecated }),
       ...(key === 'operations.start' || key === 'operations.cancel'
         ? { events: ['operation.queued', 'operation.running', 'operation.progress', 'operation.succeeded', 'operation.failed', 'operation.canceled', 'operation.canceling'] }
         : longRunning ? { events: ['thread.event', 'thread.tool_input', 'thread.stream_reset', 'thread.text_delta', 'sessions.changed'] } : {}),

@@ -2,7 +2,8 @@
 /**
  * 生成按方法类型化的 RPC 调用面（`RpcParamsOf.ts`）。
  *
- * 数据来源 = 生成脚本里的同一张 OVERRIDES 表（服务端 handler 消费点）+ 字面量推断：
+ * 数据来源 = 生成脚本里的同一张 OVERRIDES 表（服务端 handler 消费点）+ 字面量推断；
+ * 协作 scoped 方法直接读取生成后的 `RPC_PARAM_SCHEMAS`（与服务端校验/协议契约同源）：
  * schema 有字段的 → 真实形状（required → 必填）；无入参方法 → `Record<string, never>`
  * （调用处传 `{}`）。生成物由 `tests/contractsParity.test.ts` 与 tsc 共同把关：
  * 漏方法 = keyof 缺失即红。
@@ -18,6 +19,10 @@ import { fileURLToPath } from 'node:url';
 import { CONFIG_ENUMS } from '../packages/contracts/src/ConfigEnums.ts';
 import { RPC } from '../packages/contracts/src/RpcMethods.ts';
 import { DEPENDENCY_POLICY_VALUES, FINDING_RESOLUTION_VALUES } from '../packages/contracts/src/Vocabulary.ts';
+import { CollaborationRpcMethods } from '../packages/contracts/src/collaboration/CollaborationRpcMethods.ts';
+import { RPC_PARAM_SCHEMAS } from '../packages/contracts/src/RpcParams.ts';
+import type { RpcMethod } from '../packages/contracts/src/RpcMethods.ts';
+import type { RpcParamField } from '../packages/contracts/src/RpcParams.ts';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = join(ROOT, 'packages', 'contracts', 'src', 'RpcParamsOf.ts');
@@ -31,8 +36,8 @@ interface FieldShape {
   readonly enumType?: string;
   readonly enumModule?: string;
   readonly items?: { readonly type: string; readonly format?: string };
-  readonly format?: string;
   readonly nullable?: boolean;
+  readonly format?: string;
 }
 
 /** 从生成脚本文本中抠出 OVERRIDES 对象字面量并求值（同一次单源，不做第二份手写）。 */
@@ -96,7 +101,7 @@ function useEnumType(module: string, name: string): void {
 }
 
 /** 单个字段的 TS 类型表达式。 */
-function typeOf(field: FieldShape): string {
+function typeOf(field: Pick<FieldShape, 'enum' | 'enumType' | 'enumModule' | 'type' | 'items' | 'format'>): string {
   if (field.enumType !== undefined) {
     useEnumType(field.enumModule ?? 'ConfigEnums.ts', field.enumType);
     return field.enumType;
@@ -137,7 +142,19 @@ const methods = [
   ...new Set([...methodsSrc.matchAll(/'([a-z]+\.[a-zA-Z.]+)',/gu)].map((match) => match[1]!)),
 ];
 
-const lines = methods.map((method) => renderMethod(method, (overrides[method] ?? {}) as Record<string, unknown>));
+/** Scoped collaboration parameters are generated from their own published schema, not a second field list. */
+function renderSchemaMethod(method: string): string {
+  const fields = RPC_PARAM_SCHEMAS[method as RpcMethod];
+  if (fields === undefined) throw new Error(`Missing generated schema for ${method}`);
+  const rows = Object.entries(fields).map(([name, field]: readonly [string, RpcParamField]) =>
+    `    ${name}${field.required === true ? '' : '?'}: ${typeOf(field)}${field.nullable === true ? ' | null' : ''};`);
+  return `  '${method}': {\n${rows.join('\n')}\n  };`;
+}
+
+const scopedMethods = new Set(CollaborationRpcMethods.all().map((definition) => definition.method));
+const lines = methods.map((method) => scopedMethods.has(method)
+  ? renderSchemaMethod(method)
+  : renderMethod(method, (overrides[method] ?? {}) as Record<string, unknown>));
 
 const output = `// 由 scripts/GenerateRpcClient.ts 生成，勿手改。
 // 重新生成：node scripts/GenerateRpcClient.ts

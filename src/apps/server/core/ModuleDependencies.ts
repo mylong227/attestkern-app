@@ -55,7 +55,7 @@ export interface DecisionModuleDependencies {
 }
 
 export interface DeliveryModuleDependencies {
-  readonly delivery: Pick<ServerServices['delivery'], 'collaboration' | 'project'>;
+  readonly delivery: Pick<ServerServices['delivery'], 'project'>;
 }
 
 export interface CollaborationModuleDependencies {

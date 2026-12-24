@@ -35,7 +35,7 @@ export interface CollaborationServiceOptions {
   readonly webhookSecrets?: WebhookSecretStore | undefined;
 }
 
-/** Project facade: the private owner RPC and the member gateway share business rules, not credentials. */
+/** Project facade: scoped owner RPC and the scoped member gateway share business rules, not credentials. */
 export class CollaborationService {
   private readonly projectId: string;
   private readonly access: CollaborationAccess;
@@ -66,13 +66,13 @@ export class CollaborationService {
     this.webhooks = new CollaborationWebhooks(store, this.access, this.repositories, this.execution, this.repairs, options.webhookSecrets ?? WebhookSecretStore.sessionOnly());
     this.closeWebhookSecrets = options.webhookSecrets === undefined;
     this.webhooks.recoverPendingRepairs();
-    this.gateway = new CollaborationTeamGateway(this.access, (actor, input) => this.dispatch(actor, input), (event, delivery, signature, body) => this.webhooks.receive(event, delivery, signature, body));
+    this.gateway = new CollaborationTeamGateway(this.access, (actor, method, params) => this.dispatchScoped(actor, method, params), (event, delivery, signature, body) => this.webhooks.receive(event, delivery, signature, body));
     this.recover();
   }
-  public async dispatch(actor: string, rawInput: Record<string, unknown>): Promise<CollaborationReply> {
+  /** Execute a validated method envelope without exposing an operation-dispatch entry. */
+  private async perform(actor: string, input: Record<string, unknown>): Promise<CollaborationReply> {
     try {
       this.access.assert(actor, 'read');
-      const input = CollaborationInput.command(rawInput);
       const op = CollaborationInput.text(input['op'], 'operation', 80);
       let result: unknown;
       const id = (): string => CollaborationInput.text(input['id'], 'id', 100);
@@ -147,7 +147,7 @@ export class CollaborationService {
       throw AppError.fromUnknown(error);
     }
   }
-  /** Scoped RPC entry: method selects the schema before the legacy-compatible dispatcher authorizes the actor. */
+  /** Scoped RPC entry: the method selects the schema before the actor is authorized. */
   public async dispatchScoped(actor: string, method: string, params: unknown): Promise<CollaborationReply> {
     let input: Record<string, unknown>;
     try {
@@ -158,7 +158,7 @@ export class CollaborationService {
       }
       throw AppError.fromUnknown(error);
     }
-    return this.dispatch(actor, input);
+    return this.perform(actor, input);
   }
   public async snapshot(actor: string): Promise<CollaborationSnapshot> {
     this.access.assert(actor, 'read'); const state = this.store.read(), organization = this.access.organization(state), membership = this.access.membershipFor(actor, state);

@@ -11,7 +11,7 @@ import { AppError } from '../../runtime/AppError.ts';
 export class CollaborationTeamGateway {
   private server: Server | undefined;
   private address: string | null = null;
-  public constructor(private readonly access: CollaborationAccess, private readonly dispatch: (actor: string, input: Record<string, unknown>) => Promise<CollaborationReply>, private readonly webhook?: (event: string, delivery: string, signature: string, body: Buffer) => Promise<unknown>) {}
+  public constructor(private readonly access: CollaborationAccess, private readonly dispatch: (actor: string, method: string, params: Record<string, unknown>) => Promise<CollaborationReply>, private readonly webhook?: (event: string, delivery: string, signature: string, body: Buffer) => Promise<unknown>) {}
   public url(): string | null { return this.address; }
   public async start(port: number, webRoot?: string): Promise<string> {
     if (this.server) { if (this.address) return this.address; throw AppError.conflict('Member listener is starting; refresh before retrying'); }
@@ -50,8 +50,10 @@ export class CollaborationTeamGateway {
         const authorization = request.headers.authorization;
         if (!authorization?.startsWith('Bearer ')) { this.json(response, 401, { error: 'Member authentication required' }); return; }
         const actor = this.access.authenticate(authorization.slice(7));
-        const input = CollaborationInput.jsonObject((await this.body(request, 512000)).toString('utf8'), 'JSON body');
-        this.json(response, 200, await this.dispatch(actor, input)); return;
+        const envelope = CollaborationInput.jsonObject((await this.body(request, 512000)).toString('utf8'), 'JSON body');
+        const method = CollaborationInput.text(envelope['method'], 'method', 100);
+        const params = CollaborationInput.record(envelope['params'] ?? {});
+        this.json(response, 200, await this.dispatch(actor, method, params)); return;
       }
       if (request.method !== 'GET' || !(url.pathname === '/' || url.pathname.startsWith('/assets/'))) { this.json(response, 404, { error: 'Not found' }); return; }
       if (url.pathname === '/' && url.searchParams.get('team') !== '1') { response.writeHead(302, { Location: '/?team=1' }); response.end(); return; }

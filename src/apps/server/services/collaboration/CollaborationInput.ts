@@ -6,18 +6,10 @@ import { AppError } from '../../runtime/AppError.ts';
 import { CollaborationCommandValidator } from '../../../../../packages/contracts/src/collaboration/CollaborationCommandValidator.ts';
 import { CollaborationCommandValidationError } from '../../../../../packages/contracts/src/collaboration/CollaborationCommandValidationError.ts';
 
-/** Validation at the new protocol and durable-state boundaries. */
+/** Validation at the scoped RPC protocol and durable-state boundaries. */
 export class CollaborationInput {
   private constructor() {}
-  /** Strict discriminated-union validation for the legacy aggregate method. */
-  public static command(value: unknown): Record<string, unknown> {
-    try { return CollaborationCommandValidator.legacy(value) as unknown as Record<string, unknown>; }
-    catch (error) {
-      if (error instanceof CollaborationCommandValidationError) throw AppError.validation(error.message);
-      throw error;
-    }
-  }
-  /** Strict discriminated-union validation for a scoped collaboration method. */
+  /** Strict per-method validation; the method selects a schema and the request never carries `op`. */
   public static scoped(method: string, value: unknown): Record<string, unknown> {
     try { return CollaborationCommandValidator.scoped(method, value) as unknown as Record<string, unknown>; }
     catch (error) {

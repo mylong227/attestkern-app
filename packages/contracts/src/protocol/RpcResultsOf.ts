@@ -95,10 +95,6 @@ export interface RpcResultsOf {
   "delivery.applyDraft": Readonly<Record<string, JsonValue>>;
   "delivery.archive": Readonly<Record<string, JsonValue>>;
   "delivery.cancelTask": Readonly<Record<string, JsonValue>>;
-  "delivery.collaboration": {
-    "snapshot": Readonly<Record<string, JsonValue>>;
-    "result"?: JsonValue;
-  };
   "delivery.conversation": Readonly<Record<string, JsonValue>>;
   "delivery.create": Readonly<Record<string, JsonValue>>;
   "delivery.criteria": Readonly<Record<string, JsonValue>>;

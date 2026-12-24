@@ -92,39 +92,257 @@ export interface RpcParamsOf {
     sessionId: string;
     label?: string;
   };
-  'collaboration.budget.configure': Record<string, never>;
-  'collaboration.budget.estimate': Record<string, never>;
-  'collaboration.budget.reconcile': Record<string, never>;
-  'collaboration.github.connect': Record<string, never>;
-  'collaboration.github.disconnect': Record<string, never>;
-  'collaboration.member.invite': Record<string, never>;
-  'collaboration.member.revoke': Record<string, never>;
-  'collaboration.order.accept': Record<string, never>;
-  'collaboration.order.archive': Record<string, never>;
-  'collaboration.order.create': Record<string, never>;
-  'collaboration.order.inspect': Record<string, never>;
-  'collaboration.order.integrate': Record<string, never>;
-  'collaboration.order.pause': Record<string, never>;
-  'collaboration.order.plan': Record<string, never>;
-  'collaboration.order.start': Record<string, never>;
-  'collaboration.order.stop': Record<string, never>;
-  'collaboration.organization.create': Record<string, never>;
-  'collaboration.organization.delete': Record<string, never>;
-  'collaboration.organization.rename': Record<string, never>;
-  'collaboration.organization.transfer': Record<string, never>;
-  'collaboration.pr.merge': Record<string, never>;
-  'collaboration.pr.preview': Record<string, never>;
-  'collaboration.pr.publish': Record<string, never>;
-  'collaboration.pr.sync': Record<string, never>;
-  'collaboration.repair.trigger': Record<string, never>;
-  'collaboration.repository.add': Record<string, never>;
-  'collaboration.repository.deactivate': Record<string, never>;
-  'collaboration.repository.update': Record<string, never>;
-  'collaboration.snapshot': Record<string, never>;
-  'collaboration.team.start': Record<string, never>;
-  'collaboration.team.stop': Record<string, never>;
-  'collaboration.webhook.configure': Record<string, never>;
-  'collaboration.webhook.disable': Record<string, never>;
+  'collaboration.budget.configure': {
+    currency?: string;
+    timeZone?: string;
+    organizationLimitMicros?: number;
+    projectLimitMicros?: number;
+    strictBudget?: boolean;
+    orderId?: string;
+    orderLimitMicros?: number;
+    reason?: string;
+    model?: string;
+    inputPrice?: number;
+    outputPrice?: number;
+    priceSource?: string;
+    effectiveAt?: string;
+    capability?: string;
+    version: number;
+    expectedVersion?: number;
+    repo?: string;
+  };
+  'collaboration.budget.estimate': {
+    model: string;
+    inputTokens?: number;
+    outputTokens?: number;
+    calls?: number;
+    repairMicros?: number;
+    repo?: string;
+  };
+  'collaboration.budget.reconcile': {
+    amountMicros: number;
+    receipt: string;
+    id: string;
+    version: number;
+    expectedVersion?: number;
+    repo?: string;
+  };
+  'collaboration.github.connect': {
+    token: string;
+    id: string;
+    repo?: string;
+  };
+  'collaboration.github.disconnect': {
+    id: string;
+    repo?: string;
+  };
+  'collaboration.member.invite': {
+    name: string;
+    role: 'admin' | 'developer' | 'reviewer' | 'observer' | 'budget';
+    repositoryIds?: string[];
+    directoryPermissions?: unknown[];
+    days?: number;
+    memberId?: string;
+    version: number;
+    expectedVersion?: number;
+    repo?: string;
+  };
+  'collaboration.member.revoke': {
+    id: string;
+    version: number;
+    expectedVersion?: number;
+    repo?: string;
+  };
+  'collaboration.order.accept': {
+    id: string;
+    snapshot: string;
+    repo?: string;
+  };
+  'collaboration.order.archive': {
+    discard?: boolean;
+    confirmed?: boolean;
+    id: string;
+    repo?: string;
+  };
+  'collaboration.order.create': {
+    requestId: string;
+    goal: string;
+    acceptance: string[];
+    tasks: unknown[];
+    budgetMicros: number;
+    readRepositoryIds?: string[];
+    readFiles?: Record<string, unknown>;
+    jointChecks?: unknown[];
+    concurrency?: number;
+    dependencyPolicy?: string;
+    repairEnabled?: boolean;
+    repairRounds?: number;
+    repairBudgetMicros?: number;
+    repairWebhookChecks?: boolean;
+    repairWebhookReview?: boolean;
+    version: number;
+    expectedVersion?: number;
+    repo?: string;
+  };
+  'collaboration.order.inspect': {
+    taskId: string;
+    id: string;
+    repo?: string;
+  };
+  'collaboration.order.integrate': {
+    id: string;
+    orderVersion: number;
+    repo?: string;
+  };
+  'collaboration.order.pause': {
+    id: string;
+    repo?: string;
+  };
+  'collaboration.order.plan': {
+    requestId?: string;
+    goal?: string;
+    acceptance?: string[];
+    tasks: unknown[];
+    budgetMicros?: number;
+    readRepositoryIds?: string[];
+    readFiles?: Record<string, unknown>;
+    jointChecks?: unknown[];
+    concurrency?: number;
+    dependencyPolicy?: string;
+    repairEnabled?: boolean;
+    repairRounds?: number;
+    repairBudgetMicros?: number;
+    repairWebhookChecks?: boolean;
+    repairWebhookReview?: boolean;
+    planVersion?: number;
+    id: string;
+    orderVersion: number;
+    repo?: string;
+  };
+  'collaboration.order.start': {
+    id: string;
+    orderVersion: number;
+    repo?: string;
+  };
+  'collaboration.order.stop': {
+    id: string;
+    repo?: string;
+  };
+  'collaboration.organization.create': {
+    name: string;
+    version: number;
+    expectedVersion?: number;
+    repo?: string;
+  };
+  'collaboration.organization.delete': {
+    confirmed?: boolean;
+    version: number;
+    expectedVersion?: number;
+    repo?: string;
+  };
+  'collaboration.organization.rename': {
+    name: string;
+    version: number;
+    expectedVersion?: number;
+    repo?: string;
+  };
+  'collaboration.organization.transfer': {
+    newOwnerId: string;
+    version: number;
+    expectedVersion?: number;
+    repo?: string;
+  };
+  'collaboration.pr.merge': {
+    head: string;
+    authorized?: boolean;
+    id: string;
+    repo?: string;
+  };
+  'collaboration.pr.preview': {
+    repositoryId: string;
+    id: string;
+    repo?: string;
+  };
+  'collaboration.pr.publish': {
+    authorizePush?: boolean;
+    authorizeCreate?: boolean;
+    ready?: boolean;
+    id: string;
+    snapshot: string;
+    repo?: string;
+  };
+  'collaboration.pr.sync': {
+    id: string;
+    repo?: string;
+  };
+  'collaboration.repair.trigger': {
+    evidence: string;
+    authorized?: boolean;
+    id: string;
+    repo?: string;
+  };
+  'collaboration.repository.add': {
+    name: string;
+    path: string;
+    target?: string;
+    checks: unknown[];
+    active?: boolean;
+    remoteOwner?: string;
+    remoteRepository?: string;
+    version: number;
+    expectedVersion?: number;
+    repo?: string;
+  };
+  'collaboration.repository.deactivate': {
+    id: string;
+    version: number;
+    expectedVersion?: number;
+    repo?: string;
+  };
+  'collaboration.repository.update': {
+    name?: string;
+    path?: string;
+    target?: string;
+    checks?: unknown[];
+    active?: boolean;
+    remoteOwner?: string;
+    remoteRepository?: string;
+    id: string;
+    version: number;
+    expectedVersion?: number;
+    repo?: string;
+  };
+  'collaboration.snapshot': {
+    repo?: string;
+  };
+  'collaboration.team.start': {
+    port?: number;
+    webRoot?: string;
+    version?: number;
+    expectedVersion?: number;
+    repo?: string;
+  };
+  'collaboration.team.stop': {
+    version?: number;
+    expectedVersion?: number;
+    repo?: string;
+  };
+  'collaboration.webhook.configure': {
+    repositoryId: string;
+    secret: string;
+    repairSources?: unknown[];
+    autoRepair?: boolean;
+    enabled?: boolean;
+    version: number;
+    expectedVersion?: number;
+    repo?: string;
+  };
+  'collaboration.webhook.disable': {
+    repositoryId: string;
+    version: number;
+    expectedVersion?: number;
+    repo?: string;
+  };
   'config.get': Record<string, never>;
   'config.update': {
     modelAdapter?: ModelAdapterId | null;
@@ -218,10 +436,6 @@ export interface RpcParamsOf {
     repo?: string;
     id: string;
     taskId: string;
-  };
-  'delivery.collaboration': {
-    op: string;
-    repo?: string;
   };
   'delivery.conversation': {
     repo?: string;

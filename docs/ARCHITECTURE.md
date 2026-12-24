@@ -34,7 +34,7 @@ apps/server（src/）               应用编排：交付、协作、插件、�
 
 - 方法清单由 `scripts/GenerateContracts.ts` 从 `coreModules()` 生成到
   `packages/contracts/src/rpc-manifest.json` 与 `RpcMethods.ts`。
-- `RpcMethod` 联合覆盖全部方法（当前 182 方法 / 25 个域模块）；`web/src/core/ApiClient.ts` 与按域拆分的 API 的方法名都受它约束。
+- `RpcMethod` 联合覆盖全部方法（当前 181 方法 / 25 个域模块；旧 `delivery.collaboration` 聚合已移除，协作走 33 个独立 scoped 方法）；`web/src/core/ApiClient.ts` 与按域拆分的 API 的方法名都受它约束。
 - **方法名与事件名只有一处声明**：`RPC.<domain>.<method>`（`RpcMethods.ts` 生成物）与
   `NOTIFY.<domain>.<event>`（`NotifyEvents.ts`）——服务端 `ctx.rpc(...)`/`ctx.notify(...)`
   与前端 `this.rpc(...)`/`case ...` 都引用常量，禁止再写裸字符串（`tests/NotifyParity.test.ts` 机检）；
@@ -69,7 +69,7 @@ apps/server（src/）               应用编排：交付、协作、插件、�
   `isolation`/`verificationState`/…）不得写裸字符串」——取值集合从 contracts 的 `*_VALUES`
   运行时汇总，新增一族判据自动跟随。
 - 变更流程：改模块 → `npm run contracts:generate` → `tests/ContractsParity.test.ts` → typecheck。
-- 参数 schema：`RpcParams.ts` 已为全部 182 个方法声明入参 schema（含 impact 域 4 个方法、持久化操作 6 个方法与协作 33 个独立 RPC；部分旧方法仍仅有空 schema 或宽松字段，不能视作完整严格校验）；schema 数据源
+- 参数 schema：`RpcParams.ts` 已为全部 181 个方法声明入参 schema（含 impact 域 4 个方法、持久化操作 6 个方法与协作 33 个独立 RPC；部分旧方法仍仅有空 schema 或宽松字段，不能视作完整严格校验）；schema 数据源
   是 `GenerateRpcParams.ts` 的 OVERRIDES 表——按**服务端 handler 消费点**声明（客户端没有字面量
   调用的方法也由此获得约束）；27 个无入参方法登记白名单机检。`validateRpcParams` 在 `AppServer`
   边界递归校验必填/枚举/数组/对象/格式（旧 `ProtocolSchema.ts` 仍保留 8 条强 schema 用于 SDK 生成；`arch:metrics` 的 protocolSchema 计数必须为 8）。

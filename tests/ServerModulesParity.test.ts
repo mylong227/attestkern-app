@@ -46,8 +46,8 @@ describe('RPC parity 快照（coreModules）', () => {
   const entries = collectMethods(coreModules());
   const methods = entries.map((e) => e.method).sort();
 
-  it('方法总数 == 182（含 impact 域 4 方法、持久化操作 6 方法与协作 33 个独立命令；同步 Web 客户端）', () => {
-    expect(methods.length).toBe(182);
+  it('方法总数 == 181（含 impact 域 4 方法、持久化操作 6 方法与协作 33 个独立命令；同步 Web 客户端）', () => {
+    expect(methods.length).toBe(181);
   });
 
   it('全量方法清单（按域前缀分组快照）', () => {
@@ -126,7 +126,6 @@ describe('RPC parity 快照（coreModules）', () => {
         "delivery.applyDraft",
         "delivery.archive",
         "delivery.cancelTask",
-        "delivery.collaboration",
         "delivery.conversation",
         "delivery.create",
         "delivery.criteria",
@@ -289,4 +288,3 @@ describe('RPC parity 快照（coreModules）', () => {
     expect(byOwner.get('impact.dismiss')).toBe('impact');
   });
 });
-

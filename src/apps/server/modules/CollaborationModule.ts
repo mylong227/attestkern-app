@@ -6,8 +6,8 @@ import { unresolvedModuleDependencies } from '../core/ModuleDependencies.ts';
 
 /**
  * Independently scoped collaboration routes. Each method carries its own strict
- * input schema, permission check and error surface; the legacy delivery.collaboration
- * method remains a compatibility adapter in the existing DeliveryModule.
+ * input schema, permission check and error surface. The former delivery.collaboration
+ * aggregate route has been removed and no other module registers it.
  */
 export class CollaborationModule implements ServerModule {
   public readonly name = 'collaboration';

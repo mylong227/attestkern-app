@@ -43,12 +43,7 @@ export function createCoreModuleViews(services: ServerServices): CoreViews {
         configure: (enabled, principal) => s.decisionSettings.configure(enabled, principal),
       },
     },
-    delivery: {
-      delivery: {
-        collaboration: (repo) => s.delivery.collaboration(repo),
-        project: (repo) => s.delivery.project(repo),
-      },
-    },
+    delivery: { delivery: { project: (repo) => s.delivery.project(repo) } },
     fleet: {
       fleet: { snapshotOf: (id, exists) => s.fleet.snapshotOf(id, exists) },
       fleetPatch: { read: (path) => s.fleetPatch.read(path) },

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
+import { COLLAB_RPC } from '@attestkern/app-contracts';
 import { CollaborationController } from '../src/ui/features/collaboration/CollaborationController.ts';
 import type { CollaborationReply } from '../../src/types/delivery/CollaborationReply.ts';
 import type { CollaborationOrder } from '../../src/types/delivery/CollaborationOrder.ts';
@@ -12,7 +13,7 @@ function reply(version = 1): CollaborationReply {
 function deferred<T>() { let resolve!: (value: T) => void; const promise = new Promise<T>((done) => { resolve = done; }); return { promise, resolve }; }
 test('polling preserves unsaved plan and sends the version from when editing began', async () => {
   let latest = reply(), sent: Record<string, unknown> | undefined;
-  const c = new CollaborationController(async (op, input) => { if (op !== 'snapshot') { sent = input; throw new Error('version conflict'); } return latest; });
+  const c = new CollaborationController(async (method, input) => { if (method !== COLLAB_RPC.snapshot) { sent = input; throw new Error('version conflict'); } return latest; });
   const close = c.mount();
   try {
     await new Promise((done) => setTimeout(done, 0)); c.select('delivery'); c.open('plan'); c.task('a', { prompt: 'unsaved edit' });
@@ -26,9 +27,9 @@ test('late request after unmount cannot restore credentials or previous project 
   assert.equal(c.snapshot().snapshot, null); assert.deepEqual(c.snapshot().draft, {});
 });
 test('late inspection from the previous selection does not appear in the next delivery', async () => {
-  const inspected = deferred<CollaborationReply>(); const c = new CollaborationController((op) => op === 'snapshot' ? Promise.resolve(reply()) : inspected.promise), close = c.mount();
+  const inspected = deferred<CollaborationReply>(); const c = new CollaborationController((method) => method === COLLAB_RPC.snapshot ? Promise.resolve(reply()) : inspected.promise), close = c.mount();
   try {
-    await new Promise((done) => setTimeout(done, 0)); c.select('delivery'); const task = c.action('delivery.inspect', { taskId: 'a' }); c.select('other'); inspected.resolve({ ...reply(2), result: { private: 'previous evidence' } }); await task;
+    await new Promise((done) => setTimeout(done, 0)); c.select('delivery'); const task = c.action(COLLAB_RPC.order.inspect, { taskId: 'a' }); c.select('other'); inspected.resolve({ ...reply(2), result: { private: 'previous evidence' } }); await task;
     assert.equal(c.snapshot().selectedId, 'other'); assert.equal(c.snapshot().result, null);
   } finally { close(); }
 });

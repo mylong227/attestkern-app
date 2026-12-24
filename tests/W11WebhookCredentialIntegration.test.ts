@@ -12,6 +12,7 @@ import { WebhookSecretStore, type WebhookSecretBindings } from '../src/apps/serv
 import { AppText } from '../src/apps/i18n/AppText.ts';
 import { AppError } from '../src/apps/server/runtime/AppError.ts';
 import type { ModelPort, SubagentPortsShape } from '../src/host/kernel/contracts.ts';
+import { scopedDispatch } from './helpers/scopedCollaboration.ts';
 
 const owner = 'local-owner';
 
@@ -187,10 +188,10 @@ test('W11 Webhook 密钥：真实宿主重启经环回送达验证 DPAPI 引用�
     host = make();
     service = await host.collaboration();
     const version = async (): Promise<number> => (await service!.snapshot(owner)).data.version;
-    await service.dispatch(owner, { op: 'repository.add', version: await version(), name: 'repo', path: repoPath, target: 'main', remoteOwner: 'test', remoteRepository: 'repo', checks: [{ name: 'base', command: 'node -e "process.exit(0)"' }] });
+    await scopedDispatch(service, owner, { op: 'repository.add', version: await version(), name: 'repo', path: repoPath, target: 'main', remoteOwner: 'test', remoteRepository: 'repo', checks: [{ name: 'base', command: 'node -e "process.exit(0)"' }] });
     const repoId = (await service.snapshot(owner)).data.repositories[0]!.id;
-    await service.dispatch(owner, { op: 'delivery.create', version: await version(), requestId: 'w11-webhook-order', goal: 'verify webhook secret custody', acceptance: ['signed events tracked'], budgetMicros: 1000, tasks: [{ id: 'a', repositoryId: repoId, title: 'a', prompt: 'a', acceptance: ['a'] }] });
-    const configured = await service.dispatch(owner, { op: 'webhook.configure', version: await version(), repositoryId: repoId, secret, enabled: true, autoRepair: false, repairSources: ['checks'] });
+    await scopedDispatch(service, owner, { op: 'delivery.create', version: await version(), requestId: 'w11-webhook-order', goal: 'verify webhook secret custody', acceptance: ['signed events tracked'], budgetMicros: 1000, tasks: [{ id: 'a', repositoryId: repoId, title: 'a', prompt: 'a', acceptance: ['a'] }] });
+    const configured = await scopedDispatch(service, owner, { op: 'webhook.configure', version: await version(), repositoryId: repoId, secret, enabled: true, autoRepair: false, repairSources: ['checks'] });
     assert.equal(JSON.stringify(configured).includes(secret), false);
     assert.equal((configured.result as { secretHash: string }).secretHash, '');
     assert.equal(headCount(hostStore(host)), 0);
@@ -217,7 +218,7 @@ test('W11 Webhook 密钥：真实宿主重启经环回送达验证 DPAPI 引用�
 
     host = make();
     service = await host.collaboration();
-    const started = await service.dispatch(owner, { op: 'team.start', version: await version(), webRoot, port: 0 });
+    const started = await scopedDispatch(service, owner, { op: 'team.start', version: await version(), webRoot, port: 0 });
     const address = new URL((started.result as { url: string }).url).origin;
     const send = (deliveryId: string, value: string, body: string): Promise<Response> => fetch(address + '/webhooks/github', {
       method: 'POST', headers: { 'X-GitHub-Event': 'check_run', 'X-GitHub-Delivery': deliveryId, 'X-Hub-Signature-256': sign(value, body) }, body,
@@ -253,7 +254,7 @@ test('W11 Webhook 密钥：真实宿主重启经环回送达验证 DPAPI 引用�
     assert.equal((await service.snapshot(owner)).data.pullRequests[0]!.checks, 'failed');
     assert.equal(headCount(hostStore(host)), 0);
 
-    const rotated = await service.dispatch(owner, { op: 'webhook.configure', version: await version(), repositoryId: repoId, secret: replacement, enabled: true, autoRepair: false, repairSources: ['checks'] });
+    const rotated = await scopedDispatch(service, owner, { op: 'webhook.configure', version: await version(), repositoryId: repoId, secret: replacement, enabled: true, autoRepair: false, repairSources: ['checks'] });
     assert.equal(JSON.stringify(rotated).includes(replacement), false);
     const rotatedSealed = readSealed(webhookCredentialsFile);
     assert.equal(Object.keys(rotatedSealed.entries).length, 1);
@@ -266,7 +267,7 @@ test('W11 Webhook 密钥：真实宿主重启经环回送达验证 DPAPI 引用�
     assert.equal((await service.snapshot(owner)).data.pullRequests[0]!.checks, 'pending');
     assert.equal(headCount(hostStore(host)), 0);
 
-    await service.dispatch(owner, { op: 'webhook.disable', version: await version(), repositoryId: repoId });
+    await scopedDispatch(service, owner, { op: 'webhook.disable', version: await version(), repositoryId: repoId });
     assert.equal(Object.keys(readSealed(webhookCredentialsFile).entries).length, 0);
     assert.equal((await send('w11-delivery-disabled', replacement, payload('failure'))).status, 404);
     assert.equal(headCount(hostStore(host)), 0);

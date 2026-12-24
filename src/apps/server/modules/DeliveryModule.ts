@@ -11,7 +11,6 @@ export class DeliveryModule implements ServerModule {
 
   public register(ctx: ServerModuleContext): void {
     const delivery = this.delivery;
-    ctx.rpc(RPC.delivery.collaboration, async (params) => (await delivery.collaboration(params['repo'])).dispatch('local-owner', params));
     const project = (params: Record<string, unknown>) => delivery.project(params['repo']);
     const id = (params: Record<string, unknown>) => DeliveryInput.text(params['id'], '交付单 id', 100);
     ctx.rpc(RPC.delivery.list, async (params) => (await project(params)).list());

@@ -3,7 +3,7 @@
 // 仓库页已迁到 CollabRepositories（表 + 检查明细），本文件只保留预算、费用与成员权限。
 // 行式布局沿用概览页的密度与语气，避免治理页看起来像另一套产品。
 
-import { COLLAB_OP, COLLAB_ROLE, STATUS } from '@attestkern/app-contracts';
+import { COLLAB_RPC, COLLAB_ROLE, STATUS } from '@attestkern/app-contracts';
 import * as React from 'react';
 import Button from 'antd/es/button';
 import { t } from '../../i18n/I18n.ts';
@@ -291,7 +291,7 @@ export function CollaborationSettings({
                           member.id === snapshot.actorId ||
                           s.busy
                         }
-                        onClick={() => void c.action(COLLAB_OP.member.revoke, { id: member.id })}
+                        onClick={() => void c.action(COLLAB_RPC.member.revoke, { id: member.id })}
                       >
                         {t('撤销成员')}
                       </Button>
@@ -324,7 +324,7 @@ export function CollaborationSettings({
               disabled={
                 !snapshot.actions.includes('*') || s.busy || snapshot.teamUrl !== null
               }
-              onClick={() => void c.action(COLLAB_OP.team.start, { port: Number(teamPort) })}
+              onClick={() => void c.action(COLLAB_RPC.team.start, { port: Number(teamPort) })}
             >
               {t('启动成员服务')}
             </Button>
@@ -332,7 +332,7 @@ export function CollaborationSettings({
               disabled={
                 !snapshot.actions.includes('*') || s.busy || snapshot.teamUrl === null
               }
-              onClick={() => void c.action(COLLAB_OP.team.stop)}
+              onClick={() => void c.action(COLLAB_RPC.team.stop)}
             >
               {t('停止成员服务')}
             </Button>

@@ -14,61 +14,58 @@ import { CollaborationRpcMethods } from '../packages/contracts/src/collaboration
 const owner = 'local-owner';
 const prototypeNames = ['constructor', 'toString', 'valueOf', 'hasOwnProperty', '__proto__'];
 
-function expectValidationFailure(failure: () => unknown, label: string): void {
+function expectUnknownMethod(failure: () => unknown, label: string): void {
   assert.throws(failure, (error: unknown) => {
     const raw = error as { name?: unknown; path?: unknown; issue?: unknown; message?: unknown; code?: unknown };
     assert.ok(error instanceof Object, label);
     assert.equal(raw.name, 'CollaborationCommandValidationError', label);
-    assert.equal(raw.path, 'op', label);
-    assert.equal(raw.issue, 'unknown collaboration operation', label);
-    assert.equal(raw.message, 'Invalid collaboration command at op: unknown collaboration operation', label);
+    assert.equal(raw.path, 'method', label);
+    assert.equal(raw.issue, 'unknown collaboration method', label);
+    assert.equal(raw.message, 'Invalid collaboration command at method: unknown collaboration method', label);
     assert.equal(raw.code, undefined, label);
     return true;
   }, label);
 }
 
-test('legacy command validation treats prototype-named operation strings as unknown operations without leaking values', () => {
-  for (const op of prototypeNames) {
-    expectValidationFailure(() => CollaborationCommandValidator.legacy({ op }), op);
-    assert.throws(() => CollaborationInput.command({ op }), (error: unknown) => {
-      assert.ok(error instanceof AppError, op);
-      assert.equal(error.appCode, 'validation_failed', op);
-      assert.equal(error.message, 'Invalid collaboration command at op: unknown collaboration operation', op);
+test('scoped validation treats prototype-named methods as unknown and never leaks request values', () => {
+  const removed = CollaborationCommandValidator as unknown as Record<string, unknown>;
+  assert.equal(Object.hasOwn(removed, 'legacy'), false, 'the aggregate validator entry point is removed');
+  assert.equal(Object.hasOwn(CollaborationInput, 'command'), false, 'aggregate input parsing is removed');
+  for (const method of prototypeNames) {
+    expectUnknownMethod(() => CollaborationCommandValidator.scoped(method, { marker: 'private-payload' }), method);
+    assert.throws(() => CollaborationInput.scoped(method, JSON.parse(`{"marker":"private-payload","method":"${method}"}`) as Record<string, unknown>), (error: unknown) => {
+      assert.ok(error instanceof AppError, method);
+      assert.equal(error.appCode, 'validation_failed', method);
+      assert.equal(error.effect, 'none', method);
+      assert.equal(error.retryable, false, method);
+      assert.equal(error.message, 'Invalid collaboration command at method: unknown collaboration method', method);
+      assert.equal(JSON.stringify(error).includes('private-payload'), false, method);
       return true;
-    }, op);
-    assert.throws(() => CollaborationInput.command(JSON.parse(`{"op":"${op}","marker":"private-payload"}`) as Record<string, unknown>), (error: unknown) => {
-      assert.ok(error instanceof AppError);
-      assert.equal(error.appCode, 'validation_failed');
-      assert.equal(error.effect, 'none');
-      assert.equal(error.retryable, false);
-      assert.equal(error.message, 'Invalid collaboration command at op: unknown collaboration operation');
-      assert.equal(JSON.stringify(error).includes('private-payload'), false);
-      return true;
-    }, op);
+    }, method);
+    assert.equal(CollaborationInput.record(JSON.parse('{"__proto__":{"polluted":true}}') as unknown)['__proto__'] instanceof Object, true);
   }
-  assert.throws(() => CollaborationCommandValidator.legacy({ op: 7 as unknown as string }), CollaborationCommandValidationError);
-  assert.throws(() => CollaborationCommandValidator.legacy({ op: null as unknown as string }), CollaborationCommandValidationError);
-  assert.equal(CollaborationInput.record(JSON.parse('{"__proto__":{"polluted":true}}') as unknown)['__proto__'] instanceof Object, true);
+  assert.throws(() => CollaborationCommandValidator.scoped(7 as unknown as string, {}), CollaborationCommandValidationError);
+  assert.throws(() => CollaborationCommandValidator.scoped(null as unknown as string, {}), CollaborationCommandValidationError);
   assert.equal(Object.hasOwn(Object.prototype, 'polluted'), false);
   assert.equal(Object.hasOwn(JSON.parse('{"__proto__":{"polluted":true}}') as object, '__proto__'), true);
   assert.equal(Object.hasOwn(Object.prototype, 'toString'), true, 'inherited built-ins stay untouched');
   assert.equal(Object.hasOwn(Object.prototype, 'constructor'), true);
 });
 
-test('valid legacy and scoped commands keep their normalized envelopes and published field metadata', () => {
-  assert.deepEqual(CollaborationCommandValidator.legacy({ op: 'snapshot' }), { op: 'snapshot' });
+test('scoped commands keep normalized envelopes, published field metadata and closed validation', () => {
   const create = {
-    op: 'delivery.create', version: 1, requestId: 'request', goal: 'goal', acceptance: ['pass'],
-    budgetMicros: 10, tasks: [{ id: 't', repositoryId: 'repo', title: 'Title', prompt: 'do', acceptance: ['pass'], dependencies: [] }],
+    version: 1, requestId: 'request', goal: 'goal', acceptance: ['pass'], budgetMicros: 10,
+    tasks: [{ id: 't', repositoryId: 'repo', title: 'Title', prompt: 'do', acceptance: ['pass'], dependencies: [] }],
   };
-  assert.equal(CollaborationInput.command(create)['op'], 'delivery.create');
-  const plan = CollaborationCommandValidator.legacy({ ...create, op: 'delivery.plan', id: 'o1', orderVersion: 1, planVersion: 2 });
-  assert.equal(plan.op, 'delivery.plan');
-  assert.equal((plan as unknown as Record<string, unknown>)['planVersion'], 2);
-  assert.equal((plan as unknown as Record<string, unknown>)['budgetMicros'], 10, 'legacy plan payload remains compatible');
+  const normalized = CollaborationCommandValidator.scoped('collaboration.order.create', create);
+  assert.equal(normalized.op, 'delivery.create', 'semantic code is internal only');
+  assert.equal(Object.hasOwn(CollaborationInput.scoped('collaboration.order.create', create), 'op'), true);
   assert.deepEqual(CollaborationInput.scoped('collaboration.order.start', { id: 'order', orderVersion: 1 }), { id: 'order', orderVersion: 1, op: 'delivery.start' });
-  assert.deepEqual(CollaborationCommandValidator.fieldsOf('collaboration.snapshot').map((field) => field.name), ['id', 'repo']);
+  assert.deepEqual(CollaborationInput.scoped('collaboration.order.accept', { id: 'order', snapshot: 'state' }), { id: 'order', snapshot: 'state', op: 'delivery.accept' });
+  assert.deepEqual(CollaborationCommandValidator.fieldsOf('collaboration.snapshot').map((field) => field.name), ['repo']);
   assert.deepEqual(CollaborationCommandValidator.fieldsOf('collaboration.order.start').map((field) => field.name), ['id', 'orderVersion', 'repo']);
+  assert.deepEqual(CollaborationCommandValidator.fieldsOf('collaboration.order.accept').filter((field) => field.required).map((field) => field.name), ['id', 'snapshot']);
+  assert.deepEqual(CollaborationCommandValidator.fieldsOf('collaboration.order.archive').filter((field) => field.required).map((field) => field.name), ['id']);
   for (const name of prototypeNames) {
     assert.deepEqual(CollaborationCommandValidator.fieldsOf(name), []);
     assert.equal(CollaborationRpcMethods.find(name), undefined);
@@ -79,15 +76,17 @@ test('valid legacy and scoped commands keep their normalized envelopes and publi
       return error instanceof CollaborationCommandValidationError && error.path === 'method' && error.issue === 'unknown collaboration method';
     });
   }
-  assert.throws(() => CollaborationCommandValidator.scoped('constructor', {}), CollaborationCommandValidationError);
   assert.throws(() => CollaborationCommandValidator.scoped('collaboration.order.start', {}), /Invalid collaboration command/);
   assert.throws(() => CollaborationCommandValidator.scoped('collaboration.order.start', { id: 'o', orderVersion: 1, op: 'delivery.start' }), /not allowed on a scoped/);
-  assert.throws(() => CollaborationInput.command({ ...create, unknown: true }), /unknown field/);
-  assert.throws(() => CollaborationInput.command({ ...create, tasks: [] }), /1-5 tasks/);
-  assert.throws(() => CollaborationInput.command({ ...create, budgetMicros: 1.5 }), /safe integer/);
+  assert.throws(() => CollaborationCommandValidator.scoped('collaboration.order.start', JSON.parse('{"id":"o","orderVersion":1,"__proto__":{"polluted":true}}') as Record<string, unknown>), /unknown field/);
+  assert.throws(() => CollaborationInput.scoped('collaboration.order.create', { ...create, unknown: true }), /unknown field/);
+  assert.throws(() => CollaborationInput.scoped('collaboration.order.create', { ...create, tasks: [] }), /1-5 tasks/);
+  assert.throws(() => CollaborationInput.scoped('collaboration.order.create', { ...create, budgetMicros: 1.5 }), /safe integer/);
+  assert.throws(() => CollaborationInput.scoped('collaboration.order.create', { ...create, op: 'delivery.create' }), /not allowed on a scoped/);
+  assert.throws(() => CollaborationInput.scoped('collaboration.order.plan', { ...create, id: 'order', orderVersion: 1, tasks: [] }), /unknown field at version|at version: unknown field/);
 });
 
-test('real collaboration dispatch rejects prototype-named operations with typed errors and no state changes', async () => {
+test('real scoped dispatch rejects prototype-named methods and fields with typed errors and no state changes', async () => {
   const root = mkdtempSync(join(tmpdir(), 'attestkern-collaboration-command-keys-'));
   const store = new CollaborationStore(join(root, 'state.sqlite'));
   const service = new CollaborationService(join(root, 'project'), join(root, 'data'), store, () => ({
@@ -96,32 +95,33 @@ test('real collaboration dispatch rejects prototype-named operations with typed 
   }) as never, async () => { throw new Error('project startup should not run'); });
   try {
     const before = JSON.stringify(store.read());
-    for (const op of prototypeNames) {
-      for (const raw of [Object.fromEntries([['op', op]]), JSON.parse(`{"op":"${op}","marker":"private-dispatch"}`) as Record<string, unknown>]) {
-        await assert.rejects(service.dispatch(owner, raw), (error: unknown) => {
-          assert.ok(error instanceof AppError, op);
-          assert.equal(error.appCode, 'validation_failed', op);
-          assert.equal(error.category, 'validation', op);
-          assert.equal(error.effect, 'none', op);
-          assert.equal(error.retryable, false, op);
-          assert.equal(error.message, 'Invalid collaboration command at op: unknown collaboration operation', op);
-          return true;
-        });
-      }
-      await assert.rejects(service.dispatchScoped(owner, 'collaboration.order.start', { op }), (error: unknown) => {
+    const removed = CollaborationService.prototype as unknown as Record<string, unknown>;
+    assert.equal(Object.hasOwn(removed, 'dispatch'), false, 'the aggregate service entry point is removed');
+    for (const method of prototypeNames) {
+      await assert.rejects(service.dispatchScoped(owner, method, { id: 'order', orderVersion: 1 }), (error: unknown) => {
+        assert.ok(error instanceof AppError, method);
+        assert.equal(error.appCode, 'validation_failed', method);
+        assert.equal(error.effect, 'none', method);
+        assert.equal(error.retryable, false, method);
+        assert.equal(error.message, 'Invalid collaboration command at method: unknown collaboration method', method);
+        return true;
+      });
+      await assert.rejects(service.dispatchScoped(owner, 'collaboration.order.start', { op: method }), (error: unknown) => {
         return error instanceof AppError && error.appCode === 'validation_failed'
           && error.message === 'Invalid collaboration command at op: not allowed on a scoped collaboration method';
       });
-      await assert.rejects(service.dispatchScoped(owner, op, { id: 'order', orderVersion: 1 }), (error: unknown) => {
-        return error instanceof AppError && error.appCode === 'validation_failed'
-          && error.message === 'Invalid collaboration command at method: unknown collaboration method';
-      });
-      await assert.rejects(service.dispatch(owner, { op: 'snapshot', unknownField: 'forbidden' }), (error: unknown) => {
-        return error instanceof AppError && error.appCode === 'validation_failed' && /unknown field/.test(error.message);
-      });
-      assert.equal(JSON.stringify(store.read()), before, `${op} must not change the collaboration store`);
+      for (const raw of [Object.fromEntries([[method, 'private-dispatch']]), JSON.parse(`{"${method}":"private-dispatch"}`) as Record<string, unknown>]) {
+        await assert.rejects(service.dispatchScoped(owner, 'collaboration.snapshot', raw), (error: unknown) => {
+          assert.ok(error instanceof AppError, method);
+          assert.equal(error.appCode, 'validation_failed', method);
+          assert.equal(error.effect, 'none', method);
+          assert.equal(error.message.includes('private-dispatch'), false, method);
+          return true;
+        });
+      }
+      assert.equal(JSON.stringify(store.read()), before, `${method} must not change the collaboration store`);
     }
-    const reply = await service.dispatch(owner, { op: 'snapshot' });
+    const reply = await service.dispatchScoped(owner, 'collaboration.snapshot', {});
     assert.equal(reply.snapshot.data.version, 2);
     assert.equal(reply.snapshot.data.schema, 3);
     assert.deepEqual(reply.snapshot.data.orders, []);

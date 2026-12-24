@@ -11,6 +11,7 @@ import { GitHubConnectionStore, type GitHubCredentialBindings } from '../src/app
 import { AppText } from '../src/apps/i18n/AppText.ts';
 import { AppError } from '../src/apps/server/runtime/AppError.ts';
 import type { ModelPort, SubagentPortsShape } from '../src/host/kernel/contracts.ts';
+import { scopedDispatch } from './helpers/scopedCollaboration.ts';
 
 const owner = 'local-owner';
 const token = `github-real-secret-${process.pid}-${Date.now()}`;
@@ -162,10 +163,10 @@ test('W11 GitHub 凭据：真实协作服务通过 DPAPI 句柄发出 PR 同步�
   try {
     host = make();
     service = await host.collaboration();
-    await service.dispatch(owner, { op: 'repository.add', version: (await service.snapshot(owner)).data.version, name: 'repo', path: repoPath, target: 'main', remoteOwner: 'test', remoteRepository: 'repo', checks: [{ name: 'base', command: 'node -e "process.exit(0)"' }] });
+    await scopedDispatch(service, owner, { op: 'repository.add', version: (await service.snapshot(owner)).data.version, name: 'repo', path: repoPath, target: 'main', remoteOwner: 'test', remoteRepository: 'repo', checks: [{ name: 'base', command: 'node -e "process.exit(0)"' }] });
     const repoId = (await service.snapshot(owner)).data.repositories[0]!.id;
-    await service.dispatch(owner, { op: 'delivery.create', version: (await service.snapshot(owner)).data.version, requestId: 'w11-github-order', goal: 'verify GitHub DPAPI persistence', acceptance: ['remote checks recorded'], budgetMicros: 1000, tasks: [{ id: 'a', repositoryId: repoId, title: 'a', prompt: 'a', acceptance: ['a'] }] });
-    await service.dispatch(owner, { op: 'github.connect', id: repoId, token });
+    await scopedDispatch(service, owner, { op: 'delivery.create', version: (await service.snapshot(owner)).data.version, requestId: 'w11-github-order', goal: 'verify GitHub DPAPI persistence', acceptance: ['remote checks recorded'], budgetMicros: 1000, tasks: [{ id: 'a', repositoryId: repoId, title: 'a', prompt: 'a', acceptance: ['a'] }] });
+    await scopedDispatch(service, owner, { op: 'github.connect', id: repoId, token });
     assert.deepEqual(requests.map((item) => [item['method'], item['url'], item['authorization']]), [['GET', 'https://api.github.com/repos/test/repo', `Bearer ${token}`]]);
     assert.equal(hostCount(host), 0, 'connect resolves no live leaked handle');
     assert.equal(JSON.stringify(await service.snapshot(owner)).includes(token), false);
@@ -191,7 +192,7 @@ test('W11 GitHub 凭据：真实协作服务通过 DPAPI 句柄发出 PR 同步�
     host = make();
     service = await host.collaboration();
     requests = [];
-    const synced = await service.dispatch(owner, { op: 'pr.sync', id: 'pull' });
+    const synced = await scopedDispatch(service, owner, { op: 'pr.sync', id: 'pull' });
     const syncedPull = synced.result as { number: number; status: string; checks: string; review: string };
     assert.equal(syncedPull.number, 7);
     assert.equal(syncedPull.status, 'open');
@@ -211,13 +212,13 @@ test('W11 GitHub 凭据：真实协作服务通过 DPAPI 句柄发出 PR 同步�
     assert.equal(hostCount(host), 0, 'all sync and background refresh handles are disposed after use');
     assert.equal(JSON.stringify(await service.snapshot(owner)).includes(token), false);
 
-    await service.dispatch(owner, { op: 'github.disconnect', id: repoId });
+    await scopedDispatch(service, owner, { op: 'github.disconnect', id: repoId });
     const afterDisconnect = requests.length;
-    await assert.rejects(service.dispatch(owner, { op: 'pr.sync', id: 'pull' }), (error: unknown) => error instanceof AppError && error.appCode === 'unavailable');
+    await assert.rejects(scopedDispatch(service, owner, { op: 'pr.sync', id: 'pull' }), (error: unknown) => error instanceof AppError && error.appCode === 'unavailable');
     assert.equal(requests.length, afterDisconnect, 'disconnected repository sends no request');
 
     // Reconnect writes real DPAPI ciphertext again. A corrupt file must reject without sending token or dropping the valid binding.
-    await service.dispatch(owner, { op: 'github.connect', id: repoId, token });
+    await scopedDispatch(service, owner, { op: 'github.connect', id: repoId, token });
     await drainBackgroundSyncs(service);
     const sealed = readFileSync(credentialsFile, 'utf8');
     assert.equal(sealed.includes(token), false);
@@ -226,7 +227,7 @@ test('W11 GitHub 凭据：真实协作服务通过 DPAPI 句柄发出 PR 同步�
     damaged.entries[reference] = 'not-hex';
     writeFileSync(credentialsFile, JSON.stringify(damaged));
     const beforeCorruptSync = requests.length;
-    await assert.rejects(service.dispatch(owner, { op: 'pr.sync', id: 'pull' }), (error: unknown) => {
+    await assert.rejects(scopedDispatch(service, owner, { op: 'pr.sync', id: 'pull' }), (error: unknown) => {
       assert.ok(error instanceof AppError);
       assert.equal(error.appCode, 'unavailable');
       assert.equal(error.message, AppText.t('GitHub 凭据暂时不可用，请稍后重试或重新连接'));
@@ -236,7 +237,7 @@ test('W11 GitHub 凭据：真实协作服务通过 DPAPI 句柄发出 PR 同步�
     assert.equal(requests.length, beforeCorruptSync);
     assert.equal(hostCount(host), 0);
     writeFileSync(credentialsFile, sealed);
-    const recovered = await service.dispatch(owner, { op: 'pr.sync', id: 'pull' });
+    const recovered = await scopedDispatch(service, owner, { op: 'pr.sync', id: 'pull' });
     assert.equal((recovered.result as { number: number }).number, 7);
     await drainBackgroundSyncs(service);
     const recoveredRequests = requests.slice(beforeCorruptSync);

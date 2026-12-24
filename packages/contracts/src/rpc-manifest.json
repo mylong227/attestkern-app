@@ -294,10 +294,6 @@
       "owner": "delivery"
     },
     {
-      "name": "delivery.collaboration",
-      "owner": "delivery"
-    },
-    {
       "name": "delivery.conversation",
       "owner": "delivery"
     },

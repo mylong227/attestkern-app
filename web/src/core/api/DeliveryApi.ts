@@ -1,5 +1,5 @@
 import { RPC } from '@attestkern/app-contracts';
-import type { FindingResolution, RpcParamsOf } from '@attestkern/app-contracts';
+import type { CollaborationRpcMethod, FindingResolution, RpcParamsOf } from '@attestkern/app-contracts';
 import type { ApiTransport } from './RpcTransport.ts';
 import type { DeliveryOrder } from '@attestkern/app-contracts/delivery/DeliveryOrder.ts';
 import type { DeliverySnapshot } from '@attestkern/app-contracts/delivery/DeliverySnapshot.ts';
@@ -9,7 +9,11 @@ import type { CollaborationReply } from '@attestkern/app-contracts/delivery/Coll
 export class DeliveryApi {
   private readonly listeners = new Set<(repo: string) => void>();
   public constructor(private readonly rpc: ApiTransport) {}
-  public collaborate(op: string, input: Record<string, unknown> = {}, repo?: string): Promise<CollaborationReply> { return this.rpc(RPC.delivery.collaboration, { ...input, op, ...(repo === undefined ? {} : { repo }) }) as Promise<CollaborationReply>; }
+  /** Scoped collaboration call; the method selects its strict generated payload contract. */
+  public collaboration<M extends CollaborationRpcMethod>(method: M, params: RpcParamsOf[M], repo?: string): Promise<CollaborationReply> {
+    const input = { ...params, ...(repo === undefined ? {} : { repo }) } as RpcParamsOf[M];
+    return this.rpc(method, input) as Promise<CollaborationReply>;
+  }
   public subscribe(listener: (repo: string) => void): () => void { this.listeners.add(listener); return () => { this.listeners.delete(listener); }; }
   public notify(params: Record<string, unknown>): void { if (typeof params['repo'] === 'string') for (const listener of this.listeners) listener(params['repo']); }
   public list(repo?: string): Promise<DeliverySnapshot> { return this.rpc(RPC.delivery.list, repo === undefined ? {} : { repo }) as Promise<DeliverySnapshot>; }

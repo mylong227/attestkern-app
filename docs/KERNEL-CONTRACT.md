@@ -5,7 +5,7 @@
 > `npm run kernel:check` 第 7 条强制单点、第 8 条拒绝生成物漂移、第 9 条拒绝「已承诺能力的同名副本」）；
 > 内核切片清掉、app 仍需要的能力收留于 **`src/host/extensions/`**（app 自有扩展层，原 `kernel-compat/`，
 > M27 兼容层清零后更名；归属契约见[其 README](../src/host/extensions/README.md)）。
-> 后端 RPC 面由 **25 个域模块声明式注册**（182 方法，parity 快照钉住）。
+> 后端 RPC 面由 **25 个域模块声明式注册**（181 方法，parity 快照钉住）。
 >
 > **2026-12-13 内核同步（alpha.60 → alpha.63，项目改名）**：包名由 `@attestkern/kernel`
 > 改为 `@attestkern/kernel`，公开符号统一为 `AttestKernel` / `AttestError` / `AttestConfig` /
@@ -218,6 +218,5 @@ M22–M31 的每一轮内核升级都走的这条回路，常态业务代码零�
 | `npm run web:test` | ✅ 180 文件 / 828 用例（web 772 + 后端 56；含 parity/守卫/家具/golden/影子扫描） |
 | `npm run desktop:build` + `desktop:test` | ✅ 36/36 |
 | 嵌入 API 实测 | ✅ `createAttestKernel` 启动 / healthz 200 / RPC 往返 / 优雅关闭（tests/EmbedApi.test.ts 常规跑） |
-
 
 
