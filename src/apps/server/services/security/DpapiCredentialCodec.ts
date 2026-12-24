@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { AppError } from '../../runtime/AppError.ts';
 
 /**
  * User-scoped Windows DPAPI codec for the credential store. Plaintext crosses
@@ -27,22 +28,22 @@ export class DpapiCredentialCodec {
   }
 
   public async protect(plaintext: string): Promise<string> {
-    if (!DpapiCredentialCodec.available()) throw new Error('DPAPI is unavailable on this platform');
+    if (!DpapiCredentialCodec.available()) throw AppError.unavailable('DPAPI is unavailable on this platform');
     if (plaintext.length === 0 || plaintext.length > DpapiCredentialCodec.MAX_INPUT_CHARS || plaintext.includes('\0')) {
-      throw new Error('DPAPI input is invalid');
+      throw AppError.validation('DPAPI input is invalid');
     }
     const output = (await this.invoke(DpapiCredentialCodec.PROTECT_SCRIPT, plaintext)).trim();
-    if (!/^[a-fA-F0-9]+$/u.test(output) || output.length % 2 !== 0) throw new Error('DPAPI returned an invalid protected value');
+    if (!/^[a-fA-F0-9]+$/u.test(output) || output.length % 2 !== 0) throw AppError.internal('DPAPI returned an invalid protected value', 'none');
     return output;
   }
 
   public async unprotect(ciphertext: string): Promise<string> {
-    if (!DpapiCredentialCodec.available()) throw new Error('DPAPI is unavailable on this platform');
+    if (!DpapiCredentialCodec.available()) throw AppError.unavailable('DPAPI is unavailable on this platform');
     if (!/^[a-fA-F0-9]+$/u.test(ciphertext) || ciphertext.length > DpapiCredentialCodec.MAX_INPUT_CHARS || ciphertext.length % 2 !== 0) {
-      throw new Error('DPAPI input is invalid');
+      throw AppError.validation('DPAPI input is invalid');
     }
     const plaintext = await this.invoke(DpapiCredentialCodec.UNPROTECT_SCRIPT, ciphertext);
-    if (plaintext.length === 0) throw new Error('DPAPI returned an empty value');
+    if (plaintext.length === 0) throw AppError.internal('DPAPI returned an empty value', 'none');
     return plaintext;
   }
 
@@ -75,10 +76,10 @@ export class DpapiCredentialCodec {
         output.push(chunk);
       });
       child.stderr.resume();
-      child.once('error', () => finish(new Error('DPAPI helper could not be started')));
+      child.once('error', () => finish(AppError.unavailable('DPAPI helper could not be started')));
       child.once('close', (code) => {
-        if (failed) finish(new Error('DPAPI helper exceeded its output bound'));
-        else if (code !== 0) finish(new Error('DPAPI helper failed'));
+        if (failed) finish(AppError.unavailable('DPAPI helper exceeded its output bound'));
+        else if (code !== 0) finish(AppError.unavailable('DPAPI helper failed'));
         else finish();
       });
       child.stdin.on('error', () => undefined);

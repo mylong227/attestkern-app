@@ -305,7 +305,6 @@ test('webhook vault rolls back memory on persist failure and webhook rotation fa
 
 test('durable webhook receipts survive diagnostic ledger truncation and authorized repair retries survive a restart', async () => {
   const root = mkdtempSync(join(tmpdir(), 'attestkern-webhook-retry-'));
-  const file = join(root, 'state.sqlite');
   const vaultDir = join(root, 'webhooks');
   const secret = 'r'.repeat(40);
   const payloadText = JSON.stringify({ repository: { full_name: 'acme/repo' }, check_run: { head_sha: 'b'.repeat(40), conclusion: 'failure', pull_requests: [{ number: 7 }], name: 'required' } });
@@ -366,7 +365,7 @@ test('durable webhook receipts survive diagnostic ledger truncation and authoriz
     const altered = Buffer.from(payloadText.replace('failure', 'success'));
     await assert.rejects(async () => await restored.receive('check_run', 'retry-delivery', 'sha256=' + createHmac('sha256', secret).update(altered).digest('hex'), altered), /already used/u);
     await restored.close();
-    assert.throws(() => reopened.recordDelivery((state) => { throw new Error('simulated transaction failure'); }, {
+    assert.throws(() => reopened.recordDelivery(() => { throw new Error('simulated transaction failure'); }, {
       key: 'a'.repeat(64), digest: 'b'.repeat(64), result: 'tracked',
       intent: { repositoryId: 'repo', pullId: 'pull', orderId: 'order', actorId: owner, evidence: '{}', source: 'checks' },
     }), /simulated transaction failure/u);
