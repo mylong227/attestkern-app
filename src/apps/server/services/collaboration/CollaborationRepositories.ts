@@ -63,6 +63,7 @@ export class CollaborationRepositories {
       state.repositories[index] = updated; this.access.audit(state, actor, COLLAB_AUDIT_OP.repositoryUpdate, id, 'Existing deliveries retain their frozen checks and target'); return updated;
     }, version);
   }
+  public project(): string { return this.projectId; }
   public get(id: string, active = true): CollaborationRepository {
     const organizationId = this.access.organization().id;
     const item = this.store.read().repositories.find((repo) => repo.id === id && repo.projectId === this.projectId && repo.organizationId === organizationId && (!active || repo.active));

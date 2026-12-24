@@ -8,6 +8,8 @@ import { FileLock } from '../../../../host/kernel/util.ts';
 import { AppError } from '../../runtime/AppError.ts';
 import type { GitHubCredentialBindings } from '../security/GitHubConnectionStore.ts';
 import { GitHubConnectionStore } from '../security/GitHubConnectionStore.ts';
+import type { WebhookSecretBindings } from '../security/WebhookSecretStore.ts';
+import { WebhookSecretStore } from '../security/WebhookSecretStore.ts';
 
 /** SQLite serializes cross-account mutations; no transaction remains open across I/O. */
 export class CollaborationStore {
@@ -17,6 +19,7 @@ export class CollaborationStore {
   private readonly lock: FileLock | undefined;
   private readonly heartbeat: ReturnType<typeof setInterval> | undefined;
   private readonly githubBindings: GitHubCredentialBindings;
+  private readonly webhookBindings: WebhookSecretBindings;
   public constructor(file: string, hostLease = false) {
     mkdirSync(dirname(file), { recursive: true });
     this.lock = hostLease ? new FileLock(file, { leaseMs: 30000, waitMs: 0 }) : undefined;
@@ -30,7 +33,29 @@ export class CollaborationStore {
       this.db.exec('CREATE TABLE IF NOT EXISTS collaboration_effect_receipts (key TEXT PRIMARY KEY, digest TEXT NOT NULL, result TEXT NOT NULL)');
       this.db.exec("CREATE TABLE IF NOT EXISTS collaboration_repair_intents (key TEXT PRIMARY KEY, repository_id TEXT NOT NULL, pull_id TEXT NOT NULL, order_id TEXT NOT NULL, actor_id TEXT NOT NULL, evidence TEXT NOT NULL, source TEXT NOT NULL, state TEXT NOT NULL CHECK(state IN ('pending','done','failed')), attempts INTEGER NOT NULL DEFAULT 0, result TEXT, error TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)");
       this.db.exec('CREATE TABLE IF NOT EXISTS collaboration_github_credentials (repository_id TEXT PRIMARY KEY, reference TEXT NOT NULL, updated_at TEXT NOT NULL)');
+      this.db.exec('CREATE TABLE IF NOT EXISTS collaboration_webhook_credentials (webhook_id TEXT PRIMARY KEY, reference TEXT NOT NULL, updated_at TEXT NOT NULL)');
       this.db.prepare('INSERT OR IGNORE INTO collaboration(id,document) VALUES(1,?)').run(JSON.stringify(this.initial()));
+      this.webhookBindings = {
+        get: (webhookId) => {
+          this.assertBindingAccess();
+          const row = this.db.prepare('SELECT reference FROM collaboration_webhook_credentials WHERE webhook_id=?').get(webhookId);
+          const reference = row?.['reference'];
+          return typeof reference === 'string' && WebhookSecretStore.isReference(reference) ? reference : undefined;
+        },
+        set: (webhookId, reference) => {
+          this.assertBindingAccess();
+          if (!WebhookSecretStore.isReference(reference)) throw AppError.validation('Invalid webhook credential reference');
+          this.db.prepare('INSERT INTO collaboration_webhook_credentials(webhook_id,reference,updated_at) VALUES(?,?,?) ON CONFLICT(webhook_id) DO UPDATE SET reference=excluded.reference,updated_at=excluded.updated_at').run(webhookId, reference, new Date().toISOString());
+        },
+        remove: (webhookId) => {
+          this.assertBindingAccess();
+          this.db.prepare('DELETE FROM collaboration_webhook_credentials WHERE webhook_id=?').run(webhookId);
+        },
+        ids: () => {
+          this.assertBindingAccess();
+          return this.db.prepare('SELECT webhook_id FROM collaboration_webhook_credentials ORDER BY webhook_id').all().map((row) => String(row['webhook_id']));
+        },
+      };
       // SQLite stores only opaque references; tokens and ciphertext remain in the OS credential store.
       this.githubBindings = {
         get: (repositoryId) => {
@@ -57,6 +82,7 @@ export class CollaborationStore {
     } catch (error) { this.closed = true; clearInterval(this.heartbeat); database?.close(); this.lock?.release(); throw error; }
   }
   public githubCredentialBindings(): GitHubCredentialBindings { return this.githubBindings; }
+  public webhookSecretBindings(): WebhookSecretBindings { return this.webhookBindings; }
   private assertBindingAccess(): void {
     if (this.closed) throw AppError.unavailable('Collaboration store is closed');
     if (this.compromised) throw AppError.conflict('Workstation lease was lost; stop and recover before continuing');

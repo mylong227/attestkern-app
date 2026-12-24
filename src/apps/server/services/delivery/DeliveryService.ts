@@ -1,7 +1,7 @@
 import { NOTIFY } from '@attestkern/app-contracts';
 import { AppText } from '../../../i18n/AppText.ts';
 import { createHash } from 'node:crypto';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { AttestHome } from '../../../../host/kernel/util.ts';
 import type { SubagentPortsShape } from '../../../../host/kernel/contracts.ts';
 import { DeliveryGit } from './DeliveryGit.ts';
@@ -17,6 +17,7 @@ import type { WorkspaceMetadataStore } from '../../storage/WorkspaceMetadataStor
 import { SqliteDeliveryRepository } from './SqliteDeliveryRepository.ts';
 import type { DeliveryOrderStore } from './DeliveryOrderStore.ts';
 import { GitHubConnectionStore } from '../security/GitHubConnectionStore.ts';
+import { WebhookSecretStore } from '../security/WebhookSecretStore.ts';
 
 /** Application-wide admission and project registry; active projects stay bound. */
 export class DeliveryService {
@@ -29,6 +30,7 @@ export class DeliveryService {
   private readonly collaborations = new Map<string, CollaborationService>();
   private collaborationStore: CollaborationStore | undefined;
   private githubCredentials: GitHubConnectionStore | undefined;
+  private webhookSecrets: WebhookSecretStore | undefined;
   public constructor(
     private readonly workspace: () => string,
     private readonly ports: () => Promise<SubagentPortsShape>,
@@ -84,6 +86,7 @@ export class DeliveryService {
     this.closed = true;
     await Promise.all([...this.collaborations.values()].map((service) => service.close()));
     await this.githubCredentials?.close();
+    await this.webhookSecrets?.close();
     await Promise.allSettled([...this.pending.values()]);
     await Promise.all([...this.projects.values()].map((project) => project.close()));
     this.collaborationStore?.close();
@@ -99,7 +102,10 @@ export class DeliveryService {
         this.collaborationStore = new CollaborationStore(join(this.directory, 'collaboration.sqlite'), true);
         this.collaborationStore.change((state) => { state.settings.team.enabled = false; state.settings.team.port = 0; });
       }
-      service = new CollaborationService(root, this.directory, this.collaborationStore, this.factory, (repo, scope, factory) => this.scopedProject(repo, scope, factory), this.validationCapacity, { githubCredentials: this.githubConnectionStore(this.collaborationStore) });
+      service = new CollaborationService(root, this.directory, this.collaborationStore, this.factory, (repo, scope, factory) => this.scopedProject(repo, scope, factory), this.validationCapacity, {
+        githubCredentials: this.githubConnectionStore(this.collaborationStore),
+        webhookSecrets: this.webhookSecretStore(this.collaborationStore),
+      });
       this.collaborations.set(key, service);
     }
     return service;
@@ -111,6 +117,16 @@ export class DeliveryService {
       ? GitHubConnectionStore.sessionOnly()
       : GitHubConnectionStore.openOsDpapi(this.githubCredentialFile, store.githubCredentialBindings()) ?? GitHubConnectionStore.sessionOnly();
     return this.githubCredentials;
+  }
+  /** One shared webhook-secret store for the host's collaboration project scopes. */
+  private webhookSecretStore(store: CollaborationStore): WebhookSecretStore {
+    if (this.webhookSecrets !== undefined) return this.webhookSecrets;
+    const bindings = store.webhookSecretBindings();
+    const file = this.githubCredentialFile === undefined ? undefined : join(dirname(this.githubCredentialFile), 'webhook-signing-secrets.json');
+    this.webhookSecrets = file === undefined
+      ? WebhookSecretStore.sessionWithBindings(bindings)
+      : WebhookSecretStore.openOsDpapi(file, bindings) ?? WebhookSecretStore.sessionWithBindings(bindings);
+    return this.webhookSecrets;
   }
   private async scopedProject(repo: string, scope: string, factory: () => DeliveryRuntimeFactory): Promise<DeliveryProject> {
     if (this.closed) throw AppError.unavailable('Task center is closing');

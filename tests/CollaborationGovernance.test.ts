@@ -13,7 +13,9 @@ import { CollaborationRepositories } from '../src/apps/server/services/collabora
 import { CollaborationStateValidator } from '../src/apps/server/services/collaboration/CollaborationStateValidator.ts';
 import { CollaborationTeamGateway } from '../src/apps/server/services/collaboration/CollaborationTeamGateway.ts';
 import { CollaborationWebhooks } from '../src/apps/server/services/collaboration/CollaborationWebhooks.ts';
-import { CollaborationSecretVault } from '../src/apps/server/services/collaboration/CollaborationSecretVault.ts';
+import { WebhookSecretStore } from '../src/apps/server/services/security/WebhookSecretStore.ts';
+import { SecretProvider } from '../src/apps/server/services/security/SecretProvider.ts';
+import type { SecretBackend } from '../src/apps/server/services/security/SecretBackend.ts';
 import { DeliveryGit } from '../src/apps/server/services/delivery/DeliveryGit.ts';
 import type { CollaborationExecution } from '../src/apps/server/services/collaboration/CollaborationExecution.ts';
 import type { CollaborationRepairs } from '../src/apps/server/services/collaboration/CollaborationRepairs.ts';
@@ -21,6 +23,21 @@ import type { CollaborationOrder } from '../src/types/delivery/CollaborationOrde
 import type { CollaborationPullRequest } from '../src/types/delivery/CollaborationPullRequest.ts';
 
 const owner = 'local-owner';
+class TestOsSecrets implements SecretBackend {
+  public readonly kind = 'os' as const;
+  public readonly values = new Map<string, string>();
+  public failSet = false;
+  public async get(name: string): Promise<string | undefined> { return this.values.get(name); }
+  public async set(name: string, value: string): Promise<void> {
+    if (this.failSet) throw new Error('test secret backend write rejected');
+    this.values.set(name, value);
+  }
+  public async delete(name: string): Promise<boolean> { return this.values.delete(name); }
+  public async list(): Promise<readonly string[]> { return [...this.values.keys()]; }
+}
+function webhookSecrets(store: CollaborationStore, backend = new TestOsSecrets()): WebhookSecretStore {
+  return new WebhookSecretStore(new SecretProvider({ os: backend }), store.webhookSecretBindings());
+}
 function storeAt(root: string): CollaborationStore { return new CollaborationStore(join(root, 'state.sqlite')); }
 function addProjectRepository(store: CollaborationStore, root: string): void {
   store.change((state) => {
@@ -111,9 +128,9 @@ test('signed GitHub failure events update only the current commit, deduplicate d
     let repairCalls = 0;
     const execution = { order: (id: string) => id === order.id ? order : (() => { throw new Error('unknown order'); })() } as unknown as CollaborationExecution;
     const repairs = { trigger: async () => { repairCalls++; return order; } } as unknown as CollaborationRepairs;
-    const webhooks = new CollaborationWebhooks(store, access, repositories, execution, repairs, join(root, 'webhooks'));
+    const webhooks = new CollaborationWebhooks(store, access, repositories, execution, repairs, webhookSecrets(store));
     const secret = 's'.repeat(40);
-    webhooks.configure(owner, { repositoryId: 'repo', secret, autoRepair: true, repairSources: ['checks'] }, store.read().version);
+    await webhooks.configure(owner, { repositoryId: 'repo', secret, autoRepair: true, repairSources: ['checks'] }, store.read().version);
     const payload = JSON.stringify({ repository: { full_name: 'acme/repo' }, check_run: { head_sha: pull.head, conclusion: 'failure', pull_requests: [{ number: 7 }], name: 'required' } });
     const signature = 'sha256=' + createHmac('sha256', secret).update(payload).digest('hex');
     const first = await webhooks.receive('check_run', 'delivery-1', signature, Buffer.from(payload));
@@ -131,7 +148,8 @@ test('signed GitHub failure events update only the current commit, deduplicate d
 
 test('webhook delivery ids are scoped per repository and a reused id with altered signed bytes is rejected even after restart', async () => {
   const root = mkdtempSync(join(tmpdir(), 'attestkern-webhook-scope-'));
-  const file = join(root, 'state.sqlite'), vaultDir = join(root, 'webhooks');
+    const file = join(root, 'state.sqlite');
+    const osSecrets = new TestOsSecrets();
   const setup = storeAt(root);
   const pullA = pullRecord('order');
   const pullB = { ...pullRecord('order'), id: 'pull-b', repositoryId: 'other-repo', number: 7, url: 'https://github.com/acme/other/pull/7' };
@@ -152,12 +170,12 @@ test('webhook delivery ids are scoped per repository and a reused id with altere
       const execution = { order: (id: string) => id === 'order' ? orderRecord('default-organization') : (() => { throw new Error('unknown order'); })() } as unknown as CollaborationExecution;
       let repairs = 0;
       const repairer = { trigger: async () => { repairs += 1; return orderRecord('default-organization'); } } as unknown as CollaborationRepairs;
-      const webhooks = new CollaborationWebhooks(store, access, repositories, execution, repairer, vaultDir);
-      return { webhooks, repairs: () => repairs };
+      const webhooks = new CollaborationWebhooks(store, access, repositories, execution, repairer, webhookSecrets(store, osSecrets));
+      return { webhooks, secrets: osSecrets, repairs: () => repairs };
     };
     const first = makeReceiver(setup);
-    first.webhooks.configure(owner, { repositoryId: 'repo', secret: secretA, autoRepair: true, repairSources: ['checks'] }, setup.read().version);
-    first.webhooks.configure(owner, { repositoryId: 'other-repo', secret: secretB, autoRepair: true, repairSources: ['checks'] }, setup.read().version);
+    await first.webhooks.configure(owner, { repositoryId: 'repo', secret: secretA, autoRepair: true, repairSources: ['checks'] }, setup.read().version);
+    await first.webhooks.configure(owner, { repositoryId: 'other-repo', secret: secretB, autoRepair: true, repairSources: ['checks'] }, setup.read().version);
     const signed = (secret: string, fullName: string, sha: string, output: string) => {
       const body = Buffer.from(JSON.stringify({ repository: { full_name: fullName }, check_run: { head_sha: sha, conclusion: 'failure', pull_requests: [{ number: 7 }], output: { title: output } } }));
       return { body, signature: 'sha256=' + createHmac('sha256', secret).update(body).digest('hex') };
@@ -178,6 +196,14 @@ test('webhook delivery ids are scoped per repository and a reused id with altere
     const reopened = new CollaborationStore(file);
     try {
       const restored = makeReceiver(reopened);
+      // Durable opaque bindings survive, but a session-only host without the protected secret fails closed.
+      const missing = WebhookSecretStore.sessionWithBindings(reopened.webhookSecretBindings());
+      const record = orderRecord('default-organization');
+      const unavailable = new CollaborationWebhooks(reopened, new CollaborationAccess(reopened, 'project'), new CollaborationRepositories(reopened, new CollaborationAccess(reopened, 'project'), new DeliveryGit(join(root, 'indices')), 'project'), { order: () => record } as unknown as CollaborationExecution, { trigger: async () => record } as unknown as CollaborationRepairs, missing);
+      await assert.rejects(unavailable.receive('check_run', 'shared-delivery', b.signature, b.body), /签名密钥不可用/);
+      assert.equal(reopened.read().operations.some((item) => item.key.includes('shared-delivery')), false);
+      assert.equal(restored.secrets.values.size, 2, 'cold-session records resolve only through protected DPAPI-backed references');
+      for (const [id, value] of first.secrets.values) restored.secrets.values.set(id, value);
       assert.equal((await restored.webhooks.receive('check_run', 'shared-delivery', b.signature, b.body)).duplicate, true);
       assert.equal((await restored.webhooks.receive('check_run', 'shared-delivery', a.signature, a.body)).duplicate, true);
       await assert.rejects(() => restored.webhooks.receive('check_run', 'shared-delivery', altered.signature, altered.body), /already used/);
@@ -199,6 +225,7 @@ test('webhook delivery ids are scoped per repository and a reused id with altere
       legacy.operations[0]!.digest = 'not-a-digest';
       assert.throws(() => CollaborationStateValidator.validate(legacy), /Malformed operation digest/);
       await restored.webhooks.close();
+      restored.secrets.values.clear();
     } finally { reopened.close(); }
     assert.equal(first.repairs(), 2);
   } finally { setup.close(); rmSync(root, { recursive: true, force: true }); }
@@ -227,9 +254,9 @@ test('signed malformed webhook JSON returns no raw parser text and performs no i
     let repairCalls = 0;
     const execution = { order: (id: string) => id === order.id ? order : (() => { throw new Error('unknown order'); })() } as unknown as CollaborationExecution;
     const repairs = { trigger: async () => { repairCalls += 1; return order; } } as unknown as CollaborationRepairs;
-    const webhooks = new CollaborationWebhooks(store, access, repositories, execution, repairs, join(root, 'webhooks'));
+    const webhooks = new CollaborationWebhooks(store, access, repositories, execution, repairs, webhookSecrets(store));
     const secret = 's'.repeat(40);
-    webhooks.configure(owner, { repositoryId: 'repo', secret, autoRepair: true, repairSources: ['checks'] }, store.read().version);
+    await webhooks.configure(owner, { repositoryId: 'repo', secret, autoRepair: true, repairSources: ['checks'] }, store.read().version);
     const marker = 'signed-malformed-webhook-marker';
     for (const bodyText of [`{${marker}`, 'null', '[]', '7', '{}', '{"repository":{}}']) {
       const body = Buffer.from(bodyText);
@@ -261,24 +288,7 @@ test('signed malformed webhook JSON returns no raw parser text and performs no i
   }
 });
 
-test('webhook vault rolls back memory on persist failure and webhook rotation fails closed against a stale secret', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'attestkern-webhook-rotation-'));
-  const vaultDir = join(root, 'webhooks');
-  const sealed = new CollaborationSecretVault(vaultDir);
-  const temp = join(vaultDir, `webhook-secrets.json.${String(process.pid)}.tmp`);
-  const first = 'a'.repeat(40), second = 'b'.repeat(40);
-  sealed.set('webhook-id', first);
-  mkdirSync(temp);
-  try {
-    assert.throws(() => sealed.set('webhook-id', second));
-    assert.equal(sealed.get('webhook-id'), first);
-    assert.throws(() => sealed.delete('webhook-id'));
-    assert.equal(sealed.get('webhook-id'), first);
-    rmSync(temp, { recursive: true, force: true });
-    sealed.set('webhook-id', second);
-    assert.equal(new CollaborationSecretVault(vaultDir).get('webhook-id'), second);
-  } finally { rmSync(root, { recursive: true, force: true }); }
-
+test('webhook protected secret replacement rolls back backend failure and rotates to the new binding', async () => {
   const storeRoot = mkdtempSync(join(tmpdir(), 'attestkern-webhook-rotation-store-'));
   const store = storeAt(storeRoot);
   try {
@@ -288,25 +298,29 @@ test('webhook vault rolls back memory on persist failure and webhook rotation fa
     const access = new CollaborationAccess(store, 'project'), repositories = new CollaborationRepositories(store, access, new DeliveryGit(join(storeRoot, 'indices')), 'project');
     const execution = { order: (id: string) => id === order.id ? order : (() => { throw new Error('unknown order'); })() } as unknown as CollaborationExecution;
     const repairs = { trigger: async () => order } as unknown as CollaborationRepairs;
-    const webhooks = new CollaborationWebhooks(store, access, repositories, execution, repairs, join(storeRoot, 'webhooks'));
-    webhooks.configure(owner, { repositoryId: 'repo', secret: first, autoRepair: true, repairSources: ['checks'] }, store.read().version);
+    const backend = new TestOsSecrets();
+    const webhooks = new CollaborationWebhooks(store, access, repositories, execution, repairs, webhookSecrets(store, backend));
+    const first = 'a'.repeat(40), second = 'b'.repeat(40);
+    await webhooks.configure(owner, { repositoryId: 'repo', secret: first, autoRepair: true, repairSources: ['checks'] }, store.read().version);
     const payload = JSON.stringify({ repository: { full_name: 'acme/repo' }, check_run: { head_sha: pull.head, conclusion: 'failure', pull_requests: [{ number: 7 }], name: 'required' } });
-    const blocked = join(storeRoot, 'webhooks', `webhook-secrets.json.${String(process.pid)}.tmp`);
-    mkdirSync(blocked);
-    assert.throws(() => webhooks.configure(owner, { repositoryId: 'repo', secret: second, autoRepair: true, repairSources: ['checks'] }, store.read().version));
-    assert.equal(store.read().webhooks[0]!.secretHash, createHash('sha256').update(second).digest('hex'));
-    rmSync(blocked, { recursive: true, force: true });
+    backend.failSet = true;
+    await assert.rejects(webhooks.configure(owner, { repositoryId: 'repo', secret: second, autoRepair: true, repairSources: ['checks'] }, store.read().version), /安全保存/);
+    backend.failSet = false;
+    assert.equal(store.read().webhooks[0]!.secretHash, createHash('sha256').update(first).digest('hex'));
     const signedBy = (secret: string): string => 'sha256=' + createHmac('sha256', secret).update(payload).digest('hex');
-    await assert.rejects(async () => await webhooks.receive('check_run', 'delivery-1', signedBy(first), Buffer.from(payload)), (error: Error) => /rotated/u.test(error.message));
-    await assert.rejects(async () => await webhooks.receive('check_run', 'delivery-2', signedBy(second), Buffer.from(payload)), (error: Error) => /rotated|Reconnect/u.test(error.message));
+    assert.equal((await webhooks.receive('check_run', 'delivery-1', signedBy(first), Buffer.from(payload))).duplicate, false);
+    await assert.rejects(webhooks.receive('check_run', 'delivery-2', signedBy(second), Buffer.from(payload)), /signature rejected/u);
+    await webhooks.configure(owner, { repositoryId: 'repo', secret: second, autoRepair: true, repairSources: ['checks'] }, store.read().version);
+    await assert.rejects(webhooks.receive('check_run', 'delivery-3', signedBy(first), Buffer.from(payload)), /signature rejected/u);
+    assert.equal((await webhooks.receive('check_run', 'delivery-4', signedBy(second), Buffer.from(payload))).duplicate, false);
     await webhooks.close();
   } finally { store.close(); rmSync(storeRoot, { recursive: true, force: true }); }
 });
 
 test('durable webhook receipts survive diagnostic ledger truncation and authorized repair retries survive a restart', async () => {
   const root = mkdtempSync(join(tmpdir(), 'attestkern-webhook-retry-'));
-  const vaultDir = join(root, 'webhooks');
   const secret = 'r'.repeat(40);
+  const backend = new TestOsSecrets();
   const payloadText = JSON.stringify({ repository: { full_name: 'acme/repo' }, check_run: { head_sha: 'b'.repeat(40), conclusion: 'failure', pull_requests: [{ number: 7 }], name: 'required' } });
   const payload = Buffer.from(payloadText);
   const signature = 'sha256=' + createHmac('sha256', secret).update(payload).digest('hex');
@@ -314,7 +328,7 @@ test('durable webhook receipts survive diagnostic ledger truncation and authoriz
     const access = new CollaborationAccess(store, 'project');
     const repositories = new CollaborationRepositories(store, access, new DeliveryGit(join(root, 'indices')), 'project');
     const execution = { order: () => orderRecord('default-organization') } as unknown as CollaborationExecution;
-    return new CollaborationWebhooks(store, access, repositories, execution, { trigger } as unknown as CollaborationRepairs, vaultDir);
+    return new CollaborationWebhooks(store, access, repositories, execution, { trigger } as unknown as CollaborationRepairs, webhookSecrets(store, backend));
   };
   const firstStore = storeAt(root);
   try {
@@ -323,7 +337,7 @@ test('durable webhook receipts survive diagnostic ledger truncation and authoriz
     firstStore.change((state) => { state.orders.push(orderRecord(org.id)); state.pullRequests.push(pullRecord('order')); });
     let attempts = 0;
     const webhooks = makeReceiver(firstStore, async () => { attempts += 1; throw new Error('diagnosis model temporarily unavailable'); });
-    webhooks.configure(owner, { repositoryId: 'repo', secret, autoRepair: true, repairSources: ['checks'] }, firstStore.read().version);
+    await webhooks.configure(owner, { repositoryId: 'repo', secret, autoRepair: true, repairSources: ['checks'] }, firstStore.read().version);
     const accepted = await webhooks.receive('check_run', 'retry-delivery', signature, payload);
     assert.equal(accepted.repairQueued, true);
     const duplicate = await webhooks.receive('check_run', 'retry-delivery', signature, payload);

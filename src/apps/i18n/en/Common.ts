@@ -33,6 +33,10 @@ export const COMMON: Readonly<Record<string, string>> = {
   '请重新连接 GitHub（当前会话未保存可用凭据）': 'Reconnect GitHub; no usable credential is saved for this session',
   'GitHub 凭据不可用，请重新连接': 'GitHub credential is unavailable; reconnect GitHub',
   'GitHub 凭据暂时不可用，请稍后重试或重新连接': 'GitHub credential is temporarily unavailable; retry or reconnect GitHub',
+  '无法安全保存 Webhook 签名密钥，请重新配置': 'Could not securely save the webhook signing secret; configure it again',
+  'Webhook 签名密钥不存在，请重新配置': 'Webhook signing secret is missing; configure it again',
+  'Webhook 签名密钥不可用，请重新配置': 'Webhook signing secret is unavailable; configure it again',
+  'Webhook 签名密钥暂时不可用，请稍后重试或重新配置': 'Webhook signing secret is temporarily unavailable; retry later or configure it again',
   'OIDC 登录中间态不存在，请先执行 auth login':
     'No OIDC login state exists; run auth login first',
   '未能清除 OIDC 登录中间态，请重新执行 auth login':

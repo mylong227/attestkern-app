@@ -249,5 +249,6 @@ test('W11 GitHub 凭据：真实协作服务通过 DPAPI 句柄发出 PR 同步�
     host = undefined;
     fetchMock.mockRestore();
     if (oldHome === undefined) delete process.env['ATTESTKERN_HOME']; else process.env['ATTESTKERN_HOME'] = oldHome;
+    rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   }
 });

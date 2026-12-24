@@ -119,7 +119,8 @@ export class GitHubConnectionStore {
       handle = await this.secrets.issueHandle(reference);
     } catch (error) {
       if (error instanceof AppError && error.appCode === 'not_found') {
-        this.bindings.remove(repositoryId);
+        // Never remove a newer binding installed while this stale reference was resolving.
+        if (this.bindings.get(repositoryId) === reference) this.bindings.remove(repositoryId);
         await this.discard(reference);
         throw AppError.unavailable(AppText.t('GitHub 凭据不可用，请重新连接'));
       }

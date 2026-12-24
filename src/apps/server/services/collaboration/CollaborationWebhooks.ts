@@ -17,20 +17,20 @@ import { CollaborationRepositories } from './CollaborationRepositories.ts';
 import { CollaborationExecution } from './CollaborationExecution.ts';
 import { CollaborationRepairs } from './CollaborationRepairs.ts';
 import { CollaborationInput } from './CollaborationInput.ts';
-import { CollaborationSecretVault } from './CollaborationSecretVault.ts';
+import { WebhookSecretStore } from '../security/WebhookSecretStore.ts';
 import { DIGEST_ALGORITHM, DIGEST_ENCODING } from '../DigestAlgorithm.ts';
 import { AppError } from '../../runtime/AppError.ts';
 
 /** Signed GitHub events are evidence, not authority. The original delivery grants each repair source. */
 export class CollaborationWebhooks {
-  /** 加密落盘的密钥库：重启后 HMAC 校验仍可用（不再只存内存）。 */
-  private readonly secrets: CollaborationSecretVault;
+  /** Protected webhook signing secrets; durable bindings live in collaboration SQLite. */
+  private readonly secrets: WebhookSecretStore;
   private readonly pending = new Set<Promise<void>>();
   private readonly scheduledRepairs = new Set<string>();
-  public constructor(private readonly store: CollaborationStore, private readonly access: CollaborationAccess, private readonly repositories: CollaborationRepositories, private readonly execution: CollaborationExecution, private readonly repairs: CollaborationRepairs, directory: string) {
-    this.secrets = new CollaborationSecretVault(directory);
+  public constructor(private readonly store: CollaborationStore, private readonly access: CollaborationAccess, private readonly repositories: CollaborationRepositories, private readonly execution: CollaborationExecution, private readonly repairs: CollaborationRepairs, secrets: WebhookSecretStore = WebhookSecretStore.sessionOnly()) {
+    this.secrets = secrets;
   }
-  public configure(actor: string, input: Record<string, unknown>, version: number): CollaborationWebhook {
+  public async configure(actor: string, input: Record<string, unknown>, version: number): Promise<CollaborationWebhook> {
     this.access.assert(actor, 'webhooks');
     const repositoryId = CollaborationInput.text(input['repositoryId'], 'webhook repository', 100), repository = this.repositories.get(repositoryId);
     if (!repository.remote) throw AppError.conflict('Configure the GitHub repository before enabling webhook repair');
@@ -40,19 +40,21 @@ export class CollaborationWebhooks {
     if (rawSources.some((source) => !['checks', 'review'].includes(source))) throw AppError.validation('Invalid webhook repair source');
     const repairSources = [...new Set(rawSources)] as CollaborationWebhook['repairSources'];
     const tokenHash = createHash(DIGEST_ALGORITHM.sha256).update(secret).digest(DIGEST_ENCODING.hex);
-    const saved = this.store.change((state) => {
+    const existing = this.store.read().webhooks.find((item) => item.repositoryId === repositoryId);
+    const draft = { id: existing?.id ?? randomUUID(), expectedId: existing?.id ?? '' };
+    const saved = await this.secrets.replace(draft.id, secret, () => this.store.change((state) => {
       const current = state.webhooks.find((item) => item.repositoryId === repositoryId);
-      const row: CollaborationWebhook = current ?? { id: randomUUID(), repositoryId, actorId: actor, secretHash: tokenHash, enabled: true, autoRepair: input['autoRepair'] === true, repairSources, createdAt: new Date().toISOString() };
+      if ((current?.id ?? '') !== draft.expectedId) throw AppError.conflict('Webhook configuration changed; refresh before saving');
+      if (!state.repositories.some((repo) => repo.id === repositoryId && repo.projectId === this.repositories.project() && repo.active)) throw AppError.notFound('Repository missing or inactive');
+      const row: CollaborationWebhook = current ?? { id: draft.id, repositoryId, actorId: actor, secretHash: tokenHash, enabled: true, autoRepair: input['autoRepair'] === true, repairSources, createdAt: new Date().toISOString() };
       row.actorId = actor; row.secretHash = tokenHash; row.enabled = input['enabled'] !== false; row.autoRepair = input['autoRepair'] === true; row.repairSources = repairSources;
       if (!current) state.webhooks.push(row);
       this.access.audit(state, actor, COLLAB_AUDIT_OP.webhookConfigure, repositoryId, JSON.stringify({ enabled: row.enabled, autoRepair: row.autoRepair, repairSources: row.repairSources }));
       return structuredClone(row);
-    }, version);
-    // 金库写入不可回滚：只在台账提交成功后更新；若随后写盘失败，接收端按台账 secretHash 校验会 fail-closed。
-    this.secrets.set(saved.id, secret);
+    }, version));
     return { ...saved, secretHash: '' };
   }
-  public disable(actor: string, repositoryId: string, version: number): void {
+  public async disable(actor: string, repositoryId: string, version: number): Promise<void> {
     this.access.assert(actor, 'webhooks', [repositoryId]);
     const removed = this.store.change((state) => {
       const row = state.webhooks.find((item) => item.repositoryId === repositoryId);
@@ -60,7 +62,7 @@ export class CollaborationWebhooks {
       this.access.audit(state, actor, COLLAB_AUDIT_OP.webhookDisable, repositoryId, 'signed event intake disabled');
       return row?.id;
     }, version);
-    if (removed !== undefined) this.secrets.delete(removed);
+    if (removed !== undefined) await this.secrets.remove(removed);
   }
   public async receive(event: string, deliveryId: string, signature: string, body: Buffer): Promise<CollaborationWebhookResult> {
     if (body.length === 0 || body.length > 1_000_000) throw AppError.validation('Webhook body is empty or too large');
@@ -74,13 +76,15 @@ export class CollaborationWebhooks {
       return repo?.remote?.owner + '/' + repo?.remote?.repository === fullName;
     });
     if (!config) throw AppError.notFound('Webhook repository is not configured');
-    const secret = this.secrets.get(config.id); if (!secret) throw AppError.unavailable('Reconnect the webhook secret for this host session');
-    const secretHash = createHash(DIGEST_ALGORITHM.sha256).update(secret).digest(DIGEST_ENCODING.hex);
-    if (!timingSafeEqual(Buffer.from(secretHash, DIGEST_ENCODING.hex), Buffer.from(config.secretHash, DIGEST_ENCODING.hex))) {
-      throw AppError.unavailable('Webhook secret was rotated; reconnect this host session before accepting deliveries');
-    }
-    const expected = 'sha256=' + createHmac(DIGEST_ALGORITHM.sha256, secret).update(body).digest(DIGEST_ENCODING.hex);
-    if (sig.length !== expected.length || !timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) throw AppError.unauthorized('Webhook signature rejected');
+    const verified = await this.secrets.withSecret(config.id, (secret) => {
+      const secretHash = createHash(DIGEST_ALGORITHM.sha256).update(secret).digest(DIGEST_ENCODING.hex);
+      if (!timingSafeEqual(Buffer.from(secretHash, DIGEST_ENCODING.hex), Buffer.from(config.secretHash, DIGEST_ENCODING.hex))) {
+        throw AppError.unavailable('Webhook secret was rotated; reconnect this host session before accepting deliveries');
+      }
+      const expected = 'sha256=' + createHmac(DIGEST_ALGORITHM.sha256, secret).update(body).digest(DIGEST_ENCODING.hex);
+      return sig.length === expected.length && timingSafeEqual(Buffer.from(sig), Buffer.from(expected));
+    });
+    if (!verified) throw AppError.unauthorized('Webhook signature rejected');
     this.access.assert(config.actorId, 'webhooks', [config.repositoryId]);
     const digest = createHash(DIGEST_ALGORITHM.sha256).update(normalizedEvent).update('\0').update(body).digest(DIGEST_ENCODING.hex);
     const durableKey = this.durableReceiptKey(config.repositoryId, delivery);
@@ -136,7 +140,7 @@ export class CollaborationWebhooks {
     if (authorized && repairSource) this.queueRepair(durableKey, config, interpretation.row, interpretation.evidence, repairSource, delivery);
     return { accepted: true, duplicate: false, repairQueued: authorized, result: authorized ? 'repair queued' : 'tracked' };
   }
-  public async close(): Promise<void> { await Promise.allSettled(this.pending); this.secrets.clearMemory(); }
+  public async close(closeSecrets = true): Promise<void> { await Promise.allSettled(this.pending); if (closeSecrets) await this.secrets.close(); }
   private receiptKey(repositoryId: string, deliveryId: string): string {
     return 'webhook:v2:' + createHash(DIGEST_ALGORITHM.sha256).update(JSON.stringify([repositoryId, deliveryId])).digest(DIGEST_ENCODING.hex);
   }
