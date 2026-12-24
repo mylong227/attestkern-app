@@ -96,6 +96,8 @@ export class ServerConfigStore {
    * 因此只有真的改过模型身份才允许覆盖；重启后启动装配重新套装饰链。
    */
   private modelConfigDirty = false;
+  /** Serializes asynchronous DPAPI preparation and persistence of update requests. */
+  private updateQueue: Promise<void> = Promise.resolve();
 
   /** Provider-managed references reachable from one configuration view. */
   private secretReferencesIn(config: Partial<FileConfig>): Set<string> {
@@ -339,6 +341,13 @@ export class ServerConfigStore {
    * @returns `{ ok: true; saved: string|undefined; autoApprove: boolean }`
    */
   public async update(params: Record<string, unknown>): Promise<unknown> {
+    const pending = this.updateQueue.then(() => this.applyUpdate(params));
+    this.updateQueue = pending.then(() => undefined, () => undefined);
+    return pending;
+  }
+
+  /** Apply one ordered configuration update; only async updates share DPAPI preparation. */
+  private async applyUpdate(params: Record<string, unknown>): Promise<unknown> {
     const aa = params['autoApprove'];
     const patch: Record<string, unknown> = {};
     const cleared: string[] = [];
@@ -367,36 +376,39 @@ export class ServerConfigStore {
       // 先构造候选、落盘成功后才提交内存（2026-09-26 审计 S22）：`persist()` 会经
       // `normalizeConfig` 校验并可能抛错，旧实现**先改内存再落盘** ⇒ 抛错时 UI/内存已显示新配置，
       // 而磁盘与在跑的 Agent 仍是旧配置（且 clearedKeys 残留到下次写入），形成静默不一致。
-      const previousOverrides = this.overrides;
-      const previousCleared = this.clearedKeys;
-      const next = ConfigError.mergeConfigs(this.overrides, patch as Partial<FileConfig>);
-      for (const key of cleared) {
-        delete (next as Record<string, unknown>)[key];
-      }
-      // 结构化段按段替换（见 SECTION_REPLACE_KEYS）：深合并会保留旧嵌套键，
-      // 使「清空 cacheGuard.hitRateFloor」这类操作静默失效。
-      this.replaceSections(next, patch as Partial<FileConfig>);
-      // 接入配置的凭据段由特殊动作（setProviderKey / add/delete ProviderConfig）整段构造：
-      // providerKeys 是普通对象，mergeConfigs 会递归深合并 ⇒ 删除的实例 Key 在旧 overrides
-      // 里残留，config.get 仍回传（打码）、probe/enable 仍可能用已删凭据。这里按整段覆盖。
-      if (SERVICE_KEY_SEGMENTS.some((key) => key in patch)) {
-        for (const key of SERVICE_KEY_SEGMENTS) {
-          if (key in patch) (next as Record<string, unknown>)[key] = patch[key];
-        }
-      }
-      if (this.credentials !== undefined) this.seedDurableSecrets(next, cleared);
       const previousReferences = this.secretReferencesIn(this.userLevel.load());
+      const next = this.mergeUpdateCandidate(patch, cleared);
+      if (this.credentials !== undefined) this.seedDurableSecrets(next, cleared);
       const createdReferences: string[] = [];
+      let protectedSecrets:
+        | { readonly apiKey: string | undefined; readonly providerKeys: Record<string, string> | undefined }
+        | undefined;
       try {
         if (this.credentials !== undefined) {
           await this.protectModelSecrets(next, createdReferences);
+          protectedSecrets = { apiKey: next.apiKey, providerKeys: next.providerKeys };
         }
-        this.overrides = next;
+        // Preserve synchronous workspace mutations that completed during DPAPI preparation.
+        const committed = this.mergeUpdateCandidate(patch, cleared);
+        if (protectedSecrets !== undefined) {
+          for (const key of ['apiKey', 'providerKeys'] as const) {
+            const value = protectedSecrets[key];
+            if (value === undefined) delete committed[key];
+            else Object.defineProperty(committed, key, { value, enumerable: true, writable: true, configurable: true });
+          }
+        }
+        const previousOverrides = this.overrides;
+        const previousCleared = this.clearedKeys;
+        this.overrides = committed;
         this.clearedKeys = cleared;
-        this.persist();
+        try {
+          this.persist();
+        } catch (error) {
+          this.overrides = previousOverrides;
+          this.clearedKeys = previousCleared;
+          throw error;
+        }
       } catch (error) {
-        this.overrides = previousOverrides;
-        this.clearedKeys = previousCleared;
         await this.credentials?.discard(createdReferences);
         throw error;
       }
@@ -406,12 +418,30 @@ export class ServerConfigStore {
       const retired = [...previousReferences].filter((reference) => !remainingReferences.has(reference));
       await this.credentials?.discard(retired);
       if (changesModelIdentity) this.modelConfigDirty = true;
-      this.clearedKeys = [];
-      AppText.setLocale(next.locale ?? 'zh');
     }
     if (aa === true || aa === false) this.auto = aa;
+    this.clearedKeys = [];
+    AppText.setLocale(this.fileConfig().locale ?? 'zh');
     this.deps.onChanged();
     return { ok: true, saved: this.path, autoApprove: this.auto };
+  }
+
+  /** Build the plain candidate patch; async secret protection is overlaid before commit. */
+  private mergeUpdateCandidate(patch: Record<string, unknown>, cleared: readonly string[]): Partial<FileConfig> {
+    const next = ConfigError.mergeConfigs(this.overrides, patch as Partial<FileConfig>);
+    for (const key of cleared) delete (next as Record<string, unknown>)[key];
+    // 结构化段按段替换（见 SECTION_REPLACE_KEYS）：深合并会保留旧嵌套键，
+    // 使「清空 cacheGuard.hitRateFloor」这类操作静默失效。
+    this.replaceSections(next, patch as Partial<FileConfig>);
+    // 接入配置的凭据段由特殊动作（setProviderKey / add/delete ProviderConfig）整段构造：
+    // providerKeys 是普通对象，mergeConfigs 会递归深合并 ⇒ 删除的实例 Key 在旧 overrides
+    // 里残留，config.get 仍回传（打码）、probe/enable 仍可能用已删凭据。这里按整段覆盖。
+    if (SERVICE_KEY_SEGMENTS.some((key) => key in patch)) {
+      for (const key of SERVICE_KEY_SEGMENTS) {
+        if (key in patch) (next as Record<string, unknown>)[key] = patch[key];
+      }
+    }
+    return next;
   }
 
   /**

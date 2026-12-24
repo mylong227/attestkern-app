@@ -265,6 +265,133 @@ test('W11 配置回滚：真实 DPAPI 新建后校验失败，恢复内存/磁�
   }
 });
 
+test('W11 配置并发：同一存储的排队更新保留各自字段与凭据，不产生孤立引用', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'attestkern-w11-queue-'));
+  const runtimeHome = runtimeHomeFor(directory);
+  const credentialFile = join(runtimeHome, 'credentials', 'model-credentials.json');
+  const store = storeFor(directory, credentialStoreFor(directory));
+  const firstSecret = `sk-w11-first-${process.pid}-${Date.now()}-${'q'.repeat(22)}`;
+  const secondSecret = `sk-w11-second-${process.pid}-${Date.now()}-${'z'.repeat(22)}`;
+  const inspector = new SecretProvider({ os: new OsCredentialBackend(new OsDpapiCredentialStore(credentialFile)) });
+  try {
+    const results = await Promise.allSettled([
+      store.update({ apiKey: firstSecret, model: 'first-model' }),
+      store.update({ apiKey: secondSecret, model: 'second-model' }),
+    ]);
+    assert.equal(results.every((result) => result.status === 'fulfilled'), true, JSON.stringify(results));
+    const saved = store.fileConfig();
+    assert.equal(saved.model, 'second-model');
+    assert.equal(CredentialBackedModel.isReference(saved.apiKey), true);
+    assert.equal(saved.apiKey?.startsWith('modelcred.top.'), true);
+    assert.equal(readFileSync(join(runtimeHome, 'attestkern.json'), 'utf8').includes(firstSecret), false);
+    assert.equal(readFileSync(join(runtimeHome, 'attestkern.json'), 'utf8').includes(secondSecret), false);
+    assert.deepEqual(await inspector.listStatus(), [
+      { reference: saved.apiKey, configured: true, backend: 'os' },
+    ]);
+    const live = await inspector.issueHandle(saved.apiKey ?? '');
+    try {
+      assert.equal(live.use((value) => value === secondSecret), true);
+    } finally {
+      live.dispose();
+    }
+  } finally {
+    await inspector.close();
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('W11 配置失败：保存异常既不清退休旧密文，也不将明文残留内存或留下新句柄', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'attestkern-w11-save-failure-'));
+  const runtimeHome = runtimeHomeFor(directory);
+  const credentialFile = join(runtimeHome, 'credentials', 'model-credentials.json');
+  const store = storeFor(directory, credentialStoreFor(directory));
+  const oldSecret = `sk-w11-old-${process.pid}-${Date.now()}-${'o'.repeat(24)}`;
+  const rejectedSecret = `sk-w11-reject-save-${process.pid}-${Date.now()}-${'x'.repeat(24)}`;
+  const inspector = new SecretProvider({ os: new OsCredentialBackend(new OsDpapiCredentialStore(credentialFile)) });
+  try {
+    await store.update({ apiKey: oldSecret, model: 'kept-model', modelAdapter: 'openai' });
+    const oldRef = store.fileConfig().apiKey ?? '';
+    assert.equal(CredentialBackedModel.isReference(oldRef), true);
+    const originalBytes = readFileSync(join(runtimeHome, 'attestkern.json'), 'utf8');
+    const originalOverrides = (store as unknown as { overrides: Record<string, unknown> }).overrides;
+    const originalDirty = store.modelDirty();
+    const realPersist = store.persist.bind(store);
+    store.persist = () => { throw new Error(`simulated synchronous disk failure ${rejectedSecret}`); };
+    try {
+      await assert.rejects(
+        store.update({ apiKey: rejectedSecret, model: 'must-not-commit' }),
+        /simulated synchronous disk failure/,
+      );
+    } finally {
+      store.persist = realPersist;
+    }
+    const overridesNow = (store as unknown as { overrides: Record<string, unknown> }).overrides;
+    assert.equal(overridesNow, originalOverrides, 'failed commit must preserve the candidate identity');
+    assert.equal(store.fileConfig().apiKey, oldRef);
+    assert.equal(store.fileConfig().model, 'kept-model');
+    assert.equal(store.modelDirty(), originalDirty);
+    assert.equal(readFileSync(join(runtimeHome, 'attestkern.json'), 'utf8'), originalBytes);
+    assert.equal(JSON.stringify(overridesNow).includes(rejectedSecret), false);
+    assert.deepEqual(await inspector.listStatus(), [
+      { reference: oldRef, configured: true, backend: 'os' },
+    ]);
+    // A subsequent legitimate save stores only its own new reference.
+    await store.update({ model: 'after-failure' });
+    const newConfig = readFileSync(join(runtimeHome, 'attestkern.json'), 'utf8');
+    assert.equal(newConfig.includes(rejectedSecret), false);
+    assert.equal((await inspector.listStatus()).length, 1);
+  } finally {
+    await inspector.close();
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('W11 配置排队：DPAPI 写入期间完成的工作区操作在模型更新提交后仍然保留', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'attestkern-w11-interleave-'));
+  const runtimeHome = runtimeHomeFor(directory);
+  const credentialFile = join(runtimeHome, 'credentials', 'model-credentials.json');
+  const store = storeFor(directory, credentialStoreFor(directory));
+  const secret = `sk-w11-interleave-${process.pid}-${Date.now()}-${'i'.repeat(24)}`;
+  let release: () => void = () => undefined;
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  let entered: () => void = () => undefined;
+  const protectedStarted = new Promise<void>((resolve) => { entered = resolve; });
+  const internals = store as unknown as {
+    protectModelSecrets?: (next: Partial<import('../src/host/kernel/contracts.ts').FileConfig>, created: string[]) => Promise<void>;
+  };
+  const originalProtect = internals.protectModelSecrets?.bind(store);
+  assert.ok(originalProtect !== undefined);
+  internals.protectModelSecrets = async (next, created) => {
+    entered();
+    await gate;
+    await originalProtect(next, created);
+  };
+  const extra = join(directory, 'extra-workspace');
+  mkdirSync(extra, { recursive: true });
+  const inspector = new SecretProvider({ os: new OsCredentialBackend(new OsDpapiCredentialStore(credentialFile)) });
+  try {
+    const pending = store.update({ apiKey: secret, model: 'queued-model', modelAdapter: 'openai' });
+    await protectedStarted;
+    store.addWorkspace(extra);
+    release();
+    await pending;
+    assert.equal(store.workspaces().workspaces.includes(extra), true);
+    assert.equal(store.fileConfig().model, 'queued-model');
+    const persisted = JSON.parse(readFileSync(join(runtimeHome, 'attestkern.json'), 'utf8')) as Record<string, unknown>;
+    assert.equal(CredentialBackedModel.isReference(store.fileConfig().apiKey), true);
+    assert.equal(JSON.stringify(persisted).includes(secret), false);
+    assert.equal(JSON.stringify(persisted).includes('extra-workspace'), true);
+    const restarted = storeFor(directory, credentialStoreFor(directory));
+    assert.equal(restarted.workspaces().workspaces.includes(extra), true);
+    assert.equal(restarted.fileConfig().apiKey, store.fileConfig().apiKey);
+    assert.equal((await inspector.listStatus()).length, 1);
+  } finally {
+    release();
+    await inspector.close();
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
 test('W11 探测：托管厂商引用经短期句柄真实请求 /models，结束后不保留句柄', async () => {
   const directory = mkdtempSync(join(tmpdir(), 'attestkern-w11-probe-'));
   const runtimeHome = runtimeHomeFor(directory);
