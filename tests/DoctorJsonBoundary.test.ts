@@ -62,7 +62,11 @@ test('doctor reports one fixed reason for malformed or non-object config and per
       assert.equal(report.issues.filter((line) => line.startsWith('配置文件 JSON 非法:')).length, 1, raw);
       assert.equal(report.issues.filter((line) => line.startsWith('权限清单 JSON 非法:')).length, 1, raw);
       assert.equal(report.issues.some((line) => line.includes(marker)), false, raw);
-      assert.equal(/Unexpected|position|column|token|escape|SyntaxError/iu.test(report.issues.join('\n')), false, raw);
+      // 只看 JSON 相关诊断：其他环境提示（如 Windows RestrictedToken）不属于解析器泄漏。
+      const jsonIssues = report.issues
+        .filter((line) => line.startsWith('配置文件 JSON 非法:') || line.startsWith('权限清单 JSON 非法:'))
+        .join('\n');
+      assert.equal(/Unexpected|position|column|token|escape|SyntaxError/iu.test(jsonIssues), false, raw);
       assert.equal(readFileSync(configPath, 'utf8'), raw, 'doctor does not rewrite the rejected config');
       assert.equal(readFileSync(manifestPath, 'utf8'), raw, 'doctor does not rewrite the rejected manifest');
       if (raw === `plain-json-${marker}`) {

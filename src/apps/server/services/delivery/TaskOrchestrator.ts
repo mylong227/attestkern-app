@@ -85,7 +85,13 @@ export class TaskOrchestrator {
         bindStep: (step) => {
           const workspace = this.repository.get(id).tasks.find((task) => task.id === step.id)?.workspace;
           if (workspace === undefined) throw AppError.conflict(AppText.t('缺少任务工作区'));
-          return { workspaceRoot: workspace, execute: (prompt, stepSignal) => this.execution.run(id, step.id, prompt, stepSignal, factory) };
+          return {
+            workspaceRoot: workspace,
+            // alpha.66 起，恢复带写入可能的步骤前必须由宿主核对上次结果。交付任务的失败证据已落账，
+            // 修复轮明确授权在保留工作区上重试（本次 run 已重置为待执行），因此这里返回 retry。
+            reconcile: async (): Promise<'retry'> => 'retry',
+            execute: (prompt, stepSignal) => this.execution.run(id, step.id, prompt, stepSignal, factory),
+          };
         },
         onNodeUpdate: (update) => {
           if (update.status !== STATUS.skipped) return;

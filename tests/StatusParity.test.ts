@@ -386,7 +386,8 @@ test('内核镜像：WORKFLOW_STEP_STATUS_VALUES 与内核 .d.ts 逐值一致', 
   );
   const match = /WORKFLOW_STEP_STATUSES:\s*readonly \[([^\]]*)\]/u.exec(dts);
   assert.ok(match !== null, '内核 workflowStepStatus.d.ts 里找不到 WORKFLOW_STEP_STATUSES（内核改版需同步本判据）');
-  const kernelValues = [...match[1]!.matchAll(/"([a-z_]+)"/gu)].map((item) => item[1]!);
+  // TS 7 的声明生成器可能输出单引号或双引号元组，两种形态都按同一个值表解析。
+  const kernelValues = [...match[1]!.matchAll(/["']([a-z_]+)["']/gu)].map((item) => item[1]!);
   assert.deepEqual(
     [...WORKFLOW_STEP_STATUS_VALUES].sort(),
     [...kernelValues].sort(),

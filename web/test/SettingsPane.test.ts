@@ -151,13 +151,11 @@ test('设置页字段全集 === 内核可 UI 化标量键清单（settings-compl
   // 2026-11-20 批次五 5.4：手维 EXPECTED 清单（第二份镜像，与目录/内核规格三处互不核对）
   // 改为**内核差集断言**——每个字段的 key 必须落在内核 configFieldSpecs 的四类标量集或
   // 结构化段白名单里（机器核对），web-only 键显式列出。内核加键/改形状这里自动红。
-  const { createRequire } = await import('node:module');
-  const { dirname, join } = await import('node:path');
-  const { fileURLToPath } = await import('node:url');
-  const req = createRequire(import.meta.url);
-  const specs = req(
-    join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'node_modules', '@attestkern', 'kernel', 'dist', 'kernel', 'config', 'configFieldSpecs.js'),
+  const { loadKernelConfigFieldSpecs, loadKernelConfigSliceFileKeys } = await import(
+    '../../tests/helpers/KernelConfigSchema.ts'
   );
+  const specs = loadKernelConfigFieldSpecs();
+  const sliceFileKeys = loadKernelConfigSliceFileKeys();
   // 结构化段白名单（有专门校验器/按段提交，不走标量白名单；与 tests/settingsPersistKeys
   // 的登记名单保持同步——判据互相兜底）。
   const STRUCTURED = new Set([
@@ -175,6 +173,7 @@ test('设置页字段全集 === 内核可 UI 化标量键清单（settings-compl
       specs.STRING_FIELDS.has(key) ||
       specs.NUMBER_FIELDS.has(key) ||
       specs.BOOLEAN_FIELDS.has(key) ||
+      sliceFileKeys.has(key) ||
       STRUCTURED.has(key) ||
       WEB_ONLY.has(key);
     assert.ok(known, `设置字段 ${key} 不是内核已登记键（也不在结构化段/web-only 名单）——内核加键或改形状时核对`);

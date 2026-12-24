@@ -19,7 +19,7 @@ import { DeliveryService } from '../src/apps/server/services/delivery/DeliverySe
 import type { CollaborationOrder } from '../src/types/delivery/CollaborationOrder.ts';
 import type { CollaborationService } from '../src/apps/server/services/collaboration/CollaborationService.ts';
 import type { ModelPort, SubagentPortsShape } from '../src/host/kernel/contracts.ts';
-import { scopedDispatch } from './helpers/scopedCollaboration.ts';
+import { scopedDispatch } from './helpers/ScopedCollaboration.ts';
 
 const owner = 'local-owner';
 function ledger() {

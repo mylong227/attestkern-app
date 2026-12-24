@@ -11,7 +11,7 @@ import { GitHubConnectionStore, type GitHubCredentialBindings } from '../src/app
 import { AppText } from '../src/apps/i18n/AppText.ts';
 import { AppError } from '../src/apps/server/runtime/AppError.ts';
 import type { ModelPort, SubagentPortsShape } from '../src/host/kernel/contracts.ts';
-import { scopedDispatch } from './helpers/scopedCollaboration.ts';
+import { scopedDispatch } from './helpers/ScopedCollaboration.ts';
 
 const owner = 'local-owner';
 const token = `github-real-secret-${process.pid}-${Date.now()}`;

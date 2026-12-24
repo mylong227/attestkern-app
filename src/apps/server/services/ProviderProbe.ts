@@ -6,7 +6,7 @@ import { RuntimeConfig } from '../../config/RuntimeConfig.ts';
  * 返回实测连通状态与真实模型清单——「有 Key 支持接多少显示多少」的数据来源。
  */
 import type { ModelPort } from '../../../host/kernel/contracts.ts';
-import { modelAdapterRegistry } from '../../../host/kernel/adapters-model.ts';
+import { appModelAdapters } from '../../composition/ModelAdapters.ts';
 import { ConfigError } from '../../../host/kernel/config.ts';
 import type { ProviderPreset } from './ProviderPresets.ts';
 import { SsrfGuard } from '../../../host/kernel/security.ts';
@@ -189,7 +189,7 @@ export class ProviderProbe {
     // 适配器名 → 构造器走一张表（`adapters/model/modelAdapterRegistry.ts`）：此前本函数自带
     // `if (preset.adapter === 'anthropic') …` 分支，与 cliBuildConfig.buildModel / configBuilder
     // 各写一遍（审计 §3.4）。此处只需把厂商预设端点与 Key 交给表。
-    const spec = modelAdapterRegistry.get(adapter);
+    const spec = appModelAdapters.get(adapter);
     if (spec === undefined) {
       throw new ConfigError(
         `厂商 ${label} 的 adapter "${adapter}" 未登记于模型适配器注册表`,

@@ -298,7 +298,8 @@ export class ServerConfigStore {
    * @returns 工作区根目录路径。
    */
   public workspace(): string {
-    return this.overrides.workspace ?? this.deps.displayConfig['workspace'] ?? process.cwd();
+    const root = this.overrides.workspace ?? this.deps.displayConfig['workspace'] ?? process.cwd();
+    return ServerConfigStore.absoluteProjectPath(root, this.deps.userHomedir);
   }
 
   /**

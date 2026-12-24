@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 import { RoutineScheduler } from '../src/apps/daemon/RoutineScheduler.ts';
 import { ServerAutomations } from '../src/apps/server/services/ServerAutomations.ts';
 
-test('server automation toggle keeps persisted data intact when the store has a cross-scope name conflict', () => {
+test('server automation rejects a persisted cross-scope name conflict as corrupt and preserves its bytes', () => {
   const dir = mkdtempSync(join(tmpdir(), 'attestkern-automation-toggle-conflict-'));
   try {
     const file = join(dir, 'routines.json');
@@ -26,18 +26,14 @@ test('server automation toggle keeps persisted data intact when the store has a 
     writeFileSync(file, original, 'utf8');
     const scheduler = new RoutineScheduler(file);
     const automations = new ServerAutomations(scheduler, undefined, () => Date.parse('2026-12-22T01:00:00.000Z'));
-    assert.equal(automations.get('server-task')?.enabled, true);
-    assert.equal(automations.list().length, 1);
-    assert.equal(scheduler.list().length, 2);
-
     assert.throws(
-      () => automations.setEnabled('server-task', false),
-      (error: unknown) => error instanceof Error && error.message === 'Routine name exists in another scope: shared-automation',
+      () => automations.get('server-task'),
+      (error: unknown) => error instanceof Error && error.message.includes('duplicate or cross-scope name: shared-automation'),
     );
-    assert.equal(readFileSync(file, 'utf8'), original, 'failed toggle must not remove or rewrite either scope');
-    assert.equal(automations.get('server-task')?.enabled, true, 'server task remains enabled after rejected conflict');
-    assert.equal(scheduler.list().length, 2, 'both persisted scopes remain visible after conflict');
-    assert.equal(scheduler.list().find((routine) => routine.id === 'daemon-task')?.enabled, true);
+    assert.equal(existsSync(file), false, 'the corrupt store must be quarantined before any app mutation');
+    const quarantined = readdirSync(dir).filter((name) => name.startsWith('routines.json.corrupt-'));
+    assert.equal(quarantined.length, 1);
+    assert.equal(readFileSync(join(dir, quarantined[0]!), 'utf8'), original, 'quarantine must preserve the original bytes');
   } finally {
     rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   }

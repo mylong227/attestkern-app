@@ -131,7 +131,7 @@ describe('W7 explicit module dependencies and composition boundaries', () => {
     assert.throws(() => registerModules([module, module], optionsWithTransport()), /重复注册/u);
   });
 
-  it('dependency matrix keys match concrete module views; both compose paths expose 182 methods', () => {
+  it('dependency matrix keys match concrete module views; both compose paths expose 181 methods', () => {
     const proxy: unknown = new Proxy(function noop() {}, { get: () => proxy, apply: () => proxy });
     const services = new Proxy(function noop() {}, { get: () => proxy, apply: () => proxy });
     const views = new ModuleViews(services as unknown as ServerServices).values;
@@ -170,7 +170,7 @@ describe('W7 explicit module dependencies and composition boundaries', () => {
     });
     assert.equal(core.length, 25);
     const registered = registerModules(core, optionsWithTransport());
-    assert.equal(registered.handlers.size, 182);
+    assert.equal(registered.handlers.size, 181);
   });
 
   it('module source has no ServerServices or ctx.services reach-through', () => {

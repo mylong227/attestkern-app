@@ -10,7 +10,7 @@ import { WorkspaceOwnership } from '../runtime/WorkspaceOwnership.ts';
 import type { AppRequestContext } from '../runtime/RequestContext.ts';
 import { StorageRuntime } from '../storage/StorageRuntime.ts';
 import { LifecycleController } from '../runtime/LifecycleController.ts';
-import { DrainController, type DrainReport } from '../runtime/DrainController.ts';
+import { DRAIN_STATUS, DrainController, type DrainReport } from '../runtime/DrainController.ts';
 import { RpcDispatcher } from './RpcDispatcher.ts';
 import { RpcProtocolGuard } from './RpcProtocolGuard.ts';
 import { join, resolve } from 'node:path';
@@ -335,8 +335,8 @@ export class AppServer {
         timedOut: report.timedOut,
         elapsedMs: report.elapsedMs,
         budgetMs: report.budgetMs,
-        completed: report.steps.filter((step) => step.status === 'completed').length,
-        incomplete: report.steps.filter((step) => step.status !== 'completed').length,
+        completed: report.steps.filter((step) => step.status === DRAIN_STATUS.completed).length,
+        incomplete: report.steps.filter((step) => step.status !== DRAIN_STATUS.completed).length,
       });
       if (!report.ok && this.lifecycle.current !== 'stopped' && this.lifecycle.current !== 'failed') {
         this.lifecycle.markFailed('shutdown_incomplete');

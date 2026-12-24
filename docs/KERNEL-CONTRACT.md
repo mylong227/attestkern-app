@@ -1,11 +1,20 @@
 # 本仓与内核（`@attestkern/kernel`）的契约
 
-> 实测日期 2026-12-13（alpha.64 对齐批次）。**结论**：应用消费 vendored `@attestkern/kernel@0.1.0-alpha.64`，
+> 实测日期 2026-12-24（alpha.66 对齐批次）。**结论**：应用消费 vendored `@attestkern/kernel@0.1.0-alpha.66`，
 > 全部内核导入收敛于 **`src/host/kernel/` 分域对接面**（20 个**自动生成**的域文件，
 > `npm run kernel:check` 第 7 条强制单点、第 8 条拒绝生成物漂移、第 9 条拒绝「已承诺能力的同名副本」）；
 > 内核切片清掉、app 仍需要的能力收留于 **`src/host/extensions/`**（app 自有扩展层，原 `kernel-compat/`，
 > M27 兼容层清零后更名；归属契约见[其 README](../src/host/extensions/README.md)）。
 > 后端 RPC 面由 **25 个域模块声明式注册**（181 方法，parity 快照钉住）。
+>
+> **2026-12-24 内核同步（alpha.65 → alpha.66，公开组合根与宿主能力门面收敛）**：公开入口改为具名导出；
+> `HostFacade` 成为协议构造器（ACP / MCP HTTP / MCP Gateway / 回退连接器 / serve runner）的显式依赖，
+> 模型适配器注册表改由 `createModelAdapterRegistry()` 工厂创建、不再提供进程级全局实例。
+> 应用侧新增 `src/apps/composition/KernelHost.ts`（经公开组合根取宿主门面并复用于 CLI 协议入口）与
+> `src/apps/composition/ModelAdapters.ts`（共享默认适配器表），并同步 `CliBuildConfig` / `CliAgentCmds` /
+> `CliMcpCmds` / `ConfigModule` / `ProviderProbe` 的装配点；工作流步骤绑定按新的写入对账契约补齐
+> `TaskOrchestrator.reconcile`（交付自动修复轮在保留工作区重试）。内核包导入仍仅限 20 域对接面。
+> `kernel:check` 九条复绿（467 源文件 / 52 处包导入）。
 >
 > **2026-12-13 内核同步（alpha.60 → alpha.63，项目改名）**：包名由 `@attestkern/kernel`
 > 改为 `@attestkern/kernel`，公开符号统一为 `AttestKernel` / `AttestError` / `AttestConfig` /
@@ -86,7 +95,7 @@ web/ + desktop/ ──HTTP/SSE──▶ src/apps（宿主：CLI / RPC 域模块 
                                    ├─▶ src/host/extensions/        app 自有扩展层
                                    │      Laya 决策引擎 / doctor / web 广播 / 资产 wasm / …
                                    │
-                                   └─▶ @attestkern/kernel@0.1.0-alpha.64（vendored tarball）
+                                   └─▶ @attestkern/kernel@0.1.0-alpha.66（vendored tarball）
                                           ├─ dist/kernel/**        主循环 / 编排单源 / 工具 / 门禁 / 存储 / Jcs
                                           ├─ dist/contracts/**     端口 / 类型 / schema
                                           ├─ dist/protocols/**     ACP / MCP
@@ -144,16 +153,17 @@ M31 的账把 5 件「内核未承诺」自留件登记在案，M32 复核发现
 - 内核切片删除、app 仍需要的能力 → `src/host/extensions/` 自有（不要求内核兼容）；
 - 随内核退役的能力（如 A2A v0.3 线格式）→ 删除，等 v1.0 重基后按新契约另行接入。
 
-因此升级不再被「少功能」阻止，且**每次升级只适配 `src/host/kernel/` 一个目录**：
+因此升级不再被「少功能」阻止，消费面的兼容适配集中在对接面与少量装配点：
 
 ```text
 ① 改 package.json 钉新 tgz（或 npm run kernel:vendor 重建钉定）
 ② npm run kernel:surface   重新生成对接面
-③ npm run typecheck        指出真正不兼容的符号（只适配对接面与个别消费点）
+③ npm run typecheck        指出真正不兼容的符号（优先适配对接面；构造器注入等公开行为变化只改对应装配点）
 ④ npm run verify           全链验收
 ```
 
-M22–M31 的每一轮内核升级都走的这条回路，常态业务代码零改动。
+M22–M31 的每一轮内核升级都走的这条回路，常态业务代码零改动；alpha.66 的协议 `HostFacade`
+注入与模型适配器工厂变化属于公开装配契约变更，适配收口在 `src/apps/composition/` 的共享适配点。
 
 ## 4. 门禁：`npm run kernel:check`（9 条判据）
 
@@ -199,7 +209,7 @@ M22–M31 的每一轮内核升级都走的这条回路，常态业务代码零�
   `SessionGc` 等由桶承诺，对接面生成器把它们落到 `@attestkern/kernel/<桶>`，不新增深路径
   条目——深路径是「应用消费闭包」的生成产物，不该被单个消费者倒逼膨胀。
 - **vendored tarball 是二进制发行物**：alpha.63 起直接取自 npm registry 的
-  `@attestkern/kernel@0.1.0-alpha.64` 发布包（`npm pack` 产出的原始 tarball），不再由本仓
+  `@attestkern/kernel@0.1.0-alpha.66` 发布包（`npm pack` 产出的原始 tarball），不再由本仓
   重新构建；`kernel:check` 钉 integrity，不要手工改 tarball。alpha.61 及更早的 tarball
   仍由内核源码 tag 构建（`npm run kernel:vendor`）。
 - **桌面打包**：`stageHarness.mts` 会把 `vendor/` 一起带进 `.desktop-stage`，否则 stage 内
@@ -218,5 +228,3 @@ M22–M31 的每一轮内核升级都走的这条回路，常态业务代码零�
 | `npm run web:test` | ✅ 180 文件 / 828 用例（web 772 + 后端 56；含 parity/守卫/家具/golden/影子扫描） |
 | `npm run desktop:build` + `desktop:test` | ✅ 36/36 |
 | 嵌入 API 实测 | ✅ `createAttestKernel` 启动 / healthz 200 / RPC 往返 / 优雅关闭（tests/EmbedApi.test.ts 常规跑） |
-
-

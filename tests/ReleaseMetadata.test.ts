@@ -38,7 +38,7 @@ test('metadata check detects package version drift and reports the lock migratio
   try {
     for (const path of ['package.json', 'package-lock.json', 'web/package.json', 'desktop/package.json', 'desktop/desktop.config.json',
       'packages/contracts/package.json', 'config/release', '.node-version', '.github/workflows', 'src/apps/server/storage/migrations',
-      'vendor/attestkern-kernel-0.1.0-alpha.65.tgz']) {
+      'vendor/attestkern-kernel-0.1.0-alpha.66.tgz']) {
       cpSync(join(root, path), join(temp, path), { recursive: true });
     }
     const initial = new ReleasePackageSet(temp).check();

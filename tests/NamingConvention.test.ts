@@ -36,6 +36,8 @@ function isExempt(rel: string): boolean {
   if (/^index\.(ts|tsx|mts)$/u.test(base)) return true;
   if (/\.d\.(ts|mts|cts)$/u.test(base)) return true;
   if (norm.startsWith('src/host/kernel/') && !norm.slice('src/host/kernel/'.length).includes('/')) return true;
+  // verification-layers.json 按 Vitest 配置约定引用这些工具链配置文件名。
+  if (/^config\/verification\/[A-Za-z0-9-]+\.config\.ts$/u.test(norm)) return true;
   const EXACT = new Set([
     'vite.config.ts',
     'vitest.config.ts',

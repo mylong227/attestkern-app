@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ServerConfigStore } from '../src/apps/server/services/ServerConfigStore.ts';
 import type { ProviderPreset } from '../src/host/kernel/config.ts';
+import { ConfigError } from '../src/host/kernel/config.ts';
 
 /** 造一个隔离的 store（临时家目录 + 预写空配置的临时工作区，回调全部 no-op）。 */
 function storeOf(): { store: ServerConfigStore; file: string; home: string } {
@@ -93,8 +94,8 @@ test('内核校验拒绝的越界值不落盘（fail-closed，错误回传 UI）
   try {
     await assert.rejects(
       () => store.update({ costBudgetSoftRatio: 1.5, modelCircuitBreaker: 'yes' } as never),
-      /costBudgetSoftRatio|modelCircuitBreaker/,
-      '越界值必须被内核 normalizeConfig 拒绝并抛错',
+      (error: unknown) => error instanceof ConfigError,
+      '越界值必须被内核配置切片校验拒绝并抛错',
     );
     // 抛错发生在 persist 之前 → 用户级文件不应有半截写入（本用例没写过合法键，文件可能不存在）。
     const written = existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>) : {};

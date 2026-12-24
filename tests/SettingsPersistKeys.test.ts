@@ -6,20 +6,12 @@
 // web/test/settingsPane.test.ts
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { createRequire } from 'node:module';
-import { join, dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { PERSISTABLE_KEYS } from '../src/apps/server/services/ConfigPersistKeys.ts';
 import { ConfigError } from '@attestkern/kernel/runtime';
-
-const KERNEL_DIST = join(
-  dirname(fileURLToPath(import.meta.url)),
-  '..',
-  'node_modules',
-  '@attestkern',
-  'kernel',
-  'dist',
-);
+import {
+  loadKernelConfigFieldSpecs,
+  loadKernelConfigSliceFileKeys,
+} from './helpers/KernelConfigSchema.ts';
 
 /** 2026-11-14 设置页补全新增的键（与设计文档 §1.3 一一对应）。 */
 const NEW_KEYS = [
@@ -57,14 +49,15 @@ test('PERSISTABLE_KEYS 覆盖设置页新增的全部内核键（漏一个 UI �
 });
 
 test('白名单键全部在内核字段规格的类型白名单里（不会被 normalizeConfig 未知 key 拒绝）', () => {
-  const req = createRequire(import.meta.url);
-  const specs = req(join(KERNEL_DIST, 'kernel', 'config', 'configFieldSpecs.js'));
+  const specs = loadKernelConfigFieldSpecs();
+  const sliceFileKeys = loadKernelConfigSliceFileKeys();
   for (const key of PERSISTABLE_KEYS) {
     const known =
       key in specs.ENUM_VALUES ||
       specs.STRING_FIELDS.has(key) ||
       specs.NUMBER_FIELDS.has(key) ||
       specs.BOOLEAN_FIELDS.has(key) ||
+      sliceFileKeys.has(key) ||
       // 特殊动作参数与结构化段（有各自 validator / 特殊路径，不走标量白名单）；
       // elevatedSandbox 例外地是**一等枚举**（ENUM_VALUES 里有），列在这里只因
       // 早期内核版本未进标量白名单——内核若已把它收进 ENUM 分支，本行兜底无害。

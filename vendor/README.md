@@ -4,7 +4,7 @@
 
 | 文件 | 说明 |
 | ---- | ---- |
-| `attestkern-kernel-0.1.0-alpha.65.tgz` | 当前 vendored 发布包；新增 `RpcProtocolSchema`、`RpcClientGenerator`、`RoutineScheduler`、`AuditLog`，含 `native/win32-x64` 原生产物 |
+| `attestkern-kernel-0.1.0-alpha.66.tgz` | 当前 vendored 发布包；公开组合根收敛——协议构造器显式注入 `HostFacade`、模型适配器注册表改为工厂创建；并含工作流入口、适配器策略与插件隔离修正，含 `native/win32-x64` 原生产物 |
 
 ## 重新生成
 
@@ -24,15 +24,16 @@ npm run kernel:check     # 9 条判据（含生成物不漂移 / 已承诺能力
 **alpha.62 起走已发布包**：内核发布 tag 不再推送到源码远端时，直接取 registry 产物：
 
 ```powershell
-npm pack @attestkern/kernel@0.1.0-alpha.63 --pack-destination vendor
-# 产物名 attestkern-kernel-0.1.0-alpha.63.tgz，随后改 package.json 的 file: 路径
+npm pack @attestkern/kernel@0.1.0-alpha.66 --pack-destination vendor
+# 产物名 attestkern-kernel-0.1.0-alpha.66.tgz，随后改 package.json 的 file: 路径
 npm install --no-audit --no-fund
 npm run kernel:surface && npm run typecheck && npm run kernel:check
 ```
 
 ## 版本史
 
-- **alpha.65**（当前）：新增通用 RPC 协议 schema/校验/生成器、routine 调度器与文件审计链；应用 RPC 参数契约、交付入口和 scheduler/audit 消费同步完成。
+- **alpha.66**（当前）：公开组合根与宿主能力门面收敛（ACP/MCP 协议构造器要求显式注入 `HostFacade`），模型适配器注册表改为 `createModelAdapterRegistry()` 工厂；修复工作流默认步骤、适配器策略快照、插件 Worker 计数隔离与模型装配。应用侧新增 `KernelHost` / `ModelAdapters` 共享适配点并同步全部协议构造器调用。
+- **alpha.65**：新增通用 RPC 协议 schema/校验/生成器、routine 调度器与文件审计链；应用 RPC 参数契约、交付入口和 scheduler/audit 消费同步完成。
 - **alpha.63**：项目改名 `@attestkern/kernel` → `@attestkern/kernel`（公开符号 `AttestKernel` / `AttestError` / `AttestConfig` / `AttestRuntime` / `AttestHome`，环境变量 `ATTESTKERN_*`，用户目录 `~/.attestkern`，配置 `attestkern.json`，原生件 `attestkern_napi.node` / `attestkern-cli`，不保留别名）；A2A 官方 1.0、MCP 固定 2026-07-28；`Runtime.createRuntime` 异步化。首个以新包名发布的版本。
 - **alpha.59**：工作流逐任务绑定，前台/后台/交互 Shell 的宿主环境透传；保留 master 的 Rust 修正与既有原生二进制。
 - **alpha.58**：为现有 WorkflowRunner 增加逐任务执行绑定；独立工作树可安全并行，重试、取消和回滚仍由原执行器管理。
@@ -157,4 +158,3 @@ npm run kernel:surface && npm run typecheck && npm run kernel:check
 - ~~alpha.4~~：曾因内核切片删除 app 所需能力而钉定（「最后一个完整面」）；alpha.6 迁移时
   app 侧以自有扩展层接住了被删能力，遂升级。完整迁移总账见
   [docs/KERNEL-CONTRACT.md](../docs/KERNEL-CONTRACT.md)。
-

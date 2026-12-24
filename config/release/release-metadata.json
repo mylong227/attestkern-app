@@ -4,8 +4,8 @@
   "version": "0.6.0-alpha.5",
   "kernel": {
     "package": "@attestkern/kernel",
-    "version": "0.1.0-alpha.65",
-    "dependency": "file:vendor/attestkern-kernel-0.1.0-alpha.65.tgz"
+    "version": "0.1.0-alpha.66",
+    "dependency": "file:vendor/attestkern-kernel-0.1.0-alpha.66.tgz"
   },
   "contracts": {
     "package": "@attestkern/app-contracts",

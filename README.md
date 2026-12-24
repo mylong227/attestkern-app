@@ -1,7 +1,7 @@
 # AttestKernel App
 
 > **独立应用仓：完整后端宿主 + React 工作台 + Electron 桌面端。**
-> 内核是 [`@attestkern/kernel`](../omniharness-kernel) 的**固定发行物**（vendored tarball，当前 `0.1.0-alpha.65`），
+> 内核是 [`@attestkern/kernel`](../omniharness-kernel) 的**固定发行物**（vendored tarball，当前 `0.1.0-alpha.66`），
 > 应用经 `src/host/kernel/` **分域对接面**消费内核（全仓唯一的包导入点，门禁强制），
 > app 自有能力收留在 `src/host/extensions/`（原 `kernel-compat/`，M27 兼容层清零后更名）。
 > 2026-11-04 从 [OmniHarness](https://github.com/mylong227/OmniHarness) 切出并完成内核包迁移（M2），
@@ -134,12 +134,15 @@ console.log(harness.url);            // http://127.0.0.1:<port>/?token=…
 
 ```json
 "dependencies": {
-  "@attestkern/kernel": "file:vendor/attestkern-kernel-0.1.0-alpha.65.tgz"
+  "@attestkern/kernel": "file:vendor/attestkern-kernel-0.1.0-alpha.66.tgz"
 }
 ```
 
-> 版本沿革：2026-12-13 vendor 升至 `v0.1.0-alpha.64`（首个 `@attestkern/kernel` 包名版本；
-> 当前已进一步升至 `v0.1.0-alpha.65`，随 `WorkspaceSafeFs` 下沉一起发版）：
+> 版本沿革：2026-12-24 vendor 升至 `v0.1.0-alpha.66`（公开组合根收敛：协议构造器统一注入
+> 宿主能力门面，模型适配器注册表改由 `createModelAdapterRegistry()` 工厂创建；应用侧以
+> `KernelHost` / `ModelAdapters` 共享适配点显式注入）。2026-12-13 vendor 升至
+> `v0.1.0-alpha.64`（首个 `@attestkern/kernel` 包名版本；同日进一步升至 `v0.1.0-alpha.65`，
+> 随 `WorkspaceSafeFs` 下沉一起发版）：
 > 项目更名——包名、公开符号（`AttestKernel` / `AttestError` / `AttestConfig` / `AttestRuntime` /
 > `AttestHome` 等）、环境变量前缀 `ATTESTKERN_*`、用户目录 `~/.attestkern`、配置文件名
 > `attestkern.json`、原生件 `attestkern_napi.node` / `attestkern-cli` 全部换新，不保留别名 shim；
@@ -161,7 +164,7 @@ console.log(harness.url);            // http://127.0.0.1:<port>/?token=…
 对接全景——谁在哪里、怎么连、哪条门禁在把守：
 
 ```text
-package.json 钉定 vendor/attestkern-kernel-0.1.0-alpha.65.tgz
+package.json 钉定 vendor/attestkern-kernel-0.1.0-alpha.66.tgz
       │  npm ci（lockfile integrity 钉死 tarball —— kernel:check 第 1/5 条）
       ▼
 @attestkern/kernel —— vendored 固定发行物（dist/** + native/<platform>-<arch>/attestkern_napi.node 随包）
@@ -213,7 +216,7 @@ src/host/kernel/<域>.ts —— 20 个自动生成的分域 re-export，无实�
 
 生产体量、RPC 覆盖与前端产物大小的当前快照在 [docs/metrics/architecture-baseline.json](docs/metrics/architecture-baseline.json)（由 `npm run arch:metrics -- --write` 生成，记录 `generatedAt`；它是会随提交变化的基线，不是手抄数字）。
 
-稳定事实（门禁实测）：`npm run kernel:check` 守 385 个源文件 / 52 处内核包导入收敛于 20 个域对接面；`npm run docs:check` 守域数 / 域模块数 / RPC 方法数；`npm run check:exports`（knip）为未用文件/依赖/导出零告警。
+稳定事实（门禁实测）：`npm run kernel:check` 守 467 个源文件 / 52 处内核包导入收敛于 20 个域对接面；`npm run docs:check` 守域数 / 域模块数 / RPC 方法数；`npm run check:exports`（knip）为未用文件/依赖/导出零告警。
 
 可执行链路：`npm run verify` 依次跑 kernel:check → docs:check → typecheck（五份）→ check:exports → web:test → build → build:web → smoke → desktop:build → desktop:test。
 
@@ -225,7 +228,7 @@ src/host/kernel/<域>.ts —— 20 个自动生成的分域 re-export，无实�
 
 - 应用代码来自上游 `OmniHarness@main`（0.4.0）；本仓的仓库级解耦、内核包迁移（M2）、
   模块化重构与 M21–M30 影子清零迁移用 `git log` 可审。
-- 内核来自 npm registry 的 `@attestkern/kernel@0.1.0-alpha.65` 发布包（源码仓为
+- 内核来自 npm registry 的 `@attestkern/kernel@0.1.0-alpha.66` 发布包（源码仓为
   `../omniharness-kernel`）；`vendor/*.tgz` 是它的发行物，**不是**第二份源码。重建用
   `npm run kernel:vendor`（tag 缺省自 package.json 解析；已发布产物可经 `ATTESTKERN_KERNEL_TARBALL` 直取）。
 - 上游的 `tests/`、`crates/`、`third-party/`、看板与审计脚本没有切过来：本仓的判据文件数为前端 204 + 后端 70（用例数以本次 `web:test` 收据为准）+ 桌面 57 条 + 冒烟 9 条 + 内核边界 9 条；文件数同样由 `arch:metrics` 现测。

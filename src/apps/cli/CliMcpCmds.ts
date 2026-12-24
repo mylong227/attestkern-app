@@ -11,6 +11,8 @@ import { CliServerCmds } from './CliServerCmds.ts';
 import type { ResolvedConfig } from '../../host/kernel/contracts.ts';
 import type { ToolContext } from '../../host/kernel/contracts.ts';
 import type { ToolGatePort } from '../../host/kernel/contracts.ts';
+import { kernelHost } from '../composition/KernelHost.ts';
+import type { KernelHost } from '../composition/KernelHost.ts';
 
 /** `mcp serve` 的 Streamable HTTP 接线参数（仅解析/校验，不持有服务实例）。 */
 interface McpHttpServeCliOptions {
@@ -18,6 +20,8 @@ interface McpHttpServeCliOptions {
   readonly port: string;
   /** `--mcp-http-host`（缺省 `127.0.0.1`）。 */
   readonly host?: string | undefined;
+  /** 内核协议服务共用的宿主能力门面。 */
+  readonly hostFacade: KernelHost;
   /** `--mcp-http-path`（缺省 `/mcp`）。 */
   readonly path?: string | undefined;
   /** 已装配的运行时配置（取 `tools`）。 */
@@ -107,7 +111,7 @@ export class CliMcpCmds extends CliServerCmds {
       onAuthorizeUrl: (url) => {
         process.stdout.write(`请在浏览器打开（等待回调，Ctrl+C 取消）：\n${url}\n`);
       },
-    });
+    }, await kernelHost());
     process.stdout.write(
       `✓ 已保存 MCP 令牌（resource=${stored.resource}，过期 ${new Date(stored.expiresAt).toISOString()}）\n`,
     );
@@ -182,8 +186,11 @@ export class CliMcpCmds extends CliServerCmds {
       elevatedSandbox: config.elevatedSandbox,
     });
     const httpPort = this.flagValue(args, '--mcp-http-port');
+    // 协议服务构造器要求注入 HostFacade；独立 CLI 路径没有 Agent 运行时，统一取共享门面。
+    const host = await kernelHost();
     if (httpPort !== undefined) {
       return await this.runMcpHttpServe({
+        hostFacade: host,
         port: httpPort,
         host: this.flagValue(args, '--mcp-http-host'),
         path: this.flagValue(args, '--mcp-http-path'),
@@ -197,7 +204,7 @@ export class CliMcpCmds extends CliServerCmds {
       import('../../host/kernel/adapters-misc.ts'),
       import('../../host/kernel/protocols.ts'),
     ]);
-    return new McpServeRunner().run(
+    return new McpServeRunner({ host }).run(
       {
         tools: config.tools,
         fallbackTools: config.tools,
@@ -255,6 +262,7 @@ export class CliMcpCmds extends CliServerCmds {
         inputRequired: new McpAskUserInputHandler(),
       },
       { host, port, path },
+      options.hostFacade,
     );
     try {
       const address = await server.listen();
@@ -288,7 +296,7 @@ export class CliMcpCmds extends CliServerCmds {
       import('../../host/kernel/adapters-misc.ts'),
       import('../../host/extensions/protocols/mcp/McpServerCommand.ts'),
     ]);
-    const connection = await new SdkPreferredMcpConnector().connect(
+    const connection = await new SdkPreferredMcpConnector({ host: await kernelHost() }).connect(
       McpServerCommand.parseMcpServerSpec(spec),
     );
     try {
@@ -326,7 +334,7 @@ export class CliMcpCmds extends CliServerCmds {
       import('../../host/kernel/adapters-misc.ts'),
       import('../../host/extensions/protocols/mcp/McpServerCommand.ts'),
     ]);
-    const connection = await new SdkPreferredMcpConnector().connect(
+    const connection = await new SdkPreferredMcpConnector({ host: await kernelHost() }).connect(
       McpServerCommand.parseMcpServerSpec(spec),
     );
     try {

@@ -209,11 +209,24 @@ test('config.update 枚举镜像与内核 ENUM_VALUES 一致（值表单源）',
     ENUM_VALUES: Record<string, readonly string[]>;
   };
   assert.ok(spec.ENUM_VALUES !== undefined, '未能加载内核 ENUM_VALUES：镜像判据必须能对照，不允许静默跳过');
+  // alpha.66 起 costBudgetOnExceed 移入 costBudgetSlice 独占校验，枚举值改读 slice schema。
+  const costBudgetSpecUrl = pathToFileURL(
+    resolve('node_modules', '@attestkern', 'kernel', 'dist', 'kernel', 'config', 'slices', 'costBudgetSlice.js'),
+  ).href;
+  const costBudgetSlice = (await import(/* @vite-ignore */ costBudgetSpecUrl)) as {
+    costBudgetOnExceedSchema: { readonly options: readonly string[] };
+  };
+  const kernelEnums: Readonly<Record<string, readonly string[] | undefined>> = {
+    ...spec.ENUM_VALUES,
+    costBudgetOnExceed: costBudgetSlice.costBudgetOnExceedSchema.options,
+  };
   for (const [key, entry] of Object.entries(CONFIG_ENUMS)) {
+    const kernelValues = kernelEnums[key];
+    assert.ok(kernelValues !== undefined, `内核 ENUM_VALUES / slice schema 未登记枚举键 ${key}`);
     // ① contracts 值表 == 内核 ENUM_VALUES
     assert.deepEqual(
       [...entry.values].sort(),
-      [...spec.ENUM_VALUES[key]!].sort(),
+      [...kernelValues].sort(),
       `ConfigEnums.${key} 的值表与内核 ENUM_VALUES 漂移`,
     );
     // ② RPC schema 引用同一份值表（生成物里是常量引用，值相等即证明未另抄）

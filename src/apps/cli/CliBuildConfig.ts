@@ -40,7 +40,9 @@ import { ExternalCliWorker } from '../../host/kernel/worker.ts';
 import { RegistryToolPort } from '../../host/kernel/adapters-tool.ts';
 import { McpGateway } from '../../host/kernel/protocols.ts';
 import { McpServerCommand } from '../../host/extensions/protocols/mcp/McpServerCommand.ts';
-import { modelAdapterRegistry, MOCK_ADAPTER_ID } from '../../host/kernel/adapters-model.ts';
+import { MOCK_ADAPTER_ID } from '../../host/kernel/adapters-model.ts';
+import { appModelAdapters } from '../composition/ModelAdapters.ts';
+import { kernelHost } from '../composition/KernelHost.ts';
 import { storageFactory, type StorageHandle } from './StorageFactory.ts';
 import { AutoApproval } from '../../host/kernel/adapters-approval.ts';
 import { DenyApproval } from '../../host/kernel/adapters-approval.ts';
@@ -461,12 +463,14 @@ export class CliBuildConfig extends CliCredentialBuild {
     }
     const { SdkPreferredMcpConnector } =
       await import('../../host/kernel/adapters-misc.ts');
+    const host = await kernelHost();
     const gateway = new McpGateway({
+      host,
       registry: tools,
       context: { sessionId: 'mcp-bridge', workspaceRoot: args.workspace },
       servers: args.mcpServers,
       // 客户端方向走官方 SDK 优先（协议协商 + 远端 url 支持），SDK 失败回落手写并打到 stderr。
-      connector: new SdkPreferredMcpConnector(),
+      connector: new SdkPreferredMcpConnector({ host }),
     });
     this.gateway = gateway;
     const results = await gateway.connectAll();
@@ -509,9 +513,9 @@ export class CliBuildConfig extends CliCredentialBuild {
   protected buildModel(args: CliArgs, options: BuildModelOptions = {}): ModelPort {
     // 未知适配器回落 mock：适配器名已由 CLI 枚举把关，此分支只作防御（不静默连到错误端点）。
     const spec =
-      modelAdapterRegistry.get(args.modelAdapter) ?? modelAdapterRegistry.get(MOCK_ADAPTER_ID);
+      appModelAdapters.get(args.modelAdapter) ?? appModelAdapters.get(MOCK_ADAPTER_ID);
     if (spec === undefined) {
-      // 注册表恒含 mock（见 modelAdapterRegistry 的表）；走到这里说明表被改坏 ⇒ fail-closed。
+      // 注册表恒含 mock（见 appModelAdapters 的表）；走到这里说明表被改坏 ⇒ fail-closed。
       throw new Error(AppText.t('模型适配器注册表缺少 mock 适配器'));
     }
     if (spec.defaultsId === undefined) {

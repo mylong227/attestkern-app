@@ -9,8 +9,8 @@ import {
   DEFAULT_FALLBACK_PRICE,
   DEFAULT_ROUTE_PRICING,
   UNPRICED_DEFAULT_FAMILIES,
-  modelAdapterRegistry,
 } from '../../../host/kernel/adapters-model.ts';
+import { appModelAdapters } from '../../composition/ModelAdapters.ts';
 import { endpointDefaults } from '../../../host/kernel/util.ts';
 
 /**
@@ -44,7 +44,7 @@ export class ConfigModule implements ServerModule {
     // 只回布尔与 env 名，不回凭据值。
     ctx.rpc(RPC.model.adapters, () =>
       Promise.resolve({
-        adapters: modelAdapterRegistry.ids().map((id) => {
+        adapters: appModelAdapters.ids().map((id) => {
           const resolved = endpointDefaults.resolveAdapter(id);
           return {
             id,

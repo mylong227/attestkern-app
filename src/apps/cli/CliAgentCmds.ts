@@ -29,6 +29,7 @@ import { CronerSchedule } from '../../host/extensions/kernel/adapters/schedule/C
 import type { CliArgs } from './ArgParser.ts';
 import { ModelCapabilityProbe } from '../../host/kernel/eval.ts';
 import { CliNativeCmds } from './CliNativeCmds.ts';
+import { kernelHost } from '../composition/KernelHost.ts';
 import {
   ACP_PERMISSION_MODES,
   AcpServer,
@@ -511,11 +512,12 @@ export class CliAgentCmds extends CliNativeCmds {
         ArgParser.printUsage();
         return 2;
       }
+      const host = await kernelHost();
       const server = new AcpServer({
-        transport: new AcpStdioTransport(),
+        transport: new AcpStdioTransport(undefined, undefined, host.log),
         permissionMode,
         sessionFactory: (options) => this.createAcpSession(cliArgs, options),
-      });
+      }, host);
       try {
         await server.run();
         return 0;

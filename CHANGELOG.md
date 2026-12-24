@@ -5,6 +5,11 @@
 
 ## [Unreleased]
 
+- **升级内核到 `@attestkern/kernel@0.1.0-alpha.66`**：对齐公开组合根与模块装配收口。ACP/MCP
+  协议构造器显式注入宿主能力门面 `HostFacade`，模型适配器注册表不再提供全局实例（改用
+  `createModelAdapterRegistry()` 工厂）；应用侧新增 `KernelHost` / `ModelAdapters` 共享适配点，
+  同步 CLI 协议入口、MCP 网关与配置/探测装配；交付任务的工作流步骤绑定补齐 `reconcile`，
+  自动修复轮在核对失败证据后可保留工作区继续执行。内核包导入仍为 20 域对接面。
 - **结构化错误与请求关联（W3 核心与领域迁移）**：新增 contracts 唯一的 `APP_ERROR_CATALOG` 与 `AppError`，删除按中文异常文案猜码的分类器。HTTP JSON 错误、JSON-RPC `error.data.appError`、WebSocket 与嵌入 API 共用 `code/category/retryable/effect`；客户端保留这些字段和 `requestId/traceId/operationId`。每条请求解析或生成 `X-Request-Id`/`X-Trace-Id`，透传合法 W3C `traceparent`，日志与受控子进程只携带允许的关联字段。工作区、会话、交付、协作、影响分析等 RPC 运行域全部迁移到稳定错误码，静态门禁只允许启动边界保留裸 `Error`。桥接超时和连接断开使用独立等待生命周期信号，写操作已开始后不会因客户端断连被误杀；未知异常保守标为 `internal / possible`。
 - **工作区与会话跨进程互斥**：`AppServer` 默认申请 `ATTESTKERN_HOME` 下的工作区
   owner 租约；第二个 owner 在监听前 fail-fast，`serve --read-only` / 嵌入
@@ -1101,8 +1106,6 @@
 
 - 从上游 OmniHarness@0.4.0 切出独立应用仓（后端宿主 + React 工作台 + Electron 桌面端）。
 - 完成内核包迁移（M2）：消费 vendored `@omniharness/kernel@0.1.0-alpha.4`，删除 1163 个内嵌内核文件。
-
-
 
 
 

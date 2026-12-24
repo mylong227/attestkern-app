@@ -10,7 +10,7 @@ import { DiffReview } from '../src/apps/server/services/DiffReview.ts';
 import { RepoPathGuard } from '../src/apps/server/services/RepoPathGuard.ts';
 
 function git(cwd: string, args: readonly string[]): string {
-  const result = spawnSync('git', ['-c', 'core.autocrlf=false', ...args], {
+  const result = spawnSync('git', ['-c', 'core.autocrlf=false', '-c', 'user.name=AttestKernel', '-c', 'user.email=attestkern@localhost', ...args], {
     cwd, encoding: 'utf8', timeout: 12000,
   });
   assert.equal(result.status, 0, `${args.join(' ')}: ${result.stderr}`);
