@@ -1,5 +1,6 @@
 import type { FileConfig, ModelRouterConfig } from '../../host/kernel/contracts.ts';
-import { providerPresets } from '../../host/kernel/config.ts';
+import { ConfigError, providerPresets } from '../../host/kernel/config.ts';
+import { CredentialBackedModel } from '../server/services/CredentialBackedModel.ts';
 
 /** 厂商预设（`providerPresets.resolve` 的元素类型；不在应用侧另抄一份结构）。 */
 type ProviderPreset = ReturnType<typeof providerPresets.resolve>[number];
@@ -58,6 +59,12 @@ export class ModelRouterCredentials {
   ): ModelRouterConfig['entries'][number] {
     const preset = ModelRouterCredentials.presetOf(entry, file, presets);
     const apiKey = ModelRouterCredentials.apiKeyOf(entry, file, preset);
+    if (CredentialBackedModel.isReference(apiKey)) {
+      throw new ConfigError(
+        `modelRouter 条目 "${entry.model}" 使用了受管凭据引用，但当前内核路由适配器只接收构造期明文字符串；` +
+          '拒绝把引用当作 Bearer 发送。请先移除 modelRouter 或改用模型主配置，待内核支持按次凭据解析后再启用。',
+      );
+    }
     const baseUrl = entry.baseUrl ?? preset?.baseUrl;
     const adapter = entry.adapter ?? preset?.adapter;
     if (apiKey === undefined && baseUrl === undefined && adapter === entry.adapter) {

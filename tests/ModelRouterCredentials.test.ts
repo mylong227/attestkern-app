@@ -7,6 +7,8 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import type { FileConfig, ModelRouterConfig } from '../src/host/kernel/contracts.ts';
 import { ModelRouterCredentials } from '../src/apps/cli/ModelRouterCredentials.ts';
+import { CredentialBackedModel } from '../src/apps/server/services/CredentialBackedModel.ts';
+import { ConfigError } from '../src/host/kernel/config.ts';
 
 /**
  * 造一份最小文件配置（只填本判据消费的字段）。
@@ -83,4 +85,46 @@ test('物化不改写入参（apiKey 只在内存对象上出现一次）', () =
   assert.ok(original !== undefined);
   assert.equal('apiKey' in original, false);
   assert.equal(resolved?.entries[0]?.apiKey, 'sk-deepseek');
+});
+
+test('providerKeys 的托管引用不会作为路由条目的明文 Bearer 被物化', () => {
+  const reference = CredentialBackedModel.newReference('provider');
+  const router: ModelRouterConfig = {
+    strategy: 'by-role',
+    entries: [{ model: 'deepseek-flash', provider: 'deepseek' }],
+  };
+  assert.throws(
+    () => ModelRouterCredentials.materialize(router, fileOf({ providerKeys: { deepseek: reference } })),
+    (error: unknown) =>
+      error instanceof ConfigError &&
+      error.message.includes('modelRouter 条目 "deepseek-flash"') &&
+      error.message.includes('拒绝把引用当作 Bearer 发送') &&
+      !error.message.includes(reference) &&
+      !JSON.stringify(error).includes(reference),
+  );
+  assert.equal('apiKey' in router.entries[0]!, false);
+});
+
+test('顶层 Key 或条目显式 Key 的托管引用同样拒绝物化', () => {
+  const topReference = CredentialBackedModel.newReference('top');
+  const topRouter: ModelRouterConfig = {
+    strategy: 'round-robin',
+    entries: [{ model: 'gpt-4o-mini', adapter: 'openai' }],
+  };
+  assert.throws(
+    () => ModelRouterCredentials.materialize(
+      topRouter,
+      fileOf({ modelAdapter: 'openai', apiKey: topReference }),
+    ),
+    (error: unknown) => error instanceof ConfigError && error.message.includes('受管凭据引用'),
+  );
+  const explicitReference = CredentialBackedModel.newReference('provider');
+  const explicitRouter: ModelRouterConfig = {
+    strategy: 'round-robin',
+    entries: [{ model: 'deepseek-flash', adapter: 'openai', apiKey: explicitReference }],
+  };
+  assert.throws(
+    () => ModelRouterCredentials.materialize(explicitRouter, fileOf({})),
+    (error: unknown) => error instanceof ConfigError && error.message.includes('受管凭据引用'),
+  );
 });
