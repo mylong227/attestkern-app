@@ -47,10 +47,15 @@ export interface OperationApiPort {
     readonly sessionId?: string;
     readonly state?: OperationState;
     readonly cursor?: string;
-  }): Promise<OperationListPage>;
-  get(id: string): Promise<OperationView>;
+  }, options?: { readonly signal?: AbortSignal }): Promise<OperationListPage>;
+  get(id: string, options?: { readonly signal?: AbortSignal }): Promise<OperationView>;
   events(id: string, after: number, limit?: number, options?: { readonly signal?: AbortSignal }): Promise<OperationEventPage>;
   cancel(id: string, expectedVersion?: number, options?: { readonly signal?: AbortSignal }): Promise<OperationView>;
+}
+
+export interface OperationStoreOptions {
+  /** Settled terminal operations kept in the public snapshot; older terminal rows are evicted. */
+  readonly maxRetainedTerminals?: number;
 }
 
 export interface OperationStoreSnapshot {
@@ -80,6 +85,7 @@ export class OperationStore {
   private readonly eventCursors = new Map<string, number>();
   private readonly outboxSeqs = new Map<string, number>();
   private readonly notifiedTerminal = new Map<string, OperationState>();
+  private readonly retiredTerminals = new Map<string, { readonly state: OperationState; readonly version: number }>();
   private readonly tracked = new Set<string>();
   private readonly listeners = new Set<(snapshot: OperationStoreSnapshot) => void>();
   private readonly terminalListeners = new Set<(operation: OperationView) => void>();
@@ -93,8 +99,14 @@ export class OperationStore {
   private lastError: string | undefined;
   private droppedNotifications = 0;
   private resyncPromise: Promise<void> | null = null;
+  private readonly maxRetainedTerminals: number;
 
-  public constructor(private readonly api: OperationApiPort) {
+  public constructor(private readonly api: OperationApiPort, options: OperationStoreOptions = {}) {
+    const configured = options.maxRetainedTerminals ?? 256;
+    if (!Number.isInteger(configured) || configured < 1) {
+      throw new RangeError('maxRetainedTerminals must be a positive integer');
+    }
+    this.maxRetainedTerminals = configured;
     this.loadCancelIntents();
   }
 
@@ -138,6 +150,10 @@ export class OperationStore {
   /** 只接受更高版本；终态保持不可变（needs_reconciliation 核对后可转真实终态）。 */
   public apply(operation: OperationView): boolean {
     const previous = this.state.get(operation.id);
+    const retired = this.retiredTerminals.get(operation.id);
+    if (previous === undefined && retired !== undefined) {
+      return false;
+    }
     if (previous !== undefined && operation.version <= previous.version) {
       this.emitTerminalIfNeeded(previous);
       return false;
@@ -148,6 +164,7 @@ export class OperationStore {
     }
     this.state.set(operation.id, operation);
     this.tracked.add(operation.id);
+    this.retireTerminals();
     if (SETTLED.includes(operation.state)) {
       OperationKey.settle(operation.id);
       this.tracked.delete(operation.id);
@@ -176,7 +193,10 @@ export class OperationStore {
       let cursor: string | undefined;
       for (let page = 0; page < 4; page += 1) {
         if (signal?.aborted) return;
-        const result = await this.api.list({ limit: 100, ...(cursor === undefined ? {} : { cursor }) });
+        const result = await this.api.list(
+          { limit: 100, ...(cursor === undefined ? {} : { cursor }) },
+          signal === undefined ? {} : { signal },
+        );
         for (const item of result.items) listed.set(item.id, item);
         if (result.nextCursor === undefined || result.nextCursor === '' || listed.size >= 400) break;
         cursor = result.nextCursor;
@@ -185,7 +205,9 @@ export class OperationStore {
       for (const id of pendingIds) {
         if (listed.has(id)) continue;
         try {
-          listed.set(id, await this.api.get(id));
+          const fetched = await this.api.get(id, signal === undefined ? {} : { signal });
+          if (signal?.aborted) return;
+          listed.set(id, fetched);
         } catch (error) {
           if (error instanceof RpcError && error.appCode === 'not_found') {
             OperationKey.forget(id);
@@ -203,6 +225,7 @@ export class OperationStore {
         if (signal?.aborted) return;
         try {
           const page = await this.api.events(item.id, this.eventCursors.get(item.id) ?? 0, 100, signal === undefined ? {} : { signal });
+          if (signal?.aborted) return;
           for (const event of page.events) this.noteCursor(item.id, event.seq);
           this.reconcileSnapshot(page.operation);
         } catch (error) {
@@ -215,7 +238,9 @@ export class OperationStore {
       this.lastError = recoveryError;
       this.synced = true;
       this.emit();
-      for (const operation of this.state.values()) this.emitTerminalIfNeeded(operation);
+      for (const [id, operation] of [...this.state.entries()]) {
+        if (this.state.get(id) === operation) this.emitTerminalIfNeeded(operation);
+      }
       for (const id of [...this.cancelIntents]) this.driveCancelInBackground(id);
       this.settleWaiters();
     } catch (error) {
@@ -426,6 +451,28 @@ export class OperationStore {
 
   private noteCursor(operationId: string, seq: number): void {
     if (Number.isFinite(seq) && seq > (this.eventCursors.get(operationId) ?? 0)) this.eventCursors.set(operationId, seq);
+  }
+
+  /** Bound terminal memory while retaining tombstones so late replays never reopen or re-notify. */
+  private retireTerminals(): void {
+    let terminalCount = [...this.state.values()].filter((operation) => TERMINAL.includes(operation.state)).length;
+    for (const [id, operation] of [...this.state.entries()]) {
+      if (terminalCount <= this.maxRetainedTerminals) break;
+      if (!TERMINAL.includes(operation.state)) continue;
+      if ((this.waiters.get(id)?.size ?? 0) > 0) continue;
+      this.retiredTerminals.set(id, { state: operation.state, version: operation.version });
+      this.state.delete(id);
+      this.notifiedTerminal.delete(id);
+      this.eventCursors.delete(id);
+      this.outboxSeqs.delete(id);
+      terminalCount -= 1;
+    }
+    const tombstoneLimit = this.maxRetainedTerminals * 2;
+    while (this.retiredTerminals.size > tombstoneLimit) {
+      const oldest = this.retiredTerminals.keys().next().value;
+      if (oldest === undefined) break;
+      this.retiredTerminals.delete(oldest);
+    }
   }
 
   private emit(): void {

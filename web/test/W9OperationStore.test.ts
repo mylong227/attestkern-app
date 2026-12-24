@@ -136,6 +136,63 @@ test('OperationStore.resync：被跟踪但不在分页中的操作会单独 get�
   assert.deepEqual(OperationKey.pendingOperationIds(), [], 'not_found 的悬空键被清理');
 });
 
+test('OperationStore：终态容量有界，淘汰后迟到与重复快照不重开且不重复通知', async () => {
+  const { api } = memoryApi();
+  const store = new OperationStore(api, { maxRetainedTerminals: 2 });
+  const terminal: string[] = [];
+  store.onTerminal((operation) => terminal.push(operation.id));
+  for (let index = 0; index < 12; index += 1) {
+    store.apply(view('succeeded', 2, { id: `op-${String(index)}` }));
+  }
+  const snapshot = store.snapshot();
+  assert.deepEqual(Object.keys(snapshot.operations), ['op-10', 'op-11']);
+  assert.equal(terminal.length, 12);
+  assert.equal(store.apply(view('running', 3, { id: 'op-10' })), false, '淘汰终态在墓碑窗口内的迟到 running 快照不能复活');
+  assert.equal(store.apply(view('succeeded', 2, { id: 'op-11' })), false);
+  assert.equal(terminal.length, 12, '重放同一终态不再触发副作用');
+  store.apply(view('succeeded', 2, { id: 'op-12' }));
+  assert.deepEqual(Object.keys(store.snapshot().operations), ['op-11', 'op-12']);
+  assert.ok(store.snapshot().operations['op-10'] === undefined, '旧终态快照被淘汰');
+  assert.throws(() => new OperationStore(api, { maxRetainedTerminals: 0 }), /positive integer/u);
+});
+
+test('OperationStore.resync：中止信号传给 list、缺失项 get，中止后不提交恢复结果', async () => {
+  const seen: string[] = [];
+  let releaseGet: ((operation: OperationView) => void) | undefined;
+  let getAbortedAfterResolve = false;
+  const controller = new AbortController();
+  const api: OperationApiPort = {
+    async list(_params, options) {
+      seen.push(`list:${String(options?.signal === controller.signal)}`);
+      return { items: [view('running', 1, { id: 'op-listed' })] };
+    },
+    async get(id, options) {
+      seen.push(`get:${id}:${String(options?.signal === controller.signal)}`);
+      await new Promise<OperationView>((resolve) => { releaseGet = resolve; });
+      getAbortedAfterResolve = options?.signal?.aborted === true;
+      return view('succeeded', 2, { id });
+    },
+    async events(id, _after, _limit, options) {
+      seen.push(`events:${id}:${String(options?.signal === controller.signal)}`);
+      return { operation: view('running', 2, { id }), events: [event(id, 1)], nextAfter: 1 };
+    },
+    async cancel() { throw new Error('unused'); },
+  };
+  const store = new OperationStore(api);
+  store.track('op-dangling');
+  const pending = store.resync(controller.signal);
+  for (let tick = 0; tick < 6 && releaseGet === undefined; tick += 1) await Promise.resolve();
+  assert.deepEqual(seen, ['list:true', 'get:op-dangling:true']);
+  controller.abort();
+  releaseGet?.(view('succeeded', 2, { id: 'op-dangling' }));
+  await pending;
+  assert.equal(getAbortedAfterResolve, true);
+  const kept = store.snapshot();
+  assert.equal(kept.synced, false);
+  assert.equal(kept.operations['op-dangling'], undefined, '被中止的恢复不得提交结果');
+  assert.equal(store.snapshot(), kept, '中止不触发额外的事实发布');
+});
+
 test('OperationStore.waitForTerminal：signal 中止仅退出等待，不产生取消请求；之后终态仍可 await', async () => {
   const { api, calls } = memoryApi();
   const store = new OperationStore(api);
