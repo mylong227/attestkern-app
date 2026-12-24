@@ -52,6 +52,7 @@ export class CollaborationService {
     this.repairs = new CollaborationRepairs(store, this.access, this.plans, this.execution);
     this.organizations = new CollaborationOrganizations(store, this.access, this.projectId);
     this.webhooks = new CollaborationWebhooks(store, this.access, this.repositories, this.execution, this.repairs, directory);
+    this.webhooks.recoverPendingRepairs();
     this.gateway = new CollaborationTeamGateway(this.access, (actor, input) => this.dispatch(actor, input), (event, delivery, signature, body) => this.webhooks.receive(event, delivery, signature, body));
     this.recover();
   }

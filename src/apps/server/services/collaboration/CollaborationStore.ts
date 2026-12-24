@@ -24,6 +24,8 @@ export class CollaborationStore {
     try {
       database = new DatabaseSync(file); this.db = database;
       this.db.exec('PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000; PRAGMA synchronous=FULL; CREATE TABLE IF NOT EXISTS collaboration (id INTEGER PRIMARY KEY CHECK(id=1), document TEXT NOT NULL)');
+      this.db.exec('CREATE TABLE IF NOT EXISTS collaboration_effect_receipts (key TEXT PRIMARY KEY, digest TEXT NOT NULL, result TEXT NOT NULL)');
+      this.db.exec("CREATE TABLE IF NOT EXISTS collaboration_repair_intents (key TEXT PRIMARY KEY, repository_id TEXT NOT NULL, pull_id TEXT NOT NULL, order_id TEXT NOT NULL, actor_id TEXT NOT NULL, evidence TEXT NOT NULL, source TEXT NOT NULL, state TEXT NOT NULL CHECK(state IN ('pending','done','failed')), attempts INTEGER NOT NULL DEFAULT 0, result TEXT, error TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)");
       this.db.prepare('INSERT OR IGNORE INTO collaboration(id,document) VALUES(1,?)').run(JSON.stringify(this.initial()));
       this.read();
     } catch (error) { this.closed = true; clearInterval(this.heartbeat); database?.close(); this.lock?.release(); throw error; }
@@ -42,8 +44,11 @@ export class CollaborationStore {
       const state = this.read();
       if (expectedVersion !== undefined && state.version !== expectedVersion) throw AppError.conflict('Version conflict; refresh before saving');
       const result = mutate(state);
-      // 幂等台账无界增长会撑大每次全量 JSON 读写；保留最近 1000 条足够去重与排障。
-      if (state.operations.length > 1000) state.operations = state.operations.slice(-1000);
+      // The bounded ledger is diagnostic only; receipts and repair intents use durable tables below.
+      if (state.operations.length > 1000) {
+        const retained = state.operations.slice(state.operations.length - 1000);
+        state.operations.splice(0, state.operations.length, ...retained);
+      }
       state.version++;
       CollaborationStateValidator.validate(state);
       this.db.prepare('UPDATE collaboration SET document=? WHERE id=1').run(JSON.stringify(state));
@@ -52,6 +57,80 @@ export class CollaborationStore {
     } catch (error) { this.db.exec('ROLLBACK'); throw error; }
   }
   public close(): void { if (!this.closed) { this.closed = true; clearInterval(this.heartbeat); this.db.close(); this.lock?.release(); } }
+  /** Durable, non-truncated webhook delivery receipts; digest binds event type and exact payload. */
+  public receipt(key: string): { readonly digest: string; readonly result: string } | undefined {
+    if (this.closed) throw AppError.unavailable('Collaboration store is closed');
+    if (!/^[a-f0-9]{64}$/u.test(key)) throw AppError.validation('Invalid delivery receipt key');
+    const row = this.db.prepare('SELECT digest,result FROM collaboration_effect_receipts WHERE key=?').get(key);
+    return typeof row?.['digest'] === 'string' && typeof row?.['result'] === 'string'
+      ? { digest: row['digest'], result: row['result'] } : undefined;
+  }
+  /** Commit state mutation, delivery receipt and optional repair intent atomically. */
+  public recordDelivery<T>(mutate: (state: CollaborationState) => T, input: {
+    readonly key: string; readonly digest: string; readonly result: string;
+    readonly intent?: { readonly repositoryId: string; readonly pullId: string; readonly orderId: string; readonly actorId: string; readonly evidence: string; readonly source: string };
+  }, expectedVersion?: number): T {
+    if (this.closed) throw AppError.unavailable('Collaboration store is closed');
+    if (!/^[a-f0-9]{64}$/u.test(input.key) || !/^[a-f0-9]{64}$/u.test(input.digest)) throw AppError.validation('Invalid delivery receipt key');
+    if (input.result.length === 0 || input.result.length > 100) throw AppError.validation('Invalid delivery receipt result');
+    const intent = input.intent;
+    if (intent !== undefined) {
+      const fields = [intent.repositoryId, intent.pullId, intent.orderId, intent.actorId, intent.source];
+      if (fields.some((value) => typeof value !== 'string' || value.length === 0 || value.length > 200 || value.includes('\0'))
+          || typeof intent.evidence !== 'string' || intent.evidence.length === 0 || intent.evidence.length > 12000) {
+        throw AppError.validation('Invalid durable repair intent');
+      }
+    }
+    this.db.exec('BEGIN IMMEDIATE');
+    try {
+      this.db.prepare('INSERT OR IGNORE INTO collaboration_effect_receipts(key,digest,result) VALUES(?,?,?)').run(input.key, input.digest, input.result);
+      const existing = this.receipt(input.key);
+      if (existing === undefined || existing.digest !== input.digest || existing.result !== input.result) throw AppError.conflict('Webhook delivery id was already used for different input');
+      const state = this.read();
+      if (expectedVersion !== undefined && state.version !== expectedVersion) throw AppError.conflict('Version conflict; refresh before saving');
+      const result = mutate(state);
+      if (state.operations.length > 1000) state.operations = state.operations.slice(-1000);
+      state.version++;
+      CollaborationStateValidator.validate(state);
+      if (intent !== undefined && result !== true) throw AppError.conflict('Repair intent requires an accepted delivery update');
+      this.db.prepare('UPDATE collaboration SET document=? WHERE id=1').run(JSON.stringify(state));
+      if (intent !== undefined) {
+        const now = new Date().toISOString();
+        this.db.prepare("INSERT OR IGNORE INTO collaboration_repair_intents(key,repository_id,pull_id,order_id,actor_id,evidence,source,state,created_at,updated_at) VALUES(?,?,?,?,?,?,?,'pending',?,?)").run(
+          input.key, intent.repositoryId, intent.pullId, intent.orderId, intent.actorId, intent.evidence, intent.source, now, now,
+        );
+      }
+      this.db.exec('COMMIT');
+      return structuredClone(result);
+    } catch (error) { this.db.exec('ROLLBACK'); throw error; }
+  }
+  /** Pending authorization-bound repairs survive restarts; each retry is idempotent at repairs.trigger. */
+  public pendingRepairs(): readonly { readonly key: string; readonly repositoryId: string; readonly pullId: string; readonly orderId: string; readonly actorId: string; readonly evidence: string; readonly source: string; readonly attempts: number }[] {
+    if (this.closed) throw AppError.unavailable('Collaboration store is closed');
+    const rows = this.db.prepare("SELECT key,repository_id,pull_id,order_id,actor_id,evidence,source,attempts FROM collaboration_repair_intents WHERE state='pending' ORDER BY created_at,key").all();
+    return rows.map((row) => ({
+      key: String(row['key']), repositoryId: String(row['repository_id']), pullId: String(row['pull_id']), orderId: String(row['order_id']),
+      actorId: String(row['actor_id']), evidence: String(row['evidence']), source: String(row['source']), attempts: Number(row['attempts']),
+    }));
+  }
+  /** Record one dispatch attempt; the intent remains pending until the caller confirms the child delivery. */
+  public beginRepair(key: string): void {
+    this.assertRepairKey(key);
+    this.db.prepare('UPDATE collaboration_repair_intents SET attempts=attempts+1,updated_at=? WHERE key=? AND state=\'pending\'').run(new Date().toISOString(), key);
+  }
+  public completeRepair(key: string, result: string): void {
+    this.assertRepairKey(key);
+    if (result.length === 0 || result.length > 200 || result.includes('\0')) throw AppError.validation('Invalid repair result');
+    this.db.prepare('UPDATE collaboration_repair_intents SET state=\'done\',result=?,error=NULL,updated_at=? WHERE key=?').run(result, new Date().toISOString(), key);
+  }
+  public failRepair(key: string, error: string): void {
+    this.assertRepairKey(key);
+    this.db.prepare('UPDATE collaboration_repair_intents SET error=?,updated_at=? WHERE key=?').run(error.slice(0, 500), new Date().toISOString(), key);
+  }
+  private assertRepairKey(key: string): void {
+    if (this.closed) throw AppError.unavailable('Collaboration store is closed');
+    if (!/^[a-f0-9]{64}$/u.test(key)) throw AppError.validation('Invalid repair intent key');
+  }
   /** Persisted documents are untrusted text; never let parser details escape the ledger boundary. */
   private static decodeDocument(raw: unknown): unknown {
     if (typeof raw !== 'string') throw AppError.internal('Malformed collaboration document', 'none');

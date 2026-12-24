@@ -26,6 +26,7 @@ export class CollaborationWebhooks {
   /** 加密落盘的密钥库：重启后 HMAC 校验仍可用（不再只存内存）。 */
   private readonly secrets: CollaborationSecretVault;
   private readonly pending = new Set<Promise<void>>();
+  private readonly scheduledRepairs = new Set<string>();
   public constructor(private readonly store: CollaborationStore, private readonly access: CollaborationAccess, private readonly repositories: CollaborationRepositories, private readonly execution: CollaborationExecution, private readonly repairs: CollaborationRepairs, directory: string) {
     this.secrets = new CollaborationSecretVault(directory);
   }
@@ -82,6 +83,12 @@ export class CollaborationWebhooks {
     if (sig.length !== expected.length || !timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) throw AppError.unauthorized('Webhook signature rejected');
     this.access.assert(config.actorId, 'webhooks', [config.repositoryId]);
     const digest = createHash(DIGEST_ALGORITHM.sha256).update(normalizedEvent).update('\0').update(body).digest(DIGEST_ENCODING.hex);
+    const durableKey = this.durableReceiptKey(config.repositoryId, delivery);
+    const durable = this.store.receipt(durableKey);
+    if (durable !== undefined) {
+      if (durable.digest !== digest) throw AppError.conflict('Webhook delivery id was already used for a different repository or event payload');
+      return { accepted: true, duplicate: true, repairQueued: false, result: durable.result };
+    }
     // Receipts are per endpoint; retain the old unscoped key only for records written before scoping.
     const duplicate = state.operations.find((item) => item.key === this.receiptKey(config.repositoryId, delivery))
       ?? state.operations.find((item) => item.key === 'webhook:' + delivery && item.digest === undefined && item.repositoryId === undefined);
@@ -95,13 +102,19 @@ export class CollaborationWebhooks {
     const interpretation = this.interpret(normalizedEvent, payload, config.repositoryId);
     if (!interpretation.row) throw AppError.notFound('Webhook event does not match a tracked pull request');
     if (interpretation.stale) {
-      this.store.change((state) => { this.access.audit(state, config.actorId, COLLAB_AUDIT_OP.webhookStale, delivery, interpretation.result); state.operations.push({ key: this.receiptKey(config.repositoryId, delivery), result: 'stale', repositoryId: config.repositoryId, digest }); });
+      const staleRecorded = this.store.recordDelivery((state) => {
+        this.access.audit(state, config.actorId, COLLAB_AUDIT_OP.webhookStale, delivery, interpretation.result);
+        state.operations.push({ key: this.receiptKey(config.repositoryId, delivery), result: 'stale', repositoryId: config.repositoryId, digest });
+        return true;
+      }, { key: durableKey, digest, result: 'stale' });
+      if (!staleRecorded) throw AppError.unavailable('Webhook stale receipt could not be committed');
       return { accepted: true, duplicate: false, repairQueued: false, result: 'stale' };
     }
     const repairSource = interpretation.checks === 'failed' ? REPAIR_SOURCE.checks : interpretation.review === PR_REVIEW_STATUS.changesRequested ? REPAIR_SOURCE.review : null;
     const root = this.execution.order(interpretation.row.rootOrderId);
     const authorized = config.autoRepair && Boolean(repairSource) && root.repair.enabled && repairSource !== null && root.repair.sources.includes(repairSource);
-    this.store.change((state) => {
+    if (authorized && repairSource === null) throw AppError.validation('Repair source was not resolved');
+    const recorded = this.store.recordDelivery((state) => {
       const row = state.pullRequests.find((item) => item.id === interpretation.row!.id)!;
       if (interpretation.checks !== undefined) row.checks = interpretation.checks;
       if (interpretation.review !== undefined) row.review = interpretation.review;
@@ -111,24 +124,50 @@ export class CollaborationWebhooks {
       record.lastDeliveryId = delivery; record.lastDeliveryAt = new Date().toISOString(); record.lastResult = authorized ? 'repair queued' : 'tracked only';
       state.operations.push({ key: this.receiptKey(config.repositoryId, delivery), result: authorized ? 'repair queued' : 'tracked', repositoryId: config.repositoryId, digest });
       this.access.audit(state, config.actorId, COLLAB_AUDIT_OP.webhookReceive, interpretation.row!.id, normalizedEvent + ' ' + delivery);
+      return true;
+    }, {
+      key: durableKey, digest, result: authorized ? 'repair queued' : 'tracked',
+      ...(authorized && repairSource ? { intent: {
+        repositoryId: config.repositoryId, pullId: interpretation.row.id, orderId: interpretation.row.orderId,
+        actorId: config.actorId, evidence: interpretation.evidence, source: repairSource,
+      } } : {}),
     });
-    if (authorized && repairSource) this.queueRepair(config, interpretation.row, interpretation.evidence, repairSource, delivery);
+    if (!recorded) throw AppError.unavailable('Webhook delivery state could not be committed');
+    if (authorized && repairSource) this.queueRepair(durableKey, config, interpretation.row, interpretation.evidence, repairSource, delivery);
     return { accepted: true, duplicate: false, repairQueued: authorized, result: authorized ? 'repair queued' : 'tracked' };
   }
   public async close(): Promise<void> { await Promise.allSettled(this.pending); this.secrets.clearMemory(); }
   private receiptKey(repositoryId: string, deliveryId: string): string {
     return 'webhook:v2:' + createHash(DIGEST_ALGORITHM.sha256).update(JSON.stringify([repositoryId, deliveryId])).digest(DIGEST_ENCODING.hex);
   }
-  private queueRepair(config: CollaborationWebhook, row: CollaborationPullRequest, evidence: string, source: RepairSource, deliveryId: string): void {
+  private durableReceiptKey(repositoryId: string, deliveryId: string): string {
+    return createHash(DIGEST_ALGORITHM.sha256).update(JSON.stringify(['webhook:v3', repositoryId, deliveryId])).digest(DIGEST_ENCODING.hex);
+  }
+  /** Recover durable pending repair intents after a restart; trigger is idempotent per fingerprint. */
+  public recoverPendingRepairs(): void {
+    for (const intent of this.store.pendingRepairs()) {
+      if (!this.store.read().webhooks.some((item) => item.repositoryId === intent.repositoryId && item.actorId === intent.actorId)) continue;
+      const config = this.store.read().webhooks.find((item) => item.repositoryId === intent.repositoryId)!;
+      const row = this.store.read().pullRequests.find((item) => item.id === intent.pullId);
+      if (!row) continue;
+      this.queueRepair(intent.key, config, row, intent.evidence, intent.source as RepairSource, intent.repositoryId);
+    }
+  }
+  private queueRepair(key: string, config: CollaborationWebhook, row: CollaborationPullRequest, evidence: string, source: RepairSource, deliveryId: string): void {
+    if (this.scheduledRepairs.has(key)) return;
+    this.scheduledRepairs.add(key);
     const work = Promise.resolve().then(async () => {
+      this.store.beginRepair(key);
       try {
         const child = await this.repairs.trigger(config.actorId, row.orderId, evidence, true, source);
+        this.store.completeRepair(key, child.id);
         this.store.change((state) => { const record = state.webhooks.find((item) => item.id === config.id); if (record) record.lastResult = 'repair ' + child.id; this.access.audit(state, config.actorId, COLLAB_AUDIT_OP.webhookRepair, child.id, deliveryId); });
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
+        this.store.failRepair(key, message);
         this.store.change((state) => { const record = state.webhooks.find((item) => item.id === config.id); if (record) record.lastResult = 'repair failed'; this.access.audit(state, config.actorId, 'webhook.repair_failed', row.id, message); });
       }
-    }).finally(() => { this.pending.delete(work); });
+    }).finally(() => { this.scheduledRepairs.delete(key); this.pending.delete(work); });
     this.pending.add(work);
   }
   private interpret(event: string, payload: Record<string, unknown>, repositoryId: string): { row?: CollaborationPullRequest; stale: boolean; checks?: CollaborationPullRequest['checks']; review?: CollaborationPullRequest['review']; pullStatus?: CollaborationPullRequest['status']; evidence: string; result: string } {

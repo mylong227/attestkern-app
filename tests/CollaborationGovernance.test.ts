@@ -302,3 +302,78 @@ test('webhook vault rolls back memory on persist failure and webhook rotation fa
     await webhooks.close();
   } finally { store.close(); rmSync(storeRoot, { recursive: true, force: true }); }
 });
+
+test('durable webhook receipts survive diagnostic ledger truncation and authorized repair retries survive a restart', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'attestkern-webhook-retry-'));
+  const file = join(root, 'state.sqlite');
+  const vaultDir = join(root, 'webhooks');
+  const secret = 'r'.repeat(40);
+  const payloadText = JSON.stringify({ repository: { full_name: 'acme/repo' }, check_run: { head_sha: 'b'.repeat(40), conclusion: 'failure', pull_requests: [{ number: 7 }], name: 'required' } });
+  const payload = Buffer.from(payloadText);
+  const signature = 'sha256=' + createHmac('sha256', secret).update(payload).digest('hex');
+  const makeReceiver = (store: CollaborationStore, trigger: () => Promise<CollaborationOrder>): CollaborationWebhooks => {
+    const access = new CollaborationAccess(store, 'project');
+    const repositories = new CollaborationRepositories(store, access, new DeliveryGit(join(root, 'indices')), 'project');
+    const execution = { order: () => orderRecord('default-organization') } as unknown as CollaborationExecution;
+    return new CollaborationWebhooks(store, access, repositories, execution, { trigger } as unknown as CollaborationRepairs, vaultDir);
+  };
+  const firstStore = storeAt(root);
+  try {
+    addProjectRepository(firstStore, root);
+    const org = firstStore.read().organizations[0]!;
+    firstStore.change((state) => { state.orders.push(orderRecord(org.id)); state.pullRequests.push(pullRecord('order')); });
+    let attempts = 0;
+    const webhooks = makeReceiver(firstStore, async () => { attempts += 1; throw new Error('diagnosis model temporarily unavailable'); });
+    webhooks.configure(owner, { repositoryId: 'repo', secret, autoRepair: true, repairSources: ['checks'] }, firstStore.read().version);
+    const accepted = await webhooks.receive('check_run', 'retry-delivery', signature, payload);
+    assert.equal(accepted.repairQueued, true);
+    const duplicate = await webhooks.receive('check_run', 'retry-delivery', signature, payload);
+    assert.equal(duplicate.duplicate, true);
+    assert.equal(attempts, 1, 'an in-flight retry is single-scheduled');
+    await webhooks.close();
+    assert.equal(firstStore.pendingRepairs().length, 1, 'failed diagnosis keeps the durable authorized intent pending');
+    firstStore.change((state) => {
+      for (let index = 0; index < 1000; index += 1) {
+        state.operations.push({ key: 'diagnostic-' + String(index), result: 'tracked' });
+      }
+    });
+    firstStore.change((state) => {
+      state.operations.push({ key: 'diagnostic-overflow', result: 'tracked' });
+    });
+    assert.equal(firstStore.read().operations[0]?.key, 'diagnostic-1', 'oldest diagnostic row was truncated');
+    assert.equal(firstStore.read().operations.at(-1)?.key, 'diagnostic-overflow');
+    assert.equal(firstStore.read().operations.length, 1000, 'diagnostic ledger stays bounded');
+    assert.equal(firstStore.pendingRepairs()[0]?.key.length, 64, 'durable repair intent is not the truncated JSON ledger');
+    assert.ok(firstStore.read().operations.length > 0);
+  } finally {
+    firstStore.close();
+  }
+  const reopened = storeAt(root);
+  try {
+    let restartedAttempts = 0;
+    const recovered = makeReceiver(reopened, async () => {
+      restartedAttempts += 1;
+      return orderRecord('default-organization');
+    });
+    assert.equal(reopened.pendingRepairs().length, 1);
+    recovered.recoverPendingRepairs();
+    await recovered.close();
+    assert.equal(restartedAttempts, 1, 'restart recovers exactly the durable pending intent');
+    assert.equal(reopened.pendingRepairs().length, 0, 'a confirmed child delivery settles the intent');
+    const restored = makeReceiver(reopened, async () => { restartedAttempts += 1; return orderRecord('default-organization'); });
+    assert.equal((await restored.receive('check_run', 'retry-delivery', signature, payload)).duplicate, true, 'v3 receipt remains replay-safe after restart and truncation');
+    assert.equal(restartedAttempts, 1, 'duplicate replay queues no additional repair');
+    const altered = Buffer.from(payloadText.replace('failure', 'success'));
+    await assert.rejects(async () => await restored.receive('check_run', 'retry-delivery', 'sha256=' + createHmac('sha256', secret).update(altered).digest('hex'), altered), /already used/u);
+    await restored.close();
+    assert.throws(() => reopened.recordDelivery((state) => { throw new Error('simulated transaction failure'); }, {
+      key: 'a'.repeat(64), digest: 'b'.repeat(64), result: 'tracked',
+      intent: { repositoryId: 'repo', pullId: 'pull', orderId: 'order', actorId: owner, evidence: '{}', source: 'checks' },
+    }), /simulated transaction failure/u);
+    assert.equal(reopened.receipt('a'.repeat(64)), undefined, 'failed delivery transaction rolls back receipt');
+    assert.equal(reopened.pendingRepairs().length, 0, 'failed delivery transaction rolls back repair intent');
+  } finally {
+    reopened.close();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
