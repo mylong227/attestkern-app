@@ -251,9 +251,28 @@ try {
   process.stderr.write(`✗ 冒烟异常：${String(message ?? error)}\n`);
   failures.push('exception');
 } finally {
-  child.kill();
-  if (!keep) rmSync(workspace, { recursive: true, force: true });
-  else process.stdout.write(`工作区保留在：${workspace}\n`);
+  // Windows releases the child's SQLite/log handles asynchronously after kill.  Wait for exit
+  // before deleting the scratch tree so a fully passing smoke cannot fail in cleanup with EPERM.
+  const exited = child.exitCode !== null
+    ? Promise.resolve(true)
+    : new Promise<boolean>((resolveExit) => {
+        const timer = setTimeout(() => resolveExit(false), 15_000);
+        child.once('exit', () => { clearTimeout(timer); resolveExit(true); });
+      });
+  if (child.exitCode === null) child.kill();
+  if (!(await exited)) {
+    process.stderr.write('✗ 冒烟清理：serve 子进程在 15 秒内未退出\n');
+    failures.push('cleanup');
+  }
+  if (!keep) {
+    try {
+      rmSync(workspace, { recursive: true, force: true, maxRetries: 8, retryDelay: 200 });
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code ?? String(error);
+      process.stderr.write(`✗ 冒烟清理：无法删除 ${workspace}（${code}）\n`);
+      failures.push('cleanup');
+    }
+  } else process.stdout.write(`工作区保留在：${workspace}\n`);
 }
 
 process.stdout.write(failures.length === 0 ? '\n✓ 冒烟全过\n' : `\n✗ ${failures.length} 项失败\n`);
