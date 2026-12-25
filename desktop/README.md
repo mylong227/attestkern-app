@@ -340,6 +340,7 @@ cd desktop
 npm run smoke                       # 退出码 0=全过 / 1=断言失败 / 2=超时（默认 90s，ATTESTKERN_SMOKE_TIMEOUT_MS 可放宽）
 npm run smoke -- --workspace D:\deepseek\attestkern   # 免首次目录选择框
 $env:ATTESTKERN_SMOKE_OUT='D:\tmp\smoke.json'; npm run smoke # 指定结果落盘位置
+$env:ATTESTKERN_DESKTOP_USER_DATA='D:\tmp\AttestKernel-profile'; npm run smoke # 使用独立配置/数据档案（默认仍用 Electron 的 userData）
 ```
 
 判定逻辑（致命 5 项 + 观测 3 项）在 `src/main/app/SmokeHarness.ts`，**零 electron 依赖**、
@@ -426,5 +427,4 @@ Get-ChildItem $dirs -Filter *.lnk -Recurse -ErrorAction SilentlyContinue | ForEa
   }
 }
 ```
-
 

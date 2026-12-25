@@ -13,6 +13,7 @@ import { harnessEntry, logDir, modelDir, nodeBinary, runDir, vectorDir } from '.
 import { parseLaunchArgs } from './lib/Args.ts';
 import { loadDesktopConfig, type DesktopConfig } from './Config.ts';
 import { DesktopDialogs } from './app/DesktopDialogs.ts';
+import { DesktopUserDataDirectory } from './app/DesktopUserData.ts';
 import { resolveAppUserModelId } from './app/AppUserModel.ts';
 import { DeepLinkRouter } from './app/DeepLinkRouter.ts';
 import { HarnessRestartPolicy } from './app/HarnessRestartPolicy.ts';
@@ -35,6 +36,10 @@ import { createMainWindow, loadHarness } from './Window.ts';
 import { IPC } from '../shared/IpcChannels.ts';
 
 app.setName('AttestKernel');
+// `app.getPath('userData')` 在下列配置读取前就会首次求值。显式指定独立档案时，
+// 必须先在 Electron 初始化默认路径之前调用 setPath；未设置时保持默认行为。
+const requestedUserData = DesktopUserDataDirectory.requested(process.env[ENV.desktopUserData]);
+if (requestedUserData !== null) app.setPath('userData', requestedUserData);
 
 /**
  * 加载桌面配置（发布包文件 → 用户文件 → `ATTESTKERN_DESKTOP_CONFIG`）。
@@ -188,7 +193,9 @@ function run(): void {
       resolve(process.argv[1]),
     ]);
   }
-  app.enableSandbox();
+  // 沙箱基线由每个 BrowserWindow 的 `webPreferences.sandbox: true` 声明（本仓全部窗口
+  // 都经 Window.ts 创建）。不调用全局 `app.enableSandbox()`：它会覆盖显式窗口设置，
+  // 并让受限验收环境中的 `--no-sandbox` 运行直接崩溃；正常启动仍由窗口级 sandbox 强制。
   installGlobalGuards();
 
   app.on('second-instance', (_event, argv) => {

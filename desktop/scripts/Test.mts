@@ -102,6 +102,7 @@ bundle('src/main/app/WindowLifecycle.ts', 'windowLifecycle');
 bundle('src/main/app/SmokeHarness.ts', 'smokeHarness');
 bundle('src/main/app/AppIcon.ts', 'appIcon');
 bundle('src/main/app/AppUserModel.ts', 'appUserModel');
+bundle('src/main/app/DesktopUserData.ts', 'desktopUserData');
 bundle('src/main/app/HarnessStartFailure.ts', 'harnessFailure');
 bundle('src/main/security.ts', 'security', [], { electron: './scripts/fakeElectron.cjs' });
 // 打包载荷门禁：纯 JS 模块，直接 import（不经过 esbuild）。
@@ -120,6 +121,17 @@ const { DEFAULT_DESKTOP_CONFIG, loadDesktopConfig, formatCsp, CONFIG_WARNING_COD
   pathToFileURL(join(out, 'config.cjs')).href
 );
 const { installHarnessRequestAuth } = await import(pathToFileURL(join(out, 'security.cjs')).href);
+const { DesktopUserDataDirectory } = await import(pathToFileURL(join(out, 'desktopUserData.cjs')).href);
+
+test('DesktopUserDataDirectory：显式独立档案解析为绝对路径，未设置/空白沿用 Electron 默认', () => {
+  assert.equal(DesktopUserDataDirectory.requested(undefined), null);
+  assert.equal(DesktopUserDataDirectory.requested(''), null);
+  assert.equal(DesktopUserDataDirectory.requested(' \t\r\n'), null);
+  const relative = DesktopUserDataDirectory.requested('  ..\\isolated-profile  ');
+  assert.equal(relative, join(process.cwd(), '..', 'isolated-profile'));
+  const absolute = join(process.cwd(), 'controlled-user-data');
+  assert.equal(DesktopUserDataDirectory.requested(` ${absolute} `), absolute);
+});
 
 test('Security：harness 认证头由主进程按 origin 注入，跨 origin 不泄露且重启复用同一监听器', () => {
   let registered = 0;

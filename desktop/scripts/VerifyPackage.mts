@@ -61,6 +61,17 @@ requirePath('AttestKernel.exe', '主程序');
 requirePath(join('resources', 'app.asar'), 'app.asar');
 requirePath(join('resources', 'desktop.config.json'), '内置桌面配置');
 requirePath(join('resources', 'harness', 'dist', 'src', 'apps', 'cli', 'exec.js'), 'sidecar 入口');
+requirePath(
+  join('resources', 'harness', 'node_modules', '@attestkern', 'app-contracts', 'src', 'index.js'),
+  '打包契约运行时',
+);
+if (
+  existsSync(
+    join(root, 'resources', 'harness', 'node_modules', '@attestkern', 'app-contracts', 'src', 'index.ts'),
+  )
+) {
+  failures.push('打包契约不应携带 TypeScript 入口（node_modules 内禁止类型剥离）');
+}
 
 // 载荷一致性（2026-11-14 用户报障）：安装包里的侧车/桌面壳必须由**当前工作树**构建。
 // 只重打 NSIS（npm run installer）复用了旧的 release/win-unpacked 时，这里会直接红。
@@ -113,7 +124,7 @@ const findInstaller = (): string | undefined => {
   const releaseDir = join(root, '..');
   if (!existsSync(releaseDir)) return undefined;
   return readdirSync(releaseDir)
-    .filter((name) => name.toLowerCase().endsWith('.exe') && name.startsWith('AttestKernel Setup'))
+    .filter((name) => /^AttestKernel[- ]Setup/u.test(name) && /\.exe$/iu.test(name) && !name.includes('__uninstaller'))
     .map((name) => join(releaseDir, name))
     .find((path) => statSync(path).isFile());
 };

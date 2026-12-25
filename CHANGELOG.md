@@ -5,6 +5,10 @@
 
 ## [Unreleased]
 
+- **W12 实际验收补强（桌面 GUI、安装版与恢复边界）**：Windows 真实 Electron 开发态隔离 GUI 冒烟 8/8、真实 NSIS 安装到隔离目录后的安装版 GUI 冒烟 8/8；打包 stage 预编译共享契约为 ESM `.js` 修复安装版 `ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING`，打包态工作台静态根兼容 `resources/harness/web/` 修复 `/` 404；新增显式 `ATTESTKERN_DESKTOP_USER_DATA` 隔离档案。真实系统 Chrome 定向回归与真实 `dist` serve 探针通过；正式可信签名、真实已发布 N-1 升级、交互式卸载和 W9 ≤3s 启动仍未通过/未验证（详见 `docs/ACCEPTANCE-2026-12-25-W4-W12.md`）。
+- **W8/W10/W11 补验**：新增真实 SQLite + DPAPI + loopback HTTP 的 W8 交付/网页钩子恢复回归（重试不重复建 PR/合并、持久返修意图恢复一次派发、重放去重与内容冲突 409）；CLI `diagnostics` 增加显式 `--otlp-endpoint` OTLP/HTTP JSON 导出（默认不联网、拒绝凭据/查询/fragment、错误不回显，并登记到 CLI 旗标表）；W11 新增未受信插件真实独立 Worker 进程隔离与崩溃恢复用例（不等于 OS 级沙箱）。
+- **验收卫生**：`BrowserSwitch` 自测隔离父进程 `ATTESTKERN_REQUIRE_*` 开关；`VerifyPackage` 识别 `AttestKernel-Setup-*` 安装包并门禁打包契约运行时不得残留 `.ts` 入口。
+
 - **升级内核到 `@attestkern/kernel@0.1.0-alpha.66`**：对齐公开组合根与模块装配收口。ACP/MCP
   协议构造器显式注入宿主能力门面 `HostFacade`，模型适配器注册表不再提供全局实例（改用
   `createModelAdapterRegistry()` 工厂）；应用侧新增 `KernelHost` / `ModelAdapters` 共享适配点，

@@ -34,9 +34,13 @@ function runNarrowJudge(env: Record<string, string | undefined>) {
   // 输出格式也随之从 TAP 变为 vitest reporter。
   //
   // 仍清理 `NODE_TEST_CONTEXT` / `NODE_OPTIONS`：它们是父测试进程的上下文，传给子进程只会制造噪声。
-  const clean: Record<string, string | undefined> = { ...process.env, ATTESTKERN_BROWSER_NONE: '1', ...env };
+  const clean: Record<string, string | undefined> = { ...process.env };
+  // 层开关（verify:web 会设 REQUIRE_BROWSER=1）不能泄漏进 ④ 的「开关关」子进程；显式 env 仍由调用方覆盖。
+  delete clean.ATTESTKERN_REQUIRE_BROWSER;
+  delete clean.ATTESTKERN_REQUIRE_NATIVE;
   delete clean.NODE_TEST_CONTEXT;
   delete clean.NODE_OPTIONS;
+  Object.assign(clean, { ATTESTKERN_BROWSER_NONE: '1' }, env);
   const vitestBin = join(REPO_ROOT, 'node_modules', 'vitest', 'vitest.mjs');
   return spawnSync(process.execPath, [vitestBin, 'run', join(HERE, 'NarrowReflow.test.ts')], {
     cwd: REPO_ROOT,

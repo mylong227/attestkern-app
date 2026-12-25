@@ -168,6 +168,6 @@ export class CliDataCmds extends CliMcpCmds {
 
   /** `diagnostics` 子命令入口：只读生成脱敏诊断 JSON。 */
   protected async runDiagnostics(args: readonly string[]): Promise<number> {
-    return this.diagnosticsCommand.run(args);
+    return this.diagnosticsCommand.runWithOtlp(args);
   }
 }

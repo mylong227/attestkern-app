@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { createReadStream, existsSync } from 'node:fs';
 import { readFile, stat } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { basename, extname, isAbsolute, join, normalize, relative, resolve } from 'node:path';
+import { extname, isAbsolute, join, normalize, relative, resolve } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { AppText } from '../../i18n/AppText.ts';
 import { AppError } from '../runtime/AppError.ts';
@@ -42,10 +42,17 @@ export class StaticFiles {
     return `attachment; filename="${fallback}"; filename*=UTF-8''${encoded}`;
   }
 
-  /** Vite artifact root, never the source index.html. */
+  /**
+   * 静态产物根：优先 `web/dist`（开发构建，绝不把源码 index.html 当产物），
+   * 其次 `webDir` 自身（桌面打包阶段把 web/dist 铺成同级的 `web/`）。
+   * 两者都不存在时仍返回 `web/dist`，让 health/静态请求按原路径判缺失。
+   */
   public root(): string {
     const base = resolve(this.webDir);
-    return basename(base) === 'dist' && existsSync(join(base, 'index.html')) ? base : join(base, 'dist');
+    const dist = join(base, 'dist');
+    if (existsSync(join(dist, 'index.html'))) return dist;
+    if (existsSync(join(base, 'index.html'))) return base;
+    return dist;
   }
 
   public async serve(request: IncomingMessage, url: string, response: ServerResponse): Promise<void> {

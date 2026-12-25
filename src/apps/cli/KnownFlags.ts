@@ -97,6 +97,8 @@ export const KNOWN_EXTRA_FLAGS: ReadonlySet<string> = new Set([
   '--key-file',
   '--out-dir',
   '--out',
+  // diagnostics 的显式 OTLP/HTTP 导出端点（DiagnosticsCommand.prepare 用 CliArgReader 直读；缺省不联网）。
+  '--otlp-endpoint',
   // 审计 / 追溯 / sdk（`--audit-dir` / `--audit-file` / `--audit-hmac-key` **在 VALUE_FLAGS**：
   // 它们取值为路径/密钥，必须走取值型清单以免取值被当成 prompt；判据②会拒绝重复登记）
   '--actor',

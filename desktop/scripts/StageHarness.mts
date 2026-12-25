@@ -17,7 +17,7 @@
  * 依赖安装用后端的 package-lock，剔除前端库与重型可选包；`node_modules` 体积大时
  * 可先只做 `SKIP_DEPS=1` 的产物复制用于本地验证。
  */
-import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
@@ -80,6 +80,75 @@ if (!/^node(?:\.exe)?$/iu.test(basename(nodeSource))) {
 const nodeName = process.platform === 'win32' ? 'node.exe' : 'node';
 cpSync(nodeSource, join(stage, nodeName));
 
+/**
+ * 生成打包态的 @attestkern/app-contracts 运行时包。
+ *
+ * 开发态 Node 直接从工作区 packages/contracts/src 剥类型；打包后该包会被复制到
+ * node_modules/@attestkern/app-contracts，Node 禁止在 node_modules 内剥 TypeScript 类型，
+ * 会导致安装版侧车 ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING。这里把契约编译为
+ * 原生 ESM JavaScript + JSON 伴随资源，只将 exports 重写为 .js（开发工作区不改）。
+ * @returns 无返回值。
+ */
+function stageContractsRuntime(): void {
+  const sourceDir = join(backendRoot, 'packages', 'contracts', 'src');
+  const sourceManifest = join(backendRoot, 'packages', 'contracts', 'package.json');
+  const runtimeDir = join(stage, '.contracts-runtime');
+  const configFile = join(stage, '.contracts-tsconfig.json');
+  const files: string[] = [];
+  const collect = (dir: string): void => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const full = join(dir, entry.name);
+      if (entry.isDirectory()) collect(full);
+      else if (entry.name.endsWith('.ts') && !entry.name.endsWith('.d.ts')) files.push(full.replace(/\\/gu, '/'));
+    }
+  };
+  collect(sourceDir);
+  if (files.length === 0) throw new Error('缺少共享契约源文件');
+  const tsc = join(appRoot, 'node_modules', 'typescript', 'bin', 'tsc');
+  if (!existsSync(tsc)) throw new Error('缺少 TypeScript 编译器（先 npm install）');
+  rmSync(runtimeDir, { recursive: true, force: true });
+  writeFileSync(configFile, JSON.stringify({
+    compilerOptions: {
+      target: 'ES2023', module: 'NodeNext', moduleResolution: 'NodeNext',
+      rewriteRelativeImportExtensions: true, resolveJsonModule: true, skipLibCheck: true,
+      rootDir: sourceDir, outDir: runtimeDir, types: ['node'],
+    },
+    files,
+  }, null, 2));
+  const compiled = spawnSync(process.execPath, [tsc, '-p', configFile], { cwd: appRoot, stdio: 'inherit' });
+  rmSync(configFile, { force: true });
+  if (compiled.status !== 0) throw new Error(`契约运行时编译失败（${String(compiled.status)}）`);
+  if (!existsSync(join(runtimeDir, 'index.js'))) throw new Error('契约运行时编译产物缺少 index.js');
+
+  const target = join(stage, 'packages', 'contracts');
+  rmSync(target, { recursive: true, force: true });
+  mkdirSync(join(target, 'src'), { recursive: true });
+  cpSync(runtimeDir, join(target, 'src'), { recursive: true });
+  rmSync(runtimeDir, { recursive: true, force: true });
+  // JSON 资产不参与 tsc 输出；按原相对路径补回（只在 src 内，且最多数千字节）。
+  cpSync(sourceDir, join(target, 'src'), {
+    recursive: true,
+    filter: (from) => statSync(from).isDirectory() || from.toLowerCase().endsWith('.json'),
+  });
+
+  const manifest = JSON.parse(readFileSync(sourceManifest, 'utf8')) as Record<string, unknown>;
+  const rewrite = (value: unknown): unknown => {
+    if (typeof value === 'string') {
+      if (value.endsWith('.ts')) return value.slice(0, -3) + '.js';
+      if (value.endsWith('/*')) return value + '.js';
+      return value;
+    }
+    if (value !== null && typeof value === 'object' && !Array.isArray(value)) {
+      const result: Record<string, unknown> = {};
+      for (const [key, item] of Object.entries(value as Record<string, unknown>)) result[key] = rewrite(item);
+      return result;
+    }
+    return value;
+  };
+  if (manifest['exports'] !== undefined) manifest['exports'] = rewrite(manifest['exports']);
+  writeFileSync(join(target, 'package.json'), `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
+}
+
 if (!skipDeps) {
   // 只装生产依赖；随后删除前端库（它们已经打进 web/dist）与 ONNX 缓存/重型可选包。
   const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
@@ -113,6 +182,7 @@ if (!skipDeps) {
   const hfCache = join(stage, 'node_modules', '@huggingface', 'transformers', '.cache');
   rmSync(hfCache, { recursive: true, force: true });
 }
+stageContractsRuntime();
 // 旧版原生内核产物（`.old.node`，5.4 MB）只用于回滚，不应进安装包。
 const nativeDir = join(stage, 'native');
 if (existsSync(nativeDir)) {

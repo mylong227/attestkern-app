@@ -34,6 +34,7 @@ export const ENV = {
   deliveryReview: 'ATTESTKERN_DELIVERY_REVIEW',
   deliverySnapshot: 'ATTESTKERN_DELIVERY_SNAPSHOT',
   desktopConfig: 'ATTESTKERN_DESKTOP_CONFIG',
+  desktopUserData: 'ATTESTKERN_DESKTOP_USER_DATA',
   devHost: 'ATTESTKERN_DEV_HOST',
   distDir: 'ATTESTKERN_DIST_DIR',
   embeddingCacheDir: 'ATTESTKERN_EMBEDDING_CACHE_DIR',

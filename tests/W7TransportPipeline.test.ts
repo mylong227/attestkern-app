@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'vitest';
 import { ROUTE } from '@attestkern/app-contracts';
 import { jsonRpc } from '../src/host/kernel/runtime.ts';
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { HttpServer } from '../src/apps/server/transport/HttpServer.ts';
@@ -113,6 +113,66 @@ describe('W7 HTTP component boundaries', () => {
       assert.equal(draining.status, 503, 'draining listener must fail readiness');
     } finally {
       await lifecycleAfter.close();
+      rmSync(base, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('W7 packaged workbench static root', () => {
+  it('serves packaged web/ without appending dist twice while still preferring web/dist in development', async () => {
+    const base = mkdtempSync(join(tmpdir(), 'w7-static-root-'));
+    const webRoot = join(base, 'web');
+    mkdirSync(join(webRoot, 'assets'), { recursive: true });
+    writeFileSync(join(webRoot, 'index.html'), '<h1>packaged-ui</h1>', 'utf8');
+    writeFileSync(join(webRoot, 'assets', 'entry.js'), 'console.log("packaged-asset")', 'utf8');
+    const lifecycle = new LifecycleController();
+    lifecycle.markStarting();
+    lifecycle.markReady();
+    const app = { lifecycle } as unknown as AppServer;
+    const direct = new StaticFiles(webRoot, () => base, { http: {} } as never, new HttpErrorWriter());
+    assert.equal(direct.root(), webRoot, 'packaged web/index.html must be served from web/ itself');
+    try {
+      // Development layout: prefer web/dist when it carries an index; never fall back to source index.
+      mkdirSync(join(webRoot, 'dist', 'assets'), { recursive: true });
+      writeFileSync(join(webRoot, 'dist', 'index.html'), '<h1>built-ui</h1>', 'utf8');
+      writeFileSync(join(webRoot, 'dist', 'assets', 'entry.js'), 'console.log("built-asset")', 'utf8');
+      const built = new StaticFiles(webRoot, () => base, { http: {} } as never, new HttpErrorWriter());
+      assert.equal(built.root(), join(webRoot, 'dist'));
+      const bridge = new HttpBridgeTransport(undefined, { normalMs: 1000 });
+      const server = new HttpServer({
+        app, bridge, webDir: webRoot, host: '127.0.0.1', authToken: 'static-root-token',
+        preview: false, workspaceRoot: () => base,
+      });
+      const port = await server.start(0);
+      try {
+        const page = await fetch(`http://127.0.0.1:${port}/`);
+        assert.equal(page.status, 200);
+        assert.match(await page.text(), /built-ui/u);
+        const asset = await fetch(`http://127.0.0.1:${port}/assets/entry.js`);
+        assert.equal(asset.status, 200);
+        assert.match(await asset.text(), /built-asset/u);
+      } finally {
+        await server.close();
+      }
+      // Packaged layout has only web/index.html and web/assets (no nested dist).
+      rmSync(join(webRoot, 'dist'), { recursive: true, force: true });
+      const packagedBridge = new HttpBridgeTransport(undefined, { normalMs: 1000 });
+      const packagedServer = new HttpServer({
+        app, bridge: packagedBridge, webDir: webRoot, host: '127.0.0.1', authToken: 'static-root-token',
+        preview: false, workspaceRoot: () => base,
+      });
+      const packagedPort = await packagedServer.start(0);
+      try {
+        const page = await fetch(`http://127.0.0.1:${packagedPort}/`);
+        assert.equal(page.status, 200, 'packaged shape must not 404 by appending dist to web/');
+        assert.match(await page.text(), /packaged-ui/u);
+        const asset = await fetch(`http://127.0.0.1:${packagedPort}/assets/entry.js`);
+        assert.equal(asset.status, 200);
+        assert.match(await asset.text(), /packaged-asset/u);
+      } finally {
+        await packagedServer.close();
+      }
+    } finally {
       rmSync(base, { recursive: true, force: true });
     }
   });
