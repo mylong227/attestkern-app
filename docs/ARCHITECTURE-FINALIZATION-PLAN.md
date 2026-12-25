@@ -7,6 +7,42 @@
 - 历史整改：[CR-2026-12-13-ARCH-REMEDIATION-PLAN.md](CR-2026-12-13-ARCH-REMEDIATION-PLAN.md)
 - 计划性质：本文是长期定型计划，不代替需求文档、ADR 或每次交付的实现记录。每批实际落地后回填状态、提交号与独立验证收据，不把计划项当成已完成能力。
 
+## 2026-12-25 验收增量（本轮实测；不改变下方历史收据）
+
+**可复现的代码修复**（提交 `ee8c1c6`，已推送至 `origin/main`；不以文档提交把当日总体验收标成完成）：
+
+- `packages/contracts/src/collaboration/CollaborationCommandValidationError.ts` 去掉 TypeScript 参数属性，改为显式只读字段和赋值。此前由当前工作树重新生成的 `dist` 在普通 Node 下连 `--version` 都无法启动（`ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX`）；去掉参数属性后，`npm run build` 成功，普通 `node dist/src/apps/cli/exec.js --version` 输出 `attestkern 0.1.0`；带该错误校验对象的 scoped 校验/协议/模块回归通过。
+- `scripts/Smoke.ts` 收尾先 `kill` 再删除临时工作区，Windows 下子进程持有 SQLite/日志句柄会因过早删除报 EPERM，把全部判据通过的真实冒烟退化为失败。改为先等待 serve 退出（有界 15 秒），再带重试清理；退出等待或删除失败都计入失败。重跑 `npm run smoke` 退出 0、14 条判据全过（bootstrap 一次性交换、HttpOnly Cookie、HTTP/RPC 错误结构、原生内核）。这是冒烟收尾修复，不是桌面 GUI 验收。
+- 上游依赖同步按远端 `main` 的 alpha.66 内核安装；没有改 `package.json` / `package-lock.json`，也没有把制作测试签名证书所用的临时材料送入版本库。
+
+**本轮实际执行结果**：
+
+| 验证入口 | 结果 | 事实边界 |
+| --- | --- | --- |
+| `npm run build` / `npm run web:build` | 成功（根 `dist` 原子换入；Vite 16.95 s） | 属于当前源码构建，不是旧 `dist` / `web/dist` 复用 |
+| `npm run typecheck` | 成功（后端、web、desktop、scripts、tests、contracts 六份） | 类型/静态门禁不等于运行时或发行验收 |
+| `npm run verify:static` | 成功（模块图 973 文件 / 5115 导入、内核边界、发布元数据、文档链接、类型、未用出口） | 静态层 |
+| `npm run verify:fast` | 成功（fast-backend 25、fast-web 20、fast-contracts 8） | 快速层；不计为完整浏览器/交付验收 |
+| `npm run verify:upgrade` | PASS：schema 1→3，应用 2 个迁移，dry-run 不改库，备份/恢复校验 true，未来 schema 拒绝 true | 针对真实 SQLite 的存储层升级/回滚；不是已安装旧版→新版发行版升级 |
+| 定向 W4/W6/W8 恢复测试 | 5 文件 18 条通过（存储恢复/备份拒绝、操作账本未知结果 `needs_reconciliation`、交付命令回执损坏隔离回退、outbox 损坏阻断与重试坐标） | 未覆盖真实 GitHub/webhook 外部副作用在进程崩溃后的对账；不声称 W8 全部完成 |
+| 真实 Chrome/CDP 回归（`ATTESTKERN_REQUIRE_BROWSER=1 ATTESTKERN_REQUIRE_NATIVE=1`，E2E、E2E CDP、W9BundleBudget 三个文件） | 7 条通过（其中 Chrome 用例 2 条，使用 stub 后端与真实 Chrome headless） | 不等于真实模型/真实服务器全流程，也不是桌面 Electron 窗口；预算 helper 用例不等于真实构建体积实测 |
+| 原生内核定向用例 | 10 条通过（含真实仓库树的原生/JS 文件遍历与路径搜索边界） | 不替代 GUI、W9 真机启动/长会话或 W10/W11 |
+| 当前构建的真实 serve + 真实 Chrome（隔离 workspace/profile 的临时探针） | React 工作台真实挂载（标题 `AttestKernel 工作台`，root 有子节点）；`HttpOnly` 会话 Cookie 对页面 JS 不可见；scoped `collaboration.snapshot` 返回真实快照；旧 `delivery.collaboration` 返回 `method_not_found`；截图 1264×709 / 59,967 字节（headless） | 真实后端和真实 Chrome，但为无头且只验证认证/挂载/scoped RPC，不是可交互桌面或 W9 真机性能；探针在忽略目录，不冒称随仓回归 |
+| `npm --prefix desktop run test` | 58 条通过 | 是桌面逻辑/替身测试，不是 GUI 窗口/安装版启动 |
+| `npm --prefix desktop run smoke -- --workspace <隔离目录>` / Electron 直接启动 | 未通过：退出 `-2147483645`、`-36861`，日志有 Crashpad `not connected`，未产生 `ATTESTKERN_SMOKE_OUT` 报告 | 本会话中 Electron 未进入可验证的 GUI 冒烟；不能记桌面 GUI 通过，也不把它断言为生产缺陷 |
+| `npm --prefix desktop run stage`、`npm --prefix desktop run dist:ci`（隔离自签测试证书） | stage 成功；electron-builder 产出 `win-unpacked`，载荷门禁 `VerifyPackage` 通过（513.5 MB / 15,613 文件，build 对齐 `ee8c1c6`）；但命令最终失败，**未生成完整安装包** | 中间 `AttestKernel-Setup-0.6.0-alpha.5.exe` 仅 556,672 字节且 `NotSigned`，不是可用发行包；NSIS 生成卸载器步骤失败，手工以 `RunAsInvoker` 重跑 exit 2 且无 `__uninstaller.exe`。无签名重试同样失败，最小 NSIS 对照 exe 在此环境也 exit 2/挂起，故不据此改坏仓内 NSIS/契约或声称安装已测 |
+| 测试自签签名链（隔离临时 PFX，未装信任根） | `AttestKernel.exe`、侧车 `node.exe`、原生 CLI 均实际签上并带 RFC3161 时间戳；`Get-AuthenticodeSignature` 为 `UnknownError`（自签链非本机信任根）、发布者 `CN=AttestKernel Development, O=AttestKernel`；`desktop signing:check` 硬门禁失败列出上述三项不受信及安装包未签名 | 只证明签名工具链路可跑，不代表可信发行签名；没有安装/升级/回滚/卸载验收，不能称签名安装包通过 |
+
+**截至本轮仍不能宣称通过的验收**：
+
+1. **桌面与安装发行**：真实 Electron 桌面窗口/托盘/快捷键/卸载器、真实 NSIS 完成安装、已安装旧发行版→当前发行版升级/数据迁移/失败回滚、升级后的真实桌面工作台均无通过证据。现有失败停在本会话的 Electron/NSIS 执行环境；未以修改产品去绕过。
+2. **正式签名**：没有可用公信发布者证书（代码签名私钥/云签名账户由发布方持有），本轮只验证自签测试链；正式 `signing:check` 未通过，不消除 SmartScreen，不能把测试证书或 `UnknownError` 写成发行签名。
+3. **W8 余项**：本轮的存储/操作/回执/outbox 真实 SQLite 用例通过，但真实 GitHub PR/webhook 外部副作用未知结果的恢复仍无端到端证据；不宣称 W8 完成。
+4. **W9–W11 声明能力**：本轮未取得 Windows 真机冷/热启动、长会话真实性能、真实构建的 bundle 预算实测；W10 `DiagnosticsReportBuilder` 的 `otlp` 仍为 `disabled` 无真实导出链路，W11 插件隔离/不可信插件的真正执行边界仍未被本轮验收覆盖。不能据头部历史“已收据”文字推导这些完成。
+5. **CI**：推送后 GitHub API 查到本提交对应 Actions run `51702877827` 结论为 `failure`（未取得可信失败步骤归因），不宣称 CI 绿或与远端源码/制品完全重装同步。未执行且明确不要求 24 小时浸泡，不把短时有界验证写成 soak 通过。
+
+以下为历史记录，保留原文；其中较早的“通过”不得覆盖上述未取得证据的范围。
+
 ## 实施进度
 
 | 工作包 | 状态 | 已交付 | 仍需验收 |
