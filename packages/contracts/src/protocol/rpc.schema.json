@@ -813,9 +813,6 @@
             "type": "string"
           }
         },
-        "required": [
-          "path"
-        ],
         "additionalProperties": true
       },
       "result": {
@@ -5106,9 +5103,6 @@
             "type": "string"
           }
         },
-        "required": [
-          "workspaceRoot"
-        ],
         "additionalProperties": true
       },
       "result": {
@@ -6522,9 +6516,6 @@
             "type": "string"
           }
         },
-        "required": [
-          "provider"
-        ],
         "additionalProperties": true
       },
       "result": {

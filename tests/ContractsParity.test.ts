@@ -88,6 +88,23 @@ test('181 个方法都有参数 schema 条目，且边界校验按声明类型�
   });
 });
 
+test('可选工作区参数：changes.list / doctor.report / model.probe 缺省时按 handler 语义放行', () => {
+  // 缺省路径 = 列整仓（changes.list 传 path 反而是单文件 patch）；缺省根/厂商由服务端取当前值。
+  assert.equal(validateRpcParams('changes.list', {}), null);
+  assert.equal(validateRpcParams('changes.list', undefined), null);
+  assert.equal(validateRpcParams('doctor.report', {}), null);
+  assert.equal(validateRpcParams('model.probe', {}), null);
+  // 出现时仍按声明类型严格校验。
+  assert.deepEqual(validateRpcParams('changes.list', { path: 123 }), {
+    path: 'params.path',
+    message: '必须是 string',
+  });
+  assert.deepEqual(validateRpcParams('doctor.report', { workspaceRoot: 123 }), {
+    path: 'params.workspaceRoot',
+    message: '必须是 string',
+  });
+});
+
 /**
  * 空schema 白名单（2026-12-14 收口）：这些方法经服务端 handler 核实**确实无入参**
  *（读列表/状态类），空 schema 是显式登记；白名单之外的方法必须在 OVERRIDES 或

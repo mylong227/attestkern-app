@@ -64,7 +64,7 @@ export interface RpcParamsOf {
   };
   'changes.comments.list': Record<string, never>;
   'changes.list': {
-    path: string;
+    path?: string;
   };
   'changes.revertFile': {
     path: string;
@@ -527,7 +527,7 @@ export interface RpcParamsOf {
     id: string;
   };
   'doctor.report': {
-    workspaceRoot: string;
+    workspaceRoot?: string;
   };
   'fleet.applyPatch': {
     path: string;
@@ -628,7 +628,7 @@ export interface RpcParamsOf {
   'model.catalog': Record<string, never>;
   'model.pricing': Record<string, never>;
   'model.probe': {
-    provider: string;
+    provider?: string;
   };
   'modes.get': {
     threadId: string;

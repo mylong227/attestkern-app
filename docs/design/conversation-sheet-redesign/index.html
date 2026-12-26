@@ -1,0 +1,677 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>对话卷宗 · 新对话全流程设计超图</title>
+<style>
+  :root {
+    color-scheme: light;
+    --board: #ece8dc;
+    --paper: #fbfaf5;
+    --paper-2: #f4f1e8;
+    --ink: #1b1e23;
+    --muted: #525b58;
+    --faint: #727871;
+    --line: #c8c2b3;
+    --hair: #ded9cb;
+    --accent: #34427a;
+    --accent-2: #5564a0;
+    --accent-soft: #eef0f8;
+    --warm: #805a1f;
+    --warm-soft: #f5eedf;
+    --red: #984437;
+    --red-soft: #f8ece7;
+    --ok: #37684c;
+    --ok-soft: #eaf2ec;
+    --mono: 'Cascadia Mono', ui-monospace, SFMono-Regular, Consolas, monospace;
+    --sans: 'Segoe UI', system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    --serif: 'Noto Serif SC', 'Songti SC', 'STSong', 'SimSun', Georgia, serif;
+    --seal: #9f3c2c;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    color: var(--ink);
+    background-color: var(--board);
+    background-image: url("assets/paper-grain.png");
+    font-family: var(--sans);
+    font-size: 15px;
+    line-height: 1.78;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: var(--accent); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+  a:hover { color: #1f2b5f; }
+  ::selection { background: rgba(52, 66, 122, .18); }
+  .wrap { width: min(1320px, calc(100% - 64px)); margin: 0 auto; }
+  .topbar {
+    position: sticky; top: 0; z-index: 20;
+    border-bottom: 1px solid var(--line);
+    background: rgba(236, 232, 220, .93);
+    backdrop-filter: blur(12px);
+  }
+  .topbar .wrap { display: flex; align-items: center; gap: 24px; min-height: 54px; font-size: 12px; }
+  .brand { display: flex; align-items: center; gap: 9px; font-weight: 700; letter-spacing: .015em; white-space: nowrap; }
+  .brand i {
+    display: grid; place-items: center; width: 25px; height: 25px; border-radius: 8px;
+    background: #fff; border: 1px solid #c9d0ea; color: var(--accent);
+    font: 18px/1 Georgia, serif; font-style: normal;
+  }
+  .topbar .doc { color: var(--faint); }
+  .topnav { display: flex; gap: 17px; margin-left: auto; }
+  .topnav a { color: var(--muted); text-decoration: none; }
+  .topnav a:hover { color: var(--ink); }
+
+  .cover { position: relative; overflow: hidden; display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(290px, .6fr); gap: 70px; padding: 64px 0 46px; align-items: end; }
+  .cover > div, .cover > aside { position: relative; z-index: 2; }
+  .kicker { font: 600 11px/1.5 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--accent); }
+  .cover h1 { margin: 14px 0 0 -5px; font-family: var(--serif); font-size: clamp(64px, 9vw, 124px); line-height: 1.02; letter-spacing: .02em; font-weight: 540; }
+  .cover h1 span { display: block; font-family: var(--sans); font-size: .2em; letter-spacing: .22em; font-weight: 600; margin-top: 20px; color: var(--accent); }
+  .cover .lede { max-width: 42rem; margin: 26px 0 0; color: var(--muted); font-size: 17px; line-height: 1.85; }
+  .cover .lede b { color: var(--ink); font-weight: 650; }
+  .cover .meta { margin-top: 20px; color: var(--faint); font-size: 12px; }
+  .cover .meta b { color: var(--muted); font: 500 11px var(--mono); letter-spacing: .04em; }
+  .cover .revision { max-width: 40rem; margin: 18px 0 0; padding-left: 14px; border-left: 2px solid var(--seal); color: var(--muted); font-size: 12px; line-height: 1.8; }
+  .cover .revision b { color: var(--seal); font: 600 10px var(--mono); letter-spacing: .06em; }
+  .cover-seal { position: absolute; right: 400px; top: 42px; z-index: 3; width: 53px; height: 53px; display: grid; place-items: center; border: 2px solid var(--seal); border-radius: 2px; color: var(--seal); background: rgba(251,248,240,.35); font: 540 17px/1.12 var(--serif); letter-spacing: 3px; text-align: center; transform: rotate(2.2deg); opacity: .85; }
+  .cover-wash { position: absolute; left: -10px; right: -120px; top: -76px; height: 610px; z-index: 0; pointer-events: none; }
+  .folio { border-top: 2px solid var(--ink); padding-top: 15px; }
+  .folio .label { color: var(--faint); font: 11px var(--mono); letter-spacing: .07em; }
+  .folio-row { display: grid; grid-template-columns: 34px 1fr; column-gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); align-items: baseline; }
+  .folio-row:last-child { border-bottom: 0; }
+  .folio-row .n { color: var(--accent); font: 600 11px var(--mono); }
+  .folio-row strong { display: block; font-size: 17px; letter-spacing: -.015em; }
+  .folio-row small { display: block; color: var(--faint); font-size: 11.5px; }
+  .folio .foot { margin-top: 11px; color: var(--faint); font-size: 11.5px; }
+
+  .section { border-top: 1px solid rgba(30,36,33,.6); padding: 30px 0 52px; scroll-margin-top: 54px; }
+  .sec-head { display: grid; grid-template-columns: 64px minmax(0, 1fr); column-gap: 20px; align-items: baseline; margin-bottom: 24px; }
+  .sec-head .no { color: var(--accent); font: 650 11px var(--mono); letter-spacing: .08em; }
+  .sec-head h2 { margin: 0; font-family: var(--serif); font-size: 32px; font-weight: 600; letter-spacing: .005em; line-height: 1.35; }
+  .sec-head p { grid-column: 2; margin: 6px 0 0; max-width: 77ch; color: var(--muted); font-size: 13.5px; }
+  .subhead { margin: 0 0 15px; font-size: 16px; font-weight: 680; letter-spacing: -.012em; }
+  .ink-shots { display: grid; gap: 33px; }
+  .ink-shot { margin: 0; }
+  .ink-shot img { display: block; width: 100%; height: auto; border: 1px solid #b8b09f; border-radius: 3px 13px 13px 13px; box-shadow: 0 20px 42px rgba(56,46,29,.11); }
+  .ink-shot figcaption { display: grid; grid-template-columns: 150px 1fr; gap: 15px; align-items: baseline; padding: 12px 6px 0; color: var(--muted); font-size: 12px; line-height: 1.7; }
+  .ink-shot figcaption b { color: var(--ink); font: 500 17px var(--serif); letter-spacing: .02em; }
+  .ink-shot figcaption b small { display: block; color: var(--accent); font: 10px var(--mono); letter-spacing: .08em; margin-top: 2px; }
+  .ink-creed { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0; margin-top: 28px; border-top: 1px solid var(--ink); border-bottom: 1px solid var(--line); }
+  .ink-creed div { padding: 14px 16px 15px 0; }
+  .ink-creed div + div { padding-left: 16px; border-left: 1px solid var(--line); }
+  .ink-creed b { display: block; font: 550 19px var(--serif); }
+  .ink-creed span { display: block; color: var(--muted); font-size: 11px; line-height: 1.65; margin-top: 3px; }
+
+  .fact-strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid var(--ink); border-bottom: 1px solid var(--line); margin-bottom: 24px; }
+  .fact { padding: 16px 22px 17px 0; }
+  .fact + .fact { padding-left: 22px; border-left: 1px solid var(--line); }
+  .fact .big { display: block; font-family: var(--serif); font-size: clamp(26px, 3vw, 42px); font-weight: 540; line-height: 1.1; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+  .fact .big small { font-size: 13px; color: var(--faint); font-weight: 500; letter-spacing: 0; }
+  .fact.warn .big { color: var(--warm); }
+  .fact p { margin: 6px 0 0; color: var(--muted); font-size: 12px; line-height: 1.65; }
+  .problem-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 45px; }
+  .problem { display: grid; grid-template-columns: 36px 1fr; column-gap: 12px; padding: 15px 0 16px; border-bottom: 1px solid var(--line); }
+  .problem .d { font: 650 11px var(--mono); color: var(--accent); letter-spacing: .05em; padding-top: 5px; }
+  .problem h3 { margin: 0 0 3px; font-family: var(--serif); font-size: 17px; line-height: 1.5; font-weight: 600; letter-spacing: .005em; }
+  .problem p { margin: 0; color: var(--muted); font-size: 12.5px; line-height: 1.75; }
+  .problem code { padding: 1px 4px; border-radius: 4px; background: var(--paper-2); font: 11px var(--mono); color: var(--ink); }
+
+  .thesis { display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, .92fr); gap: 52px; align-items: start; }
+  .thesis blockquote { margin: 0; padding: 0 0 0 24px; border-left: 3px solid var(--accent); font-family: var(--serif); font-size: 26px; line-height: 1.65; letter-spacing: .01em; font-weight: 560; }
+  .thesis blockquote small { display: block; margin-top: 13px; color: var(--muted); font-size: 13px; line-height: 1.8; letter-spacing: 0; font-weight: 400; }
+  .principles { display: grid; gap: 0; border-top: 1px solid var(--ink); }
+  .principle { display: grid; grid-template-columns: 30px 1fr; gap: 8px; padding: 13px 0; border-bottom: 1px solid var(--line); }
+  .principle .n { color: var(--accent); font: 650 11px var(--mono); padding-top: 4px; }
+  .principle strong { display: block; font-family: var(--serif); font-size: 15.5px; font-weight: 620; }
+  .principle span { display: block; color: var(--muted); font-size: 12px; line-height: 1.7; }
+  .vocab { display: flex; flex-wrap: wrap; gap: 7px 17px; margin-top: 15px; color: var(--muted); font-size: 12px; }
+  .vocab b { color: var(--ink); font-weight: 650; }
+
+  .graph-frame { border: 1px solid var(--line); border-radius: 16px; background: var(--paper); padding: 18px 20px 12px; box-shadow: 0 18px 44px rgba(38,39,46,.06); overflow: hidden; }
+  .graph-head { display: flex; align-items: baseline; justify-content: space-between; gap: 20px; padding: 4px 5px 13px; border-bottom: 1px solid var(--hair); }
+  .graph-head h3 { margin: 0; font-size: 16px; font-weight: 680; letter-spacing: -.015em; }
+  .graph-head span { color: var(--faint); font: 11px var(--mono); letter-spacing: .02em; }
+  .supergraph { display: block; width: 100%; height: auto; margin-top: 4px; }
+  .sv-lane { font: 600 10px var(--mono); letter-spacing: .12em; fill: #767d76; }
+  .sv-node rect { fill: var(--paper); stroke: #c6c0b2; stroke-width: 1.2; }
+  .sv-node .h { fill: var(--ink); font-size: 15px; font-weight: 680; }
+  .sv-node .s { fill: #555e5b; font-size: 11px; }
+  .sv-node .x { fill: #777e78; font: 10px var(--mono); letter-spacing: .02em; }
+  .sv-node.accent rect { fill: #f5f6fb; stroke: var(--accent); stroke-width: 1.6; }
+  .sv-node.dark rect { fill: #2e3960; stroke: #2e3960; }
+  .sv-node.dark .h, .sv-node.dark .s, .sv-node.dark .x { fill: #f3f2f7; }
+  .sv-node.dark .x { opacity: .68; }
+  .sv-node.warm rect { fill: var(--warm-soft); stroke: #b49a6d; stroke-dasharray: 4 4; }
+  .sv-node.warm .x { fill: var(--warm); }
+  .sv-node.fail rect { fill: #fcf7f2; stroke: #c4a984; }
+  .sv-edge { fill: none; stroke: #7b817a; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; marker-end: url(#arr); }
+  .sv-edge.dash { stroke-dasharray: 5 5; }
+  .sv-guard { fill: var(--accent); font: 600 9px var(--mono); letter-spacing: .02em; }
+  .sv-note rect { fill: transparent; stroke: #bbb5a6; stroke-dasharray: 4 5; }
+  .sv-note text { fill: var(--muted); font-size: 11px; }
+  .sv-note .k { fill: var(--accent); font: 600 10px var(--mono); letter-spacing: .08em; }
+  .graph-foot { display: flex; flex-wrap: wrap; gap: 8px 24px; padding: 12px 5px 3px; border-top: 1px solid var(--hair); color: var(--faint); font-size: 11.5px; }
+  .graph-foot b { color: var(--muted); font-weight: 650; }
+
+  .timeline { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0; border-top: 1px solid var(--ink); border-bottom: 1px solid var(--line); }
+  .step { position: relative; padding: 20px 22px 20px 0; }
+  .step + .step { border-left: 1px solid var(--line); padding-left: 22px; }
+  .step .t { font: 650 11px var(--mono); letter-spacing: .07em; color: var(--accent); }
+  .step h3 { margin: 8px 0 6px; font-size: 17px; font-weight: 680; letter-spacing: -.02em; }
+  .step p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.75; }
+  .step.now h3 { color: var(--accent); }
+  .callout-row { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 18px; }
+  .callout { border: 1px solid var(--line); background: rgba(251,250,245,.58); padding: 15px 17px; border-radius: 10px; }
+  .callout .k { display: block; color: var(--accent); font: 650 10px var(--mono); letter-spacing: .08em; margin-bottom: 5px; }
+  .callout h4 { margin: 0 0 4px; font-size: 14px; font-weight: 680; }
+  .callout p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.72; }
+
+  .mockups { display: grid; grid-template-columns: minmax(0, .92fr) minmax(0, 1.08fr); gap: 30px; align-items: start; }
+  .mock { background: var(--paper); border: 1px solid var(--line); border-radius: 13px; overflow: hidden; box-shadow: 0 12px 28px rgba(38,39,46,.06); }
+  .mock-cap { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; margin: 0 0 9px; }
+  .mock-cap h3 { margin: 0; font-size: 15px; font-weight: 680; }
+  .mock-cap span { color: var(--faint); font: 10.5px var(--mono); }
+  .mock-chrome { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--hair); font-size: 11px; color: var(--muted); background: rgba(244,241,232,.55); }
+  .mock-chrome .proj { color: var(--faint); }
+  .mock-chrome .state { margin-left: auto; padding: 2px 8px; border-radius: 999px; background: var(--paper-2); border: 1px solid var(--line); font-weight: 600; white-space: nowrap; }
+  .mock-body { padding: 24px 26px 22px; }
+  .mock-body.launch { min-height: 333px; }
+  .mock-body h4 { margin: 0; font-size: 24px; font-weight: 700; letter-spacing: -.03em; }
+  .mock-body .sub { margin: 5px 0 17px; color: var(--muted); font-size: 12px; }
+  .fake-input { padding: 13px 14px 10px; border: 1px solid var(--line); border-radius: 10px; background: #fffdf8; }
+  .fake-input p { margin: 0 0 30px; color: var(--muted); font-size: 13px; }
+  .fake-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; padding-top: 10px; border-top: 1px solid var(--hair); color: var(--muted); font-size: 10.5px; }
+  .fake-pill { padding: 2px 6px; border: 1px solid var(--hair); border-radius: 5px; background: var(--paper); }
+  .fake-send { margin-left: auto; padding: 5px 11px; border-radius: 6px; background: var(--accent); color: #fff; font-weight: 650; }
+  .checkers { display: flex; flex-wrap: wrap; gap: 7px 15px; margin-top: 18px; color: var(--muted); font-size: 11.5px; }
+  .checkers b { color: var(--accent); font-weight: 650; }
+  .mock-turn { border-top: 1px solid var(--line); margin-top: 17px; padding-top: 13px; }
+  .mock-turn .turn-meta { display: flex; gap: 8px; align-items: center; color: var(--faint); font: 10.5px var(--mono); margin-bottom: 7px; }
+  .taskcard { border-left: 2px solid var(--accent); background: var(--accent-soft); padding: 8px 11px; font-size: 11.5px; color: var(--ink); border-radius: 0 5px 5px 0; }
+  .process-line { display: flex; align-items: center; gap: 5px; margin: 9px 0 12px; padding: 5px 0; border-top: 1px dashed var(--line); border-bottom: 1px dashed var(--line); color: var(--muted); font-size: 10.5px; }
+  .process-line .fail { margin-left: auto; color: var(--red); font-weight: 650; }
+  .result-block h5 { margin: 0 0 5px; font-size: 15px; font-weight: 680; letter-spacing: -.015em; }
+  .result-block p { margin: 0; color: var(--muted); font-size: 11.5px; }
+  .turn-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 11px; margin-top: 14px; color: var(--faint); font-size: 10.5px; }
+  .turn-actions .r { margin-left: auto; color: var(--muted); }
+  .mock-dock { margin-top: 17px; border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; color: var(--faint); font-size: 11px; background: #fffdf8; }
+  .dark-sample { margin-top: 20px; border: 1px solid #3a4049; border-radius: 13px; background: #17191c; color: #eceef2; padding: 19px 22px 17px; display: flex; flex-wrap: wrap; align-items: center; gap: 11px 18px; }
+  .dark-sample .dk { color: #a8b4e8; font: 650 10px var(--mono); letter-spacing: .08em; width: 100%; }
+  .dark-sample .dk-state { border: 1px solid #c7a670; border-radius: 999px; padding: 2px 9px; color: #d4b06a; font-size: 11px; font-weight: 600; }
+  .dark-sample .dk-body { color: #eceef2; font-size: 12px; }
+  .dark-sample .dk-quiet { color: #8d96a2; font-size: 11px; }
+  .dark-sample .dk-primary { margin-left: auto; background: #a8b4e8; color: #14161c; border-radius: 6px; padding: 4px 11px; font-size: 11px; font-weight: 650; }
+  .dark-sample p { flex-basis: 100%; margin: 0; color: #8d96a2; font-size: 11px; }
+  .state-map { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px 24px; margin-top: 11px; padding-top: 12px; border-top: 1px solid var(--hair); color: var(--muted); font-size: 10.5px; line-height: 1.65; }
+  .state-map b { color: var(--ink); font-weight: 650; }
+  .state-map code { font: 10px var(--mono); color: var(--accent); }
+
+  .ownership { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0; border-top: 1px solid var(--ink); border-bottom: 1px solid var(--line); }
+  .own { padding: 15px 18px 16px 0; }
+  .own + .own { padding-left: 18px; border-left: 1px solid var(--line); }
+  .own .thing { color: var(--accent); font: 600 10.5px var(--mono); letter-spacing: .05em; }
+  .own strong { display: block; margin-top: 6px; font-size: 17px; font-weight: 680; letter-spacing: -.02em; }
+  .own span { display: block; color: var(--muted); font-size: 11.5px; line-height: 1.7; }
+  .state-words { display: flex; flex-wrap: wrap; gap: 6px 7px; margin: 17px 0 0; padding: 0; list-style: none; }
+  .state-words li { padding: 3px 9px; border-radius: 999px; border: 1px solid var(--line); background: var(--paper); font-size: 11px; color: var(--muted); }
+  .state-words li.wait { border-color: #c5a36e; color: var(--warm); background: var(--warm-soft); }
+  .state-words li.bad { border-color: #c79b8f; color: var(--red); background: var(--red-soft); }
+  .state-words li.done { border-color: #9ebba6; color: var(--ok); background: var(--ok-soft); }
+
+  .checks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 34px; }
+  .check { display: grid; grid-template-columns: 22px 1fr; gap: 9px; padding: 11px 0; border-bottom: 1px solid var(--line); }
+  .check .mark { color: var(--accent); font: 650 12px var(--mono); padding-top: 2px; }
+  .check strong { display: block; font-size: 13px; font-weight: 680; }
+  .check span { display: block; color: var(--muted); font-size: 11.5px; line-height: 1.7; }
+  .closing { display: grid; grid-template-columns: 1fr auto; gap: 32px; align-items: end; padding: 40px 0 46px; }
+  .closing p { margin: 0; max-width: 53rem; color: var(--muted); font-size: 13px; }
+  .closing p strong { color: var(--ink); }
+  .closing .stamp { border: 1px solid var(--accent); color: var(--accent); padding: 7px 13px; border-radius: 5px; font: 600 10px/1.4 var(--mono); letter-spacing: .07em; white-space: nowrap; }
+  footer { border-top: 1px solid var(--line); padding: 18px 0 34px; color: var(--faint); font-size: 11px; }
+
+  @media (max-width: 1100px) {
+    .cover { grid-template-columns: 1fr; gap: 36px; }
+    .thesis, .mockups { grid-template-columns: 1fr; gap: 28px; }
+    .fact-strip { grid-template-columns: repeat(2, 1fr); }
+    .fact:nth-child(3) { padding-left: 0; border-left: 0; border-top: 1px solid var(--line); }
+    .fact:nth-child(4) { border-top: 1px solid var(--line); }
+    .ownership { grid-template-columns: repeat(3, 1fr); }
+    .own:nth-child(4) { padding-left: 0; border-left: 0; border-top: 1px solid var(--line); }
+    .own:nth-child(5) { border-top: 1px solid var(--line); }
+    .timeline { grid-template-columns: 1fr; }
+    .step { padding: 14px 0; }
+    .step + .step { border-left: 0; border-top: 1px solid var(--line); padding-left: 0; }
+    .checks { grid-template-columns: repeat(2, 1fr); }
+  }
+  @media (max-width: 720px) {
+    .wrap { width: min(100% - 32px, 1000px); }
+    .topnav { display: none; }
+    .topbar .wrap { min-height: 48px; }
+    .cover { padding-top: 40px; }
+    .cover-seal { display: none; }
+    .cover h1 { font-size: 56px; }
+    .cover .lede { font-size: 15px; }
+    .problem-grid, .checks { grid-template-columns: 1fr; }
+    .sec-head { grid-template-columns: 42px 1fr; column-gap: 10px; }
+    .sec-head h2 { font-size: 25px; }
+    .sec-head p { font-size: 12.5px; }
+    .ownership { grid-template-columns: 1fr; }
+    .own, .own + .own { border-left: 0; padding: 12px 0; }
+    .own + .own { border-top: 1px solid var(--line); }
+    .callout-row, .state-map { grid-template-columns: 1fr; }
+    .graph-frame { padding: 10px 8px 8px; border-radius: 10px; }
+    .graph-head { display: block; padding-left: 4px; }
+    .graph-head span { display: block; margin-top: 4px; }
+    .graph-foot { padding-left: 4px; gap: 5px 12px; font-size: 10.5px; }
+    .closing { grid-template-columns: 1fr; }
+    .closing .stamp { justify-self: start; }
+  }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="wrap">
+    <span class="brand"><i>Ω</i>AttestKernel</span>
+    <span class="doc">DESIGN SUPERGRAPH · 2026-12-26</span>
+    <nav class="topnav" aria-label="页内导航">
+      <a href="#ink-world">00 墨相</a>
+      <a href="#diagnosis">01 排查</a>
+      <a href="#thesis">02 命题</a>
+      <a href="#supergraph">03 超图</a>
+      <a href="#opening">04 开卷</a>
+      <a href="#anatomy">05 对话</a>
+      <a href="#acceptance">06 验收</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <div class="wrap">
+    <section class="cover" aria-labelledby="cover-title">
+      <svg class="cover-wash" viewBox="0 0 1100 610" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
+        <defs>
+          <radialGradient id="cv-moon" cx="50%" cy="48%" r="50%"><stop offset="0" stop-color="#526185" stop-opacity=".17"/><stop offset=".7" stop-color="#526185" stop-opacity=".1"/><stop offset="1" stop-color="#526185" stop-opacity="0"/></radialGradient>
+          <radialGradient id="cv-rim"><stop offset=".84" stop-color="#526185" stop-opacity="0"/><stop offset=".94" stop-color="#526185" stop-opacity=".14"/><stop offset="1" stop-color="#526185" stop-opacity="0"/></radialGradient>
+          <linearGradient id="cv-hill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#465779" stop-opacity=".28"/><stop offset=".7" stop-color="#465779" stop-opacity=".08"/><stop offset="1" stop-color="#465779" stop-opacity="0"/></linearGradient>
+          <filter id="cv-blur" x="-20%" y="-40%" width="140%" height="190%"><feGaussianBlur stdDeviation="14 10"/></filter>
+          <filter id="cv-blur-soft" x="-20%" y="-40%" width="140%" height="190%"><feGaussianBlur stdDeviation="28 20"/></filter>
+        </defs>
+        <circle cx="790" cy="288" r="250" fill="url(#cv-moon)"/>
+        <circle cx="790" cy="288" r="194" fill="url(#cv-rim)"/>
+        <path d="M555 600 C625 542 676 490 708 409 C733 443 761 482 796 514 C833 459 862 412 885 356 C935 448 993 527 1085 600 Z" fill="url(#cv-hill)" filter="url(#cv-blur)"/>
+        <path d="M708 409 C724 432 735 450 749 471 C732 453 721 443 708 436 C695 449 681 461 668 473 C682 451 696 430 708 409Z" fill="#465779" opacity=".17"/>
+        <path d="M885 356 C897 380 910 400 925 422 C905 402 894 389 885 382 C877 394 867 407 853 423 C866 398 876 377 885 356Z" fill="#465779" opacity=".22"/>
+        <path d="M555 611 Q792 570 1092 598" fill="none" stroke="#4a5b79" stroke-width="5" opacity=".11" filter="url(#cv-blur)"/>
+        <g stroke="#3d4a6a" stroke-width="2" stroke-linecap="round" fill="none" opacity=".24"><path d="M600 323Q609 316 618 321"/><path d="M630 337Q637 331 644 336"/></g>
+      </svg>
+      <span class="cover-seal" aria-hidden="true">墨卷</span>
+      <div>
+        <div class="kicker">Conversation page · ink scroll redesign · design requirements</div>
+        <h1 id="cover-title">墨卷<span>INK SCROLL</span></h1>
+        <p class="lede"><b>把对话从消息堆改成一份会工作的卷宗：</b>卷首立目标，正文先给结果，过程折成可查的夹页，下一步始终在手边。</p>
+        <p class="revision"><b>CR · 第二稿　</b>上一版只有纸，没有墨：暖米底、无衬线、框线和西式编辑排版，能放进任何效率工具。本稿把水墨请回结构：宣纸、墨分五色、宋体题名、一条「一笔」状态、朱砂落款、大面积留白。</p>
+        <p class="meta"><b>READ ONLY DESIGN</b> · 基于 2026-12-26 的对话页截图与当前前端实现排查 · 不含产品代码改动</p>
+      </div>
+      <aside class="folio" aria-label="四个阅读层次">
+        <div class="label">ONE SHEET / FOUR LAYERS</div>
+        <div class="folio-row"><span class="n">01</span><div><strong>卷首</strong><small>项目、任务名、唯一状态、唯一计时</small></div></div>
+        <div class="folio-row"><span class="n">02</span><div><strong>正文</strong><small>任务卡 → 结果，能连续读下去</small></div></div>
+        <div class="folio-row"><span class="n">03</span><div><strong>夹页</strong><small>过程可展开；失败必须穿透折叠态</small></div></div>
+        <div class="folio-row"><span class="n">04</span><div><strong>旁注</strong><small>证据、变更、累计；需要时才打开</small></div></div>
+        <div class="foot">本图是总图；完整规则、状态矩阵、文案与验收见同目录 <a href="DESIGN.md">DESIGN.md</a>。</div>
+      </aside>
+    </section>
+
+    <section class="section" id="ink-world" aria-labelledby="ink-world-title">
+      <div class="sec-head">
+        <span class="no">00 / INK</span>
+        <h2 id="ink-world-title">先看墨：三种状态，同一张纸。</h2>
+        <p>这不是给框线换颜色。宣纸的纤维、墨的浓淡、宋体的笔意、一条随状态生成／收束的「一笔」、朱砂落款，组成同一套语法。浅色是纸本，深色是夜墨；结构完全同构。</p>
+      </div>
+      <div class="ink-shots">
+        <figure class="ink-shot">
+          <img src="assets/screen-open.png" alt="新任务开卷：浅色宣纸、远山淡墨、宋体新任务标题、一滴未落的墨、大输入区与朱砂墨卷印">
+          <figcaption><b>开卷<small>PAPER / NEW TASK</small></b><span>宣纸留白 + 一轮淡墨 + 一滴「将落未落」的墨；宋体题名与朱砂小印。没有 0 统计，没有假装可点的空表单。输入区 T0 后停靠为底部。</span></figcaption>
+        </figure>
+        <figure class="ink-shot">
+          <img src="assets/screen-live.png" alt="进行中夜墨：深色石墨底、月白墨线、一枚月弧进行中状态、展开的过程夹与流式结果、底部指令台">
+          <figcaption><b>运笔<small>NIGHT INK / LIVE</small></b><span>深色不是反色：夜色云雾 + 月白墨线。整个屏幕只有一个计时（卷首 04:36）、一条正在生长的笔画，笔尖就是当前进度；结果还在流，上滚后不被抢走。</span></figcaption>
+        </figure>
+        <figure class="ink-shot">
+          <img src="assets/screen-done.png" alt="已完成落款：浅色结果页、成字朱砂印、已折叠的过程夹露出五步失败、旁注显示任务累计与文件变更">
+          <figcaption><b>落款<small>PAPER / SEALED</small></b><span>结果先读；过程折成一道细墨带，失败露在折叠态。朱砂「成」是落款不是按钮；旁注只留任务累计、文件变更与真实说明，不重复标题和计时。</span></figcaption>
+        </figure>
+      </div>
+      <div class="ink-creed" aria-label="墨卷五则">
+        <div><b>宣纸</b><span>极轻纤维与水痕，只做 2–4% 的质地，永不盖字。</span></div>
+        <div><b>墨分五色</b><span>焦浓重淡清先排层级，靛墨只做行动与焦点。</span></div>
+        <div><b>宋体题名</b><span>题名与结论有笔意；正文、按钮、代码仍是 UI 字。</span></div>
+        <div><b>一笔</b><span>墨滴→生长→停锋→收束。状态说话，不做循环装饰。</span></div>
+        <div><b>朱砂落款</b><span>只在「已完成」出现；失败用枯笔 + 朱批文字，不只靠红。</span></div>
+      </div>
+    </section>
+
+    <section class="section" id="diagnosis" aria-labelledby="diagnosis-title">
+      <div class="sec-head">
+        <span class="no">01 / PANORAMA</span>
+        <h2 id="diagnosis-title">先别改颜色。现在的问题是结构在互相抢话。</h2>
+        <p>截图里同时发生：四个时间读数、三处状态、一处被省略号吞掉的失败数、一份写着「变更不可读 / 0 文件 / 读取失败」的右栏。它们都不是孤立像素问题，而是同一个事实有太多住址。</p>
+      </div>
+      <div class="fact-strip" aria-label="四个关键读数">
+        <div class="fact warn"><span class="big">4 <small>处时间</small></span><p>「已完成 5分3秒」「4分36秒」「本轮 7秒」「有效 5分3秒」——三种语义挤在四处。</p></div>
+        <div class="fact warn"><span class="big">1 <small>行省略号</small></span><p>67 次思考、40 条命令、5 个失败和 133 步都压在一行里；真正该被点开的失败被藏起来。</p></div>
+        <div class="fact warn"><span class="big">0 <small> vs 不可读</small></span><p>右栏摘要写「0 文件」，下面又写「变更不可读」。缺数据被渲染成了确定的零。</p></div>
+        <div class="fact"><span class="big">0 <small>乐观回执</small></span><p>首次发送就清空输入，用户自己刚写的内容要等服务端事件回来才出现在屏幕上。</p></div>
+      </div>
+      <div class="problem-grid">
+        <article class="problem"><span class="d">D1</span><div><h3>新任务不是一页「开卷」，只是一次清空。</h3><p>左栏「新建任务」只做本地 <code>newSession()</code>；中栏立刻变成「等待任务」+ 四条示例。项目是否就绪、用哪个模型、什么权限、草稿在哪，全部不说。</p></div></article>
+        <article class="problem"><span class="d">D2</span><div><h3>发送后的第一秒是空的。</h3><p><code>send()</code> 先清输入，没有乐观任务卡与会话行；首个 SSE 事件前，用户只能对着「新会话」和一个忙碌徽标等。失败了还可能刷新即失。</p></div></article>
+        <article class="problem"><span class="d">D3</span><div><h3>时长没有名字，就都变成噪声。</h3><p>任务有效用时、本轮用时、运行中计时，被不同区块随缘摆出。用户无法用任何一个数字回答「它到底跑了多久、还在跑吗」。</p></div></article>
+        <article class="problem"><span class="d">D4</span><div><h3>「5 个失败」是结果，不是脚注。</h3><p>头部写「已完成」，过程行又把「5 个失败」塞进单行溢出。失败没有任何独立、可点的入口，也没有和成功步骤分开陈述。</p></div></article>
+        <article class="problem"><span class="d">D5</span><div><h3>右栏 420px 在复述，不在提供新信息。</h3><p>标题、状态、上下文百分比重说一遍；工作区变更同时报错、显示 0 文件、再报一次错。它占着最贵的宽度，却让主帖更窄。</p></div></article>
+        <article class="problem"><span class="d">D6</span><div><h3>很多真相没有状态词。</h3><p>busy 只有布尔值；等待回答、正在停止、运行失败、结果未知、<code>needs_reconciliation</code> 没有统一的视觉词表。用户只能猜按钮。</p></div></article>
+        <article class="problem"><span class="d">D7</span><div><h3>错误只会报告，不会带人出去。</h3><p>失败是一条灰色系统旁白加瞬失 toast，没有错误块、没有重试、没有保留输入；停止的取消请求失败也静默。</p></div></article>
+        <article class="problem"><span class="d">D8</span><div><h3>关键动作小到像装饰。</h3><p>复制按钮 10.5px；「回到底部」压在回合脚注旁；图标按钮没有可见文字。读者想复制一句话时要先找按钮。</p></div></article>
+        <article class="problem"><span class="d">D9</span><div><h3>窄屏与键盘路径是断的。</h3><p>≤880px 头部七个控件同排；抽屉没有焦点陷阱与 Esc；右侧 aria-expanded 的描述与真实状态不一致；Resizer 不可键盘操作。</p></div></article>
+        <article class="problem"><span class="d">D10</span><div><h3>同一个名词有四个以上写法。</h3><p>新建任务 / 新会话 / 新建会话；对话 / 轨迹；总思考 / 思考；有效用时 / 本轮用时。术语漂移会把重设计的好处抵消掉。</p></div></article>
+      </div>
+    </section>
+
+    <section class="section" id="thesis" aria-labelledby="thesis-title">
+      <div class="sec-head">
+        <span class="no">02 / THESIS</span>
+        <h2 id="thesis-title">一张卷宗，三重阅读，一个主行动。</h2>
+        <p>保留「纸与墨」：暖纸底、墨色正文，靛墨只给主行动与当前焦点。改变的是秩序：答案先读，过程是夹页，旁注是证据，不再让人从三栏仪表盘里拼事故报告。</p>
+      </div>
+      <div class="thesis">
+        <blockquote>「每次发送不是发出一条消息，<br>而是提交一份可以回看的任务单。」<small>新任务 = 开卷：先对齐项目、目标与运行设定，再提交。提交后按 目标 → 工作过程 → 结果 → 下一步 生长。每个状态都有一句人话与一个可做的动作。</small></blockquote>
+        <div class="principles" aria-label="四条设计原则">
+          <div class="principle"><span class="n">01</span><div><strong>一个事实只有一个主住址</strong><span>状态+时间在卷首；本轮统计在过程夹；任务累计在旁注；容量在左栏底。</span></div></div>
+          <div class="principle"><span class="n">02</span><div><strong>先给可读结果，再给过程证据</strong><span>完成后从结果开始读；过程默认合上，但失败数量始终露在折叠态并可点。</span></div></div>
+          <div class="principle"><span class="n">03</span><div><strong>每个状态都有下一步</strong><span>等待回答、等待批准、正在停止、失败、结果未知，都不是空白或灰色旁白。</span></div></div>
+          <div class="principle"><span class="n">04</span><div><strong>即时承认用户的动作</strong><span>发送一出现就有任务卡；失败有位置与重试；停止不留「命令去哪了」的悬念。</span></div></div>
+        </div>
+      </div>
+      <div class="vocab"><span><b>任务</b> = 一份卷宗</span><span><b>新任务</b> = 开一份新卷宗</span><span><b>本轮</b> = 一次提交与回复</span><span><b>过程</b> = 思考/工具/命令</span><span><b>证据</b> = 完整轨迹（原「轨迹」）</span><span><b>结果</b> = 给用户最终答复</span></div>
+    </section>
+
+    <section class="section" id="supergraph" aria-labelledby="supergraph-title">
+      <div class="sec-head">
+        <span class="no">03 / SUPERGRAPH</span>
+        <h2 id="supergraph-title">设计超图：从开卷到继续追问。</h2>
+        <p>实线是用户可走的主路径；下面的分支覆盖等待、停止、失败与未知。每个终点必须留下「下一步」，每个「是否完成」由事实（operation 终态 / 失败步骤数）决定，不由忙碌布尔值猜。</p>
+      </div>
+      <div class="graph-frame">
+        <div class="graph-head"><h3>对话卷宗 · 全流程总图</h3><span>NEW TASK → TURN → OUTCOME → NEXT / LOOP</span></div>
+        <svg class="supergraph" viewBox="0 0 1360 480" role="img" aria-labelledby="sg-title sg-desc">
+          <title id="sg-title">对话卷宗全流程设计超图</title>
+          <desc id="sg-desc">入口、新任务卷首、开始任务、进行中，以及等你处理、正在停止、运行失败、结果未知、已完成五个分支；括号内注明可重试、重新查询、继续追问或新任务等下一步。</desc>
+          <defs>
+            <marker id="arr" viewBox="0 0 10 10" refX="8.4" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 1 1.5 L 8.5 5 L 1 8.5" fill="none" stroke="#7b817a" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></marker>
+          </defs>
+
+          <text class="sv-lane" x="24" y="31">01 · ENTRY</text>
+          <text class="sv-lane" x="414" y="31">02 · OPEN</text>
+          <text class="sv-lane" x="682" y="31">03 · COMMIT</text>
+          <text class="sv-lane" x="962" y="31">04 · LIVE</text>
+          <text class="sv-lane" x="1092" y="31">05 · OUTCOME</text>
+
+          <!-- top lane -->
+          <g class="sv-node">
+            <rect x="24" y="58" width="172" height="126" rx="12"/>
+            <text class="h" x="40" y="88">入口</text>
+            <text class="s" x="40" y="112">新任务 · Ctrl + N</text>
+            <text class="s" x="40" y="133">左栏 / 任务列表</text>
+            <text class="s" x="40" y="154">旧任务继续运行</text>
+            <text class="x" x="40" y="173">A NEW FOLIO</text>
+          </g>
+          <g class="sv-node">
+            <rect x="226" y="75" width="146" height="76" rx="12" stroke-dasharray="5 4"/>
+            <text class="h" x="242" y="103">项目已就绪？</text>
+            <text class="s" x="242" y="125">是 → 开卷</text>
+            <text class="s" x="242" y="143">否 → 走下面的岔路</text>
+          </g>
+          <g class="sv-node warm">
+            <rect x="226" y="160" width="146" height="52" rx="9"/>
+            <text class="x" x="238" y="181">否 → 先选择项目</text>
+            <text class="x" x="238" y="199">不显示「可发送」态</text>
+          </g>
+          <g class="sv-node accent">
+            <rect x="414" y="58" width="240" height="126" rx="12"/>
+            <text class="h" x="432" y="88">新任务卷首</text>
+            <text class="s" x="432" y="111">项目 chip · 目标输入</text>
+            <text class="s" x="432" y="132">模型 / 推理 / 权限摘要</text>
+            <text class="s" x="432" y="153">四条起点示例（只回填）</text>
+            <text class="x" x="432" y="173">NO TABS · NO 0 STATS · NO CLOCK</text>
+          </g>
+          <g class="sv-node">
+            <rect x="682" y="58" width="244" height="126" rx="12"/>
+            <text class="h" x="700" y="88">开始任务 · T0</text>
+            <text class="s" x="700" y="111">即时任务卡 + 本地任务行</text>
+            <text class="s" x="700" y="132">输入清空 · 错误可回填</text>
+            <text class="s" x="700" y="153">幂等 key · 此前不发 RPC</text>
+            <text class="x" x="700" y="173">准备中 → 进行中</text>
+          </g>
+          <g class="sv-node dark">
+            <rect x="962" y="58" width="180" height="126" rx="12"/>
+            <text class="h" x="980" y="88">进行中</text>
+            <text x="980" y="119" fill="#ffffff" font-size="27" font-weight="680" font-variant-numeric="tabular-nums">mm:ss</text>
+            <text class="s" x="980" y="143">过程夹展开 · 结果流式</text>
+            <text class="s" x="980" y="162">上滚不拉底</text>
+            <text class="x" x="980" y="177">唯一运行计时</text>
+          </g>
+          <g class="sv-note">
+            <rect x="1174" y="66" width="158" height="104" rx="11"/>
+            <text class="k" x="1188" y="88">ONE FACT, ONE HOME</text>
+            <text x="1188" y="111">状态 + 计时 → 卷首</text>
+            <text x="1188" y="130">本轮统计 → 过程夹</text>
+            <text x="1188" y="149">任务累计 → 旁注</text>
+          </g>
+
+          <!-- top edges -->
+          <path class="sv-edge" d="M196 121 H226"/>
+          <path class="sv-edge" d="M372 121 H414"/>
+          <path class="sv-edge" d="M654 121 H682"/>
+          <path class="sv-edge" d="M926 121 H962"/>
+          <path class="sv-edge dash" d="M372 186 H394 V160 H414"/>
+          <text class="sv-guard" x="378" y="181">选好</text>
+
+          <!-- fan-out from running; the guard is operation.state (see state map below) -->
+          <path class="sv-edge" d="M1052 184 C1052 208 451 204 451 232"/>
+          <path class="sv-edge" d="M1052 184 C1052 208 637 206 637 232"/>
+          <path class="sv-edge" d="M1052 184 C1052 207 819 208 819 232"/>
+          <path class="sv-edge" d="M1052 184 C1052 208 1009 206 1009 232"/>
+          <path class="sv-edge" d="M1052 184 C1052 208 1195 206 1195 232"/>
+
+          <!-- branch nodes -->
+          <g class="sv-node">
+            <rect x="356" y="232" width="190" height="84" rx="11"/>
+            <text class="h" x="372" y="259">等你处理</text>
+            <text class="s" x="372" y="281">question / approval</text>
+            <text class="s" x="372" y="301">回答后 ↺ 回到进行中</text>
+          </g>
+          <g class="sv-node">
+            <rect x="552" y="232" width="170" height="84" rx="11"/>
+            <text class="h" x="568" y="259">正在停止</text>
+            <text class="s" x="568" y="281">canceling</text>
+            <text class="s" x="568" y="301">保留已生成正文</text>
+          </g>
+          <g class="sv-node fail">
+            <rect x="728" y="232" width="182" height="84" rx="11"/>
+            <text class="h" x="744" y="259">运行失败</text>
+            <text class="s" x="744" y="281">effect=none → 可重试</text>
+            <text class="s" x="744" y="301">否则仅看证据，不自动重试</text>
+          </g>
+          <g class="sv-node">
+            <rect x="918" y="232" width="182" height="84" rx="11"/>
+            <text class="h" x="934" y="259">结果未知</text>
+            <text class="s" x="934" y="281">needs_reconciliation</text>
+            <text class="s" x="934" y="301">只给「重新查询」，不重试</text>
+          </g>
+          <g class="sv-node accent">
+            <rect x="1110" y="232" width="170" height="84" rx="11"/>
+            <text class="h" x="1126" y="259">已完成</text>
+            <text class="s" x="1126" y="281">succeeded</text>
+            <text class="s" x="1126" y="301">有失败 → 标注步骤数</text>
+          </g>
+
+          <!-- down edges -->
+          <path class="sv-edge" d="M637 316 V366"/>
+          <path class="sv-edge" d="M819 316 V366"/>
+          <path class="sv-edge" d="M1195 316 V366"/>
+
+          <!-- outcome continuations -->
+          <g class="sv-node">
+            <rect x="552" y="366" width="170" height="78" rx="11"/>
+            <text class="h" x="568" y="394">已停止 / 已取消</text>
+            <text class="s" x="568" y="416">半截正文保留并标明</text>
+            <text class="s" x="568" y="436">队列暂停 · 显式继续</text>
+          </g>
+          <g class="sv-node">
+            <rect x="728" y="366" width="182" height="78" rx="11"/>
+            <text class="h" x="744" y="394">安全重试</text>
+            <text class="s" x="744" y="416">operations.retry(id)</text>
+            <text class="s" x="744" y="436">新操作 ↺ 进行中</text>
+          </g>
+          <g class="sv-node accent">
+            <rect x="1110" y="366" width="170" height="78" rx="11"/>
+            <text class="h" x="1126" y="394">继续追问</text>
+            <text class="s" x="1126" y="416">下一轮 ↺ 进行中</text>
+            <text class="s" x="1126" y="436">新任务 → 新卷首</text>
+          </g>
+        </svg>
+        <div class="graph-foot">
+          <span><b>状态不是布尔值：</b>等待回答 / 正在停止 / 结果未知 / 有失败的完成，都必须被命名。</span>
+          <span><b>失败穿透折叠：</b>有失败时，「已完成 · N 个步骤失败」是可点事实。</span>
+          <span><b>没有事实就不显示：</b>不编造百分比，不把未读到的变更显示成 0。</span>
+        </div>
+        <div class="state-map" aria-label="状态守卫表">
+          <div><b>守卫来自 operation.state：</b><code>queued</code> → 准备中 · <code>running</code> → 进行中 · <code>waiting_input</code> → 等你处理 · <code>canceling</code> → 正在停止（超时转结果未知）。</div>
+          <div><b>完成与失败分开：</b><code>succeeded</code> → 已完成（失败步骤数另算）· <code>failed(effect=none)</code> / <code>interrupted</code> → 可重试（走 <code>operations.retry</code>）· <code>failed(effect≠none)</code> → 不可自动重试。</div>
+          <div><b>停止与未知分开：</b><code>canceled</code> → 已取消 / 已停止 · <code>needs_reconciliation</code> → 结果未知（仅重新查询，不重试）；尚无 operationId ≠ 已受理。</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="opening" aria-labelledby="opening-title">
+      <div class="sec-head">
+        <span class="no">04 / OPENING</span>
+        <h2 id="opening-title">新任务不是「等待任务」，是开卷。</h2>
+        <p>首屏只做四件事：说出在哪做、做什么、怎么跑、从哪个起点开始。发送后的每一拍都必须看得见，失败也有位置。</p>
+      </div>
+      <div class="timeline" aria-label="首次发送时间线">
+        <article class="step now"><span class="t">T0 / SUBMIT</span><h3>即时任务卡</h3><p>文字与附件变成卷宗里的第 1 轮任务卡；左栏出现本地任务行「新任务 · 准备中」；输入清空、停靠到底部，错误可回填；同时出现「取消发送」。</p></article>
+        <article class="step"><span class="t">T1 / ACCEPT</span><h3>准备中 · mm:ss</h3><p>过程位置显示「正在建立任务…」；不闪回空态；后台旧会话事件不得污染新视图。还没有 operationId，所以按钮是「取消发送」，不是「停止」。</p></article>
+        <article class="step"><span class="t">T2 / LIVE</span><h3>进行中</h3><p>标题取首句单行摘要（绝非 sess_… id）；过程夹展开可收起；卷首只留一个运行计时。</p></article>
+        <article class="step"><span class="t">T3 / STREAM</span><h3>结果原位生成</h3><p>仅当用户在底部时跟随；上滚出现「有新进展 · 回到底部」。光标与完成态交接不重复渲染。</p></article>
+        <article class="step"><span class="t">T4 / SETTLE</span><h3>终态</h3><p>成功、已完成但有失败步骤、已停止、失败、结果未知。每一种都说出下一步，不以空白收场。</p></article>
+      </div>
+      <div class="callout-row">
+        <div class="callout"><span class="k">FIRST SEND FAILED · NO OPERATION ID</span><h4>任务卡不消失，错误有重试</h4><p>任务卡下出现错误块：可读原因、可展开详情、重试发送 / 编辑重发。原输入一键放回；尚无操作回执的重提交复用原 start 幂等 key，避免重复投递。</p></div>
+        <div class="callout"><span class="k">OUTCOME UNKNOWN · NO RETRY</span><h4>只说结果未知，不猜成功或失败</h4><p>网络、超时或 needs_reconciliation 都显示「结果未知」。主操作是重新查询；拿到终态后才改变。已受理的失败重试只走 operations.retry（仅 effect=none / interrupted），不拿旧幂等 key 当重跑。</p></div>
+      </div>
+    </section>
+
+    <section class="section" id="anatomy" aria-labelledby="anatomy-title">
+      <div class="sec-head">
+        <span class="no">05 / ANATOMY</span>
+        <h2 id="anatomy-title">关键两屏：开卷要轻，完成要可读。</h2>
+        <p>新任务页不留无意义的仪表盘；完成后，结果先读、过程可展开、失败露在折叠态。右侧旁注只在有真实信息时出现。</p>
+      </div>
+      <div class="mockups">
+        <div>
+          <div class="mock-cap"><h3>新任务 · 开卷</h3><span>T0 BEFORE SEND</span></div>
+          <div class="mock" aria-label="新任务页面线框示意">
+            <div class="mock-chrome"><span class="proj">attestkern-app</span><span class="state">新任务</span></div>
+            <div class="mock-body launch">
+              <h4>新任务</h4>
+              <p class="sub">把目标说清楚。可以 @ 文件，/ 调用技能。</p>
+              <div class="fake-input">
+                <p>把目标说清楚：要改什么、哪里算完成。</p>
+                <div class="fake-tools"><span>＋</span><span class="fake-pill">权限 完全访问</span><span>deepseek-v4-pro · 极强</span><span class="fake-send">开始任务 ↑</span></div>
+              </div>
+              <div class="checkers"><span><b>起点</b> 读文件并总结</span><span>跑一条命令</span><span>搜索代码</span><span>写个小程序</span></div>
+              <p class="sub" style="margin-top:15px">点起点只填入，不发送 · Enter 开始 · Shift+Enter 换行 · 草稿自动保存</p>
+            </div>
+          </div>
+        </div>
+        <div>
+          <div class="mock-cap"><h3>完成后 · 卷宗</h3><span>TURN n</span></div>
+          <div class="mock" aria-label="完成后的对话卷宗线框示意">
+            <div class="mock-chrome"><span class="proj">attestkern-app /</span><span>请你检查当前项目</span><span class="state">已完成 · 5 步骤失败 · 有效 5分3秒</span></div>
+            <div class="mock-body">
+              <div style="display:flex;justify-content:space-between;align-items:center"><span style="font:600 10px var(--mono);letter-spacing:.06em;color:var(--accent)">对话</span><span style="color:var(--faint);font:10px var(--mono)">证据</span></div>
+              <div class="mock-turn">
+                <div class="turn-meta">第 1 轮 · 23:12</div>
+                <div class="taskcard">请检查当前项目：测试、构建、运行时链路，按严重度报告。</div>
+                <div class="process-line"><span>过程 · 67 思考 · 40 命令 · 3 更新</span><span class="fail">5 步骤失败 ▾</span></div>
+                <div class="result-block"><h5>检查完成：CI 四关全绿</h5><p>5 个校验脚本全部通过，运行时链路已实测。发现一批文档漂移和小问题，按严重度列在下方。</p></div>
+                <div class="turn-actions"><span>本轮用时 7 秒</span><span>复制</span><span>引用</span><span class="r">编辑重发</span></div>
+              </div>
+              <div class="mock-dock">继续追问，或开始新任务…</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="dark-sample" aria-label="深色主题同构示意">
+        <span class="dk">DARK MIRROR · 同一结构，只换 theme tokens</span>
+        <span class="dk-state">已完成 · 5 步骤失败</span>
+        <span class="dk-body">结果先读，过程可展开。</span>
+        <span class="dk-quiet">正文 #eceef2 / 底 #17191c</span>
+        <span class="dk-primary">开始任务 ↑</span>
+        <p>深色使用同一套层级与语义位置：状态与时间只在卷首，失败仍用文字 + 琥珀/茜红信号，不用新品牌色或发光。Light 与 Dark 不是两套设计，是同一张纸的两种光照。</p>
+      </div>
+      <div class="callout-row">
+        <div class="callout"><span class="k">HEADER / ONE SOURCE</span><h4>卷首只留：项目 · 标题 · 状态 · 视图</h4><p>「已完成 · 5 个步骤失败」取代只说「已完成」；成功与有失败的完成不是同一个状态。等待、停止、未知也各有名字。</p></div>
+        <div class="callout"><span class="k">RAIL / PROOF ONLY</span><h4>右栏 = 旁注，不再复述标题与计时</h4><p>新任务默认收起；有会话时只显示任务收据、工作区变更、上下文细节。变更不可读时只有一个错误块 + 重试，绝不并列「0 文件 / 干净」。</p></div>
+      </div>
+    </section>
+
+    <section class="section" id="ownership" aria-labelledby="ownership-title">
+      <div class="sec-head">
+        <span class="no">06 / OWNERSHIP</span>
+        <h2 id="ownership-title">事实住址表，及必须说出口的状态。</h2>
+        <p>只有把「谁负责说这个事实」钉死，重复的数字才会消失。这里不是配色建议，是信息架构的归属表。</p>
+      </div>
+      <div class="ownership">
+        <div class="own"><span class="thing">STATE + CLOCK</span><strong>卷首</strong><span>唯一任务状态、唯一运行/有效计时。过程与结果里不再出现第二个钟。</span></div>
+        <div class="own"><span class="thing">TURN STATS</span><strong>过程夹</strong><span>本轮思考/命令/更新计数；折叠态完整摘要，有失败则可点。</span></div>
+        <div class="own"><span class="thing">SERVICE FEED</span><strong>证据</strong><span>全量工具轨迹、过滤、导出；失败直达；原「轨迹」视图保留。</span></div>
+        <div class="own"><span class="thing">SESSION TOTALS</span><strong>旁注</strong><span>回合数、工具调用、失败、变更清单、估算成本；0 不填充，缺数据整项省略。</span></div>
+        <div class="own"><span class="thing">GLOBAL CAPACITY</span><strong>左栏底</strong><span>上下文容量与连接状态只留主源；窄屏收起时才在旁注提供替代。</span></div>
+      </div>
+      <ul class="state-words" aria-label="状态词表">
+        <li>新任务</li><li>准备中 · 提交中</li><li>进行中 · mm:ss</li><li class="wait">等你回答</li><li class="wait">等你批准</li><li class="wait">正在停止</li><li class="bad">运行失败</li><li class="wait">已中断 · 可重试</li><li class="bad">结果未知</li><li>已停止 / 已取消</li><li class="done">已完成</li><li class="wait">已完成 · N 步骤失败</li><li class="bad">历史读取失败</li><li>连接中断 · 重连中</li>
+      </ul>
+    </section>
+
+    <section class="section" id="acceptance" aria-labelledby="acceptance-title">
+      <div class="sec-head">
+        <span class="no">07 / PROOF</span>
+        <h2 id="acceptance-title">验收：先证明流程，再谈好看。</h2>
+        <p>完整 19 条验收矩阵在 DESIGN.md。这里只放最先应该通过、且会直接改变现有体验的九条。</p>
+      </div>
+      <div class="checks">
+        <div class="check"><span class="mark">A1</span><div><strong>新任务一打开就是新卷首</strong><span>无旧事件、旧标题、旧时长；旧任务仍在跑。焦点只在显式新建时进输入框。</span></div></div>
+        <div class="check"><span class="mark">A5</span><div><strong>首轮发送在 RPC 返回前已有回执</strong><span>点击后同步出现任务卡 + 本地任务行；不闪回「等待任务」；输入错误可回填。</span></div></div>
+        <div class="check"><span class="mark">A6</span><div><strong>首轮失败不是消失</strong><span>错误块 + 重试/编辑；尚无 operationId 时只复用原 start 幂等 key；刷新后草稿必须仍在。</span></div></div>
+        <div class="check"><span class="mark">A7</span><div><strong>只留一个运行计时</strong><span>卷首状态胶囊是唯一时钟；过程夹与回合脚注不再出现同义读数。</span></div></div>
+        <div class="check"><span class="mark">A11</span><div><strong>停止有回执，不假装成功</strong><span>取得 operationId 后才显示「正在停止」；之前是「取消发送」。终态才显示已停止 / 未知；保留正文；队列暂停。</span></div></div>
+        <div class="check"><span class="mark">A13</span><div><strong>有失败不能只说已完成</strong><span>显示「已完成 · N 步骤失败」；折叠态仍可见并可展开到失败组。</span></div></div>
+        <div class="check"><span class="mark">A14</span><div><strong>右栏不再自相矛盾</strong><span>新任务无 0 假统计；变更错误只出现一次并支持重试；无重复标题/时间。</span></div></div>
+        <div class="check"><span class="mark">A16</span><div><strong>390px 也能走完整条路</strong><span>无横向溢出；卷首两行；抽屉焦点陷阱/Esc/回焦；触控目标 ≥44px。</span></div></div>
+        <div class="check"><span class="mark">A17</span><div><strong>键盘与读屏可用</strong><span>新任务→发送→停止→重试→继续全可达；aria-expanded/aria-busy 如实；流式不逐字播报。</span></div></div>
+      </div>
+      <div class="closing">
+        <p><strong>成功的样子：</strong>用户打开新任务，知道自己在哪、将怎么运行，写下目标。提交后一秒内看见自己的任务；工作时有唯一的计时和可停的控制；完成时先读懂结果，想追问时过程就在手边，出现失败时永远有一句话告诉他下一步。<br><br>设计不是再堆一块仪表盘，而是让任务被信任。</p>
+        <span class="stamp">DESIGN REQUIREMENTS<br>2026-12-26</span>
+      </div>
+    </section>
+  </div>
+</main>
+
+<footer><div class="wrap">AttestKernel · 「对话卷宗」新任务全流程重设计 · 本文件是设计超图；完整需求、数据状态与验收见 <a href="DESIGN.md">DESIGN.md</a> · 本页自包含，无外部依赖。</div></footer>
+</body>
+</html>

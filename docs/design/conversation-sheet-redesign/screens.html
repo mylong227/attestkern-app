@@ -1,0 +1,353 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>墨卷 · 对话页高保真方向稿</title>
+<style>
+  :root {
+    --serif: 'Noto Serif SC', 'Songti SC', 'STSong', 'SimSun', Georgia, serif;
+    --sans: 'Noto Sans SC', 'Microsoft YaHei', 'Segoe UI', system-ui, sans-serif;
+    --mono: 'Cascadia Mono', ui-monospace, Consolas, monospace;
+    --paper: #f3eee2;
+    --paper-hi: #fbf8ef;
+    --ink: #1e2421;
+    --dim: #625f54;
+    --faint: #888173;
+    --line: #d6cebd;
+    --hair: #e6dfd0;
+    --indigo: #2f3b6f;
+    --accent: #3d4a86;
+    --seal: #9f3c2c;
+    --seal-bg: #bd513b;
+    --ok: #3d684e;
+    --warn: #8d641d;
+    --err: #a23e32;
+    --dark-bg: #161a1b;
+    --dark-panel: #1d2324;
+    --dark-text: #ebe8dd;
+    --dark-dim: #a7aaa1;
+    --dark-line: #353d3c;
+    --dark-indigo: #a8b4e8;
+  }
+  * { box-sizing: border-box; }
+  html { background: #c9c3b4; scrollbar-width: none; }
+  html::-webkit-scrollbar { display: none; }
+  body { margin: 0; font-family: var(--sans); color: var(--ink); -webkit-font-smoothing: antialiased; }
+  .screen { position: relative; width: 1440px; height: 900px; margin: 28px auto; overflow: hidden; background: var(--paper); }
+  .screen.light { background: var(--paper); }
+  .screen.dark { background: var(--dark-bg); color: var(--dark-text); }
+  .grain { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 12; opacity: .42; mix-blend-mode: multiply; }
+  .dark .grain { mix-blend-mode: screen; opacity: .12; }
+  .wash { position: absolute; pointer-events: none; z-index: 0; }
+  .rail { position: absolute; inset: 0 auto 0 0; width: 236px; border-right: 1px solid var(--line); background: rgba(250,247,238,.42); padding: 26px 18px 20px; z-index: 5; display: flex; flex-direction: column; }
+  .dark .rail { border-right-color: var(--dark-line); background: rgba(18,22,23,.50); }
+  .brand { display: flex; align-items: center; gap: 10px; padding: 0 8px; }
+  .brand-seal { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 6px; background: #fffaf0; border: 1px solid #c7bea9; color: #354273; font: 21px/1 Georgia, serif; }
+  .dark .brand-seal { background: #e7e2d5; }
+  .brand b { display: block; font-family: var(--serif); font-size: 18px; letter-spacing: .01em; line-height: 1.15; font-weight: 700; }
+  .brand small { display: block; color: var(--faint); font-size: 10.5px; letter-spacing: .04em; margin-top: 2px; }
+  .dark .brand small { color: var(--dark-dim); }
+  .rail-new { margin-top: 35px; display: flex; align-items: center; gap: 9px; padding: 9px 11px; border: 1px solid #c4bcaa; border-radius: 6px 12px 12px 12px; background: rgba(255,252,244,.65); color: var(--ink); font: 600 13px var(--sans); box-shadow: 0 3px 0 rgba(47,59,111,.08); }
+  .dark .rail-new { background: #252c2d; border-color: #4b5554; color: #f0ede2; box-shadow: none; }
+  .rail-new .plus { color: var(--accent); font-size: 18px; line-height: .8; }
+  .dark .rail-new .plus { color: var(--dark-indigo); }
+  .rail-new kbd { margin-left: auto; font: 10px var(--mono); color: var(--faint); background: transparent; }
+  .rail-label { margin: 28px 8px 8px; color: var(--faint); font: 600 10px var(--mono); letter-spacing: .12em; }
+  .dark .rail-label { color: #707870; }
+  .project-row { display: flex; align-items: center; gap: 7px; padding: 0 8px 9px; font-weight: 650; font-size: 13px; }
+  .project-row i { width: 15px; height: 10px; border: 1px solid var(--dim); border-radius: 1px 4px 4px 4px; display: inline-block; }
+  .dark .project-row i { border-color: var(--dark-dim); }
+  .task-row { margin: 3px 0; padding: 9px 9px 10px; border-left: 2px solid transparent; border-radius: 2px 8px 8px 2px; }
+  .task-row.current { background: rgba(47,59,111,.085); border-left-color: var(--accent); }
+  .dark .task-row.current { background: rgba(168,180,232,.08); border-left-color: var(--dark-indigo); }
+  .task-row b { display: block; font-size: 12.5px; font-weight: 560; line-height: 1.55; }
+  .task-row small { display: block; color: var(--faint); font-size: 10.5px; margin-top: 2px; }
+  .dark .task-row small { color: #8a958d; }
+  .rail-foot { margin-top: auto; padding: 11px 8px 0; border-top: 1px solid var(--line); color: var(--faint); font-size: 10.5px; }
+  .dark .rail-foot { border-top-color: var(--dark-line); color: #87928b; }
+  .rail-meter { display: flex; align-items: center; gap: 6px; margin-bottom: 10px; }
+  .rail-meter b { color: var(--dim); font-weight: 600; }
+  .dark .rail-meter b { color: var(--dark-dim); }
+  .meter-segs { display: flex; gap: 3px; }
+  .meter-segs i { display: block; height: 9px; width: 13px; border-radius: 2px; background: #d5cebd; }
+  .dark .meter-segs i { background: #333c3b; }
+  .meter-segs i.on { background: var(--accent); }
+  .dark .meter-segs i.on { background: var(--dark-indigo); }
+  .rail-conn { display: inline-flex; align-items: center; gap: 6px; }
+  .rail-conn::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--ok); }
+  .dark .rail-conn::before { background: #85b197; }
+
+  .main { position: absolute; left: 236px; right: 0; top: 0; bottom: 0; z-index: 2; }
+  .topline { position: absolute; left: 54px; right: 42px; top: 27px; height: 27px; display: flex; align-items: center; gap: 9px; color: var(--faint); font-size: 11.5px; }
+  .topline .path { color: var(--dim); }
+  .dark .topline { color: #85918a; }
+  .dark .topline .path { color: #b9bfb6; }
+  .topline .right { margin-left: auto; display: flex; align-items: center; gap: 18px; }
+  .topline .view-on { color: var(--accent); font-weight: 650; }
+  .dark .topline .view-on { color: var(--dark-indigo); }
+
+  /* ---------- OPEN ---------- */
+  .open-copy { position: absolute; left: 84px; top: 147px; width: 790px; z-index: 3; }
+  .chapter { display: flex; align-items: center; gap: 13px; color: var(--accent); font: 600 11px var(--mono); letter-spacing: .12em; }
+  .chapter::after { content: ''; width: 66px; height: 1px; background: var(--accent); opacity: .32; }
+  .open-copy h1 { margin: 22px 0 0 -4px; font: 500 94px/1.04 var(--serif); letter-spacing: .04em; }
+  .open-copy .lead { margin: 23px 0 0 4px; color: var(--dim); font: 400 20px/1.7 var(--serif); letter-spacing: .015em; }
+  .open-compose { position: relative; z-index: 4; width: 826px; margin: 36px 0 0 4px; padding: 20px 23px 12px; border: 1px solid #beb6a5; border-radius: 4px 18px 18px 18px; background: rgba(255,252,244,.83); box-shadow: 0 18px 38px rgba(72,58,34,.09); }
+  .compose-main { display: flex; align-items: flex-start; gap: 13px; }
+  .drop { flex: 0 0 auto; width: 10px; height: 15px; margin-top: 5px; background: var(--indigo); border-radius: 65% 35% 62% 38% / 72% 34% 66% 28%; transform: rotate(17deg); box-shadow: 0 0 11px rgba(61,74,134,.25); }
+  .compose-main p { margin: 0; color: #918a7b; font: 400 18px/1.7 var(--serif); }
+  .compose-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 27px; padding-top: 12px; border-top: 1px solid #e0d8c8; font-size: 11px; color: var(--dim); }
+  .chip { border: 1px solid #d4cbb9; border-radius: 3px 7px 7px 7px; padding: 4px 8px; background: rgba(247,242,231,.65); }
+  .compose-tools .start { margin-left: auto; border: 0; padding: 8px 18px 9px; border-radius: 3px 11px 3px 11px; color: #fbf7ee; background: var(--indigo); font: 650 13px var(--serif); letter-spacing: .04em; }
+  .open-hint { margin: 14px 0 0 9px; color: var(--faint); font-size: 10.5px; }
+  .starters { margin: 44px 0 0 4px; display: flex; align-items: center; gap: 0; color: var(--dim); font-size: 11.5px; }
+  .starters .label { width: 78px; flex: 0 0 auto; color: var(--faint); font: 10px var(--mono); letter-spacing: .08em; padding-right: 11px; }
+  .starter { border-left: 1px solid var(--line); padding: 2px 16px 2px 12px; font-family: var(--serif); font-size: 13px; color: var(--dim); }
+  .starter:last-child { border-right: 1px solid var(--line); }
+  .open-mark { position: absolute; right: 68px; top: 179px; z-index: 4; text-align: center; color: var(--seal); transform: rotate(2.2deg); opacity: .88; }
+  .seal { width: 45px; height: 45px; display: grid; place-items: center; border: 2px solid var(--seal); color: var(--seal); font: 600 24px/1.25 var(--serif); border-radius: 2px; background: rgba(159,60,44,.035); }
+  .seal.two { font-size: 15px; line-height: 1.1; letter-spacing: 2px; writing-mode: vertical-rl; padding: 3px; }
+  .open-mark small { display: block; margin-top: 9px; font: 10px var(--mono); letter-spacing: .14em; }
+
+  /* ---------- LIVE ---------- */
+  .live-main { position: absolute; left: 58px; right: 48px; top: 32px; bottom: 26px; z-index: 3; }
+  .live-head { display: flex; align-items: baseline; gap: 15px; }
+  .live-head h2 { margin: 0; font: 500 27px/1.4 var(--serif); letter-spacing: .02em; }
+  .live-state { display: inline-flex; align-items: center; gap: 7px; color: var(--dark-indigo); font-size: 12px; font-weight: 650; }
+  .moon-arc { width: 15px; height: 15px; border-radius: 50%; border: 1px solid rgba(168,180,232,.22); border-top: 2px solid var(--dark-indigo); border-right: 2px solid var(--dark-indigo); display: inline-block; transform: rotate(22deg); }
+  .live-clock { color: #a7aaa1; font: 11px var(--mono); letter-spacing: .05em; }
+  .live-tools { margin-left: auto; display: flex; gap: 20px; color: #8d978f; font-size: 11px; }
+  .live-tools .on { color: var(--dark-indigo); }
+  .brush-run { width: 100%; height: 62px; margin: 6px 0 13px -10px; overflow: visible; }
+  .brush-run .wet { stroke: var(--dark-indigo); opacity: .82; }
+  .brush-run .dry { stroke: #7f8b98; opacity: .44; }
+  .user-brief { width: 80%; margin: 2px 0 16px; padding: 8px 15px 9px 18px; border-left: 2px solid #8f7995; background: rgba(168,180,232,.075); color: #c8c9c0; font-size: 12.5px; line-height: 1.7; }
+  .user-brief b { color: var(--dark-indigo); font-weight: 600; margin-right: 9px; font-size: 10.5px; }
+  .process-fold { border-top: 1px solid var(--dark-line); border-bottom: 1px solid var(--dark-line); padding: 12px 0 10px; }
+  .process-sum { display: flex; align-items: center; gap: 8px; color: #c1c4ba; font-size: 11px; }
+  .process-sum .caret { color: #7d8983; margin-left: auto; }
+  .process-sum .fail { color: #d7947f; font-weight: 650; margin-left: 12px; }
+  .step { display: flex; align-items: center; gap: 12px; padding: 8px 0 0 13px; color: #a6aca4; font-size: 11.5px; }
+  .step .bull { width: 5px; height: 5px; border-radius: 50%; background: #6f7c77; }
+  .step.now { color: #dfe0d4; }
+  .step.now .bull { background: var(--dark-indigo); box-shadow: 0 0 0 3px rgba(168,180,232,.12); }
+  .step .tool { font-family: var(--mono); font-size: 10.5px; color: #bcc6be; }
+  .step .elapsed { margin-left: auto; color: #7e8a85; font-family: var(--mono); font-size: 10px; }
+  .streaming { padding-top: 24px; }
+  .streaming .eyebrow { color: #8e9b96; font: 600 10px var(--mono); letter-spacing: .1em; }
+  .streaming h3 { margin: 12px 0 7px; font: 500 27px/1.45 var(--serif); letter-spacing: .01em; }
+  .streaming p { max-width: 780px; margin: 0; color: #bfc4bb; font-size: 13px; line-height: 1.9; }
+  .streaming .caret { display: inline-block; width: 7px; height: 16px; margin-left: 3px; vertical-align: -3px; background: var(--dark-indigo); opacity: .75; }
+  .dock { position: absolute; left: 0; right: 0; bottom: 0; }
+  .dock-input { display: flex; align-items: center; gap: 13px; padding: 14px 17px; border: 1px solid #4a5452; border-radius: 4px 15px 15px 15px; background: rgba(29,35,36,.86); box-shadow: 0 10px 32px rgba(0,0,0,.18); }
+  .dock-input .ph { color: #828f89; font-size: 13px; }
+  .dock-input .tools { margin-left: auto; display: flex; align-items: center; gap: 14px; color: #98a39b; font-size: 11px; }
+  .stopbtn { border: 1px solid #b47969; border-radius: 3px 8px 3px 8px; color: #dcad9d; padding: 5px 10px; font-size: 11px; }
+  .dock-note { padding: 9px 0 0 4px; color: #6f7c77; font-size: 10.5px; }
+  .aside-tab { position: absolute; right: 0; top: 44%; writing-mode: vertical-rl; padding: 14px 7px; border: 1px solid var(--dark-line); border-right: 0; border-radius: 6px 0 0 6px; color: #92a09a; font: 11px var(--serif); letter-spacing: .2em; }
+
+  /* ---------- DONE ---------- */
+  .done-main { position: absolute; left: 48px; right: 40px; top: 29px; bottom: 26px; z-index: 2; }
+  .done-head { display: flex; align-items: flex-start; gap: 14px; }
+  .done-tabs { margin-left: auto; display: flex; gap: 17px; padding-top: 10px; color: var(--faint); font-size: 11px; white-space: nowrap; }
+  .done-tabs .on { color: var(--accent); font-weight: 650; }
+  .done-title { min-width: 0; }
+  .done-title .proj { color: var(--faint); font: 10.5px var(--mono); letter-spacing: .04em; }
+  .done-title h2 { margin: 7px 0 0; font: 500 31px/1.4 var(--serif); letter-spacing: .015em; }
+  .done-state { margin-left: 28px; text-align: right; display: flex; align-items: flex-start; gap: 11px; }
+  .done-state .state-copy { padding-top: 3px; color: var(--ink); font-size: 12px; line-height: 1.55; white-space: nowrap; }
+  .done-state .state-copy b { font-weight: 650; }
+  .done-state .state-copy small { display: block; color: var(--faint); font-size: 10.5px; }
+  .done-state .seal { width: 36px; height: 36px; font-size: 23px; }
+  .done-grid { display: grid; grid-template-columns: minmax(0, 1fr) 255px; gap: 37px; margin-top: 26px; }
+  .done-content { min-width: 0; }
+  .briefline { padding: 8px 12px 9px 14px; border-left: 2px solid #7b718c; background: rgba(61,74,134,.045); color: var(--dim); font-size: 11.5px; line-height: 1.65; }
+  .briefline b { margin-right: 7px; color: var(--accent); font: 600 10px var(--mono); letter-spacing: .05em; }
+  .process-ribbon { position: relative; display: flex; align-items: center; gap: 8px; padding: 13px 0 12px; color: var(--dim); font-size: 11px; border-bottom: 1px solid var(--line); }
+  .process-ribbon .drytail { flex: 1; height: 9px; min-width: 30px; opacity: .66; }
+  .process-ribbon .fail { color: var(--err); font-weight: 650; white-space: nowrap; }
+  .process-ribbon .chev { color: var(--faint); }
+  .answer { padding-top: 19px; }
+  .answer h3 { margin: 0; font: 500 30px/1.45 var(--serif); letter-spacing: .015em; }
+  .answer p { margin: 10px 0 0; color: var(--dim); font-size: 13px; line-height: 1.85; }
+  .answer h4 { margin: 21px 0 6px; font: 600 16px/1.5 var(--serif); }
+  .answer table { width: 100%; border-collapse: collapse; font-size: 11.5px; color: var(--dim); }
+  .answer th { text-align: left; color: var(--faint); font: 500 10px var(--mono); letter-spacing: .07em; padding: 6px 0 6px; border-bottom: 1px solid var(--line); }
+  .answer td { padding: 7px 0; border-bottom: 1px solid var(--hair); }
+  .answer td:last-child { color: var(--ink); font-family: var(--mono); font-size: 10.5px; }
+  .answer .ok { color: var(--ok); }
+  .turn-foot { display: flex; gap: 13px; align-items: center; margin-top: 19px; color: var(--faint); font-size: 10.5px; }
+  .turn-foot .right { margin-left: auto; color: var(--dim); }
+  .annotations { border-left: 1px solid var(--line); padding: 0 0 0 21px; }
+  .annotations .annot-head { display: flex; align-items: baseline; gap: 7px; color: var(--dim); font: 500 16px var(--serif); letter-spacing: .08em; }
+  .annotations .annot-head small { margin-left: auto; color: var(--faint); font: 9.5px var(--mono); letter-spacing: .08em; }
+  .metric-line { padding: 13px 0 12px; border-bottom: 1px solid var(--line); }
+  .metric-line .nums { display: flex; align-items: baseline; gap: 10px; color: var(--dim); font-size: 10.5px; }
+  .metric-line .nums b { color: var(--ink); font: 500 21px var(--serif); }
+  .metric-line .nums i { font-style: normal; color: var(--faint); }
+  .annot-sec { margin-top: 17px; }
+  .annot-sec h5 { margin: 0 0 5px; color: var(--faint); font: 600 10px var(--mono); letter-spacing: .1em; text-transform: uppercase; }
+  .file-line { display: flex; align-items: baseline; gap: 7px; padding: 5px 0; border-bottom: 1px solid var(--hair); font-size: 11px; color: var(--dim); }
+  .file-line .st { color: var(--warn); font: 10px var(--mono); }
+  .file-line .p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+  .file-line .dl { color: var(--faint); font: 10px var(--mono); }
+  .annot-all { display: block; margin-top: 8px; color: var(--accent); font-size: 10.5px; text-decoration: none; }
+  .annot-note { color: var(--faint); font-size: 10.5px; line-height: 1.65; }
+  .done-dock { position: absolute; left: 0; right: 0; bottom: 0; }
+  .done-dock .dock-input { border-color: var(--line); background: rgba(255,252,244,.62); box-shadow: 0 12px 25px rgba(72,58,34,.06); }
+  .done-dock .ph { color: #96907f; font-size: 12.5px; }
+  .done-dock .tools { color: var(--faint); }
+
+  .seal-red { color: var(--seal); }
+  .u-serif { font-family: var(--serif); }
+</style>
+</head>
+<body>
+<!-- ======================= 01 / 开卷 · light ======================= -->
+<section class="screen light open" id="screen-open" aria-label="新任务 开卷 浅色高保真设计稿">
+  <svg class="grain" aria-hidden="true"><filter id="grain-open"><feTurbulence type="fractalNoise" baseFrequency="0.72" numOctaves="3" seed="11" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/><feComponentTransfer><feFuncA type="table" tableValues="0 0.18"/></feComponentTransfer></filter><rect width="100%" height="100%" filter="url(#grain-open)"/></svg>
+  <svg class="wash" viewBox="0 0 1440 900" width="1440" height="900" aria-hidden="true">
+    <defs>
+      <radialGradient id="moon-g" cx="50%" cy="48%" r="50%"><stop offset="0" stop-color="#526185" stop-opacity=".18"/><stop offset=".72" stop-color="#526185" stop-opacity=".10"/><stop offset="1" stop-color="#526185" stop-opacity="0"/></radialGradient>
+      <radialGradient id="moon-rim"><stop offset=".83" stop-color="#526185" stop-opacity="0"/><stop offset=".93" stop-color="#526185" stop-opacity=".16"/><stop offset="1" stop-color="#526185" stop-opacity="0"/></radialGradient>
+      <linearGradient id="hill-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#465779" stop-opacity=".32"/><stop offset=".7" stop-color="#465779" stop-opacity=".09"/><stop offset="1" stop-color="#465779" stop-opacity="0"/></linearGradient>
+      <filter id="wash-blur" x="-20%" y="-30%" width="140%" height="170%"><feGaussianBlur stdDeviation="12 8"/></filter>
+      <filter id="wash-blur-soft" x="-20%" y="-40%" width="140%" height="190%"><feGaussianBlur stdDeviation="30 19"/></filter>
+      <filter id="ink-edge"><feTurbulence type="fractalNoise" baseFrequency="0.035 0.06" numOctaves="2" seed="5" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="20" xChannelSelector="R" yChannelSelector="G"/></filter>
+    </defs>
+    <circle cx="1086" cy="310" r="245" fill="url(#moon-g)"/>
+    <circle cx="1086" cy="310" r="195" fill="url(#moon-rim)"/>
+    <path d="M865 650 C930 596 973 548 1004 464 C1031 496 1052 533 1083 570 C1128 510 1155 457 1184 399 C1223 496 1272 562 1346 654 Z" fill="url(#hill-g)" filter="url(#wash-blur)"/>
+    <path d="M1004 464 C1019 481 1029 498 1041 515 C1026 500 1016 493 1004 488 C992 498 979 508 967 520 C981 502 994 484 1004 464Z" fill="#465779" opacity=".18" filter="url(#ink-edge)"/>
+    <path d="M1184 399 C1195 418 1206 439 1220 459 C1202 443 1191 426 1184 419 C1178 430 1170 443 1158 459 C1170 437 1177 415 1184 399Z" fill="#465779" opacity=".24" filter="url(#ink-edge)"/>
+    <path d="M960 660 Q1128 631 1324 658" fill="none" stroke="#4a5b79" stroke-width="5" opacity=".12" filter="url(#wash-blur)"/>
+    <path d="M904 712 Q1084 692 1294 714" fill="none" stroke="#4a5b79" stroke-width="2" opacity=".08" filter="url(#wash-blur)"/>
+    <g stroke="#3d4a6a" stroke-width="2" stroke-linecap="round" fill="none" opacity=".28">
+      <path d="M872 333 Q881 325 891 331"/><path d="M894 342 Q902 336 909 341"/><path d="M986 279 Q992 273 998 278"/>
+    </g>
+    <path class="wash-side" d="M1392 167 C1386 262 1403 340 1381 443" fill="none" stroke="#445474" stroke-width="1.2" opacity=".14"/>
+  </svg>
+
+  <aside class="rail" aria-label="侧栏">
+    <div class="brand"><span class="brand-seal">Ω</span><div><b>AttestKernel</b><small>墨卷 · 对话工作台</small></div></div>
+    <div class="rail-new"><span class="plus">＋</span><span>新任务</span><kbd>Ctrl N</kbd></div>
+    <div class="rail-label">当前项目</div>
+    <div class="project-row"><i></i>attestkern-app</div>
+    <div class="rail-label">任务</div>
+    <div class="task-row"><b>发布前检查与收口</b><small>昨天 · 已完成</small></div>
+    <div class="task-row"><b>整理检索策略</b><small>昨天 · 已归档</small></div>
+    <div class="rail-foot"><div class="rail-meter"><b>上下文 43.2%</b><span class="meter-segs"><i class="on"></i><i class="on"></i><i></i><i></i><i></i></span></div><span class="rail-conn">已连接</span></div>
+  </aside>
+
+  <div class="main">
+    <div class="topline"><span class="path">attestkern-app</span><span>/</span><span>新任务</span><span class="right"><span>专注</span><span>旁注 »</span></span></div>
+    <div class="open-copy">
+      <div class="chapter">卷首 · 未落墨</div>
+      <h1>新任务</h1>
+      <p class="lead">纸已经铺开，把要做的事写下。</p>
+      <div class="open-compose">
+        <div class="compose-main"><span class="drop" aria-hidden="true"></span><p>要改什么？哪里算完成？</p></div>
+        <div class="compose-tools"><span>＋</span><span class="chip">权限 · 完全访问</span><span class="chip">deepseek-v4-pro · 极强</span><span class="start">开始任务 ↗</span></div>
+      </div>
+      <div class="open-hint">草稿已存于此页　·　Enter 开始　·　Shift + Enter 换行　·　@ 文件　/ 技能</div>
+      <div class="starters"><span class="label">起点</span><span class="starter">读一段代码</span><span class="starter">跑一条命令</span><span class="starter">写一个小工具</span><span class="starter">复核一次改动</span></div>
+    </div>
+  </div>
+  <div class="open-mark" aria-hidden="true"><span class="seal two">墨卷</span><small>INK · SCROLL</small></div>
+</section>
+
+<!-- ======================= 02 / 运笔 · dark ======================= -->
+<section class="screen dark live" id="screen-live" aria-label="进行中 运笔 深色高保真设计稿">
+  <svg class="grain" aria-hidden="true"><filter id="grain-live"><feTurbulence type="fractalNoise" baseFrequency="0.68" numOctaves="3" seed="23" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/><feComponentTransfer><feFuncA type="table" tableValues="0 0.16"/></feComponentTransfer></filter><rect width="100%" height="100%" filter="url(#grain-live)"/></svg>
+  <svg class="wash" viewBox="0 0 1440 900" width="1440" height="900" aria-hidden="true">
+    <defs>
+      <radialGradient id="night-wash" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#596ba1" stop-opacity=".28"/><stop offset=".6" stop-color="#465885" stop-opacity=".11"/><stop offset="1" stop-color="#465885" stop-opacity="0"/></radialGradient>
+      <filter id="night-blur"><feGaussianBlur stdDeviation="45 32"/></filter>
+    </defs>
+    <ellipse cx="1090" cy="140" rx="420" ry="250" fill="url(#night-wash)" filter="url(#night-blur)"/>
+    <ellipse cx="910" cy="700" rx="470" ry="250" fill="url(#night-wash)" opacity=".24" filter="url(#night-blur)"/>
+    <path d="M300 740 Q720 680 1180 756" fill="none" stroke="#9cacd2" stroke-width="1" opacity=".07"/>
+  </svg>
+
+  <aside class="rail" aria-label="侧栏">
+    <div class="brand"><span class="brand-seal">Ω</span><div><b>AttestKernel</b><small>墨卷 · 对话工作台</small></div></div>
+    <div class="rail-new"><span class="plus">＋</span><span>新任务</span><kbd>Ctrl N</kbd></div>
+    <div class="rail-label">当前项目</div>
+    <div class="project-row"><i></i>attestkern-app</div>
+    <div class="rail-label">任务</div>
+    <div class="task-row current"><b>请你检查当前项目</b><small>刚刚 · 进行中</small></div>
+    <div class="task-row"><b>发布前检查与收口</b><small>昨天 · 已完成</small></div>
+    <div class="rail-foot"><div class="rail-meter"><b>上下文 43.2%</b><span class="meter-segs"><i class="on"></i><i class="on"></i><i></i><i></i><i></i></span></div><span class="rail-conn">已连接</span></div>
+  </aside>
+
+  <div class="main">
+    <div class="live-main">
+      <div class="live-head">
+        <h2>请你检查当前项目</h2>
+        <span class="live-state"><i class="moon-arc"></i>进行中</span>
+        <span class="live-clock">04:36</span>
+        <div class="live-tools"><span class="on">对话</span><span>证据</span><span>专注</span></div>
+      </div>
+      <svg class="brush-run" viewBox="0 0 1280 62" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="wet-g" x1="0" x2="1"><stop offset="0" stop-color="#8294c7" stop-opacity=".04"/><stop offset=".72" stop-color="#a8b4e8" stop-opacity=".82"/><stop offset="1" stop-color="#a8b4e8" stop-opacity=".15"/></linearGradient></defs><path class="wet" d="M0 33 C150 25 260 37 390 29 C520 21 616 35 760 30 C880 26 984 34 1090 29 C1150 25 1204 30 1240 27" fill="none" stroke="url(#wet-g)" stroke-width="3" stroke-linecap="round"/><path class="dry" d="M917 26 C965 22 995 27 1047 24 M1062 25 Q1089 20 1116 24 M1131 24 Q1153 21 1174 25 M1188 26 Q1203 22 1220 26" fill="none" stroke-width="1.1" stroke-linecap="round"/><circle cx="1240" cy="27" r="4.5" fill="#a8b4e8" opacity=".85"/></svg>
+      <div class="user-brief"><b>第 1 轮</b>请检查当前项目：测试、构建、运行时链路，按严重度报告。</div>
+      <div class="process-fold">
+        <div class="process-sum"><span>过程</span><span>·</span><span>67 思考</span><span>·</span><span>40 命令</span><span>·</span><span>3 更新</span><span class="fail">1 个步骤失败</span><span class="caret">▾</span></div>
+        <div class="step"><span class="bull"></span><span>读取 AGENTS.md 与包脚本</span><span class="elapsed">2.1s</span></div>
+        <div class="step"><span class="bull"></span><span class="tool">npm run typecheck</span><span class="elapsed">6.59s</span></div>
+        <div class="step now"><span class="bull"></span><span class="tool">npm run web:test</span><span>运行中…</span><span class="elapsed">12s</span></div>
+      </div>
+      <div class="streaming"><span class="eyebrow">结果 · 正在写</span><h3>检查完成：CI 四关全绿</h3><p>5 个校验脚本全部通过，运行时链路也已实测验证；发现一批文档漂移和仓库卫生问题，下面按严重度排列。<span class="caret"></span></p></div>
+      <div class="dock"><div class="dock-input"><span class="ph">继续追问，或输入新目标…</span><div class="tools"><span>＋</span><span>完全访问</span><span>deepseek-v4-pro · 极强</span><span class="stopbtn">■ 停止</span></div></div><div class="dock-note">仅当你在底部时才跟随流；上滚后会留在此处，不抢你的阅读位置。</div></div>
+    </div>
+  </div>
+  <div class="aside-tab">旁注</div>
+</section>
+
+<!-- ======================= 03 / 落款 · light ======================= -->
+<section class="screen light done" id="screen-done" aria-label="已完成 落款 浅色高保真设计稿">
+  <svg class="grain" aria-hidden="true"><filter id="grain-done"><feTurbulence type="fractalNoise" baseFrequency="0.71" numOctaves="3" seed="37" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/><feComponentTransfer><feFuncA type="table" tableValues="0 0.17"/></feComponentTransfer></filter><rect width="100%" height="100%" filter="url(#grain-done)"/></svg>
+  <svg class="wash" viewBox="0 0 1440 900" width="1440" height="900" aria-hidden="true">
+    <defs><linearGradient id="done-hill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#465779" stop-opacity=".19"/><stop offset="1" stop-color="#465779" stop-opacity="0"/></linearGradient><filter id="done-blur"><feGaussianBlur stdDeviation="16 12"/></filter></defs>
+    <path d="M1090 500 C1144 426 1174 382 1203 309 C1231 358 1266 410 1305 445 C1330 399 1353 357 1375 330 L1440 431 L1440 570 L1090 570 Z" fill="url(#done-hill)" filter="url(#done-blur)"/>
+    <path d="M0 790 Q340 762 700 786 T1440 779" fill="none" stroke="#4a5b79" stroke-width="1.1" opacity=".10"/>
+  </svg>
+
+  <aside class="rail" aria-label="侧栏">
+    <div class="brand"><span class="brand-seal">Ω</span><div><b>AttestKernel</b><small>墨卷 · 对话工作台</small></div></div>
+    <div class="rail-new"><span class="plus">＋</span><span>新任务</span><kbd>Ctrl N</kbd></div>
+    <div class="rail-label">当前项目</div>
+    <div class="project-row"><i></i>attestkern-app</div>
+    <div class="rail-label">任务</div>
+    <div class="task-row current"><b>请你检查当前项目</b><small>刚刚 · 已完成</small></div>
+    <div class="task-row"><b>发布前检查与收口</b><small>昨天 · 已完成</small></div>
+    <div class="rail-foot"><div class="rail-meter"><b>上下文 43.2%</b><span class="meter-segs"><i class="on"></i><i class="on"></i><i></i><i></i><i></i></span></div><span class="rail-conn">已连接</span></div>
+  </aside>
+
+  <div class="main">
+    <div class="done-main">
+      <header class="done-head">
+        <div class="done-title"><span class="proj">attestkern-app / 第 1 轮</span><h2>请你检查当前项目</h2></div>
+        <div class="done-tabs"><span class="on">对话</span><span>证据</span><span>专注</span><span>旁注 «</span></div>
+        <div class="done-state"><div class="state-copy"><b>已完成 · 5 个步骤失败</b><small>有效 5分3秒 · 只有一个计时</small></div><span class="seal" aria-label="已完成印章">成</span></div>
+      </header>
+      <div class="done-grid">
+        <div class="done-content">
+          <div class="briefline"><b>第 1 轮</b>请检查当前项目：测试、构建、运行时链路，按严重度报告。</div>
+          <div class="process-ribbon"><span>过程 · 67 思考 · 40 命令 · 3 更新</span><svg class="drytail" viewBox="0 0 120 9" preserveAspectRatio="none" aria-hidden="true"><path d="M0 5 C19 2 28 7 46 4 M52 4 Q67 1 84 5 M88 4 Q101 2 117 5" fill="none" stroke="#b0a58f" stroke-width="1.1"/></svg><span class="fail">5 步骤失败</span><span class="chev">▾</span></div>
+          <article class="answer"><h3>检查完成：CI 四关全绿</h3><p>5 个校验脚本全部通过，运行时链路也已实测验证；发现一批文档漂移和仓库卫生问题，下面按严重度排列。</p><h4>一、验证通过的部分</h4><table><thead><tr><th>项目</th><th>结果</th></tr></thead><tbody><tr><td>关 1 后端 tsc</td><td class="ok">PASS 6.59s</td></tr><tr><td>关 2 前端 tsc -b</td><td class="ok">PASS 9.13s</td></tr><tr><td>关 3 biome ci</td><td class="ok">PASS 3.30s, 0 error</td></tr></tbody></table></article>
+          <div class="turn-foot"><span>本轮用时 7 秒</span><span>复制</span><span>引用</span><span class="right">编辑重发</span></div>
+        </div>
+        <aside class="annotations" aria-label="右旁注">
+          <div class="annot-head">旁注 <small>ANNOTATIONS</small></div>
+          <div class="metric-line"><div class="nums"><b>3</b>回合<i>·</i><b>66</b>工具<i>·</i><b class="seal-red">5</b>失败</div></div>
+          <div class="annot-sec"><h5>工作区变更 · 2 个文件</h5><div class="file-line"><span class="st">M</span><span class="p">README.md</span><span class="dl">+12 −3</span></div><div class="file-line"><span class="st">M</span><span class="p">docs/guide.md</span><span class="dl">+4 −1</span></div><a class="annot-all" href="#screen-done">全部变更 ↗</a></div>
+          <div class="annot-sec"><h5>读到的变更</h5><p class="annot-note">有失败步骤，不显示「已完成」为纯成功。点过程摘要可展开失败组；此处不再重复标题与计时。</p></div>
+        </aside>
+      </div>
+      <div class="done-dock"><div class="dock-input"><span class="ph">继续追问，或开始新任务…</span><div class="tools"><span>＋</span><span>完全访问</span><span>deepseek-v4-pro · 极强</span><span style="color:var(--accent)">↗</span></div></div></div>
+    </div>
+  </div>
+</section>
+</body>
+</html>

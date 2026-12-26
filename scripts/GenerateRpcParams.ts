@@ -113,7 +113,8 @@ const OVERRIDES: Readonly<Record<string, Readonly<Record<string, FieldOverride>>
   [RPC.bundle.unpack]: { zipPath: text() },
   [RPC.changes.comments.add]: { path: text(), side: text(), line: number(), text: text() },
   [RPC.changes.comments.delete]: { id: id() },
-  [RPC.changes.list]: { path: text() },
+  // path 缺省 = 整仓变更清单；传入 = 该文件 patch（WorkspaceChanges.list 的 handler 语义）。
+  [RPC.changes.list]: { path: text(false) },
   [RPC.changes.revertFile]: { path: text() },
   [RPC.changes.revertHunk]: { path: text(), hunk: text() },
   [RPC.changes.stageFile]: { path: text() },
@@ -126,7 +127,8 @@ const OVERRIDES: Readonly<Record<string, Readonly<Record<string, FieldOverride>>
   [RPC.decision.detail]: { threadId: id(), recordId: id() },
   [RPC.decision.export]: { threadId: id(), confirm: bool(false) },
   [RPC.decision.session]: { threadId: id() },
-  [RPC.doctor.report]: { workspaceRoot: text() },
+  // workspaceRoot 可缺省：省略时由 serve 组合根取当前工作区（ObservabilityModule）。
+  [RPC.doctor.report]: { workspaceRoot: text(false) },
   [RPC.fleet.applyPatch]: { path: text(), confirm: bool(false) },
   [RPC.fleet.cancel]: { callId: id() },
   [RPC.fleet.list]: { threadId: id() },
@@ -144,7 +146,8 @@ const OVERRIDES: Readonly<Record<string, Readonly<Record<string, FieldOverride>>
   [RPC.graph.status]: { runId: id() },
   [RPC.memory.delete]: { id: id() },
   [RPC.memory.search]: { query: text(), limit: number(false) },
-  [RPC.model.probe]: { provider: text() },
+  // provider 可缺省：省略时探测全部已配 Key 的厂商（ModelCatalogService.probe）。
+  [RPC.model.probe]: { provider: text(false) },
   [RPC.plugins.install]: { name: text() },
   [RPC.plugins.remove]: { name: text() },
   [RPC.plugins.search]: { query: text() },

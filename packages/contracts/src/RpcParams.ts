@@ -88,7 +88,7 @@ export const RPC_PARAM_SCHEMAS: Readonly<
 
   },
   'changes.list': {
-    "path": {"type":"string","required":true},
+    "path": {"type":"string","required":false},
   },
   'changes.revertFile': {
     "path": {"type":"string","required":true},
@@ -557,7 +557,7 @@ export const RPC_PARAM_SCHEMAS: Readonly<
     "id": {"type":"string","format":"id","required":true},
   },
   'doctor.report': {
-    "workspaceRoot": {"type":"string","required":true},
+    "workspaceRoot": {"type":"string","required":false},
   },
   'fleet.applyPatch': {
     "path": {"type":"string","required":true},
@@ -674,7 +674,7 @@ export const RPC_PARAM_SCHEMAS: Readonly<
 
   },
   'model.probe': {
-    "provider": {"type":"string","required":true},
+    "provider": {"type":"string","required":false},
   },
   'modes.get': {
     "threadId": {"type":"string","format":"id","required":true},
