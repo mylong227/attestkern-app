@@ -82,7 +82,7 @@ test('指纹：面板不渲染的字段变化 ⇒ 指纹不变（threadId / coll
   const sourceChanged = contextFingerprintOf(
     snapshotOf({
       handoff: [
-        { id: 'h1', text: '下一步 B', tags: [], createdAt: '2026-11-28T01:00:00.000Z', source: 'agent' },
+        { id: 'h1', text: '下一步 B', tags: [], createdAt: '2026-11-28T01:00:00.000Z', source: 'user' },
       ],
     }),
   );
@@ -94,6 +94,32 @@ test('指纹：面板不渲染的字段变化 ⇒ 指纹不变（threadId / coll
     }),
   );
   assert.strictEqual(sourceChanged, sourceBase, '便签来源未渲染，不进指纹');
+});
+
+test('指纹：JSON 元组序列化，便签文本 / 标签里的分隔符不会制造碰撞', () => {
+  const d1 = '2026-12-26T01:00:00.000Z';
+  const d2 = '2026-12-26T02:00:00.000Z';
+  const twoNotes: HandoffNoteLike[] = [
+    { id: 'a', text: 'x', tags: [], createdAt: d1, source: 'user' },
+    { id: 'b', text: 'y', tags: [], createdAt: d2, source: 'agent' },
+  ];
+  const oneNoteWithSeparators: HandoffNoteLike[] = [
+    { id: 'a', text: `x~~${d1}|b~y`, tags: [], createdAt: d2, source: 'user' },
+  ];
+  assert.notEqual(
+    contextFingerprintOf(snapshotOf({ handoff: oneNoteWithSeparators })),
+    contextFingerprintOf(snapshotOf({ handoff: twoNotes })),
+    '正文里的 | 和 ~ 不能拼出与两条便签相同的指纹',
+  );
+  assert.notEqual(
+    contextFingerprintOf(
+      snapshotOf({ handoff: [{ id: 'a', text: 'x', tags: ['a,b'], createdAt: d1, source: 'user' }] }),
+    ),
+    contextFingerprintOf(
+      snapshotOf({ handoff: [{ id: 'a', text: 'x', tags: ['a', 'b'], createdAt: d1, source: 'user' }] }),
+    ),
+    '单个含 comma 的标签不能与两个标签的数组碰撞',
+  );
 });
 
 test('指纹：全量便签与压缩证据都是渲染面（旧条目、标签、摘要同长替换、审计计数、信号）', () => {

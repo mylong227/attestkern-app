@@ -1,5 +1,7 @@
 // 上下文工作台展示规则（纯函数）判据：分类键收口 / 单位换算 / 时间倒序 / 阈值判断。
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { test } from 'vitest';
 import {
   contextCategoryKeyOf,
@@ -15,8 +17,11 @@ import {
 } from '../src/ui/models/ContextStudioPresentation.ts';
 import type { CompactionMarkLike, HandoffNoteLike } from '../src/types/Models.ts';
 
+/** 六个稳定分类键。 */
+const CATEGORY_KEYS = ['messages', 'mcpTools', 'systemTools', 'systemPrompt', 'skills', 'other'] as const;
+
 test('分类键：六个契约键原样保留，未知键收口到 other，绝不生成悬空类名', () => {
-  for (const key of ['messages', 'mcpTools', 'systemTools', 'systemPrompt', 'skills', 'other'] as const) {
+  for (const key of CATEGORY_KEYS) {
     assert.equal(contextCategoryKeyOf(key), key);
   }
   assert.equal(contextCategoryKeyOf('tools'), 'other');
@@ -73,4 +78,27 @@ test('日期时间：有效值输出本地日期 + 24 小时时分；非法 / �
   assert.match(contextClockOf('2026-12-26T09:18:30.000Z'), /^\d{2}:\d{2}$/u);
   assert.equal(contextDateTimeOf('not-a-date'), '');
   assert.equal(contextClockOf(undefined), '');
+});
+
+test('样式契约：六个 data-key 的色段 / 色块都有背景规则，防止再次静默透明', () => {
+  const css = readFileSync(fileURLToPath(new URL('../styles/context-studio.css', import.meta.url)), 'utf8');
+  for (const key of CATEGORY_KEYS) {
+    assert.match(
+      css,
+      new RegExp(`\\.cl-segment\\[data-key='${key}'\\]\\s*\\{[^}]*background:`, 'u'),
+      `色段 ${key} 必须有 data-key 背景规则`,
+    );
+    assert.match(
+      css,
+      new RegExp(`\\.cl-swatch\\[data-key='${key}'\\]\\s*\\{[^}]*background:`, 'u'),
+      `图例色块 ${key} 必须有 data-key 背景规则`,
+    );
+  }
+});
+
+test('样式契约：策略标签允许折行，英文长标签（Query rewriting / rerank）不得挤进生效值列', () => {
+  const css = readFileSync(fileURLToPath(new URL('../styles/context-studio.css', import.meta.url)), 'utf8');
+  const labelRule = /\.cl-policy-label\s*\{([^}]*)\}/u.exec(css)?.[1] ?? '';
+  assert.match(labelRule, /overflow-wrap\s*:\s*anywhere/u);
+  assert.doesNotMatch(labelRule, /white-space\s*:\s*nowrap/u);
 });

@@ -100,6 +100,7 @@ export const EN_TABS_CONTROL: Record<string, string> = {
   发送消息后开始计量: 'Usage starts after your first message',
   '接近窗口上限。': 'Approaching the window limit.',
   '建议先写一条交接便签，再压缩较早历史。': 'Save a handoff note first, then compact earlier history.',
+  '建议压缩较早历史，为后续对话留出余量。': 'Compact earlier history to leave room for the conversation ahead.',
   '当前会话正在运行，结束本轮后才能压缩': 'This session is running. Compaction is available after the turn finishes.',
   还没有可压缩的上下文: 'No context to compact yet',
   '仅对空闲会话生效 · 写回压缩游标，不是仅刷新显示':

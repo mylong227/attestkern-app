@@ -504,7 +504,7 @@
   color: var(--faint);
   font-size: 11px;
   line-height: 1.65;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .cl-policy-value {

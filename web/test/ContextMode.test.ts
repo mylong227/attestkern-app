@@ -11,9 +11,19 @@
 // @vitest-environment jsdom
 
 import assert from 'node:assert/strict';
+import * as React from 'react';
 import { test } from 'vitest';
-import { fireEvent, renderFacadeAsync } from './RtlHarness.ts';
+import {
+  act,
+  fireEvent,
+  flatApiStub,
+  render,
+  renderFacadeAsync,
+  waitFor,
+} from './RtlHarness.ts';
 import { allText as facadeAllText } from './DomFacade.ts';
+import { AppContext, type AppContextValue } from '../src/ui/Context.ts';
+import { contextClockOf } from '../src/ui/models/ContextStudioPresentation.ts';
 import type {
   CompactionMarkLike,
   ContextStudioSnapshotLike,
@@ -201,6 +211,9 @@ test('高占用 86.4%：出现预警带、琥珀刻度与靛墨主按钮；运�
   assert.ok(ui.container.querySelector('.cl-figure--warn'));
   assert.ok(ui.container.querySelector('.cl-track-wrap--warn'));
   assert.match(ui.container.querySelector('.cl-warning')?.textContent ?? '', /接近窗口上限/u);
+  const warningText = allTextOf(ui.container.querySelector('.cl-warning'));
+  assert.doesNotMatch(warningText, /建议先写一条交接便签/u, '未接线便签时不能再建议用户去写便签');
+  assert.match(warningText, /建议压缩较早历史，为后续对话留出余量/u);
   const compact = Array.from(ui.container.querySelectorAll('.cl-btn')).find((el) => allTextOf(el) === '立即压缩');
   assert.ok(compact);
   assert.equal(compact.classList.contains('cl-btn--primary'), true);
@@ -213,6 +226,15 @@ test('高占用 86.4%：出现预警带、琥珀刻度与靛墨主按钮；运�
   assert.ok(runningCompact);
   assert.equal(runningCompact.disabled, true, '运行中的会话不能触发立即压缩');
   assert.match(allTextOf(runningUi.container), /当前会话正在运行，结束本轮后才能压缩/u);
+
+  const withHandoff = await renderSnapshot(
+    snapshotOf(healthyKernel(), { report, handoffAvailable: true }),
+  );
+  assert.match(
+    allTextOf(withHandoff.container.querySelector('.cl-warning')),
+    /建议先写一条交接便签，再压缩较早历史/u,
+    '便签可写时保留「先留交接、再压缩」的建议',
+  );
 });
 
 test('零用量与无数据：空轨道不画零值色段，图例改为计量提示', async () => {
@@ -331,6 +353,54 @@ test('会话名与设置入口：概览展示会话名；脚注链接可调用�
   fireEvent.click(link);
   assert.equal(opened, 1);
   assert.match(facadeAllText(ui.node), /设置 → 运行时 → 上下文与检索/u);
+});
+
+test('更新时间：同内容再次采集时「更新于」仍前进，不随内容指纹冻结', async () => {
+  const first = snapshotOf(healthyKernel(), { collectedAt: '2026-12-26T10:46:00.000Z' });
+  const second = snapshotOf(healthyKernel(), { collectedAt: '2026-12-26T11:07:00.000Z' });
+  const firstClock = contextClockOf(first.collectedAt);
+  const secondClock = contextClockOf(second.collectedAt);
+  assert.notEqual(firstClock, secondClock);
+
+  let responseIndex = 0;
+  const responses = [first, second];
+  const api = flatApiStub({
+    contextStudio: () => Promise.resolve(responses[Math.min(responseIndex++, responses.length - 1)]),
+  });
+  const baseContext: AppContextValue = {
+    api,
+    toast: () => {},
+    dialog: {} as AppContextValue['dialog'],
+    sessionId: 'sess_1',
+    sessionTick: 0,
+  };
+
+  function Host(): React.ReactElement {
+    const [tick, setTick] = React.useState(0);
+    return React.createElement(
+      AppContext.Provider,
+      { value: { ...baseContext, sessionTick: tick } },
+      React.createElement(
+        'button',
+        { type: 'button', 'data-testid': 'bump-tick', onClick: () => setTick((value) => value + 1) },
+        'tick',
+      ),
+      React.createElement(ContextMode, { threadId: 'sess_1', active: true }),
+    );
+  }
+
+  const view = render(React.createElement(Host));
+  await waitFor(() => {
+    assert.ok(view.container.querySelector('.context-ledger'));
+    assert.ok(allTextOf(view.container).includes(`更新于 ${firstClock}`));
+  });
+  await act(async () => {
+    fireEvent.click(view.getByTestId('bump-tick'));
+    await Promise.resolve();
+  });
+  await waitFor(() => {
+    assert.ok(allTextOf(view.container).includes(`更新于 ${secondClock}`));
+  });
 });
 
 /** 容器内文本（合并空白）。 */
