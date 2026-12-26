@@ -93,27 +93,70 @@ export function isCacheGuardBelowFloor(floor: number | undefined, hitRate: numbe
   return floor !== undefined && hitRate !== undefined && Number.isFinite(floor) && Number.isFinite(hitRate) && hitRate < floor * 100;
 }
 
+/** 时间展示形态：记录（月日 + 时分）/ 概览时间（仅时分）。 */
+type ContextTimeStyle = 'record' | 'clock';
+
+/** 运行环境无法报告时区时的保底时区（只用于避免构造非法 timeZone 抛错）。 */
+const FALLBACK_TIME_ZONE = 'UTC';
+
 /**
- * 本地化时间格式器：按当前界面语言输出，强制 24 小时制。
- * @param options Intl.DateTimeFormatOptions
+ * 探测当前 IANA 时区（Intl 没有无分配的时区查询入口）。
+ * 只在 ContextMode 每次渲染调用一次，再把结果显式传给格式化函数；不要放进逐条记录的格式化热路径。
+ * @returns 如 `Asia/Shanghai` / `UTC`
+ */
+export function currentContextTimeZone(): string {
+  try {
+    const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    return timeZone === '' ? FALLBACK_TIME_ZONE : timeZone;
+  } catch {
+    return FALLBACK_TIME_ZONE;
+  }
+}
+
+/**
+ * 时间格式器缓存（key = locale:style:IANA 时区）。每次 tick 的 collectedAt 都变，
+ * 不能每次 new 一个完整的时间格式器；同语言、同形态、同一时区复用同一个实例。
+ * key 必须带 IANA 时区而不是只带 UTC offset：Europe/London 与 Africa/Abidjan 在冬天偏移
+ * 同为 0，但夏天 DST 规则不同，仅按 offset 命中旧格式器会输出旧时区的夏令时。
+ * 时区由调用方先经 currentContextTimeZone() 探测后显式传入，并用它固定格式器；热路径不探测。
+ */
+const DATE_TIME_FORMATTERS = new Map<string, Intl.DateTimeFormat>();
+
+/**
+ * 取本地化时间格式器：按当前界面语言输出，强制 24 小时制，并跨调用复用实例。
+ * @param style 记录 / 概览时分
+ * @param timeZone IANA 时区（如 `Asia/Shanghai`）
  * @returns 格式化器
  */
-function dateTimeFormatter(options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+function dateTimeFormatter(style: ContextTimeStyle, timeZone: string): Intl.DateTimeFormat {
   const locale = currentLocale() === 'en' ? 'en-US' : 'zh-CN';
-  return new Intl.DateTimeFormat(locale, { ...options, hourCycle: 'h23' });
+  const cacheKey = `${locale}:${style}:${timeZone}`;
+  const cached = DATE_TIME_FORMATTERS.get(cacheKey);
+  if (cached !== undefined) return cached;
+  const options: Intl.DateTimeFormatOptions =
+    style === 'record'
+      ? { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }
+      : { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' };
+  const formatter = new Intl.DateTimeFormat(locale, { ...options, timeZone });
+  DATE_TIME_FORMATTERS.set(cacheKey, formatter);
+  return formatter;
 }
 
 /**
  * 压缩 / 便签记录用的日期 + 时分；非法或缺失时间戳返回空串。
  * @param value ISO 时间串或毫秒时间戳
+ * @param timeZone 当前 IANA 时区；ContextMode 每次渲染只探测一次后显式传入，避免每条记录重复探测
  * @returns 如 `12月26日 17:18` / `Dec 26, 17:18`
  */
-export function contextDateTimeOf(value: string | number | undefined): string {
+export function contextDateTimeOf(
+  value: string | number | undefined,
+  timeZone: string = currentContextTimeZone(),
+): string {
   if (value === undefined) return '';
   const ms = typeof value === 'number' ? value : Date.parse(value);
   if (!Number.isFinite(ms)) return '';
   try {
-    return dateTimeFormatter({ month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(ms));
+    return dateTimeFormatter('record', timeZone).format(new Date(ms));
   } catch {
     return '';
   }
@@ -122,14 +165,18 @@ export function contextDateTimeOf(value: string | number | undefined): string {
 /**
  * 概览卡「更新于」用的时分；非法或缺失时间戳返回空串。
  * @param value ISO 时间串或毫秒时间戳
+ * @param timeZone 当前 IANA 时区；由 ContextMode 每次渲染探测一次后显式传入
  * @returns 如 `18:46`
  */
-export function contextClockOf(value: string | number | undefined): string {
+export function contextClockOf(
+  value: string | number | undefined,
+  timeZone: string = currentContextTimeZone(),
+): string {
   if (value === undefined) return '';
   const ms = typeof value === 'number' ? value : Date.parse(value);
   if (!Number.isFinite(ms)) return '';
   try {
-    return dateTimeFormatter({ hour: '2-digit', minute: '2-digit' }).format(new Date(ms));
+    return dateTimeFormatter('clock', timeZone).format(new Date(ms));
   } catch {
     return '';
   }

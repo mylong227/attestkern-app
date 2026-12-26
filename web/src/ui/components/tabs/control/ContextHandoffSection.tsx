@@ -15,6 +15,8 @@ import type { ContextStudioSnapshotLike, HandoffNoteLike } from '../../../../typ
 interface ContextHandoffSectionProps {
   /** 快照（handoff / handoffAvailable 从这里取）。 */
   readonly snapshot: ContextStudioSnapshotLike;
+  /** 当前 IANA 时区；时区变化时作为 prop 变化，触发已有便签日期重算。 */
+  readonly timeZone: string;
   /** 便签输入内容。 */
   readonly noteText: string;
   /** 便签写入进行中。 */
@@ -33,7 +35,7 @@ interface ContextHandoffSectionProps {
 export const ContextHandoffSection = React.memo(function ContextHandoffSection(
   props: ContextHandoffSectionProps,
 ): ReactElement {
-  const { snapshot, noteText, noteBusy, onNoteTextChange, onAddNote } = props;
+  const { snapshot, timeZone, noteText, noteBusy, onNoteTextChange, onAddNote } = props;
   const notes: readonly HandoffNoteLike[] = React.useMemo(
     () => sortHandoffNewestFirst(snapshot.handoff),
     [snapshot.handoff],
@@ -65,7 +67,7 @@ export const ContextHandoffSection = React.memo(function ContextHandoffSection(
                 </div>
               ) : (
                 notes.map((note, index) => {
-                  const when = contextDateTimeOf(note.createdAt);
+                  const when = contextDateTimeOf(note.createdAt, timeZone);
                   return (
                     <article className="cl-note" key={note.id}>
                       <div className="cl-note-meta">

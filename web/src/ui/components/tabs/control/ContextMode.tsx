@@ -16,15 +16,16 @@ import Alert from 'antd/es/alert';
 import Button from 'antd/es/button';
 import Skeleton from 'antd/es/skeleton';
 import { t } from '../../../i18n/I18n.ts';
-import { contextFingerprintOf } from '../../../models/ContextFingerprint.ts';
+import { isSameContextSnapshotData } from '../../../models/ContextSnapshotStability.ts';
 import { useApp } from '../../../Context.ts';
 import { EmptyState } from '../../../kit/EmptyState.tsx';
 import { useContextStudio } from './UseContextStudio.ts';
-import { contextClockOf } from '../../../models/ContextStudioPresentation.ts';
+import { contextClockOf, currentContextTimeZone } from '../../../models/ContextStudioPresentation.ts';
 import { ContextOverviewSection } from './ContextOverviewSection.tsx';
 import { ContextPolicySection } from './ContextPolicySection.tsx';
 import { ContextCompactionsSection } from './ContextCompactionsSection.tsx';
 import { ContextHandoffSection } from './ContextHandoffSection.tsx';
+import type { ContextStudioSnapshotLike } from '../../../../types/Models.ts';
 
 /** 上下文模式入参。 */
 export interface ContextModeProps {
@@ -40,6 +41,28 @@ export interface ContextModeProps {
   readonly onOpenSettings?: (() => void) | undefined;
 }
 
+/**
+ * 把新快照归并为稳定引用：数据渲染面与上次相同 ⇒ 沿用旧对象（四个 memo 分区跳过重渲染）。
+ * 改走逐字段比较而非拼整段指纹串，避免长会话每次 tick 复制全部便签 / 摘要文本。
+ * @param snapshot 本次原始快照（null = 尚未取得 / 已清空）
+ * @returns 稳定的快照引用或 null
+ */
+function useStableContextSnapshot(
+  snapshot: ContextStudioSnapshotLike | null,
+): ContextStudioSnapshotLike | null {
+  const previousRef = React.useRef<ContextStudioSnapshotLike | null>(null);
+  return React.useMemo(() => {
+    if (snapshot === null) {
+      previousRef.current = null;
+      return null;
+    }
+    const previous = previousRef.current;
+    if (previous !== null && isSameContextSnapshotData(previous, snapshot)) return previous;
+    previousRef.current = snapshot;
+    return snapshot;
+  }, [snapshot]);
+}
+
 /** 上下文模式：用量主卡 / 内核上下文策略 / 压缩切点 / 交接便签。 */
 export function ContextMode(props: ContextModeProps): ReactElement {
   const { snapshot, loading, error, refresh } = useContextStudio(props.threadId, props.active);
@@ -48,19 +71,17 @@ export function ContextMode(props: ContextModeProps): ReactElement {
   const [noteBusy, setNoteBusy] = React.useState(false);
   const [compacting, setCompacting] = React.useState(false);
 
-  // S-2 内容指纹稳定化：内容没变 ⇒ 复用上一次快照引用（各分区 memo 据此跳过重渲染）。
-  // 指纹只覆盖数据渲染字段（见 ContextFingerprint.ts 头注）；「更新于」时间不参与。
-  const fingerprint = React.useMemo(
-    () => (snapshot === null ? '' : contextFingerprintOf(snapshot)),
-    [snapshot],
-  );
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- 依赖是内容指纹而非引用
-  const stable = React.useMemo(() => snapshot, [fingerprint]);
+  // S-2 内容稳定化：内容没变 ⇒ 复用上一次快照引用（各分区 memo 据此跳过重渲染）。
+  // 只比较数据渲染字段（见 ContextSnapshotStability.ts）；「更新于」时间不参与。
+  const stable = useStableContextSnapshot(snapshot);
+  // 每次渲染只探测一次当前 IANA 时区：既让「更新于」和已有记录日期在时区变化后重算，
+  // 也避免切点 / 便签列表逐条调用 contextDateTimeOf 时各自新建 Intl 探测。
+  const timeZone = currentContextTimeZone();
   // 「更新于」取当前原始快照的采集时刻（只精确到分钟）：同内容后台刷新也会往后走；
-  // 分钟不变时传给主卡的 string 相同，仍可跳过主卡重渲染。独立 memo 避免便签输入等重渲染反复建 Intl。
+  // 分钟不变时传给主卡的 string 相同，仍可跳过主卡重渲染。
   const updatedClock = React.useMemo(
-    () => contextClockOf(snapshot?.collectedAt),
-    [snapshot?.collectedAt],
+    () => contextClockOf(snapshot?.collectedAt, timeZone),
+    [snapshot?.collectedAt, timeZone],
   );
 
   /**
@@ -153,7 +174,7 @@ export function ContextMode(props: ContextModeProps): ReactElement {
       <EmptyState title={t('暂无上下文数据。')} />
     );
   }
-  // 指纹非空 ⇔ 快照非空（ContextFingerprint 的口径），此处 stable 必已就位。
+  // 快照非空时稳定引用也必非空。
   if (stable === null) {
     return <Skeleton active title={false} paragraph={{ rows: 6 }} />;
   }
@@ -174,10 +195,11 @@ export function ContextMode(props: ContextModeProps): ReactElement {
           cache={stable.report.cache}
           onOpenSettings={props.onOpenSettings}
         />
-        <ContextCompactionsSection compactions={stable.compactions} />
+        <ContextCompactionsSection compactions={stable.compactions} timeZone={timeZone} />
       </div>
       <ContextHandoffSection
         snapshot={stable}
+        timeZone={timeZone}
         noteText={noteText}
         noteBusy={noteBusy}
         onNoteTextChange={setNoteText}

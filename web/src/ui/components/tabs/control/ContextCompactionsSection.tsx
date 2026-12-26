@@ -15,6 +15,8 @@ import type { CompactionMarkLike } from '../../../../types/Models.ts';
 interface ContextCompactionsSectionProps {
   /** 压缩记录（服务端时间升序；渲染前按时间倒序，最新在上）。 */
   readonly compactions: readonly CompactionMarkLike[];
+  /** 当前 IANA 时区；时区变化时作为 prop 变化，触发已有切点日期重算。 */
+  readonly timeZone: string;
 }
 
 /** 折叠项展开体的入参。 */
@@ -107,7 +109,7 @@ function CompactionBody(props: CompactionBodyProps): ReactElement {
 export const ContextCompactionsSection = React.memo(function ContextCompactionsSection(
   props: ContextCompactionsSectionProps,
 ): ReactElement {
-  const { compactions } = props;
+  const { compactions, timeZone } = props;
   const ordered = React.useMemo(() => sortCompactionsNewestFirst(compactions), [compactions]);
   const [openKey, setOpenKey] = React.useState<string | null>(null);
   const idPrefix = React.useId();
@@ -133,7 +135,7 @@ export const ContextCompactionsSection = React.memo(function ContextCompactionsS
               const markKey = `${mark.at}-${mark.headHash}`;
               const open = openKey === markKey;
               const bodyId = `${idPrefix}-cut-${String(index)}`;
-              const when = contextDateTimeOf(mark.at);
+              const when = contextDateTimeOf(mark.at, timeZone);
               return (
                 <li className="cl-cut" key={markKey}>
                   <button

@@ -33,6 +33,8 @@ import type {
 } from '../src/types/Models.ts';
 
 const { ContextMode } = await import('../src/ui/components/tabs/control/ContextMode.tsx');
+const { ContextCompactionsSection } = await import('../src/ui/components/tabs/control/ContextCompactionsSection.tsx');
+const { ContextHandoffSection } = await import('../src/ui/components/tabs/control/ContextHandoffSection.tsx');
 
 /** 六类完整用量行（顺序 = 服务端约定顺序）。 */
 const ROWS: ContextUsageReport['rows'] = [
@@ -401,6 +403,45 @@ test('更新时间：同内容再次采集时「更新于」仍前进，不随�
   await waitFor(() => {
     assert.ok(allTextOf(view.container).includes(`更新于 ${secondClock}`));
   });
+});
+
+test('时区变化：切点 / 便签日期随 timeZone prop 重算，不因原数据引用稳定被 memo 冻结', () => {
+  const stamp = '2026-07-15T12:00:00.000Z';
+  const mark = compaction({ at: stamp });
+  const cuts = render(
+    React.createElement(ContextCompactionsSection, { compactions: [mark], timeZone: 'Asia/Tokyo' }),
+  );
+  assert.ok(allTextOf(cuts.container.querySelector('.cl-cut-line2')).includes('21:00'));
+  cuts.rerender(
+    React.createElement(ContextCompactionsSection, { compactions: [mark], timeZone: 'America/New_York' }),
+  );
+  assert.ok(allTextOf(cuts.container.querySelector('.cl-cut-line2')).includes('08:00'));
+
+  const note: HandoffNoteLike = {
+    id: 'h1',
+    text: '下一步 B',
+    tags: [],
+    createdAt: stamp,
+    source: 'user',
+  };
+  const snapshot = snapshotOf(healthyKernel(), { handoff: [note], handoffAvailable: true });
+  const onNoteTextChange = (): void => {};
+  const onAddNote = (): void => {};
+  const handoffProps = {
+    snapshot,
+    noteText: '',
+    noteBusy: false,
+    onNoteTextChange,
+    onAddNote,
+  };
+  const handoff = render(
+    React.createElement(ContextHandoffSection, { ...handoffProps, timeZone: 'Asia/Tokyo' }),
+  );
+  assert.ok(allTextOf(handoff.container.querySelector('.cl-note-meta')).includes('21:00'));
+  handoff.rerender(
+    React.createElement(ContextHandoffSection, { ...handoffProps, timeZone: 'America/New_York' }),
+  );
+  assert.ok(allTextOf(handoff.container.querySelector('.cl-note-meta')).includes('08:00'));
 });
 
 /** 容器内文本（合并空白）。 */

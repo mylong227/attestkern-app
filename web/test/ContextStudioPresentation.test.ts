@@ -80,6 +80,46 @@ test('日期时间：有效值输出本地日期 + 24 小时时分；非法 / �
   assert.equal(contextClockOf(undefined), '');
 });
 
+test('系统时区变化：缓存按时区隔离；同 UTC 偏移、不同 DST 规则也不返回旧时间', () => {
+  const hadTz = Object.prototype.hasOwnProperty.call(process.env, 'TZ');
+  const originalTz = process.env.TZ;
+  const stamp = '2026-12-26T12:00:00.000Z';
+  const summer = '2026-07-15T12:00:00.000Z';
+  try {
+    process.env.TZ = 'Asia/Shanghai';
+    const shanghaiClock = contextClockOf(stamp);
+    const shanghaiRecord = contextDateTimeOf(stamp);
+    process.env.TZ = 'America/New_York';
+    const newYorkClock = contextClockOf(stamp);
+    const newYorkRecord = contextDateTimeOf(stamp);
+    assert.equal(shanghaiClock, '20:00');
+    assert.equal(newYorkClock, '07:00');
+    assert.ok(shanghaiRecord.includes('20:00'));
+    assert.ok(newYorkRecord.includes('07:00'));
+    assert.notEqual(shanghaiRecord, newYorkRecord);
+
+    // London 与 Abidjan 冬季同为 UTC+0；夏季 London 有 DST(+1)、Abidjan 没有。
+    // 如果缓存只按 UTC offset 做 key，这里会命中 London 的格式器而给出 13:00。
+    process.env.TZ = 'Europe/London';
+    assert.equal(contextClockOf(stamp), '12:00');
+    assert.equal(contextClockOf(summer), '13:00');
+    process.env.TZ = 'Africa/Abidjan';
+    assert.equal(contextClockOf(stamp), '12:00');
+    assert.equal(contextClockOf(summer), '12:00', '时区切换后不能复用旧时区 DST 规则的格式器');
+  } finally {
+    if (hadTz) process.env.TZ = originalTz;
+    else delete process.env.TZ;
+  }
+});
+
+test('显式 IANA 时区参数：可独立于运行环境格式化（ContextMode 每次渲染探测后传入）', () => {
+  const stamp = '2026-07-15T12:00:00.000Z';
+  assert.equal(contextClockOf(stamp, 'Asia/Tokyo'), '21:00');
+  assert.equal(contextClockOf(stamp, 'America/New_York'), '08:00');
+  assert.ok(contextDateTimeOf(stamp, 'Asia/Tokyo').includes('21:00'));
+  assert.ok(contextDateTimeOf(stamp, 'America/New_York').includes('08:00'));
+});
+
 test('样式契约：六个 data-key 的色段 / 色块都有背景规则，防止再次静默透明', () => {
   const css = readFileSync(fileURLToPath(new URL('../styles/context-studio.css', import.meta.url)), 'utf8');
   for (const key of CATEGORY_KEYS) {
