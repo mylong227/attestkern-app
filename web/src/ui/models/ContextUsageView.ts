@@ -6,6 +6,9 @@ import { TokenScaleFormatter } from './TokenScaleFormatter.ts';
 import { t } from '../i18n/I18n.ts';
 import { CONTEXT_SOURCE } from '@attestkern/app-contracts';
 
+/** 上下文预警阈值（%）：80，与设置里的触发预算量级一致，低于它不打扰。 */
+export const CONTEXT_CAPACITY_WARN_PERCENT = 80;
+
 /** 单行视图数据。 */
 export interface ContextUsageRowView {
   /** 分类键（React key 与图标映射用）。 */

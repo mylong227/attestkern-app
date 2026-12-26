@@ -94,6 +94,15 @@ export class SettingsController {
   }
 
   /**
+   * 打开工作台控制台并定位到「运行时」（上下文策略脚注链接的出口）。
+   * 方法经 MethodBinder 绑定，可稳定作为 ContextMode 的 prop 传给 React.memo 分区。
+   * @returns 无
+   */
+  public openRuntime(): void {
+    this.open('runtime');
+  }
+
+  /**
    * 切换界面语言：布局控制器管「模块态 + localStorage + App 状态」（即时生效），
    * 这里补「服务端配置落盘」——locale 与 model/approval 同走 `config.update` 持久化到
    * 用户级 attestkern.json（做成配置，跨设备一致；落盘失败只影响持久化，不回滚本次切换）。

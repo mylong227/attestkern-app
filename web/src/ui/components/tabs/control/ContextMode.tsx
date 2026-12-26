@@ -1,15 +1,12 @@
-// 上下文模式（Context）：六类构成 + 内核策略 + 压缩切点 + 交接便签。
+// 上下文模式（Context）：用量主卡 + 内核策略矩阵 + 压缩切点时间线 + 交接便签。
 //
-// 诚实语义（设计 §5.6）：估算标「估算」；没有压缩写「尚未压缩」；审计未记录写
-// 「未记录审计」而不是「全部通过」。
+// 诚实语义不随版式改变：估算标「估算」；没有压缩写「尚未压缩」；审计未记录写
+// 「未记录审计」而不是「全部通过」；缓存未上报不等于低于下限。
 //
-// 2026-11-11 控制台 antd 化：卡片/按钮/折叠/输入/空态/错误态全部换成 antd 组件，
-// 只保留「六类构成条」这一处自绘图形（antd 没有按比例堆叠的分段条）。
-//
-// 2026-11-28 S-2 稳定化（用户报「tick 驱动的面板跳变」）：快照每 tick 重取一次，服务端
-// 每次回新对象——内容没变引用也变，整树陪跑重渲染。现在①快照经 contextFingerprintOf
-// 内容指纹稳定化（内容没变 ⇒ 复用旧引用）；②四个分区抽成 memo 组件，props 引用稳定即
-// 跳过重渲染；③构成条 flex-grow 加过渡（S-3，消「跳宽」闪动感）。
+// 2026-12-26 视觉重设计（Context Ledger，仅设计稿落地）：
+//   · 顶部主条按「占窗口」画用量（38.1%），六类图例另标「占已用」；
+//   · 分类色认 row.key 的稳定 data-key，不再拼展示文案类名；
+//   · 保留 2026-11-28 S-2 的内容指纹稳定化与 React.memo 分区；布局改为「先结论、再诊断、后处置」。
 
 import { errorMessageOf } from '../../../../core/ErrorText.ts';
 import * as React from 'react';
@@ -17,33 +14,40 @@ import type { ReactElement } from 'react';
 // 子路径导入（不走 barrel，理由见 vite.config.ts「分块改造」注释）。
 import Alert from 'antd/es/alert';
 import Button from 'antd/es/button';
-import Collapse from 'antd/es/collapse';
-import Descriptions from 'antd/es/descriptions';
-import Divider from 'antd/es/divider';
-import Flex from 'antd/es/flex';
-import Input from 'antd/es/input';
-import List from 'antd/es/list';
 import Skeleton from 'antd/es/skeleton';
-import Space from 'antd/es/space';
-import Typography from 'antd/es/typography';
 import { t } from '../../../i18n/I18n.ts';
 import { contextRowLabelOf } from '../../../models/KernelTextOverrides.ts';
 import { contextFingerprintOf } from '../../../models/ContextFingerprint.ts';
 import { useApp } from '../../../Context.ts';
 import { icon } from '../../../kit/Icon.tsx';
-import { timeOf } from '../../../Format.ts';
 import type {
   CompactionMarkLike,
   ContextCacheStat,
   ContextStudioSnapshotLike,
+  ContextUsageReport,
+  HandoffNoteLike,
   KernelContextViewLike,
 } from '../../../../types/Models.ts';
 import { EmptyState } from '../../../kit/EmptyState.tsx';
-import { PanelSection } from '../../../kit/PanelSection.tsx';
-import { StatusTag } from '../../../kit/StatusTag.tsx';
-import type { StatusKind } from '../../../kit/StatusTag.tsx';
 import { useContextStudio } from './UseContextStudio.ts';
 import { CONTEXT_SOURCE } from '@attestkern/app-contracts';
+import {
+  CONTEXT_CAPACITY_WARN_PERCENT,
+  ContextUsageView,
+} from '../../../models/ContextUsageView.ts';
+import {
+  contextCategoryKeyOf,
+  contextClockOf,
+  contextCompactTokenText,
+  contextDateTimeOf,
+  contextIntegerText,
+  contextPercentNumberText,
+  contextPercentText,
+  contextRatioPercentText,
+  isCacheGuardBelowFloor,
+  sortCompactionsNewestFirst,
+  sortHandoffNewestFirst,
+} from '../../../models/ContextStudioPresentation.ts';
 
 /** 上下文模式入参。 */
 export interface ContextModeProps {
@@ -51,17 +55,32 @@ export interface ContextModeProps {
   readonly threadId: string | null;
   /** 本 tab 是否活跃。 */
   readonly active: boolean;
+  /** 当前会话名（缺省不显示；只用于概览卡标题，不参与快照指纹）。 */
+  readonly sessionLabel?: string | undefined;
+  /** 当前会话是否运行中（运行中的会话不可立即压缩）。 */
+  readonly sessionRunning?: boolean | undefined;
+  /** 打开「设置 → 运行时」入口（缺省时页脚链接禁用）。 */
+  readonly onOpenSettings?: (() => void) | undefined;
 }
 
 /**
- * 快照来源 → 徽标语义（实测=成功、估算=中性、无数据=警告）。
+ * 快照来源的展示文案（来源不是健康状态：实测 / 估算都用中性描边）。
  * @param source 快照来源。
- * @returns StatusTag 的语义档。
+ * @returns 徽标文案。
  */
-function sourceStatusKind(source: ContextStudioSnapshotLike['report']['source']): StatusKind {
-  if (source === CONTEXT_SOURCE.measured) return 'ok';
-  if (source === 'estimated') return 'neutral';
-  return 'warn';
+function sourceLabelOf(source: ContextUsageReport['source']): string {
+  if (source === CONTEXT_SOURCE.measured) return t('实测');
+  if (source === CONTEXT_SOURCE.estimated) return t('估算');
+  return t('无数据');
+}
+
+/**
+ * 快照来源徽标的语义类：只有无数据用警示色，实测 / 估算都是中性来源元信息。
+ * @param source 快照来源。
+ * @returns className。
+ */
+function sourceTagClassOf(source: ContextUsageReport['source']): string {
+  return source === CONTEXT_SOURCE.empty ? 'cl-tag cl-tag--warn' : 'cl-tag cl-tag--neutral';
 }
 
 /**
@@ -84,27 +103,42 @@ function kernelEnabled(kernel: KernelContextViewLike): boolean {
 }
 
 /**
- * 内核上下文徽标语义：语义召回降档 = 警告（不是正常），有开关 = 成功，全关 = 中性。
+ * 内核上下文徽标语义：语义召回降档或缓存低于下限 = 警告（不是正常），有开关 = 成功，全关 = 中性。
  * @param kernel 内核上下文视图
- * @returns StatusTag 语义档
+ * @param cache 会话缓存统计（判断缓存守卫是否低于下限）
+ * @returns 语义档
  */
-function kernelStatusKind(kernel: KernelContextViewLike): StatusKind {
+function kernelStatusKind(kernel: KernelContextViewLike, cache: ContextCacheStat): 'ok' | 'warn' | 'neutral' {
   if (kernel.semanticRecall.degraded) return 'warn';
+  if (isCacheGuardBelowFloor(kernel.contextPolicy.cacheGuardFloor, cache.hitRate)) return 'warn';
   return kernelEnabled(kernel) ? 'ok' : 'neutral';
 }
 
 /**
  * 内核上下文徽标文案（与 {@link kernelStatusKind} 同源，避免色与字互相矛盾）。
  * @param kernel 内核上下文视图
+ * @param cache 会话缓存统计
  * @returns 徽标文案
  */
-function kernelStatusLabel(kernel: KernelContextViewLike): string {
+function kernelStatusLabel(kernel: KernelContextViewLike, cache: ContextCacheStat): string {
   if (kernel.semanticRecall.degraded) return t('降档运行');
+  if (isCacheGuardBelowFloor(kernel.contextPolicy.cacheGuardFloor, cache.hitRate)) return t('缓存低于下限');
   return kernelEnabled(kernel) ? t('按配置启用') : t('全部关闭');
 }
 
 /**
- * 布尔开关 → 「开 / 关」。
+ * 内核徽标语义档 → 标签的样式类。
+ * @param kind 语义档
+ * @returns className
+ */
+function statusTagClassOf(kind: 'ok' | 'warn' | 'neutral'): string {
+  if (kind === 'warn') return 'cl-tag cl-tag--warn';
+  if (kind === 'ok') return 'cl-tag cl-tag--ok';
+  return 'cl-tag cl-tag--neutral';
+}
+
+/**
+ * 布尔开关 → 「已启用 / 未启用」。
  * @param value 开关值
  * @returns 文案
  */
@@ -122,19 +156,6 @@ function modeText(mode: 'off' | 'model'): string {
 }
 
 /**
- * 检索供给一行：未启用，或 BM25 + 单步预算（未配置时如实说「内核默认」）。
- * @param retrieval 检索视图
- * @returns 文案
- */
-function retrievalText(retrieval: KernelContextViewLike['retrievalContext']): string {
-  if (retrieval.mode === 'off') return t('未启用');
-  const snippets =
-    retrieval.maxSnippets === undefined ? t('内核默认') : String(retrieval.maxSnippets);
-  const tokens = retrieval.maxTokens === undefined ? t('内核默认') : String(retrieval.maxTokens);
-  return t('BM25 · 单步 ≤{n} 条 / ≤{k} token', { n: snippets, k: tokens });
-}
-
-/**
  * 语义召回一行：降档必须显式说出（不能读成「未启用」）。
  * @param recall 语义召回视图
  * @returns 文案
@@ -147,74 +168,175 @@ function semanticRecallText(recall: KernelContextViewLike['semanticRecall']): st
 
 /**
  * 缓存守卫一行：未设下限 = 未启用；设了则带当前命中率（未上报显示「未上报」）。
- * @param floor 命中率下限
+ * 下限在内核契约里是 0–1 的比例，展示统一乘 100 并加百分号。
+ * @param floor 命中率下限（0–1）
  * @param cache 会话缓存统计
  * @returns 文案
  */
 function cacheGuardText(floor: number | undefined, cache: ContextCacheStat): string {
   if (floor === undefined) return t('未启用');
-  const rate = cache.hitRate === undefined ? t('未上报') : `${String(cache.hitRate)}%`;
-  return t('命中率下限 {floor} · 当前 {rate}', { floor: String(floor), rate });
+  const rate = cache.hitRate === undefined ? t('未上报') : contextPercentText(cache.hitRate);
+  return t('命中率下限 {floor} · 当前 {rate}', { floor: contextRatioPercentText(floor), rate });
 }
 
-/** 「本轮构成」分区的入参。 */
-interface CompositionSectionProps {
+/** 「上下文用量」主卡的入参。 */
+interface OverviewSectionProps {
   /** 用量报告（引用稳定：内容没变就是同一个对象）。 */
-  readonly report: ContextStudioSnapshotLike['report'];
+  readonly report: ContextUsageReport;
+  /** 快照采集时间（用于卡片标题行的「更新于」）。 */
+  readonly collectedAt: string;
+  /** 当前会话名（空串不渲染）。 */
+  readonly sessionLabel?: string | undefined;
   /** 立即压缩进行中。 */
   readonly compacting: boolean;
+  /** 当前会话运行中（立即压缩禁用，并说明原因）。 */
+  readonly running: boolean;
   /** 立即压缩（二次确认在回调内）。 */
   readonly onCompact: () => void;
 }
 
-/** 「本轮构成」分区：token 预算 + 六类构成条 + 压缩动作。内容不变不重渲染。 */
-const CompositionSection = React.memo(function CompositionSection(
-  props: CompositionSectionProps,
-): ReactElement {
-  const { report, compacting, onCompact } = props;
-  const sourceLabel =
-    report.source === CONTEXT_SOURCE.measured
-        ? t('实测')
-        : report.source === CONTEXT_SOURCE.estimated
-          ? t('估算')
-          : t('无数据');
+/**
+ * 「上下文用量」主卡：窗口利用率主条 + 六类图例 + 压缩动作。
+ * 内容不变不重渲染（report 经指纹稳定化后才传入）。
+ * @param props OverviewSectionProps
+ * @returns 主卡节点
+ */
+const OverviewSection = React.memo(function OverviewSection(props: OverviewSectionProps): ReactElement {
+  const { report, collectedAt, sessionLabel, compacting, running, onCompact } = props;
+  const view = React.useMemo(() => new ContextUsageView(report), [report]);
+  const warning = view.barPercent >= CONTEXT_CAPACITY_WARN_PERCENT;
+  const hasUsage = !view.isEmpty;
+  const rowsWithTokens = report.rows.filter((row) => row.tokens > 0);
+  const usedText = contextIntegerText(report.usedTokens);
+  const windowText = contextIntegerText(report.windowTokens);
+  const remainingTokens = Math.max(0, report.windowTokens - report.usedTokens);
+  const remainingPercent = Math.max(0, 100 - Math.min(100, Math.max(0, report.percent)));
+  const clock = contextClockOf(collectedAt);
+  const session = sessionLabel?.trim() ?? '';
+  const rowsAria = report.rows
+    .map((row) => `${contextRowLabelOf(String(row.key), row.label)} ${contextPercentText(row.percent)}`)
+    .join(' · ');
+  const trackAria = t('已用上下文 {used} / {limit} token，占窗口 {percent}。六类构成占已用：{rows}。', {
+    used: usedText,
+    limit: windowText,
+    percent: contextPercentText(report.percent),
+    rows: rowsAria,
+  });
+  const compactNote = running
+    ? t('当前会话正在运行，结束本轮后才能压缩')
+    : !hasUsage
+      ? t('还没有可压缩的上下文')
+      : t('仅对空闲会话生效 · 写回压缩游标，不是仅刷新显示');
+
   return (
-    <PanelSection
-      title={t('本轮构成')}
-      extra={<StatusTag status={sourceStatusKind(report.source)}>{sourceLabel}</StatusTag>}
-    >
-      <Flex vertical gap={12}>
-        <Typography.Text type="secondary" className="mono">
-          {report.usedTokens.toLocaleString()} / {report.windowTokens.toLocaleString()} · {report.percent}%
-        </Typography.Text>
-        <div className="control-usage" role="img" aria-label={t('六类构成')}>
-          {report.rows.map((row) => (
-            <div
-              key={row.key}
-              className={`control-usage__seg control-usage__seg--${row.key ?? 'other'}`}
-              style={{ flexGrow: Math.max(row.tokens, 0) }}
-              title={`${contextRowLabelOf(String(row.key), row.label)} ${row.tokens.toLocaleString()}（${row.percent}%）`}
-            />
-          ))}
+    <section className="cl-card cl-overview" aria-labelledby="cl-overview-title">
+      <header className="cl-card-head">
+        <div className="cl-title-row">
+          <h2 className="cl-card-title" id="cl-overview-title">{t('上下文用量')}</h2>
+          {session === '' ? null : <span className="cl-inline-session" title={session}>{session}</span>}
         </div>
-        <Space wrap size={16}>
-          {report.rows.map((row) => (
-            <Typography.Text key={row.key} type="secondary">
-              {contextRowLabelOf(String(row.key), row.label)} <span className="mono">{row.percent}%</span>
-            </Typography.Text>
-          ))}
-        </Space>
-        <Divider dashed style={{ margin: 0, borderBlockStartColor: 'var(--border-soft)' }} />
-        <Flex align="center" wrap gap={12}>
-          <Button danger icon={icon('archive', { size: 14 })} loading={compacting} onClick={onCompact}>
-            {compacting ? t('压缩中…') : t('立即压缩')}
-          </Button>
-          <Typography.Text type="secondary">
-            {t('只对空闲会话生效；会写回压缩游标，不是仅刷新显示。')}
-          </Typography.Text>
-        </Flex>
-      </Flex>
-    </PanelSection>
+        <div className="cl-head-meta">
+          <span className={sourceTagClassOf(report.source)}>{sourceLabelOf(report.source)}</span>
+          {clock === '' ? null : (
+            <span>{t('更新于 {time}', { time: clock })}</span>
+          )}
+        </div>
+      </header>
+      <div className="cl-overview-main">
+        <div className="cl-capacity">
+          <div className="cl-kicker">{t('已用上下文')}</div>
+          <div className={`cl-figure${warning ? ' cl-figure--warn' : ''}`}>
+            <strong>{contextPercentNumberText(report.percent)}</strong>
+            <span className="cl-figure-unit">%</span>
+          </div>
+          <div className="cl-token-line">
+            <strong>{usedText}</strong>{t(' / {total} token', { total: windowText })}
+          </div>
+          <div className="cl-remaining">
+            {t('余量 {tokens} token（{percent}）', {
+              tokens: contextIntegerText(remainingTokens),
+              percent: contextPercentText(remainingPercent),
+            })}
+          </div>
+        </div>
+        <div className="cl-gauge">
+          <div className="cl-gauge-head">
+            <span className="cl-gauge-label">{t('上下文窗口 · {tokens} token', { tokens: windowText })}</span>
+            <span className="cl-gauge-method">{t('按窗口占比')}</span>
+          </div>
+          <div className={`cl-track-wrap${warning ? ' cl-track-wrap--warn' : ''}`}>
+            <div className="cl-track" role="img" aria-label={trackAria}>
+              {hasUsage && rowsWithTokens.length > 0 && view.barPercent > 0 ? (
+                <div className="cl-track-fill" style={{ width: `${String(view.barPercent)}%` }}>
+                  {rowsWithTokens.map((row) => {
+                    const label = contextRowLabelOf(String(row.key), row.label);
+                    return (
+                      <span
+                        key={row.key}
+                        className="cl-segment"
+                        data-key={contextCategoryKeyOf(String(row.key))}
+                        style={{ flexGrow: Math.max(row.tokens, 0) }}
+                        title={`${label} ${contextIntegerText(row.tokens)} token (${contextPercentText(row.percent)})`}
+                      />
+                    );
+                  })}
+                </div>
+              ) : null}
+            </div>
+            <div className="cl-threshold" style={{ left: `${String(CONTEXT_CAPACITY_WARN_PERCENT)}%` }}>
+              <span>{t('预警线 {percent}%', { percent: CONTEXT_CAPACITY_WARN_PERCENT })}</span>
+            </div>
+          </div>
+          <div className="cl-legend-block">
+            <div className="cl-legend-head">
+              <strong>{t('六类构成')}</strong>
+              <span>{t('占已用 {tokens} token', { tokens: usedText })}</span>
+            </div>
+            {hasUsage ? (
+              <div className="cl-legend">
+                {report.rows.map((row) => (
+                  <div className="cl-legend-item" key={row.key}>
+                    <span className="cl-swatch" data-key={contextCategoryKeyOf(String(row.key))} aria-hidden="true" />
+                    <span className="cl-legend-label">{contextRowLabelOf(String(row.key), row.label)}</span>
+                    <span className="cl-legend-value">
+                      <span className="cl-legend-pct">{contextPercentText(row.percent)}</span>
+                      <span className="cl-legend-count">{contextCompactTokenText(row.tokens)}</span>
+                    </span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="cl-legend-empty">{t('发送消息后开始计量')}</div>
+            )}
+          </div>
+        </div>
+      </div>
+      {warning ? (
+        <div className="cl-warning" role="status">
+          {icon('alert', { size: 15 })}
+          <span>
+            <strong>{t('接近窗口上限。')}</strong>
+            {' '}
+            {t('建议先写一条交接便签，再压缩较早历史。')}
+          </span>
+        </div>
+      ) : null}
+      <footer className="cl-overview-foot">
+        <div className="cl-compact-note">
+          <span>{compactNote}</span>
+        </div>
+        <button
+          type="button"
+          className={`cl-btn${warning ? ' cl-btn--primary' : ''}`}
+          disabled={compacting || running || !hasUsage}
+          aria-busy={compacting ? true : undefined}
+          onClick={onCompact}
+        >
+          {compacting ? <span className="cl-spinner" aria-hidden="true" /> : icon('archive', { size: 14 })}
+          <span>{compacting ? t('压缩中…') : t('立即压缩')}</span>
+        </button>
+      </footer>
+    </section>
   );
 });
 
@@ -224,96 +346,273 @@ interface KernelPolicySectionProps {
   readonly kernel: KernelContextViewLike;
   /** 会话缓存统计（缓存守卫行的命中率）。 */
   readonly cache: ContextCacheStat;
+  /** 打开「设置 → 运行时」入口；缺省时设置链接不可用。 */
+  readonly onOpenSettings?: (() => void) | undefined;
 }
 
-/** 「内核上下文策略」分区：检索/召回/降档/缓存守卫生效值。内容不变不重渲染。 */
+/**
+ * 「内核上下文策略」分区：两列项目—生效值矩阵；降档行与低于下限的缓存守卫显式标出。
+ * 内容不变不重渲染。
+ * @param props KernelPolicySectionProps
+ * @returns 分区节点
+ */
 const KernelPolicySection = React.memo(function KernelPolicySection(
   props: KernelPolicySectionProps,
 ): ReactElement {
-  const { kernel, cache } = props;
+  const { kernel, cache, onOpenSettings } = props;
+  const retrieval = kernel.retrievalContext;
+  const policy = kernel.contextPolicy;
+  const semantic = kernel.semanticRecall;
+  const snippets = retrieval.maxSnippets === undefined ? t('内核默认') : String(retrieval.maxSnippets);
+  const tokens = retrieval.maxTokens === undefined ? t('内核默认') : String(retrieval.maxTokens);
+  const belowFloor = isCacheGuardBelowFloor(policy.cacheGuardFloor, cache.hitRate);
+  const kind = kernelStatusKind(kernel, cache);
+  const label = kernelStatusLabel(kernel, cache);
+
   return (
-    <PanelSection
-      title={t('内核上下文策略')}
-      extra={<StatusTag status={kernelStatusKind(kernel)}>{kernelStatusLabel(kernel)}</StatusTag>}
-    >
-      <Flex vertical gap={10}>
-        <Descriptions
-          className="control-kernel-context"
-          size="small"
-          column={1}
-          colon={false}
-          items={[
-            {
-              key: 'retrieval',
-              label: t('检索供给'),
-              children: retrievalText(kernel.retrievalContext),
-            },
-            {
-              key: 'rewrite',
-              label: t('查询改写 / 精排'),
-              children: t('改写 {rewrite} · 精排 {rerank}', {
-                rewrite: modeText(kernel.retrievalContext.rewriter),
-                rerank: modeText(kernel.retrievalContext.rerank),
-              }),
-            },
-            {
-              key: 'semantic',
-              label: t('语义召回'),
-              children: semanticRecallText(kernel.semanticRecall),
-            },
-            {
-              key: 'ladder',
-              label: t('降档阶梯'),
-              children: t('激进裁剪 {a} · 强制压缩 {b}', {
-                a: onOffText(kernel.contextPolicy.shapersAggressive),
-                b: onOffText(kernel.contextPolicy.compactionForce),
-              }),
-            },
-            {
-              key: 'guard',
-              label: t('缓存守卫'),
-              children: cacheGuardText(kernel.contextPolicy.cacheGuardFloor, cache),
-            },
-          ]}
-        />
-        <Typography.Text type="secondary">
-          {t('以上是内核 alpha.19 上下文三段的生效值；入口在「设置 → 运行时 → 上下文与检索」。')}
-        </Typography.Text>
-      </Flex>
-    </PanelSection>
+    <section className="cl-card cl-policy" aria-labelledby="cl-policy-title">
+      <header className="cl-card-head">
+        <div className="cl-title-row">
+          <h2 className="cl-card-title" id="cl-policy-title">{t('内核上下文策略')}</h2>
+        </div>
+        <span className={statusTagClassOf(kind)}>{label}</span>
+      </header>
+      <div className="cl-policy-list">
+        <div className="cl-policy-row">
+          <span className="cl-policy-label">{t('检索供给')}</span>
+          <span className="cl-policy-value">
+            {retrieval.mode === 'off' ? (
+              <span className="cl-policy-value--off">{t('未启用')}</span>
+            ) : (
+              <>
+                <strong>BM25</strong>
+                <span className="cl-sep"> · </span>
+                <span>{t('单步 ≤{n} 条 / ≤{k} token', { n: snippets, k: tokens })}</span>
+              </>
+            )}
+          </span>
+        </div>
+        <div className="cl-policy-row">
+          <span className="cl-policy-label">{t('查询改写 / 精排')}</span>
+          <span className="cl-policy-value">
+            <span className={retrieval.rewriter === 'off' ? 'cl-is-off' : undefined}>
+              {t('改写 {mode}', { mode: modeText(retrieval.rewriter) })}
+            </span>
+            <span className="cl-sep"> · </span>
+            <span className={retrieval.rerank === 'off' ? 'cl-is-off' : undefined}>
+              {t('精排 {mode}', { mode: modeText(retrieval.rerank) })}
+            </span>
+          </span>
+        </div>
+        <div className={`cl-policy-row${semantic.degraded ? ' cl-policy-row--warn' : ''}`}>
+          <span className="cl-policy-label">{t('语义召回')}</span>
+          <span className={`cl-policy-value${semantic.degraded ? ' cl-policy-value--warn' : ''}`}>
+            {semantic.degraded ? icon('alert', { size: 13 }) : null}
+            <span>{semanticRecallText(semantic)}</span>
+          </span>
+        </div>
+        <div className="cl-policy-row">
+          <span className="cl-policy-label">{t('降档阶梯')}</span>
+          <span className="cl-policy-value">
+            <span className={policy.shapersAggressive ? undefined : 'cl-is-off'}>
+              {t('激进裁剪 {mode}', { mode: onOffText(policy.shapersAggressive) })}
+            </span>
+            <span className="cl-sep"> · </span>
+            <span className={policy.compactionForce ? undefined : 'cl-is-off'}>
+              {t('强制压缩 {mode}', { mode: onOffText(policy.compactionForce) })}
+            </span>
+          </span>
+        </div>
+        <div className="cl-policy-row">
+          <span className="cl-policy-label">{t('缓存守卫')}</span>
+          <span className="cl-policy-value">
+            <span>{cacheGuardText(policy.cacheGuardFloor, cache)}</span>
+            {belowFloor ? <span className="cl-policy-flag">{t('低于下限')}</span> : null}
+          </span>
+        </div>
+      </div>
+      <footer className="cl-policy-foot">
+        <span>{t('内核生效值')}</span>
+        <button
+          type="button"
+          className="cl-link"
+          disabled={onOpenSettings === undefined}
+          onClick={onOpenSettings}
+        >
+          {t('设置 → 运行时 → 上下文与检索')}
+          {icon('external-link', { size: 12 })}
+        </button>
+      </footer>
+    </section>
   );
 });
 
 /** 「压缩切点」分区的入参。 */
 interface CompactionsSectionProps {
-  /** 压缩记录（时间顺序）。 */
+  /** 压缩记录（服务端时间升序）。 */
   readonly compactions: readonly CompactionMarkLike[];
 }
 
-/** 「压缩切点」分区：压缩历史时间线（流内压缩注的详情家在这里）。内容不变不重渲染。 */
+/**
+ * 折叠项标题的入参。
+ */
+interface CompactionBodyProps {
+  readonly mark: CompactionMarkLike;
+}
+
+/**
+ * 压缩审计徽标语义：无证据 = 警告（不是通过）；有证据按 `ok` 分通过 / 有缺失。
+ * @param mark 压缩记录
+ * @returns 语义档
+ */
+function auditStatusKind(mark: CompactionMarkLike): 'ok' | 'warn' {
+  if (mark.audit === undefined) return 'warn';
+  return mark.audit.ok ? 'ok' : 'warn';
+}
+
+/**
+ * 压缩审计徽标文案（与 {@link auditStatusKind} 同源）。
+ * @param mark 压缩记录
+ * @returns 文案
+ */
+function auditStatusText(mark: CompactionMarkLike): string {
+  if (mark.audit === undefined) return t('未记录审计');
+  return mark.audit.ok ? t('审计通过') : t('审计有缺失');
+}
+
+/**
+ * 一条压缩记录的展开体：先摘要，再审计核对，最后是指纹与触发信号。
+ * @param props 压缩记录
+ * @returns 展开体节点
+ */
+function CompactionBody(props: CompactionBodyProps): ReactElement {
+  const { mark } = props;
+  return (
+    <div className="cl-compaction-body">
+      <div className="cl-summary">
+        <span className="cl-summary-label">{t('压缩摘要')}</span>
+        <p className="cl-summary-text">{mark.summary}</p>
+      </div>
+      {mark.audit === undefined ? null : (
+        <div className="cl-audit">
+          {mark.audit.missing.length === 0 ? (
+            <div className="cl-audit-ok">
+              {icon('check', { size: 13 })}
+              <span>{t('关键状态全部在场。')}</span>
+            </div>
+          ) : null}
+          <div className="cl-audit-detail">
+            {t('审计核对：{files} 个文件 / {commands} 条命令 / {todos} 项待办', {
+              files: String(mark.audit.checked.editedFiles),
+              commands: String(mark.audit.checked.commands),
+              todos: String(mark.audit.checked.openTodos),
+            })}
+          </div>
+          {mark.audit.missing.length === 0 ? null : (
+            <ul className="cl-audit-missing">
+              {mark.audit.missing.map((item) => <li key={item}>{item}</li>)}
+            </ul>
+          )}
+        </div>
+      )}
+      {mark.signals === undefined ? null : (
+        <div className="cl-signals">
+          {t(
+            '触发信号：预算 {ratio} · 轮数 {turns} · 工具占比 {share} · 重复率 {rep}；组合规则{combined}',
+            {
+              ratio: String(mark.signals.budgetRatio),
+              turns: String(mark.signals.turns),
+              share: String(mark.signals.toolResultShare),
+              rep: String(mark.signals.repetitionRate),
+              combined: mark.signals.combinedWouldTrigger ? t('建议触发') : t('不建议触发'),
+            },
+          )}
+        </div>
+      )}
+      <div className="cl-hash">
+        <span>{t('前缀指纹')}</span>
+        <code>{mark.headHash}</code>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * 「压缩切点」分区：最新在上的时间线；整行按钮展开摘要与审计证据。
+ * 内容不变不重渲染；展开态是组件本地 UI 状态，不写回快照。
+ * @param props CompactionsSectionProps
+ * @returns 分区节点
+ */
 const CompactionsSection = React.memo(function CompactionsSection(
   props: CompactionsSectionProps,
 ): ReactElement {
   const { compactions } = props;
+  const ordered = React.useMemo(() => sortCompactionsNewestFirst(compactions), [compactions]);
+  const [openKey, setOpenKey] = React.useState<string | null>(null);
+  const idPrefix = React.useId();
+
   return (
-    <PanelSection title={t('压缩切点')}>
-      {compactions.length === 0 ? (
-        <Typography.Text type="secondary">
-          {t('尚未压缩。当会话接近窗口预算时，内核会把较早历史折叠为摘要，切点会出现在这里。')}
-        </Typography.Text>
+    <section className="cl-card cl-cuts" aria-labelledby="cl-cuts-title">
+      <header className="cl-card-head">
+        <div className="cl-title-row">
+          <h2 className="cl-card-title" id="cl-cuts-title">{t('压缩切点')}</h2>
+        </div>
+        <span className="cl-head-count">{t('{n} 次记录', { n: ordered.length })}</span>
+      </header>
+      {ordered.length === 0 ? (
+        <div className="cl-timeline-empty">
+          <span>
+            {t('尚未压缩。当会话接近窗口预算时，内核会把较早历史折叠为摘要，切点会出现在这里。')}
+          </span>
+        </div>
       ) : (
-        <Collapse
-          ghost
-          size="small"
-          expandIconPlacement="end"
-          items={compactions.map((mark, index) => ({
-            key: `${mark.at}-${String(index)}`,
-            label: <CompactionLabel mark={mark} />,
-            children: <CompactionBody mark={mark} />,
-          }))}
-        />
+        <>
+          <ol className="cl-timeline">
+            {ordered.map((mark, index) => {
+              const markKey = `${mark.at}-${mark.headHash}`;
+              const open = openKey === markKey;
+              const bodyId = `${idPrefix}-cut-${String(index)}`;
+              const when = contextDateTimeOf(mark.at);
+              return (
+                <li className="cl-cut" key={markKey}>
+                  <button
+                    type="button"
+                    className="cl-cut-trigger"
+                    aria-expanded={open}
+                    aria-controls={open ? bodyId : undefined}
+                    onClick={() => {
+                      setOpenKey(open ? null : markKey);
+                    }}
+                  >
+                    <span className="cl-cut-rail" aria-hidden="true"><span className="cl-cut-dot" /></span>
+                    <span className="cl-cut-main">
+                      <span className="cl-cut-line1">
+                        <span className="cl-cut-title">{t('第 {n} 轮后', { n: mark.turnIndex + 1 })}</span>
+                        <span className={auditStatusKind(mark) === 'ok' ? 'cl-tag cl-tag--ok' : 'cl-tag cl-tag--warn'}>
+                          {auditStatusText(mark)}
+                        </span>
+                      </span>
+                      <span className="cl-cut-line2">
+                        {when === '' ? null : <span>{when}</span>}
+                        {when === '' ? null : <span className="cl-sep"> · </span>}
+                        <span className="cl-fold">{t('折叠 {n} 条', { n: mark.compactedUpTo })}</span>
+                      </span>
+                    </span>
+                    {icon('chevron-down', { size: 15, className: 'cl-cut-chev' })}
+                  </button>
+                  {open ? (
+                    <div className="cl-cut-expanded" id={bodyId}>
+                      <CompactionBody mark={mark} />
+                    </div>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ol>
+          <div className="cl-cuts-foot">{t('展开查看压缩摘要、触发信号与审计证据')}</div>
+        </>
       )}
-    </PanelSection>
+    </section>
   );
 });
 
@@ -331,75 +630,102 @@ interface HandoffSectionProps {
   readonly onAddNote: () => void;
 }
 
-/** 「交接便签」分区：跨压缩存活的工作区便签。内容不变不重渲染。 */
+/**
+ * 「交接便签」分区：左列先读已有便签（最新在上），右列再写新便签；窄屏先列后写。
+ * 内容不变不重渲染。
+ * @param props HandoffSectionProps
+ * @returns 分区节点
+ */
 const HandoffSection = React.memo(function HandoffSection(props: HandoffSectionProps): ReactElement {
   const { snapshot, noteText, noteBusy, onNoteTextChange, onAddNote } = props;
+  const notes: readonly HandoffNoteLike[] = React.useMemo(
+    () => sortHandoffNewestFirst(snapshot.handoff),
+    [snapshot.handoff],
+  );
+  const inputId = React.useId();
+  const canSubmit = noteText.trim() !== '' && !noteBusy;
+
   return (
-    <PanelSection title={t('交接便签')}>
+    <section className="cl-card cl-handoff" aria-labelledby="cl-handoff-title">
+      <header className="cl-card-head">
+        <div className="cl-title-row">
+          <h2 className="cl-card-title" id="cl-handoff-title">{t('交接便签')}</h2>
+          <span className="cl-head-count">{t('{n} 条', { n: notes.length })}</span>
+        </div>
+        <span className="cl-head-count">{t('工作区级')}</span>
+      </header>
       {snapshot.handoffAvailable ? (
-        <Flex vertical gap={12}>
-          <Typography.Text type="secondary">
-            {t('工作区级便签；压缩摘要会自动带上最新一条，重置后仍能恢复「做到哪、下一步」。')}
-          </Typography.Text>
-          <Flex vertical gap={8}>
-            <Typography.Text type="secondary">{t('写一条交接便签')}</Typography.Text>
-            <Input.TextArea
-              rows={3}
-              maxLength={2000}
-              showCount
-              value={noteText}
-              placeholder={t('例：已完成 A；下一步 B；约束：不要改 C。')}
-              aria-label={t('写一条交接便签')}
-              onChange={(event) => onNoteTextChange(event.target.value)}
-            />
-            <Flex align="center" wrap gap={12}>
-              <Button
-                type="primary"
-                icon={icon('pencil', { size: 14 })}
-                disabled={noteText.trim() === '' || noteBusy}
-                loading={noteBusy}
-                onClick={onAddNote}
-              >
-                {noteBusy ? t('写入中…') : t('写入便签')}
-              </Button>
-              {snapshot.handoff.length === 0 ? (
-                <Typography.Text type="secondary">{t('便签通道已接线，但还没有便签。')}</Typography.Text>
-              ) : null}
-            </Flex>
-          </Flex>
-          {snapshot.handoff.length === 0 ? null : (
-            <List
-              size="small"
-              split={false}
-              dataSource={[...snapshot.handoff]}
-              renderItem={(note) => (
-                <List.Item>
-                  <List.Item.Meta
-                    title={<Typography.Text>{note.text}</Typography.Text>}
-                    description={
-                      <Typography.Text type="secondary" className="mono">
-                        {timeOf(Date.parse(note.createdAt))}
-                        {note.tags.length > 0 ? ` · ${note.tags.join('、')}` : ''}
-                      </Typography.Text>
-                    }
-                  />
-                </List.Item>
+        <>
+          <p className="cl-desc">{t('压缩摘要会自动带上最新一条，重置后仍能恢复「做到哪、下一步」。')}</p>
+          <div className="cl-handoff-split">
+            <div className="cl-notes">
+              <div className="cl-subhead">
+                <strong>{t('最近的便签')}</strong>
+                <span>{t('新 → 旧')}</span>
+              </div>
+              {notes.length === 0 ? (
+                <div className="cl-notes-empty">
+                  {t('还没有交接便签。写下「做到哪、下一步」，下一次压缩会自动带上。')}
+                </div>
+              ) : (
+                notes.map((note, index) => {
+                  const when = contextDateTimeOf(note.createdAt);
+                  return (
+                    <article className="cl-note" key={note.id}>
+                      <div className="cl-note-meta">
+                        {index === 0 ? <span className="cl-note-fresh">{t('最新')}</span> : null}
+                        {when === '' ? null : <time dateTime={note.createdAt}>{when}</time>}
+                        {note.tags.length === 0 ? null : (
+                          <span className="cl-note-tags">
+                            {note.tags.map((tag) => (
+                              <span className="cl-tag cl-tag--plain" key={tag}>{tag}</span>
+                            ))}
+                          </span>
+                        )}
+                      </div>
+                      <p className="cl-note-text">{note.text}</p>
+                    </article>
+                  );
+                })
               )}
-            />
-          )}
-        </Flex>
+            </div>
+            <div className="cl-compose">
+              <label className="cl-field-label" htmlFor={inputId}>{t('写一条交接便签')}</label>
+              <textarea
+                className="cl-textarea"
+                id={inputId}
+                rows={3}
+                maxLength={2000}
+                value={noteText}
+                placeholder={t('例：已完成 A；下一步 B；约束：不要改 C。')}
+                onChange={(event) => onNoteTextChange(event.target.value)}
+              />
+              <div className="cl-compose-foot">
+                <span className="cl-char-count">{`${String(noteText.length)} / 2000`}</span>
+                <button
+                  type="button"
+                  className="cl-btn cl-btn--primary"
+                  disabled={!canSubmit}
+                  aria-busy={noteBusy ? true : undefined}
+                  onClick={onAddNote}
+                >
+                  {noteBusy ? <span className="cl-spinner" aria-hidden="true" /> : icon('pencil', { size: 13 })}
+                  <span>{noteBusy ? t('写入中…') : t('写入便签')}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </>
       ) : (
-        <Typography.Text type="secondary">
-          {t(
-            '便签通道未接线（内核 ScratchpadPort 在当前 serve 路径没有注入点），v1 暂无便签；接线后这里显示跨压缩存活的交接内容。',
-          )}
-        </Typography.Text>
+        <div className="cl-handoff-unavailable">
+          <span>{t('当前运行方式未提供交接便签，因此暂无记录。')}</span>
+        </div>
       )}
-    </PanelSection>
+    </section>
   );
 });
 
-/** 上下文模式：本轮构成 / 内核上下文策略 / 压缩切点 / 交接便签。 */
+/** 上下文模式：用量主卡 / 内核上下文策略 / 压缩切点 / 交接便签。 */
 export function ContextMode(props: ContextModeProps): ReactElement {
   const { snapshot, loading, error, refresh } = useContextStudio(props.threadId, props.active);
   const { api, dialog, toast } = useApp();
@@ -444,7 +770,7 @@ export function ContextMode(props: ContextModeProps): ReactElement {
    * @returns 无
    */
   const compactNow = React.useCallback((): void => {
-    if (compacting) return;
+    if (compacting || props.sessionRunning === true) return;
     void dialog
       .confirm(
         t('立即压缩会改写压缩游标并折叠较早历史；运行中的会话会被拒绝。确定继续？'),
@@ -476,7 +802,7 @@ export function ContextMode(props: ContextModeProps): ReactElement {
           .catch((e: unknown) => toast(errorMessageOf(e), 'err'))
           .finally(() => setCompacting(false));
       });
-  }, [api, compacting, dialog, props.threadId, refresh, toast]);
+  }, [api, compacting, dialog, props.sessionRunning, props.threadId, refresh, toast]);
 
   if (props.threadId === null || props.threadId === '') {
     return <EmptyState title={t('先选择一个会话，再查看上下文。')} />;
@@ -511,10 +837,23 @@ export function ContextMode(props: ContextModeProps): ReactElement {
     return <Skeleton active title={false} paragraph={{ rows: 6 }} />;
   }
   return (
-    <Flex vertical gap={16}>
-      <CompositionSection report={stable.report} compacting={compacting} onCompact={compactNow} />
-      <KernelPolicySection kernel={stable.kernel} cache={stable.report.cache} />
-      <CompactionsSection compactions={stable.compactions} />
+    <div className="context-ledger">
+      <OverviewSection
+        report={stable.report}
+        collectedAt={stable.collectedAt}
+        sessionLabel={props.sessionLabel}
+        compacting={compacting}
+        running={props.sessionRunning === true}
+        onCompact={compactNow}
+      />
+      <div className="cl-grid">
+        <KernelPolicySection
+          kernel={stable.kernel}
+          cache={stable.report.cache}
+          onOpenSettings={props.onOpenSettings}
+        />
+        <CompactionsSection compactions={stable.compactions} />
+      </div>
       <HandoffSection
         snapshot={stable}
         noteText={noteText}
@@ -522,97 +861,6 @@ export function ContextMode(props: ContextModeProps): ReactElement {
         onNoteTextChange={setNoteText}
         onAddNote={addNote}
       />
-    </Flex>
-  );
-}
-
-/** 折叠项标题的入参。 */
-interface CompactionLabelProps {
-  readonly mark: CompactionMarkLike;
-}
-
-/**
- * 压缩审计徽标语义：无证据 = 警告（不是通过）；有证据按 `ok` 分通过/有缺失。
- * @param mark 压缩记录
- * @returns StatusTag 语义档
- */
-function auditStatusKind(mark: CompactionMarkLike): StatusKind {
-  if (mark.audit === undefined) return 'warn';
-  return mark.audit.ok ? 'ok' : 'warn';
-}
-
-/**
- * 压缩审计徽标文案（与 {@link auditStatusKind} 同源）。
- * @param mark 压缩记录
- * @returns 文案
- */
-function auditStatusText(mark: CompactionMarkLike): string {
-  if (mark.audit === undefined) return t('未记录审计');
-  return mark.audit.ok ? t('审计通过') : t('审计有缺失');
-}
-
-/**
- * 一条压缩记录的标题行：轮次 / 时间 / 折叠范围 + 审计徽标。
- * @param props 压缩记录
- * @returns 标题节点
- */
-function CompactionLabel(props: CompactionLabelProps): ReactElement {
-  const { mark } = props;
-  return (
-    <Flex align="center" gap={8} wrap>
-      <Typography.Text>
-        {t('第 {n} 轮后', { n: mark.turnIndex + 1 })} · {timeOf(Date.parse(mark.at))} ·{' '}
-        <span className="mono">{t('折叠 {n} 条', { n: mark.compactedUpTo })}</span>
-      </Typography.Text>
-      <StatusTag status={auditStatusKind(mark)}>{auditStatusText(mark)}</StatusTag>
-    </Flex>
-  );
-}
-
-/**
- * 一条压缩记录的展开体：前缀指纹 + 摘要正文 + alpha.21 压缩证据（审计/信号）。
- * @param props 压缩记录
- * @returns 展开体节点
- */
-function CompactionBody(props: CompactionLabelProps): ReactElement {
-  const { mark } = props;
-  return (
-    <Flex vertical gap={8}>
-      <Typography.Text type="secondary" className="mono">
-        {t('前缀指纹 {hash}', { hash: mark.headHash })}
-      </Typography.Text>
-      {mark.audit === undefined ? null : (
-        <Flex vertical gap={2}>
-          <Typography.Text type="secondary">
-            {t('审计核对：{files} 个文件 / {commands} 条命令 / {todos} 项待办', {
-              files: String(mark.audit.checked.editedFiles),
-              commands: String(mark.audit.checked.commands),
-              todos: String(mark.audit.checked.openTodos),
-            })}
-          </Typography.Text>
-          {mark.audit.missing.length === 0 ? (
-            <Typography.Text type="secondary">{t('关键状态全部在场。')}</Typography.Text>
-          ) : (
-            mark.audit.missing.map((item) => (
-              <Typography.Text key={item} type="danger">
-                · {item}
-              </Typography.Text>
-            ))
-          )}
-        </Flex>
-      )}
-      {mark.signals === undefined ? null : (
-        <Typography.Text type="secondary">
-          {t('触发信号：预算 {ratio} · 轮数 {turns} · 工具占比 {share} · 重复率 {rep}；组合规则{combined}', {
-            ratio: String(mark.signals.budgetRatio),
-            turns: String(mark.signals.turns),
-            share: String(mark.signals.toolResultShare),
-            rep: String(mark.signals.repetitionRate),
-            combined: mark.signals.combinedWouldTrigger ? t('建议触发') : t('不建议触发'),
-          })}
-        </Typography.Text>
-      )}
-      <pre className="control-summary">{mark.summary}</pre>
-    </Flex>
+    </div>
   );
 }

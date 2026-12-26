@@ -106,13 +106,18 @@ type PaneRenderer = (ctrl: AppController, s: AppState) => ReactElement;
  * 各分支语义注释随迁移原样保留。
  */
 const PANE_RENDERERS: Readonly<Record<PaneKey, PaneRenderer>> = {
-  control: (ctrl, s) =>
+  control: (ctrl, s) => {
     // 控制室（2026-11-10）：编队/上下文/凭证三模式 tab；view 从路由读（深链可恢复 tab）。
-    React.createElement(ControlTab, {
+    const session = s.sessions.find((entry) => entry.id === s.currentThreadId);
+    return React.createElement(ControlTab, {
       threadId: s.currentThreadId,
       view: ctrl.route().view,
       onNavigate: (view: string) => ctrl.navigateRoute({ pane: 'control', view }),
-    }),
+      sessionLabel: session?.label,
+      sessionRunning: session?.running,
+      onOpenSettings: ctrl.settings.openRuntime,
+    });
+  },
   activity: (ctrl, s) =>
     React.createElement(ActivityTab, {
       events: s.events,

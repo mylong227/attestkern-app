@@ -49,6 +49,12 @@ export interface ControlTabProps {
   readonly view?: string | undefined;
   /** 切换 view 的回调（写 hash 由路由层收口；幂等）。 */
   readonly onNavigate: (view: ControlView) => void;
+  /** 当前会话名（上下文概览卡展示；缺省不显示）。 */
+  readonly sessionLabel?: string | undefined;
+  /** 当前会话是否运行中（上下文页据此禁用立即压缩并说明原因）。 */
+  readonly sessionRunning?: boolean | undefined;
+  /** 打开「设置 → 运行时」的入口（上下文策略脚注链接）。 */
+  readonly onOpenSettings?: (() => void) | undefined;
 }
 
 /** 控制室面板：antd Tabs + 三模式。 */
@@ -99,7 +105,13 @@ export function ControlTab(props: ControlTabProps): ReactElement {
             view.key === 'fleet' ? (
               <FleetMode threadId={threadId} active={current === 'fleet'} />
             ) : view.key === 'context' ? (
-              <ContextMode threadId={threadId} active={current === 'context'} />
+              <ContextMode
+                threadId={threadId}
+                active={current === 'context'}
+                sessionLabel={props.sessionLabel}
+                sessionRunning={props.sessionRunning}
+                onOpenSettings={props.onOpenSettings}
+              />
             ) : (
               <ProofMode threadId={threadId} active={current === 'proof'} />
             ),

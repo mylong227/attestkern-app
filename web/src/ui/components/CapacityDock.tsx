@@ -10,7 +10,7 @@
 // 数据由 `useCapacityReport(open)` 取：收起态只随会话事件刷新，展开时才开 5s 兜底轮询。
 
 import * as React from 'react';
-import { ContextUsageView } from '../models/ContextUsageView.ts';
+import { CONTEXT_CAPACITY_WARN_PERCENT, ContextUsageView } from '../models/ContextUsageView.ts';
 import { QuotaView } from '../models/QuotaView.ts';
 import { emptyNote } from '../Format.ts';
 import { t } from '../i18n/I18n.ts';
@@ -116,7 +116,7 @@ function DockContextSection(props: DockContextSectionProps): ReactElement {
         </>
       )}
       {/* 主动预警（2026-11-17 粘性批次）：接近上限时只提示 + 给出口，不弹窗不打断。 */}
-      {view.barPercent >= CAP_WARN_PERCENT ? <CompactHint onOpen={props.onOpenContext} /> : null}
+      {view.barPercent >= CONTEXT_CAPACITY_WARN_PERCENT ? <CompactHint onOpen={props.onOpenContext} /> : null}
       <div className="cap-meta">
         <span>{view.toolSummary}</span>
         <span title={view.cacheDetail}>
@@ -127,9 +127,6 @@ function DockContextSection(props: DockContextSectionProps): ReactElement {
     </section>
   );
 }
-
-/** 上下文预警阈值（%）：80 与设置里「触发预算」的量级一致，低于它不打扰。 */
-const CAP_WARN_PERCENT = 80;
 
 /**
  * 预警行：一句话说明 + 「去压缩」出口（跳控制室 · 上下文）。
@@ -369,7 +366,7 @@ export function CapacityDock(): ReactElement {
   usePopoverEffect(open, () => setOpen(false), POPOVER_ID);
   // 主动预警（2026-11-17 粘性批次）：≥80% 收起态即变色（琥珀），标题直说「接近上限」——
   // 用户不必点开浮层才知道该压缩了。
-  const warn = (view?.barPercent ?? 0) >= CAP_WARN_PERCENT;
+  const warn = (view?.barPercent ?? 0) >= CONTEXT_CAPACITY_WARN_PERCENT;
 
   return (
     <div

@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>上下文页面 · 视觉优化提案</title>
+<style>
+  :root {
+    color-scheme: light;
+    --paper: #f8f7f4;
+    --board: #f1f0ec;
+    --sheet: #fdfcf9;
+    --quiet: #e9e8e3;
+    --ink: #1a1d21;
+    --muted: #565d66;
+    --faint: #5f666f;
+    --line: #d5d6d1;
+    --hairline: #e4e4e0;
+    --accent: #3d4a86;
+    --accent-soft: #f1f2fa;
+    --ok: #3a7150;
+    --warn: #7d5a1c;
+    --warn-soft: #f6f0e4;
+    --mono: 'Cascadia Mono', ui-monospace, SFMono-Regular, Consolas, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    background: var(--board);
+    color: var(--ink);
+    font-family: system-ui, 'Segoe UI', -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    font-size: 14.5px;
+    line-height: 1.75;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: var(--accent); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+  a:hover { color: #2f3a6e; }
+  img { display: block; max-width: 100%; }
+  .wrap { width: min(1220px, calc(100% - 48px)); margin: 0 auto; }
+  .topbar {
+    position: sticky; top: 0; z-index: 20;
+    background: color-mix(in srgb, var(--board) 92%, transparent);
+    backdrop-filter: blur(14px);
+    border-bottom: 1px solid var(--line);
+  }
+  .topbar .wrap { display: flex; align-items: center; gap: 22px; min-height: 58px; }
+  .brand { display: flex; align-items: center; gap: 9px; font-size: 13px; font-weight: 650; white-space: nowrap; }
+  .brand i { display: grid; place-items: center; width: 25px; height: 25px; border-radius: 7px; background: #fff; border: 1px solid #c9d0ea; color: #3d4a86; font-style: normal; font-family: Georgia, serif; font-size: 14px; }
+  .brand span { color: var(--faint); font-weight: 400; }
+  .topnav { display: flex; gap: 18px; margin-left: auto; font-size: 12.5px; }
+  .topnav a { color: var(--muted); text-decoration: none; }
+  .topnav a:hover { color: var(--ink); }
+  .topbar .note { color: var(--faint); font-size: 11.5px; white-space: nowrap; }
+  .hero { padding: 62px 0 34px; display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(280px, .65fr); gap: 64px; align-items: end; }
+  .hero .meta { color: var(--faint); font-size: 11.5px; line-height: 1.7; margin-bottom: 15px; }
+  .hero .meta b { color: var(--accent); font-weight: 600; }
+  .hero h1 { font-size: clamp(36px, 5vw, 62px); font-weight: 660; letter-spacing: -.035em; line-height: 1.16; text-wrap: balance; }
+  .hero h1 em { color: var(--accent); font-style: normal; }
+  .hero .lede { margin-top: 19px; max-width: 56ch; color: var(--muted); font-size: 15px; line-height: 1.8; }
+  .verdict { border-top: 1px solid var(--ink); padding-top: 15px; }
+  .verdict .label { color: var(--faint); font-size: 11px; letter-spacing: .08em; }
+  .verdict strong { display: block; margin: 7px 0 8px; font-size: 22px; font-weight: 650; line-height: 1.45; letter-spacing: -.015em; }
+  .verdict p { color: var(--muted); font-size: 12.5px; line-height: 1.7; }
+  .hero-figure { margin-bottom: 12px; }
+  .paper { background: var(--sheet); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; box-shadow: 0 12px 30px rgba(38, 40, 46, .07); }
+  .paper > img { width: 100%; height: auto; }
+  .figcap { display: flex; justify-content: space-between; gap: 18px; margin-top: 9px; color: var(--faint); font-size: 11.5px; line-height: 1.55; }
+  section { scroll-margin-top: 76px; }
+  .section { padding: 58px 0 8px; }
+  .section-head { display: grid; grid-template-columns: 80px minmax(0, 1fr); column-gap: 20px; align-items: baseline; margin-bottom: 24px; }
+  .section-head .no { color: var(--accent); font-size: 11px; font-weight: 650; letter-spacing: .09em; }
+  .section-head h2 { font-size: 26px; font-weight: 650; letter-spacing: -.02em; line-height: 1.3; }
+  .section-head p { grid-column: 2; margin-top: 6px; color: var(--muted); font-size: 13px; max-width: 72ch; }
+  .facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; border-top: 1px solid var(--ink); border-bottom: 1px solid var(--line); margin-bottom: 22px; }
+  .fact { padding: 17px 24px 18px 0; }
+  .fact + .fact { padding-left: 24px; border-left: 1px solid var(--line); }
+  .fact .big { font-size: 31px; font-weight: 660; line-height: 1.15; letter-spacing: -.025em; font-variant-numeric: tabular-nums; }
+  .fact .big small { font-size: 14px; font-weight: 500; color: var(--faint); letter-spacing: 0; }
+  .fact .big.warn { color: var(--warn); }
+  .fact h3 { margin-top: 7px; font-size: 12.5px; font-weight: 600; }
+  .fact p { margin-top: 3px; color: var(--muted); font-size: 12px; line-height: 1.65; }
+  .fact code { font-family: var(--mono); font-size: 10.5px; color: var(--faint); overflow-wrap: anywhere; }
+  .prose { max-width: 76ch; color: var(--muted); font-size: 13.5px; line-height: 1.85; }
+  .prose + .prose { margin-top: 10px; }
+  .prose strong { color: var(--ink); font-weight: 600; }
+  .split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 34px; align-items: start; }
+  .split h3 { margin-bottom: 8px; font-size: 15px; font-weight: 650; }
+  .split p { color: var(--muted); font-size: 13px; line-height: 1.8; }
+  .split p + p { margin-top: 8px; }
+  .moves { display: flex; flex-direction: column; gap: 54px; }
+  .move { display: grid; grid-template-columns: minmax(250px, .68fr) minmax(0, 1.32fr); gap: 42px; align-items: start; }
+  .move.flip { grid-template-columns: minmax(0, 1.32fr) minmax(250px, .68fr); }
+  .move.flip .move-copy { order: 2; }
+  .move-copy .tag { display: inline-flex; align-items: center; gap: 6px; color: var(--accent); font-size: 11px; font-weight: 650; letter-spacing: .06em; }
+  .move-copy h3 { margin: 8px 0 10px; font-size: 22px; line-height: 1.4; font-weight: 650; letter-spacing: -.015em; text-wrap: balance; }
+  .move-copy p { color: var(--muted); font-size: 13px; line-height: 1.82; }
+  .move-copy ul { margin: 13px 0 0 17px; color: var(--muted); font-size: 12.5px; line-height: 1.85; }
+  .move-copy li + li { margin-top: 5px; }
+  .move-copy li::marker { color: var(--accent); }
+  .move-copy code { font-family: var(--mono); font-size: 11px; padding: 1px 4px; border-radius: 4px; background: var(--quiet); color: var(--ink); }
+  .gallery { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; margin-top: 30px; }
+  .gallery figure { display: flex; flex-direction: column; gap: 7px; }
+  .gallery a { display: block; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--sheet); }
+  .gallery figure img { width: 100%; height: auto; transition: transform 260ms cubic-bezier(.16,1,.3,1); }
+  .gallery a:hover img { transform: scale(1.015); }
+  .gallery figcaption { display: flex; justify-content: space-between; gap: 12px; color: var(--faint); font-size: 11.5px; line-height: 1.5; }
+  .gallery figcaption b { color: var(--muted); font-weight: 550; }
+  .dark-strip { margin-top: 26px; background: #17191c; border: 1px solid #353b43; border-radius: 14px; padding: 8px; }
+  .dark-strip img { width: 100%; border-radius: 9px; }
+  .spec-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 26px; margin-top: 8px; }
+  .spec-box { background: var(--sheet); border: 1px solid var(--line); border-radius: 12px; padding: 21px 22px 18px; }
+  .spec-box h3 { margin-bottom: 10px; font-size: 13px; font-weight: 650; }
+  .kv { width: 100%; border-collapse: collapse; font-size: 12px; line-height: 1.65; }
+  .kv th { text-align: left; color: var(--faint); font-weight: 500; padding: 6px 12px 6px 0; white-space: nowrap; vertical-align: top; border-top: 1px solid var(--hairline); }
+  .kv td { padding: 6px 0; color: var(--muted); border-top: 1px solid var(--hairline); vertical-align: top; }
+  .kv th { width: 84px; }
+  .kv code { font-family: var(--mono); font-size: 10.5px; color: var(--ink); }
+  .swatches { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; margin-top: 12px; }
+  .swatch { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 11.5px; }
+  .swatch i { width: 14px; height: 14px; border-radius: 3px; flex: none; border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent); }
+  .states { width: 100%; border-collapse: collapse; font-size: 12.5px; line-height: 1.65; background: var(--sheet); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .states th { text-align: left; padding: 10px 14px; color: var(--faint); font-size: 11px; font-weight: 600; background: color-mix(in srgb, var(--quiet) 48%, transparent); border-bottom: 1px solid var(--line); }
+  .states td { padding: 10px 14px; border-top: 1px solid var(--hairline); vertical-align: top; color: var(--muted); }
+  .states td:first-child { color: var(--ink); font-weight: 550; white-space: nowrap; }
+  .states code { font-family: var(--mono); font-size: 10.5px; }
+  .phase { display: grid; grid-template-columns: 120px minmax(120px, .72fr) minmax(0, 1.6fr) minmax(180px, .65fr); gap: 22px; padding: 15px 0; border-top: 1px solid var(--line); align-items: start; }
+  .phase:last-of-type { border-bottom: 1px solid var(--line); }
+  .phase .id { color: var(--accent); font-size: 11px; font-weight: 650; letter-spacing: .04em; padding-top: 2px; }
+  .phase h3 { font-size: 13.5px; font-weight: 650; line-height: 1.6; }
+  .phase p { color: var(--muted); font-size: 12px; line-height: 1.7; }
+  .phase .out { color: var(--faint); font-size: 11.5px; line-height: 1.65; }
+  .decisions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+  .decision { padding: 17px 18px 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--sheet); }
+  .decision .n { color: var(--accent); font-size: 10.5px; font-weight: 650; letter-spacing: .07em; }
+  .decision h3 { margin: 5px 0 5px; font-size: 13px; font-weight: 650; line-height: 1.55; }
+  .decision p { color: var(--muted); font-size: 11.5px; line-height: 1.7; }
+  .closing { margin: 58px 0 0; padding: 27px 28px 25px; background: var(--sheet); border: 1px solid var(--line); border-radius: 14px; display: flex; align-items: center; justify-content: space-between; gap: 28px; }
+  .closing blockquote { font-size: 19px; font-weight: 600; letter-spacing: -.015em; line-height: 1.65; max-width: 60ch; }
+  .closing p { margin-top: 5px; color: var(--muted); font-size: 12px; line-height: 1.7; }
+  .closing a { flex: none; display: inline-flex; align-items: center; min-height: 38px; padding: 0 16px; border-radius: 8px; background: var(--accent); color: #fdfcf9; font-size: 12px; font-weight: 550; text-decoration: none; }
+  .closing a:hover { background: #2f3a6e; color: #fff; }
+  footer { display: flex; justify-content: space-between; gap: 20px; color: var(--faint); font-size: 11px; line-height: 1.6; padding: 28px 0 44px; }
+  .footmarks { display: flex; gap: 15px; flex-wrap: wrap; }
+  @media (max-width: 980px) {
+    .hero { grid-template-columns: 1fr; gap: 28px; padding-top: 40px; }
+    .verdict { max-width: 65ch; }
+    .move, .move.flip { grid-template-columns: 1fr; gap: 20px; }
+    .move.flip .move-copy { order: 0; }
+    .spec-grid { grid-template-columns: 1fr; }
+    .section-head { grid-template-columns: 60px minmax(0, 1fr); }
+    .phase { grid-template-columns: 90px minmax(0, 1fr); }
+    .phase > :nth-child(3), .phase > :nth-child(4) { grid-column: 2; }
+  }
+  @media (max-width: 720px) {
+    .wrap { width: min(100% - 28px, 1220px); }
+    .topbar .note, .topnav { display: none; }
+    .hero { padding: 36px 0 20px; }
+    .section { padding-top: 40px; }
+    .facts { grid-template-columns: 1fr; }
+    .fact + .fact { padding-left: 0; border-left: 0; border-top: 1px solid var(--hairline); }
+    .split, .gallery, .decisions { grid-template-columns: 1fr; }
+    .section-head { display: block; }
+    .section-head .no { display: block; margin-bottom: 7px; }
+    .section-head h2 { font-size: 22px; }
+    .closing { display: block; padding: 22px; }
+    .closing a { margin-top: 16px; }
+    .states { display: block; overflow-x: auto; white-space: nowrap; }
+    .states td { white-space: normal; min-width: 170px; }
+    footer { display: block; }
+    .footmarks { margin-top: 8px; }
+  }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .gallery figure img { transition: none; } }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="wrap">
+    <div class="brand"><i>Ω</i> AttestKernel <span>· 设计评审</span></div>
+    <nav class="topnav" aria-label="页内导航">
+      <a href="#why">为什么改</a><a href="#moves">看设计</a><a href="#spec">规范</a><a href="#states">状态</a><a href="#plan">落地</a>
+    </nav>
+    <div class="note">main @ f7ecb01 · 设计提案已落地 · 2026-12-26</div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="hero">
+    <div>
+      <div class="meta"><b>控制室 · 上下文</b>　/　AttestKernel 工作台　/　2026-12-26</div>
+      <h1>把上下文页面<br>做成一本<em>读得懂的账簿</em></h1>
+      <p class="lede">保留「纸与墨」的底色、靛墨与发丝边框。先修正用量条带到底在说什么，再把「用量、策略、切点、便签」从四张同权卡片排成一条阅读顺序：<strong>先结论 → 再诊断 → 后处置</strong>。</p>
+    </div>
+    <aside class="verdict">
+      <div class="label">评审结论</div>
+      <strong>值得做，优先修语义，其次拉层级。</strong>
+      <p>最大的问题不是「不够花哨」：一条代表 38.1% 的条带却画满了 100%，六个分类里有两个的色段实际透明。先让图说真话，再让重点先被看见。</p>
+    </aside>
+  </section>
+
+  <figure class="hero-figure">
+    <div class="paper"><img src="assets/after-light-1440.png" alt="上下文优化提案：亮色 1440 × 900，实际控制室外壳" width="1440" height="900"></div>
+    <figcaption class="figcap"><span><b>提案 · 上下文账簿</b>　亮色 1440 × 900，真实控制室外壳上的高保真设计</span><span>演示数据：128K 窗口 / 已用 48,720 / 38.1% / 实测</span></figcaption>
+  </figure>
+
+  <section class="section" id="why">
+    <div class="section-head"><span class="no">01 / 现状</span><h2>三件先要修的事</h2><p>以下都是当前分支能复现的事实：真实渲染的计算样式 + 源码对照。固定演示数据，不指向任何真实会话。</p></div>
+    <div class="facts">
+      <div class="fact"><div class="big">38.1<small>%</small> <small>vs</small> 100<small>%</small></div><h3>条带满格，读数却是 38.1%</h3><p>六段按 <code>row.tokens</code> 铺满全宽，这是一个比例正确的「占已用构成」，却没有说明口径；紧挨着窗口利用率读数，第一眼像「预算已满」。</p></div>
+      <div class="fact"><div class="big warn">2<small> / 6</small></div><h3>两个分类的分段是透明背景</h3><p><code>mcpTools</code>、<code>systemTools</code> 生成新类名，CSS 只有旧键 <code>tools/todos/memory</code>；<code>other</code> 又与轨道同色。演示数据里 26.3% 的已用构成在条带中不可辨。</p></div>
+      <div class="fact"><div class="big">4<small> 张同权重卡</small></div><h3>当务之急被红色按钮抢走</h3><p>「38.1%」只是 14px 灰色等宽字，低占用时「立即压缩」却是红色描边。策略五行同权重，风险藏在句子里；摘要用 11.5px 等宽字压成代码块。</p></div>
+    </div>
+    <div class="split">
+      <div><h3>保留什么</h3><p>纸与墨的材质感已经成立：暖纸底、亮一档的卡面、1px 发丝线、无投影、明暗同构。实测 / 估算 / 无数据、审计通过 / 未记录审计这些诚实语义也都保留。导航、三 tab 的键盘路径、压缩二次确认不重做。</p></div>
+      <div><h3>为什么不是小修小补</h3><p>图例没有色标、六项同字号、没有 token 数；压缩时间只有时分秒；策略的 <code>0.8</code> 与 <code>71.4%</code> 单位不同；便签先放输入框、历史在后。用户不是看不出重点，而是页面把重点放错了位置。</p></div>
+    </div>
+    <div class="paper" style="margin-top:22px"><img src="assets/before-light-1440.png" alt="当前分支上下文页面现状" width="1440" height="900" loading="lazy"></div>
+    <div class="figcap"><span><b>现状</b>　同一套演示数据、真实当前实现；首屏下方便签只露出标题。</span><span>detector 仅返回 <code>[]</code>：动态类名断链不在静态扫描里。</span></div>
+  </section>
+
+  <section class="section" id="moves">
+    <div class="section-head"><span class="no">02 / 方案</span><h2>四个动作，一条阅读顺序</h2><p>不加新字体、不加投影、不换主题，分类色只从现有的靛墨与语义色族通过 color-mix 派生。</p></div>
+    <div class="moves">
+      <article class="move">
+        <div class="move-copy">
+          <span class="tag">01 · 先给结论</span>
+          <h3>把「本轮构成」升成<br>唯一的用量主卡</h3>
+          <p><strong>38.1%</strong> 是整页唯一的大数字；先标清「已用 / 窗口」，再让窗口主条只填充 38.1%，剩余 61.9% 真空着。80% 预警刻度对齐左栏容量坞的既有阈值。</p>
+          <ul><li>主条 = 已用 / 窗口，六类色段按 token 分配这 38.1%。</li><li>图例 = 六类构成，占已用 48,720；色块 + 名称 + 百分比 + token 数。</li><li>卡片头补上会话名、中性「实测」标签与更新时间。</li><li>动作降为底栏的描边按钮，只有 ≥80% 才升为强调主按钮。</li></ul>
+        </div>
+        <figure><a href="assets/after-light-1440.png"><div class="paper"><img src="assets/after-light-1440.png" alt="提案亮色主屏" width="1440" height="900" loading="lazy"></div></a><figcaption class="figcap"><span>1440 × 900 · 亮色 · 首屏</span><span>点击查看原图</span></figcaption></figure>
+      </article>
+
+      <article class="move flip">
+        <div class="move-copy">
+          <span class="tag">02 · 把风险浮出来</span>
+          <h3>策略区降为参考，<br>异常行自己会说话</h3>
+          <p>五行压成两列「项目—生效值」矩阵；「语义召回降档」带琥珀底和警告图标；缓存阈值写成 80%，低于下限时贴一个「低于下限」小标，不再把 0.8 与 71.4% 并排让人换算。</p>
+          <ul><li>脚注变成可点的设置深链：设置 → 运行时 → 上下文与检索 ↗。</li><li>右侧「压缩切点」改时间线：最新在上，日期与折叠量可见。</li><li>展开时先读摘要（无衬线正文、无内滚动），再审计核对，最后才是哈希与信号。</li><li>摘要按时间倒序展示；未记录审计保持琥珀，不伪装成通过。</li></ul>
+        </div>
+        <figure><a href="assets/after-expanded-1440.png"><div class="paper"><img src="assets/after-expanded-1440.png" alt="提案展开压缩切点详情" width="1440" height="900" loading="lazy"></div></a><figcaption class="figcap"><span>1440 × 900 · 展开一条压缩记录</span><span>摘要 → 审计核对 → 技术证据</span></figcaption></figure>
+      </article>
+
+      <article class="move">
+        <div class="move-copy">
+          <span class="tag">03 · 交接历史在前</span>
+          <h3>先看「做到哪」，<br>再写「下一步」</h3>
+          <p>便签区分左右两列：左列按「新 → 旧」读已有便签，最新一条带「最新」标记；时间到日期与时分，标签成为小 chip。右列才留给新便签，空输入时按钮不可用。</p>
+          <ul><li>描述去掉与标题区重复的「工作区级」；保留「压缩摘要会自动带上最新一条」。</li><li>无记录与未接线是两种不同的诚实空态；未接线的实现术语建议改成人话。</li><li>窄屏时先列后写，竖线换成横线；390 宽度下无横向溢出。</li></ul>
+        </div>
+        <figure><a href="assets/after-light-bottom-1440.png"><div class="paper"><img src="assets/after-light-bottom-1440.png" alt="提案下半页交接便签" width="1440" height="900" loading="lazy"></div></a><figcaption class="figcap"><span>1440 × 900 · 滚动到下半页</span><span>最近的便签在左，编辑在右</span></figcaption></figure>
+      </article>
+
+      <article class="move flip">
+        <div class="move-copy">
+          <span class="tag">04 · 高占用与窄屏</span>
+          <h3>接近上限时，<br>只强调真正该做的事</h3>
+          <p>≥80% 时，主数字与预警刻度转琥珀，插入一句话警示条，并给「先写一条交接便签，再压缩较早历史」的顺序建议；按钮才变成靛墨实底。</p>
+          <ul><li>不靠整条变红：分类色仍然保留，风险由文字、图标、刻度共同表达。</li><li>1024 视口下，主卡切成上下两块，两张中段卡改单列，便签上下堆叠。</li><li>390 视口下按钮满宽、图例 2 列，卡片内边距收窄到 16–18px。</li></ul>
+        </div>
+        <div>
+          <a href="assets/after-warning-1440.png"><div class="paper"><img src="assets/after-warning-1440.png" alt="提案高占用 86.4% 状态" width="1440" height="900" loading="lazy"></div></a>
+          <div class="figcap"><span>预警态 · 86.4% / 余量 13.6%</span><span>文字 + 图标 + 刻度一起表达风险</span></div>
+          <div class="paper" style="margin-top:15px"><img src="assets/after-light-1024.png" alt="提案 1024 窄视口" width="1024" height="768" loading="lazy"></div>
+          <div class="figcap"><span>1024 × 768 · 主卡上下堆叠、中段改单列</span><span>实测内容宽约 569px</span></div>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <section class="section" id="spec">
+    <div class="section-head"><span class="no">03 / 规范</span><h2>可以交给前端落地的参数</h2><p>全部沿用现有纸墨 token。新分类色通过 <code>color-mix</code> 派生；最终应把定义集中在 <code>theme.css</code>，组件只读 <code>row.key</code>，不靠旧类名。</p></div>
+    <div class="spec-grid">
+      <div class="spec-box">
+        <h3>排版与间距</h3>
+        <table class="kv">
+          <tr><th>卡片标题</th><td>14px / 650 / 1.4，卡片圆角 14px、无投影、1px <code>--border-soft</code></td></tr>
+          <tr><th>唯一主数字</th><td>45px / 650 / 1.1，<code>-.035em</code>，tabular-nums；单位 21px / 520 <code>--dim</code></td></tr>
+          <tr><th>正文 / 摘要</th><td>12–13px / 1.75，无衬线；等宽只给哈希与标识</td></tr>
+          <tr><th>标签 / 元信息</th><td>10–11.5px，<code>--faint</code> / <code>--dim</code>；不再让 14px 次要文字抢层级</td></tr>
+          <tr><th>间距</th><td>卡片间 16px；内边距 22–24px；主栏 184px + 30px + 余下</td></tr>
+          <tr><th>动效</th><td>150–180ms <code>--ease-out</code> 只给背景 / 边框 / chevron；reduced-motion 关闭</td></tr>
+        </table>
+      </div>
+      <div class="spec-box">
+        <h3>六类分类色（只取现有色族）</h3>
+        <div class="swatches">
+          <div class="swatch"><i style="background:#3d4a86"></i>消息 <span style="margin-left:auto;color:var(--faint)">accent</span></div>
+          <div class="swatch"><i style="background:color-mix(in srgb,#3d4a86 68%,#fdfcf9)"></i>系统提示词 <span style="margin-left:auto;color:var(--faint)">accent 68%</span></div>
+          <div class="swatch"><i style="background:color-mix(in srgb,#9fb3d9 58%,#3a7150)"></i>MCP 工具 <span style="margin-left:auto;color:var(--faint)">info+ok</span></div>
+          <div class="swatch"><i style="background:#3a7150"></i>系统工具 <span style="margin-left:auto;color:var(--faint)">ok</span></div>
+          <div class="swatch"><i style="background:color-mix(in srgb,#7d5a1c 86%,#fdfcf9)"></i>技能 <span style="margin-left:auto;color:var(--faint)">warn 86%</span></div>
+          <div class="swatch"><i style="background:color-mix(in srgb,#565d66 76%,#fdfcf9)"></i>其他 <span style="margin-left:auto;color:var(--faint)">dim 76%</span></div>
+        </div>
+        <table class="kv" style="margin-top:10px">
+          <tr><th>口径</th><td>主条按窗口；图例按已用，写清「占已用 48,720 token」</td></tr>
+          <tr><th>阈值</th><td>80%，与 <code>CAP_WARN_PERCENT</code> 同源；主条刻度 + 预警带</td></tr>
+          <tr><th>状态</th><td><code>实测</code> 用中性描边；绿只给通过，橙给降档 / 下方；红不进常态</td></tr>
+          <tr><th>对比度</th><td>默认 ink 亮 / 暗主题：六色块对 <code>--panel</code> 与 <code>--panel-2</code> 均 ≥3:1；其它主题方案复测</td></tr>
+        </table>
+      </div>
+    </div>
+    <div class="dark-strip"><img src="assets/after-dark-1440.png" alt="提案暗色 1440 设计" width="1440" height="900" loading="lazy"></div>
+    <div class="figcap" style="color:var(--faint)"><span><b>暗色 1440 × 900</b>　同排版、石墨光照，同样保留全部分类对比与预警刻度</span><span><a href="assets/after-dark-bottom-1440.png">看暗色下半页 →</a></span></div>
+  </section>
+
+  <section class="section" id="states">
+    <div class="section-head"><span class="no">04 / 状态</span><h2>不要只设计正常态</h2><p>下列规则沿用原组件的既有语义与禁用逻辑；本轮只提出视觉与文案层的映射。</p></div>
+    <table class="states">
+      <thead><tr><th>状态</th><th>展示</th></tr></thead>
+      <tbody>
+        <tr><td>常规 &lt; 80%</td><td>主数字 <code>--text</code>；按钮中性描边；无预警带</td></tr>
+        <tr><td>高占用 ≥ 80%</td><td>主数字 / 刻度转 <code>--warn</code>；出现提示带与顺序建议；按钮 <code>--accent</code> 实底</td></tr>
+        <tr><td>实测 / 估算 / 无数据</td><td>来源保持文字，但「实测」改中性描边；估算可加 helper 说明；无数据用 warn</td></tr>
+        <tr><td>零用量</td><td>0.0% 空轨道；不画零值 2px 色头；图例为空值说明「发送消息后开始计量」</td></tr>
+        <tr><td>无压缩 / 审计缺失</td><td>无记录为行内说明；未记录 / 有缺失分别保留琥珀标签、逐项缺失清单</td></tr>
+        <tr><td>无便签 / 未接线</td><td>已接线无记录：先读列给引导；未接线：只显示不暴露实现类名的 inline 说明</td></tr>
+        <tr><td>加载中 / 读取失败</td><td>保留页头与 tab 位置；骨架按主卡 + 两卡 + 便签形状；失败在内容区显示 Alert + 重试</td></tr>
+        <tr><td>压缩中 / 运行中</td><td>按钮 loading 并隐藏重复操作；若接通会话运行态，则禁用并写清「运行中暂不可压缩」</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="section" id="plan">
+    <div class="section-head"><span class="no">05 / 落地</span><h2>先修真话，再调观感</h2><p>确认方向后再动源码。整个方案不涉及后端 RPC 契约，改动集中在一个组件、作用域 CSS、双语文案与对应判据。</p></div>
+    <div class="phase"><div class="id">阶段 0 · P0</div><h3>分类映射 + 窗口主条</h3><p>用 <code>row.key → 颜色 token</code> 单一映射；删掉旧 <code>tools/todos/memory</code> 规则；主条按窗口占比填充，余量真空出来；0 token 不渲染段；80% 阈值同源。</p><div class="out">验收：填充宽 / 轨道宽 ≈ 38.1%（86.4% 同理）；六类都有非透明色且与图例对应。</div></div>
+    <div class="phase"><div class="id">阶段 1 · P1</div><h3>主卡重排与图例</h3><p>把 <code>CompositionSection</code> 拆成标题行 / 数值与主条 / 图例 / 动作底栏；保留 <code>React.memo</code> 与指纹稳定化；补会话名、来源中性化、文案与英文词条。</p><div class="out">验收：1440 亮暗首屏一眼读到 38.1%、余量与六类色块；1024 无孤项换行。</div></div>
+    <div class="phase"><div class="id">阶段 2 · P1</div><h3>策略矩阵、时间线、双栏便签</h3><p>策略改两列矩阵，降档行有图标和警示底；缓存阈值统一成百分比并标「低于下限」；切点倒序、补日期、摘要改正文；便签先列后写。</p><div class="out">验收：展开切点无嵌套滚动；键盘可展开；<code>ContextMode.test.ts</code> 等文案断言同步更新。</div></div>
+    <div class="phase"><div class="id">阶段 3 · P2</div><h3>状态、可访问性与回归</h3><p>高占用 / 零用量 / 估算 / 无数据 / 空态 / 错误 / 运行态全套截图与断言；容器查询断点按内容宽度走；默认 ink 之外的 scheme 与 reduced-motion 实机复查。</p><div class="out">验收：1440 / 1280 / 1024 / 900 / 768 / 390 无横向溢出；样式只作用在 <code>.ctx-*</code>。</div></div>
+  </section>
+
+  <section class="section" id="views">
+    <div class="section-head"><span class="no">06 / 设计图</span><h2>其余视图与边界态</h2><p>全部在同一真实控制室外壳中渲染。点击任一图片可打开原尺寸。</p></div>
+    <div class="gallery">
+      <figure><a href="assets/after-dark-1440.png"><img src="assets/after-dark-1440.png" alt="暗色 1440 提案" loading="lazy"></a><figcaption><b>亮暗同构 · 暗色</b><span>1440 × 900</span></figcaption></figure>
+      <figure><a href="assets/after-light-bottom-1440.png"><img src="assets/after-light-bottom-1440.png" alt="亮色下半页" loading="lazy"></a><figcaption><b>交接便签 · 下半页</b><span>1440 × 900</span></figcaption></figure>
+      <figure><a href="assets/after-expanded-1440.png"><img src="assets/after-expanded-1440.png" alt="展开的压缩切点" loading="lazy"></a><figcaption><b>展开压缩切点 · 证据层级</b><span>1440 × 900</span></figcaption></figure>
+      <figure><a href="assets/after-warning-1440.png"><img src="assets/after-warning-1440.png" alt="高占用 86.4% 状态" loading="lazy"></a><figcaption><b>高占用 86.4% · 预警态</b><span>1440 × 900</span></figcaption></figure>
+      <figure><a href="assets/after-empty-sections-1440.png"><img src="assets/after-empty-sections-1440.png" alt="空压缩与未接线便签" loading="lazy"></a><figcaption><b>空压缩记录 + 未接线便签</b><span>1440 × 900</span></figcaption></figure>
+      <figure><a href="assets/after-light-1024.png"><img src="assets/after-light-1024.png" alt="1024 顶部" loading="lazy"></a><figcaption><b>1024 窄内容宽度 · 顶部</b><span>1024 × 768</span></figcaption></figure>
+      <figure><a href="assets/after-mobile-390-top.png"><img src="assets/after-mobile-390-top.png" alt="390 手机顶部" loading="lazy"></a><figcaption><b>390 手机 · 用量主卡</b><span>390 × 844</span></figcaption></figure>
+      <figure><a href="assets/after-mobile-390-bottom.png"><img src="assets/after-mobile-390-bottom.png" alt="390 手机底部" loading="lazy"></a><figcaption><b>390 手机 · 便签堆叠</b><span>390 × 844</span></figcaption></figure>
+    </div>
+  </section>
+
+  <section class="section" id="ask">
+    <div class="section-head"><span class="no">07 / 确认</span><h2>开工前需要拍板的三个选择</h2></div>
+    <div class="decisions">
+      <div class="decision"><span class="n">01 · 结构</span><h3>采用账簿结构，还是只换视觉？</h3><p>推荐顶部主卡 + 策略 / 切点双栏 + 便签双栏；保守选项是保持四卡纵排，只修条带、图例、字号与状态。</p></div>
+      <div class="decision"><span class="n">02 · 主次</span><h3>默认压缩按钮降为中性描边？</h3><p>只在 ≥80% 时把「立即压缩」升为靛墨主按钮。确认流程、禁用逻辑、二次确认完全不变。</p></div>
+      <div class="decision"><span class="n">03 · 语义</span><h3>把四项语义修正纳入同批？</h3><p>窗口占比主条、缓存阈值与「低于下限」、压缩记录倒序、设置真链接。它们让页面更准确，但会改文案 / 排序 / 交互。</p></div>
+    </div>
+    <div class="closing">
+      <div><blockquote>纸与墨不需要换掉。需要的是把「用量 → 诊断 → 处置」的关系，画成一眼能懂的顺序。</blockquote><p>方向确认后，建议先实施阶段 0 + 阶段 1：收益最大，风险最小。</p></div>
+      <a href="PLAN.md">阅读完整方案（细节、状态、验收）</a>
+    </div>
+  </section>
+
+  <footer>
+    <div>AttestKernel 工作台 · 控制室 / 上下文 · 设计评审稿 · 2026-12-26 · 已落地</div>
+    <div class="footmarks"><a href="assets/before-after-1440.png">前后对照原图</a><a href="assets/before-light-1440.png">现状亮色</a><a href="assets/before-expanded-1440.png">现状展开态</a><a href="PLAN.md">完整方案</a></div>
+  </footer>
+</main>
+</body>
+</html>
