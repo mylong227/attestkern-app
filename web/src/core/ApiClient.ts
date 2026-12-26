@@ -226,7 +226,7 @@ export class ApiClient {
     return outcome.value as T;
   }
 
-  /** 预览端口探针：不可达/未启用返回 null，不触发登录横幅。 */
+  /** 预览端口探针：不可达/未启用返回 null；401 仍按全局鉴权失败（onUnauthorized）处理。 */
   public async getPreviewPort(): Promise<number | null> {
     try {
       const outcome = await this.send(ROUTE.healthz, {

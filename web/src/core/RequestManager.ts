@@ -202,6 +202,18 @@ export class RequestManager {
       }
       const resolvedRequestId = this.header(res, HEADER.requestId) ?? requestId;
       const traceId = this.header(res, HEADER.traceId);
+      // 401 必须在正文解析前按 HTTP 状态判定：AuthMiddleware 的 401 响应体同样是
+      // {"error": …}，若先走 JSON-RPC 解析会被当作普通 rpc-error（既不触发 onUnauthorized，
+      // 也丢失统一授权文案）；text 解析（/metrics）也必须覆盖同样的鉴权失败路径。
+      if (res.status === 401) {
+        this.onUnauthorized();
+        throw new RpcError('auth', L('需要授权：会话缺失或已失效——请用服务端新输出的一次性地址重新打开'), res.status, undefined, {
+          requestId: resolvedRequestId,
+          appCode: 'unauthorized',
+          category: 'authentication',
+          ...(traceId === undefined ? {} : { traceId }),
+        });
+      }
       if (options.parse === 'text') {
         if (res.ok === false) {
           throw new RpcError('http-status', L('metrics 请求失败：{status}', { status: res.status }), res.status, undefined, {
@@ -237,15 +249,6 @@ export class RequestManager {
         throw new RpcError('rpc-error', typeof envelope.error.message === 'string' ? envelope.error.message : L('RPC 错误（code {code}）', { code: errorCode }), undefined, errorCode, meta);
       }
       if (res.ok === false) {
-        if (res.status === 401) {
-          this.onUnauthorized();
-          throw new RpcError('auth', L('需要授权：会话缺失或已失效——请用服务端新输出的一次性地址重新打开'), res.status, undefined, {
-            requestId: resolvedRequestId,
-            appCode: 'unauthorized',
-            category: 'authentication',
-            ...(traceId === undefined ? {} : { traceId }),
-          });
-        }
         throw new RpcError('http-status', L('RPC 请求失败：HTTP {status}', { status: res.status }), res.status, undefined, {
           requestId: resolvedRequestId,
           ...(traceId === undefined ? {} : { traceId }),

@@ -41,6 +41,7 @@ import {
   classifyReadyProbe,
   describeReadyOutcome,
   describeServeExit,
+  extractServeUiUrl,
   readinessUrl,
   resolveServePort,
   waitForReady,
@@ -48,6 +49,9 @@ import {
 } from './lib/LaunchReadiness.ts';
 import { resolveDevAddress } from '../web/DevConfig.ts';
 import { ENV } from '@attestkern/app-contracts';
+
+/** stdout 捕获缓冲上限（serve 的 UI 行远小于它；限制避免长期累积输出）。 */
+const UI_URL_CAPTURE_BUFFER_CHARS = 8192;
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const SERVE_ENTRY = join(REPO, 'dist', 'src', 'apps', 'cli', 'exec.js');
@@ -102,12 +106,12 @@ async function probeOnce(url: string): Promise<ReadyKind> {
  * 打印一律**如实**：没就绪就说没就绪，端口被别人占就说是别人占的——"静默什么都不做"
  * 比"没打开浏览器"更难排查（用户只会以为双击没生效）。
  *
- * **必须打开带 token 的 URL**（2026-10-18 修复）：回环 serve 现在默认生成临时令牌，
- * 裸 `http://127.0.0.1:PORT` 会直接 401（设计如此）。serve 启动横幅里的
- * `AttestKernel UI: …?token=…` 是浏览器唯一能凭之换取 HttpOnly cookie 的入口，
- * 所以这里等横幅出现、把那一行**原样**交给浏览器；拿不到才退回裸 URL 并如实告警。
+ * **必须打开带 bootstrap fragment 的 URL**：回环 serve 现在默认生成临时令牌，
+ * 裸 `http://127.0.0.1:PORT` 没有会话 Cookie 会直接 401（设计如此）。serve 启动横幅里的
+ * `AttestKernel UI: …/#bootstrap=…` 是浏览器唯一能凭之换取 HttpOnly Cookie 的入口，
+ * 所以这里等横幅出现、把提取出的地址**原样**交给浏览器；拿不到才退回裸 URL 并如实告警。
  * @param port 监听端口。
- * @param uiUrlRef 已捕获的带 token UI URL（serve 横幅解析结果；未捕获为 undefined）
+ * @param uiUrlRef 已捕获的带 bootstrap UI URL（serve 横幅解析结果；未捕获为 undefined）
  * @returns 无返回值（fire-and-forget，绝不阻塞服务进程）。
  */
 async function openWhenReady(port: number, uiUrlRef: { value: string | undefined }): Promise<void> {
@@ -125,7 +129,7 @@ async function openWhenReady(port: number, uiUrlRef: { value: string | undefined
   const page = uiUrlRef.value ?? `http://${resolveDevAddress().host}:${String(port)}`;
   if (uiUrlRef.value === undefined) {
     process.stderr.write(
-      '[attestkern] 未捕获到带 token 的 UI URL：若服务端启用了鉴权，直接打开裸地址会 401。' +
+      '[attestkern] 未捕获到带 bootstrap fragment 的 UI URL：若服务端启用了鉴权，直接打开裸地址会 401。' +
         '请从上面的 `AttestKernel UI:` 行复制地址。\n',
     );
   }
@@ -190,18 +194,23 @@ try {
 process.stdout.write('\n▶ serve（Ctrl+C 停止）\n\n');
 const child = spawn(process.execPath, [SERVE_ENTRY, 'serve', ...serveArgs], {
   cwd: process.cwd(),
-  // stdout 改成 pipe：需要**边转发边解析**启动横幅里的 `?token=` URL（浏览器唯一可用入口）。
+  // stdout 改成 pipe：需要**边转发边解析**启动横幅里的 `#bootstrap=` URL（浏览器唯一可用入口）。
   // stderr 保持继承（日志/警告原样直出，不参与解析）。
   stdio: ['inherit', 'pipe', 'inherit'],
 });
-/** serve 横幅里的 UI URL（带临时 token；未捕获前为 undefined）。 */
+/** serve 横幅里的 UI URL（当前带一次性 bootstrap fragment；未捕获前为 undefined）。 */
 const uiUrlRef: { value: string | undefined } = { value: undefined };
+let uiUrlOutput = '';
 child.stdout.on('data', (chunk) => {
   const text = chunk.toString('utf8');
   process.stdout.write(text);
   if (uiUrlRef.value === undefined) {
-    const match = text.match(/https?:\/\/[^\s]+\?token=[0-9a-fA-F]+/u);
-    if (match !== null) uiUrlRef.value = match[0];
+    uiUrlOutput += text;
+    const captured = extractServeUiUrl(uiUrlOutput);
+    if (captured !== undefined) uiUrlRef.value = captured;
+    else if (uiUrlOutput.length > UI_URL_CAPTURE_BUFFER_CHARS) {
+      uiUrlOutput = uiUrlOutput.slice(-UI_URL_CAPTURE_BUFFER_CHARS);
+    }
   }
 });
 if (openBrowser) {

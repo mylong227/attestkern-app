@@ -77,6 +77,23 @@ export interface BrowserOpenCommand {
  */
 export const DEFAULT_SERVE_PORT = DEV_DEFAULTS.backendPort;
 
+/**
+ * serve 启动横幅的 UI 行：名称后的地址，到空白或全角左括号为止（后两者是注记）。
+ * 末尾必须已经看到边界；否则 stdout 分块恰好切在 URL 中间时会把半截地址当成完整地址打开。
+ */
+const SERVE_UI_URL_PATTERN = /AttestKernel UI:\s*(https?:\/\/[^\s（]+)(?=\s|（)/u;
+
+/**
+ * 从 serve 的启动输出里提取可打开的工作台地址（当前形如 `…/#bootstrap=<一次性交换码>`）。
+ * 必须保留 fragment：一次性交换码是浏览器换取 HttpOnly 会话 Cookie 的唯一入口；丢掉它只会
+ * 打开裸地址并要求重新授权（AuthRequiredBanner 路径）。允许传入累积的 stdout 片段以处理分块输出。
+ * @param output serve stdout（或已累计的片段）
+ * @returns 启动地址；尚未出现（或不是本程序横幅）时为 undefined
+ */
+export function extractServeUiUrl(output: string): string | undefined {
+  return SERVE_UI_URL_PATTERN.exec(output)?.[1];
+}
+
 /** 就绪轮询的缺省节奏（毫秒）。 */
 const DEFAULT_POLL_MS = 400;
 

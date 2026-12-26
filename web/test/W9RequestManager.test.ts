@@ -84,6 +84,67 @@ test('401 鉴权失败不重试且触发一次 auth 通知；404/400 同样不�
   }
 });
 
+test('401 带结构化 error 响应体：仍先走 auth 分类并触发通知，不被 envelope.error 分支抢跑', async () => {
+  let calls = 0;
+  let unauthorized = 0;
+  const transport: HttpTransport = {
+    async send() {
+      calls += 1;
+      return new Response(JSON.stringify({
+        error: {
+          code: 'unauthorized',
+          category: 'authentication',
+          message: '需要授权：请用服务端新输出的一次性地址重新打开',
+          messageKey: 'error.auth.unauthorized',
+          retryable: false,
+          effect: 'none',
+        },
+      }), { status: 401, headers: { 'content-type': 'application/json' } });
+    },
+  };
+  const manager = new RequestManager(() => 'auth-envelope-1', () => { unauthorized += 1; }, transport);
+  await assert.rejects(
+    () => manager.request('/rpc', init, RequestPolicy.forMethod('config.get', {})),
+    (error: unknown) => error instanceof RpcError
+      && error.kind === 'auth'
+      && error.status === 401
+      && error.appCode === 'unauthorized'
+      && error.message.includes('会话缺失或已失效'),
+  );
+  assert.equal(calls, 1, '401 不得重试');
+  assert.equal(unauthorized, 1, '401 必须触发全局换会话通知（AuthRequiredBanner）');
+});
+
+test('parse:text 的 401（/metrics）也按 auth 分类并触发通知，不回落为 http-status', async () => {
+  let calls = 0;
+  let unauthorized = 0;
+  const transport: HttpTransport = {
+    async send() {
+      calls += 1;
+      return new Response(JSON.stringify({
+        error: {
+          code: 'unauthorized',
+          category: 'authentication',
+          message: '需要授权：请用服务端新输出的一次性地址重新打开',
+          messageKey: 'error.auth.unauthorized',
+          retryable: false,
+          effect: 'none',
+        },
+      }), { status: 401, headers: { 'content-type': 'application/json' } });
+    },
+  };
+  const manager = new RequestManager(() => 'metrics-auth-1', () => { unauthorized += 1; }, transport);
+  await assert.rejects(
+    () => manager.request('/metrics', { method: 'GET', headers: {} }, { parse: 'text', retry: { maxAttempts: 3, baseDelayMs: 1 } }),
+    (error: unknown) => error instanceof RpcError
+      && error.kind === 'auth'
+      && error.status === 401
+      && error.appCode === 'unauthorized',
+  );
+  assert.equal(calls, 1, '401 不得重试');
+  assert.equal(unauthorized, 1, 'text 解析路径的 401 也必须触发授权通知');
+});
+
 test('读请求在响应体读取期间超时 ⇒ 有界 RpcError(timeout)，不泄漏 DOMException', async () => {
   const transport: HttpTransport = {
     send(_url, request) {
