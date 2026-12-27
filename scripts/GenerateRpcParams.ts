@@ -39,7 +39,7 @@ interface FieldOverride {
   readonly enumType?: string;
   /** 值表 / 派生类型所在的 contracts 模块（缺省 `ConfigEnums`；词表在 `Vocabulary`）。 */
   readonly enumModule?: EnumModule;
-  readonly format?: 'path' | 'id' | 'iso-time' | 'sha256' | 'url';
+  readonly format?: 'path' | 'id' | 'id-or-empty' | 'iso-time' | 'sha256' | 'url';
   readonly items?: FieldOverride;
   readonly properties?: Readonly<Record<string, FieldOverride>>;
   readonly additionalProperties?: boolean;
@@ -48,6 +48,11 @@ interface FieldOverride {
 }
 
 const id = (required = true): FieldOverride => ({ type: 'string', format: 'id', required });
+/**
+ * 允许空串的会话 id：`''` 是「未选会话 / 回落到服务端在跑会话」的合法哨兵，
+ * 而非空值仍须满足 `id` 格式。仅用于 `context.usage`（见 ServerServices.usageThreadId）。
+ */
+const idOrEmpty = (required = true): FieldOverride => ({ type: 'string', format: 'id-or-empty', required });
 const text = (required = true): FieldOverride => ({ type: 'string', required });
 const bool = (required = true): FieldOverride => ({ type: 'boolean', required });
 const number = (required = true): FieldOverride => ({ type: 'number', required });
@@ -122,7 +127,8 @@ const OVERRIDES: Readonly<Record<string, Readonly<Record<string, FieldOverride>>
   [RPC.context.compact]: { threadId: id(), confirm: bool(false) },
   [RPC.context.handoff.add]: { text: text(), tags: strings(false) },
   [RPC.context.studio]: { threadId: id() },
-  [RPC.context.usage]: { threadId: id() },
+  // 首回合进行中客户端还没有 threadId，空串/省略由 ServerServices.usageThreadId 回落到在跑会话。
+  [RPC.context.usage]: { threadId: idOrEmpty(false) },
   [RPC.decision.configure]: { enabled: bool(), confirm: bool(false) },
   [RPC.decision.detail]: { threadId: id(), recordId: id() },
   [RPC.decision.export]: { threadId: id(), confirm: bool(false) },
@@ -662,7 +668,7 @@ export interface RpcParamField {
   readonly type: RpcParamFieldType;
   readonly required?: boolean;
   readonly enum?: readonly (string | number | boolean)[];
-  readonly format?: 'path' | 'id' | 'iso-time' | 'sha256' | 'url';
+  readonly format?: 'path' | 'id' | 'id-or-empty' | 'iso-time' | 'sha256' | 'url';
   readonly items?: RpcParamField;
   readonly properties?: Readonly<Record<string, RpcParamField>>;
   readonly additionalProperties?: boolean;

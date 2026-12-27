@@ -400,7 +400,7 @@ export interface RpcParamsOf {
     threadId: string;
   };
   'context.usage': {
-    threadId: string;
+    threadId?: string;
   };
   'daemon.status': Record<string, never>;
   'decision.configure': {

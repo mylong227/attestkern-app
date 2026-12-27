@@ -272,6 +272,21 @@ test('config.update 枚举在 RpcParamsOf 中按类型引用（不再展开字�
 });
 
 
+test('context.usage 无会话首回合：省略或空串 threadId 放行，非空仍按稳定 id 严格校验', () => {
+  // 新会话第一回合进行中，客户端还拿不到 threadId；服务端 usageThreadId('') 回落到在跑会话。
+  assert.equal(validateRpcParams('context.usage', {}), null);
+  assert.equal(validateRpcParams('context.usage', { threadId: '' }), null);
+  assert.equal(validateRpcParams('context.usage', { threadId: 'thread-1' }), null);
+  assert.deepEqual(validateRpcParams('context.usage', { threadId: '../bad' }), {
+    path: 'params.threadId',
+    message: '必须是稳定 id',
+  });
+  assert.deepEqual(validateRpcParams('context.usage', { threadId: 123 }), {
+    path: 'params.threadId',
+    message: '必须是 string',
+  });
+});
+
 test('RpcParamsOf 生成物与生成器一致（漂移直接红，--check 不写盘）', () => {
   const before = readFileSync(join(process.cwd(), 'packages', 'contracts', 'src', 'RpcParamsOf.ts'), 'utf8');
   const stdout = execFileSync(process.execPath, [join('scripts', 'GenerateRpcClient.ts'), '--check'], {

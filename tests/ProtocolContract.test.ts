@@ -104,6 +104,13 @@ test('parameter format and length constraints reject malformed inputs', () => {
   assert.ok(ProtocolValidator.validate({ oneOf: [{ type: 'string' }, { type: 'string', minLength: 1 }] }, 'ambiguous').length > 0);
 });
 
+test('id-or-empty format accepts the empty session sentinel and still rejects malformed ids', () => {
+  assert.equal(ProtocolValidator.validate({ type: 'string', format: 'id-or-empty' }, '').length, 0);
+  assert.equal(ProtocolValidator.validate({ type: 'string', format: 'id-or-empty' }, 'thread-1').length, 0);
+  assert.ok(ProtocolValidator.validate({ type: 'string', format: 'id-or-empty' }, '../bad').length > 0);
+  assert.ok(ProtocolValidator.validate({ type: 'string', format: 'id' }, '').length > 0);
+});
+
 test('breaking changes remove methods, required result fields, and semantic policies', () => {
   const current: ProtocolDocument = structuredClone(document);
   const before = structuredClone(current);

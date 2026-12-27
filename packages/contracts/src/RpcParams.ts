@@ -12,7 +12,7 @@ export interface RpcParamField {
   readonly type: RpcParamFieldType;
   readonly required?: boolean;
   readonly enum?: readonly (string | number | boolean)[];
-  readonly format?: 'path' | 'id' | 'iso-time' | 'sha256' | 'url';
+  readonly format?: 'path' | 'id' | 'id-or-empty' | 'iso-time' | 'sha256' | 'url';
   readonly items?: RpcParamField;
   readonly properties?: Readonly<Record<string, RpcParamField>>;
   readonly additionalProperties?: boolean;
@@ -428,7 +428,7 @@ export const RPC_PARAM_SCHEMAS: Readonly<
     "threadId": {"type":"string","format":"id","required":true},
   },
   'context.usage': {
-    "threadId": {"type":"string","format":"id","required":true},
+    "threadId": {"type":"string","format":"id-or-empty","required":false},
   },
   'daemon.status': {
 

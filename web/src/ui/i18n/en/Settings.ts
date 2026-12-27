@@ -371,8 +371,8 @@ export const EN_SETTINGS: Record<string, string> = {
 
   // —— 模型角色路由卡（2026-11-19 内核 #B4 接入）——
   模型角色路由: 'Model role routing',
-  '按角色给规划、执行、审查、压缩等工作负载分配不同模型；未配置时所有请求走默认模型。保存后需重启服务生效；受管凭据（DPAPI）暂不支持路由条目。':
-    'Assign different models per role — planning, execution, review, compaction…; without it every request uses the default model. Changes apply after the service restarts. Managed (DPAPI) credentials are not supported for route entries.',
+  '按角色给规划、执行、审查、压缩等工作负载分配不同模型；未配置时所有请求走默认模型。保存后需重启服务生效。':
+    'Assign different models per role — planning, execution, review, compaction…; without it every request uses the default model. Changes apply after the service restarts.',
   '启用后按角色映射选模型：同一会话里规划要强、执行要稳、压缩要便宜。':
     'When enabled each role maps to its own model: strong for planning, steady for execution, cheap for compaction.',
   启用角色路由: 'Enable role routing',
@@ -400,8 +400,10 @@ export const EN_SETTINGS: Record<string, string> = {
   '角色「{role}」映射的模型不在条目里': 'Role "{role}" maps to a model that is not among the entries',
   '条目 {n}（{adapter}）：环境变量 {env} 未检测到，且未选厂商；生成时会落占位模型':
     'Entry {n} ({adapter}): environment variable {env} is not set and no provider is chosen; generation will fall back to a placeholder model',
-  '条目可选「厂商」：端点随厂商预设走，凭据由服务端从「厂商 Key」物化（明文 Key 或适配器环境变量）；受管凭据引用只支持主模型配置，写进路由条目会导致下次启动失败。定价与上下文上限经配置文件设置。':
-    'Each entry can pick a provider: the endpoint follows the provider preset and credentials are materialized from provider keys (plaintext key or adapter environment variable). Managed credential references only work with the primary model configuration; using them in a route entry breaks the next startup. Pricing and context limits live in the config file.',
+  '条目可选「厂商」：端点随厂商预设走，凭据由服务端从「厂商 Key」物化（明文 Key 或适配器环境变量）；受管凭据引用（DPAPI）仅支持主模型配置。定价与上下文上限经配置文件设置。':
+    'Each entry can pick a provider: the endpoint follows the provider preset and credentials are materialized from provider keys (plaintext key or adapter environment variable). Managed credential references (DPAPI) only work with the primary model configuration. Pricing and context limits live in the config file.',
+  '当前主配置使用受管凭据（DPAPI），内核路由适配器只接收构造期明文，角色路由暂不可用。改用明文主模型配置后可启用。':
+    'The primary model uses managed credentials (DPAPI) and kernel routing adapters only accept plaintext at construction time, so role routing is unavailable. Switch the primary model to a plaintext key to enable it.',
   '当前配置含受管凭据（DPAPI），内核路由适配器只接收构造期明文，启用或保存角色路由会导致下次启动失败。请停用角色路由或改用主模型配置，待内核支持按次凭据解析后再启用。':
     'The active configuration uses managed credentials (DPAPI). Kernel routing adapters only accept plaintext at construction time, so enabling or saving role routing would make the next startup fail. Disable role routing or use the primary model configuration until per-call credential resolution is supported.',
   // 策略标签与说明（ModelRouterDraft.ROUTER_STRATEGIES 的 label/hint 值）

@@ -106,7 +106,8 @@ function validateString(field: RpcParamField, value: string, path: string): RpcP
     if (normalized.split('/').includes('..')) return { path, message: '路径不得越过工作区' };
     return null;
   }
-  if (field.format === 'id') {
+  if (field.format === 'id' || field.format === 'id-or-empty') {
+    if (field.format === 'id-or-empty' && value === '') return null;
     return /^[A-Za-z0-9][A-Za-z0-9._:-]{0,199}$/u.test(value)
       ? null
       : { path, message: '必须是稳定 id' };

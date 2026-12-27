@@ -53,13 +53,14 @@ function loadOverrides(): Record<string, Record<string, unknown>> {
   // 词表值（如 `DEPENDENCY_POLICY_VALUES`）——求值时注入等价实现与同一份值表，
   // 方法名直接引用 contracts 的 `RPC`（不做第二份字面量）。
   const fn = new Function(
-    'RPC', 'id', 'text', 'bool', 'number', 'strings', 'clearable', 'clearableEnum', 'clearableSection',
+    'RPC', 'id', 'idOrEmpty', 'text', 'bool', 'number', 'strings', 'clearable', 'clearableEnum', 'clearableSection',
     'vocabularyEnum', 'DEPENDENCY_POLICY_VALUES', 'FINDING_RESOLUTION_VALUES',
     `return (${body});`,
   );
   return fn(
     RPC,
     (r = true) => ({ type: 'string', format: 'id', required: r }),
+    (r = true) => ({ type: 'string', format: 'id-or-empty', required: r }),
     (r = true) => ({ type: 'string', required: r }),
     (r = true) => ({ type: 'boolean', required: r }),
     (r = true) => ({ type: 'number', required: r }),

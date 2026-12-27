@@ -148,6 +148,8 @@
 .cap-error { grid-column:1 / -1; display:flex; align-items:center; justify-content:space-between; gap:12px;
   padding:8px 12px; border:1px solid var(--border-soft); border-radius:var(--r-sm);
   background:var(--panel-2); font-size:12.5px; color:var(--text); }
+/* 错误文案可能很长：重试按钮独占宽度，不被挤成竖排两字。 */
+.cap-error button { flex:0 0 auto; white-space:nowrap; }
 
 /* 左栏底部容量小图表（2026-10-28 用户指定位置：「小的柱状图显示，进度，点击向上展开」）。
    收起态只占一行；柱阵是"音频柱"形状，高度取分类占比，带极轻的呼吸动效。 */

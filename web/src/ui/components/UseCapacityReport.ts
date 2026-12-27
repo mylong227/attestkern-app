@@ -79,7 +79,12 @@ export function useCapacityReport(active: boolean = true): CapacityReportState {
     const run = async (): Promise<void> => {
       setLoading(true);
       try {
-        const [u, q] = await Promise.all([api.context.contextUsage(sessionId ?? ''), api.observability.quotaGet()]);
+        // 首回合进行中 sessionId 尚未确定：省略 threadId，由服务端 usageThreadId 回落到在跑会话；
+        // 传空串虽同样被契约放行，但省略更准确地表达「当前没有已选会话」。
+        const [u, q] = await Promise.all([
+          api.context.contextUsage(sessionId ?? undefined),
+          api.observability.quotaGet(),
+        ]);
         if (!alive) return;
         setUsage(u);
         setQuota(q);

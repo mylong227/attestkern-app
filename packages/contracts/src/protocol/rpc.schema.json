@@ -3708,12 +3708,9 @@
         "properties": {
           "threadId": {
             "type": "string",
-            "format": "id"
+            "format": "id-or-empty"
           }
         },
-        "required": [
-          "threadId"
-        ],
         "additionalProperties": true
       },
       "result": {

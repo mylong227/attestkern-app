@@ -116,7 +116,10 @@ export class ProtocolValidator {
       if (normalized.split('/').includes('..')) return '路径不得越过工作区';
       return undefined;
     }
-    if (format === 'id') return /^[A-Za-z0-9][A-Za-z0-9._:-]{0,199}$/u.test(value) ? undefined : '必须是稳定 id';
+    if (format === 'id' || format === 'id-or-empty') {
+      if (format === 'id-or-empty' && value === '') return undefined;
+      return /^[A-Za-z0-9][A-Za-z0-9._:-]{0,199}$/u.test(value) ? undefined : '必须是稳定 id';
+    }
     if (format === 'iso-time') return Number.isNaN(Date.parse(value)) ? '必须是 ISO 时间' : undefined;
     if (format === 'sha256') return /^(?:sha256:)?[a-f0-9]{64}$/iu.test(value) ? undefined : '必须是 SHA-256';
     if (format === 'url') {

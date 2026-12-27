@@ -13,9 +13,12 @@ export class ContextApi {
     this.rpc = rpc;
   }
 
-  /** 上下文容量报告：六类 token 分解 + 窗口占比 + 提示缓存命中率。 */
-  public contextUsage(threadId: string): Promise<import('../../types/Models.ts').ContextUsageReport> {
-    return this.rpc(RPC.context.usage, { threadId });
+  /**
+   * 上下文容量报告：六类 token 分解 + 窗口占比 + 提示缓存命中率。
+   * @param threadId 当前会话 id；未选会话时省略，由服务端回落到正在跑的会话。
+   */
+  public contextUsage(threadId?: string): Promise<import('../../types/Models.ts').ContextUsageReport> {
+    return this.rpc(RPC.context.usage, threadId === undefined || threadId === '' ? {} : { threadId });
   }
   /** 上下文工作室快照：六类构成 + 压缩记录 + 便签（v1 便签未接线如实标注）。 */
   public contextStudio(threadId: string): Promise<import('../../types/Models.ts').ContextStudioSnapshotLike> {
