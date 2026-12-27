@@ -47,7 +47,8 @@ import { SessionProjectMenu } from './SessionProjectMenu.tsx';
 import { PROJECT_PATH_ATTRIBUTE } from './session/ProjectPath.ts';
 import { useContextMenu } from './session/UseContextMenu.ts';
 import type { ApiClient } from '../../core/ApiClient.ts';
-import type { SessionEntry } from '../Shared.ts';
+import type { SessionEntry, PendingPrompt } from '../Shared.ts';
+import { PENDING_PHASE } from '../models/TaskState.ts';
 import { t } from '../i18n/I18n.ts';
 
 /** SessionPanel 组件的入参。 */
@@ -55,7 +56,10 @@ export interface SessionPanelProps {
   sessions: SessionEntry[];
   currentThreadId: string | null;
   onSelect: (id: string) => void;
+  /** 新建会话（供项目切换等被动空态复用；不抢焦点）。 */
   onNew: () => void;
+  /** 显式点「新建任务」：清空视图并聚焦输入框（设计 §4.1 A1）；缺省退回 onNew。 */
+  onNewExplicit?: () => void;
   onOpenFile: (path: string) => void;
   /** 重命名会话（自定义标题）。 */
   onRename: (id: string, title: string) => void | Promise<void>;
@@ -79,10 +83,6 @@ export interface SessionPanelProps {
   scopeAll?: boolean;
   /** 翻转显示范围（当前项目 ⇄ 全部项目）。 */
   onToggleScope?: () => void;
-  /** 当前激活的右栏面板 key（「插件 / 设置」入口的高亮态）。 */
-  activePane?: string;
-  /** 打开右栏某面板（插件入口等走这里；设置不再走面板，见 onOpenSettings）。 */
-  onOpenPane?: (key: string) => void;
   /** 打开命令面板（品牌头的入口按钮；快捷键 Ctrl/Cmd+P 仍可用）。 */
   onOpenPalette?: () => void;
   /** 打开设置模态（2026-10-17 起设置固定在页脚，见 SidebarFooter 头注释）。 */
@@ -91,6 +91,8 @@ export interface SessionPanelProps {
   connected?: boolean;
   /** SSE 三态（页脚徽标文案 / 配色，见 SidebarFooter）。 */
   streamState?: ConnectionState;
+  /** 即时任务（设计 §4.3 T0）：已提交、服务端尚未认领会话时，列表顶部给本地占位行。 */
+  pendingPrompt?: PendingPrompt | null;
   /** 正在运行中的会话总数（页脚聚合徽标；0 时不显示）。 */
   runningCount?: number;
   open: boolean;
@@ -226,6 +228,11 @@ function SessionPanelBody(props: SessionPanelBodyProps): ReactElement {
         onPointerUp={touch.onPointerUp}
         onPointerCancel={touch.onPointerCancel}
       >
+        {/* T0 本地占位行（设计 §4.3 / A5）：提交内容已固定但服务端还没认领会话 ——
+            旧任务不消失、新任务「准备中」立刻可见；拿到 id 后真实行接管，占位行同步消失。 */}
+        {panel.pendingPrompt != null && panel.currentThreadId === null ? (
+          <PendingSessionRow phase={panel.pendingPrompt.phase} />
+        ) : null}
         <SessionListView view={view} listCtx={listCtx} />
       </div>
       <SessionTreeSection
@@ -284,6 +291,30 @@ function SessionListView(props: { readonly view: PanelView; readonly listCtx: Li
     : view === 'ws'
       ? renderGroupsView(listCtx)
       : renderTimeGroupsView(listCtx);
+}
+
+/**
+ * T0 本地占位行（设计 §4.3 / A5）：提交内容已固定但服务端还没认领会话 ——
+ * 旧任务不消失、新任务「准备中」立刻可见；拿到 id 后真实行接管，占位行同步消失。
+ * @param props 阶段（提交中 / 发送失败）
+ * @returns 占位行节点
+ */
+function PendingSessionRow(props: { readonly phase: PendingPrompt['phase'] }): ReactElement {
+  const failed = props.phase === PENDING_PHASE.FAILED;
+  return (
+    <div
+      className="session session--pending"
+      role="status"
+      aria-label={failed ? t('新任务 · 未开始 · 发送失败') : t('新任务 · 准备中')}
+    >
+      {/* 失败态是静态 err 点（不是呼吸绿点）：没在跑的东西不该有运行指示。 */}
+      <span className={'session-running-dot' + (failed ? ' session-running-dot--fail' : '')} aria-hidden="true" />
+      <span className="session-label">{t('新任务')}</span>
+      <span className={'session-time' + (failed ? ' session-time--fail' : '')}>
+        {failed ? t('未开始 · 发送失败') : t('准备中')}
+      </span>
+    </div>
+  );
 }
 
 /** 行菜单锚点（会话 id + 视口坐标）。 */

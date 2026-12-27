@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { request as httpRequest } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -10,6 +10,7 @@ import { AppError } from '../src/apps/server/runtime/AppError.ts';
 import { RequestContext } from '../src/apps/server/runtime/RequestContext.ts';
 import { DeliveryProcess } from '../src/apps/server/services/delivery/DeliveryProcess.ts';
 import { HttpBridgeTransport } from '../src/apps/server/transport/HttpBridgeTransport.ts';
+import { rmRfSync } from './helpers/RmRfSync.ts';
 
 const TRACE_ID = 'a'.repeat(32);
 const TRACEPARENT = `00-${TRACE_ID}-${'b'.repeat(16)}-01`;
@@ -98,7 +99,7 @@ test('实际子进程仅继承 RequestContext 的允许字段', async () => {
     assert.equal(result.exitCode, 0, result.output);
     assert.equal(result.output.trim(), `child-request|${TRACE_ID}|${TRACEPARENT}`);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    rmRfSync(root);
   }
 });
 
@@ -196,7 +197,7 @@ test('客户端断连只结束等待，不取消已经进入业务层的提交�
     assert.equal(existsSync(marker), true);
   } finally {
     await harness?.close();
-    rmSync(root, { recursive: true, force: true });
+    rmRfSync(root);
   }
 });
 
@@ -323,7 +324,7 @@ test('HTTP、嵌入传输与错误响应头共享同一稳定错误语义', asyn
   } finally {
     await embeddedHarness?.close();
     await httpHarness?.close();
-    rmSync(root, { recursive: true, force: true });
+    rmRfSync(root);
   }
 });
 
@@ -379,6 +380,6 @@ test('真实 HTTP 客户端断开不会误杀已开始且不响应取消的写�
     assert.equal(existsSync(committed), true);
   } finally {
     await harness?.close();
-    rmSync(root, { recursive: true, force: true });
+    rmRfSync(root);
   }
 });

@@ -7,7 +7,7 @@
  * 原生件不可用时 SKIP（fail-soft，与内核 mergeParity / workspaceWalkerParity 同口径）。
  */
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -18,6 +18,7 @@ import { NativeKernel } from '../src/host/kernel/platform.ts';
 import { NativeResearchFs, WorkspaceFileLister } from '../src/apps/server/services/NativeResearchFs.ts';
 import { WorkspaceTree } from '../src/apps/server/services/WorkspaceTree.ts';
 import { WorkspaceSearchService } from '../src/apps/server/services/WorkspaceSearchService.ts';
+import { rmRfSync } from './helpers/RmRfSync.ts';
 
 /** 物化确定性 fixture 树（混合大小写/数字/CJK 名覆盖 UTF-16 排序口径 + 忽略目录 + 隐藏项）。 */
 const materialize = (root: string): void => {
@@ -52,7 +53,7 @@ describe('文件调研底座差分等价（R36）', () => {
   const workspace = mkdtempSync(join(tmpdir(), 'fs-research-parity-'));
   afterAll(() => {
     try {
-      rmSync(workspace, { recursive: true, force: true });
+      rmRfSync(workspace);
     } catch {
       // 句柄占用时忽略（Windows）。
     }

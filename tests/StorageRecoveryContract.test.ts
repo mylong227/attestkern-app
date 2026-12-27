@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { closeSync, existsSync, mkdtempSync, openSync, readFileSync, rmSync, writeSync } from 'node:fs';
+import { closeSync, existsSync, mkdtempSync, openSync, readFileSync, writeSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
@@ -10,6 +10,7 @@ import { StorageMaintenance } from '../src/apps/server/storage/StorageMaintenanc
 import { StorageRuntime } from '../src/apps/server/storage/StorageRuntime.ts';
 import { WorkspaceOwnership } from '../src/apps/server/runtime/WorkspaceOwnership.ts';
 import { OperationsRepository } from '../src/apps/server/operations/OperationsRepository.ts';
+import { rmRfSync } from './helpers/RmRfSync.ts';
 
 const scratch = (): string => mkdtempSync(join(tmpdir(), 'attestkern-storage-recovery-'));
 
@@ -45,7 +46,7 @@ test('storage opens idempotently, creates a verifiable snapshot and reports sche
     assert.equal(readOnly.verify().ok, true);
     readOnly.close();
   } finally {
-    rmSync(home, { recursive: true, force: true });
+    rmRfSync(home);
   }
 });
 
@@ -65,7 +66,7 @@ test('migration dry-run is read-only and existing-file failures leave bytes inta
     assert.equal(after.ok, true);
     assert.deepEqual(readFileSync(layout.database), bytes);
   } finally {
-    rmSync(home, { recursive: true, force: true });
+    rmRfSync(home);
   }
 });
 
@@ -83,7 +84,7 @@ test('unknown future schema and checksum drift are rejected without rewriting or
     assert.deepEqual(readFileSync(layout.database), bytes);
     assert.equal(maintenance.verify().ok, false);
   } finally {
-    rmSync(home, { recursive: true, force: true });
+    rmRfSync(home);
   }
 });
 
@@ -99,9 +100,9 @@ test('invalid restored source is rejected before current storage is replaced', a
     await assert.rejects(() => maintenance.restore(garbage));
     assert.equal(maintenance.verify().ok, true);
     assert.equal(existsSync(layout.database), true);
-    rmSync(garbage);
+    rmRfSync(garbage);
   } finally {
-    rmSync(home, { recursive: true, force: true });
+    rmRfSync(home);
   }
 });
 
@@ -167,6 +168,6 @@ test('retention removes aged published outbox, expired idempotency rows and term
     assert.equal(backup.ok, true);
     assert.equal(maintenance.verify().ok, true);
   } finally {
-    rmSync(home, { recursive: true, force: true });
+    rmRfSync(home);
   }
 });

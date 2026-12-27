@@ -621,22 +621,8 @@
   background: var(--hover);
   border-color: transparent;
 }
-.side-item {
-  color: var(--dim);
-}
-.side-item:hover {
-  background: var(--hover);
-  color: var(--text);
-}
-/* 一级导航「插件」当前页：不再用 panel-2 整条亮底（深色下像一块亮条）；
-   改成 7% 签名色淡底 + 图标着色，识别度靠色相而不是亮度。 */
-.side-item.active {
-  background: color-mix(in srgb, var(--accent) 7%, transparent);
-  color: var(--text);
-}
-.side-item.active .si-ico {
-  color: var(--accent);
-}
+/* 2026-12-27（用户截图圈注）：自动化 / 插件市场两个一级导航退场后，
+   原 `.side-item` 一级导航样式组一并清理（右栏面板与输入区「＋」菜单仍完整可用）。 */
 
 .session,
 .task-card {
@@ -645,7 +631,6 @@
 }
 .session,
 .task-card,
-.side-item,
 .session-search,
 .chat-tab {
   border-radius: var(--r-sm);
@@ -847,6 +832,23 @@
 .ev.assistant.streaming-assistant .card {
   border: none;
 }
+/* 美化稿 P7：流式卡片顶部渐隐——上滚内容淡出视线，注意力收束到正在写的段落。
+   遮罩挂在事件盒上方（.ev 间距 22px）：transparent→bg 向下变实，盖住上一块
+   底部 8px + 全部间隙，正文第一行零遮挡；若挂在卡片 top:0 会直接淡化正文开头。
+   助手卡透明底，渐变取页面背景（--bg）；纯装饰不给读屏。 */
+.ev.assistant.streaming-assistant {
+  position: relative;
+}
+.ev.assistant.streaming-assistant::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -30px;
+  height: 30px;
+  background: linear-gradient(180deg, transparent, var(--bg));
+  pointer-events: none;
+}
 .ev.assistant .head {
   color: var(--dim);
   font-weight: 550;
@@ -948,6 +950,9 @@
   color: var(--text);
   font-weight: 600;
 }
+.tt-head.running .tt-sub {
+  color: var(--text);
+}
 .tt-sub {
   flex: 1;
   min-width: 0;
@@ -963,12 +968,6 @@
   font-size: var(--fs-micro);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-}
-.tt-fail {
-  flex: none;
-  color: var(--err);
-  font-family: var(--mono);
-  font-size: var(--fs-micro);
 }
 /* 折叠箭头：CSS 画的 5px 直角折线（不依赖字体里的 ▾，任何字号都锐利）。
    收起 = 指向右，展开 = 指向下。 */
@@ -1150,6 +1149,11 @@
 }
 .tt-step.running .tt-state {
   color: var(--accent-2);
+  /* 美化稿 P6/02 屏：运行步骤的状态点带 3px 同源光晕——「此刻正在发生」一眼可辨。
+     定高 14px 保证光晕是正圆（inline-flex 高度随内容波动会变椭圆）。 */
+  height: 14px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px var(--accent-soft);
 }
 .tt-step-label {
   flex: none;
@@ -1366,9 +1370,10 @@
   flex: none;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 24px;
-  margin-left: auto;
+  /* §8.1 紧凑操作 ≥28（窄屏 ≥44）；负外边距抵消高度增量，不改变卡头行高。 */
+  width: 28px;
+  height: 28px;
+  margin: -2px 0 -2px auto;
   padding: 0;
   border: 0;
   border-radius: var(--r-xs);
@@ -1690,8 +1695,12 @@
    历史（保留，因为每次都是"看图才发现"）：
      · 曾经容器和 textarea 各有一圈框 ⇒ "框里套框"；
      · 曾经输入区自己画 `border-top` + `border-radius:0` ⇒ 圆润面板下方横着一条直角线；
-     · 曾经面板带投影 + 顶高光 ⇒ 输入区是全页唯一"浮起来"的东西，反而脏。
-   定案：外层 `.composer` 一圈**发丝圆角框**（含顶边，暗色下也看得见，但不用高亮）；
+     · 曾经面板带投影 + 顶高光 ⇒ 输入区是全页唯一"浮起来"的东西，反而脏；
+     · 2026-12-27（用户截图圈注）连外层圆角框也退场：`.composer-box` 已有面板底 + 描边，
+       再包一圈就是双重边框，纯视觉噪声；同日第二轮圈注「外围这悬浮层去掉」，
+       查出 `base.css` 的 `[data-theme='light'] .composer` 投影因特异性更高而一直生效，
+       已从源头删除——**覆盖高特异性旧规则不能只在本文件写 `box-shadow: none`**。
+   定案：外层 `.composer` 只承担阅读宽度与留白，不画任何框或投影；
    内层 `.composer-box` 是输入表面（panel + 22px 圆角 + 发丝描边），textarea 不出任何线；
    焦点 = 内层容器描边转墨 + 一圈极淡外晕。
    ========================================================================= */
@@ -1702,8 +1711,7 @@
   margin-left: auto;
   margin-right: auto;
   background: transparent;
-  border: 1px solid var(--border-soft);
-  border-radius: 26px;
+  border: none;
   padding: 10px 18px 16px;
   box-shadow: none;
   /* 弹层挂载/卸载时不做滚动锚定补偿：容量面板插在输入区子树里，某些浏览器会把
@@ -2108,9 +2116,18 @@
   border-color: transparent;
   color: var(--text);
 }
+/* 高影响档（完全访问）：err 描边承担警示语义，不铺色块（美化稿 P4）——
+   色相已足够区分档位，10% 底色会把「可点控件」变成「告警牌」。 */
 .composer .dd.perm.danger {
-  color: var(--warn);
-  border-color: color-mix(in srgb, var(--warn) 40%, transparent);
+  color: var(--err);
+  border-color: color-mix(in srgb, var(--err) 42%, transparent);
+  background: transparent;
+}
+.composer .dd.perm.danger:hover {
+  background: color-mix(in srgb, var(--err) 8%, transparent);
+  /* 上方通用 .dd.perm:hover 会把 border-color 抹成 transparent（特异性更低但
+     在本规则未声明的属性上仍然生效），这里必须显式保住警示描边。 */
+  border-color: color-mix(in srgb, var(--err) 55%, transparent);
 }
 
 /* 输入卡的控制行：允许**两组之间**换行，但组内不拆。
@@ -2163,11 +2180,14 @@
 
 /* 中栏头：标题 + 视图切换。发丝线收尾，不给整条横带加底色。 */
 .chat-head {
+  position: relative;
   background: var(--bg);
   border-bottom: 1px solid var(--hairline);
   padding: 11px 18px 9px;
   gap: 12px;
 }
+/* .chat-head 需要 relative：.chat-progress（页头进度线，见任务页根区块）absolute
+   挂在 header 底边——此前没有定位祖先，bottom:-1px 贴到了整个中栏底部。 */
 .chat-title {
   font-size: 14.5px;
   font-weight: 600;
@@ -2817,7 +2837,6 @@ button:active,
 .ghost:active,
 .iconbtn:active,
 .new-chat:active,
-.side-item:active,
 .session-act:active,
 .chat-tab:active {
   transform: none;
@@ -4496,12 +4515,6 @@ button,
 .wb-chip--dirty {
   color: var(--warn);
 }
-.wb-chip--error {
-  color: var(--err);
-}
-.wb-chip--clean {
-  color: var(--ok);
-}
 .wb-session {
   display: flex;
   flex-wrap: wrap;
@@ -4800,4 +4813,932 @@ button,
 }
 .skill-editor-actions {
   margin-top: 10px;
+}
+
+/* =========================================================================
+   对话页重设计（2026-12 · 沿用「纸与墨」）
+   -------------------------------------------------------------------------
+   只重排信息、状态词与交互层级：任务头（项目 chip → 可重命名标题 → 唯一状态胶囊 →
+   对话/证据 tabs）、新任务首屏（大输入区 + 起点示例）、即时任务卡、任务内错误块、
+   过程折叠摘要（过程 · N 思考 · N 命令 · N 更新 · N 个步骤失败）、右栏任务旁注。
+   颜色只消费 theme.css token；不新增字体族 / 色相 / 纹理。
+   ========================================================================= */
+
+/* ---- 任务页根 ---- */
+.task-page {
+  position: relative;
+}
+.task-page.is-new-task {
+  overflow: auto;
+}
+
+/* ---- 任务头：标题 / 状态胶囊 / 进度线 ---- */
+.task-page .chat-head {
+  position: relative;
+}
+.chat-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  flex: 0 1 auto;
+}
+.chat-title {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 650;
+  line-height: 1.3;
+  letter-spacing: -0.018em;
+  max-width: 42ch;
+}
+.chat-rename {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  /* §8.1 紧凑操作 ≥28（窄屏 ≥44）；负外边距抵消高度增量，不撑高页头。 */
+  width: 28px;
+  height: 28px;
+  margin: -2px 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-xs);
+  background: transparent;
+  background-image: none;
+  color: var(--faint);
+  cursor: pointer;
+  opacity: 0;
+  transition:
+    opacity var(--dur-1) var(--ease),
+    background var(--dur-1) var(--ease),
+    color var(--dur-1) var(--ease);
+}
+.chat-title-wrap:hover .chat-rename,
+.chat-rename:focus-visible {
+  opacity: 1;
+}
+.chat-rename:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.chat-title-input {
+  min-width: 0;
+  max-width: 42ch;
+  height: 30px;
+  padding: 2px 8px;
+  border: 1px solid var(--accent);
+  border-radius: var(--r-xs);
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  font-size: 19px;
+  font-weight: 650;
+  letter-spacing: -0.018em;
+  outline: none;
+  box-shadow: var(--ring);
+}
+
+/* 唯一状态胶囊：一个状态 + 一个计时；失败数用并排的第二枚 err 胶囊。 */
+.chat-pill {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 10px;
+  border: 1px solid var(--border-soft);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--dim);
+  font-size: var(--fs-xs);
+  line-height: 1;
+  white-space: nowrap;
+}
+.chat-pill-label {
+  font-weight: 550;
+}
+.chat-pill-time {
+  color: var(--dim);
+  font-family: var(--mono);
+  font-size: var(--fs-micro);
+  font-variant-numeric: tabular-nums;
+}
+.chat-pill--idle {
+  color: var(--dim);
+}
+.chat-pill--run {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.chat-pill--run .chat-pill-time {
+  color: var(--accent);
+}
+.chat-pill--ok {
+  border-color: color-mix(in srgb, var(--ok) 42%, transparent);
+  background: color-mix(in srgb, var(--ok) 10%, var(--panel));
+  color: var(--ok);
+}
+.chat-pill--warn {
+  border-color: color-mix(in srgb, var(--warn) 45%, transparent);
+  background: color-mix(in srgb, var(--warn) 10%, var(--panel));
+  color: var(--warn);
+}
+.chat-pill--err {
+  border-color: color-mix(in srgb, var(--err) 45%, transparent);
+  background: color-mix(in srgb, var(--err) 10%, var(--panel));
+  color: var(--err);
+}
+.chat-pill-dot {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 50%;
+  background: currentColor;
+  animation: chat-pill-breathe 1.4s ease-in-out infinite;
+}
+@keyframes chat-pill-breathe {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.32;
+  }
+}
+/* 页头下方 2px 靛墨进度线（运行中才渲染；reduced-motion 下静态居中）。 */
+.chat-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  pointer-events: none;
+}
+.chat-progress::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 30%;
+  background: var(--accent);
+  transform: translateX(-100%);
+  animation: chat-progress-slide 1.8s var(--ease-out) infinite;
+}
+@keyframes chat-progress-slide {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(360%);
+  }
+}
+
+/* 连接状态替代条：桌面左栏底已有主住址，仅窄屏（<880）或左栏隐藏时出现。 */
+.task-conn-strip {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 6px 18px;
+  border-bottom: 1px solid var(--hairline);
+  background: color-mix(in srgb, var(--warn) 10%, var(--bg));
+  color: var(--warn);
+  font-size: var(--fs-xs);
+}
+@media (min-width: 881px) {
+  .task-conn-strip:not(.force) {
+    display: none;
+  }
+}
+
+/* ---- 新任务首屏 ---- */
+.launch {
+  width: calc(100% - 24px);
+  max-width: 800px;
+  margin: 0 auto;
+}
+.task-page.is-new-task .launch {
+  margin-top: auto;
+  padding-top: 24px;
+}
+/* 2026-12-27（用户截图圈注）：开卷标题区（eyebrow / 大标题 / 说明行）退场——
+   页头已有「新任务」标题，同屏两份是重复信息；对应 CSS 一并清理，不留死规则。 */
+.launch-noproject {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  border: 1px solid color-mix(in srgb, var(--warn) 42%, transparent);
+  border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--warn) 8%, var(--panel));
+  color: var(--dim);
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+}
+.launch-noproject strong {
+  color: var(--warn);
+  font-size: var(--fs-ui);
+  font-weight: 600;
+}
+.launch-starters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  width: calc(100% - 24px);
+  max-width: 800px;
+  margin: 14px auto auto;
+  padding: 0 2px;
+}
+.launch-starters-label {
+  margin-right: 2px;
+  color: var(--faint);
+  font-size: var(--fs-xs);
+}
+.starter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--r-xs);
+  background: var(--panel);
+  background-image: none;
+  color: var(--dim);
+  font-size: var(--fs-sm);
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    border-color var(--dur-1) var(--ease),
+    color var(--dur-1) var(--ease);
+}
+.starter-chip:hover {
+  border-color: var(--accent-line);
+  color: var(--text);
+}
+/* 美化稿：示例前 accent 圆点——hover 提亮并放大 1.2，微交互只动装饰不动文字。 */
+.starter-dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  opacity: 0.65;
+  transition:
+    opacity var(--dur-1) var(--ease),
+    transform var(--dur-1) var(--ease);
+}
+.starter-chip:hover .starter-dot,
+.starter-chip:focus-visible .starter-dot {
+  opacity: 1;
+  transform: scale(1.2);
+}
+.body.focus .launch,
+.body.focus .launch-starters {
+  max-width: 920px;
+}
+
+/* ---- 指令台：新任务大号态 ---- */
+.composer--new {
+  padding: 12px 18px 14px;
+}
+.composer--new .composer-box {
+  padding: 10px 12px;
+}
+.composer--new .composer-input textarea {
+  min-height: 84px;
+  font-size: 15px;
+  line-height: 1.6;
+}
+.composer-hintline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  margin: 8px 4px 0;
+  color: var(--faint);
+  font-size: var(--fs-micro);
+}
+.composer-hintline kbd {
+  display: inline-block;
+  padding: 0 4px;
+  border: 1px solid var(--border-soft);
+  border-radius: 4px;
+  background: var(--panel);
+  color: var(--dim);
+  font-family: var(--mono);
+  font-size: 10px;
+  line-height: 15px;
+}
+.composer-draft-saved {
+  margin-left: auto;
+  color: var(--faint);
+}
+/* 美化稿：草稿标注前的静态 ok 圆点——「已落盘」的安全信号，不是运行指示。 */
+.composer-draft-saved::before {
+  content: '·';
+  margin-right: 6px;
+  color: var(--ok);
+  font-weight: 700;
+}
+/* 新任务主行动：实心靛墨 + --ink-fg 字（文字可见，不只箭头）。 */
+.btn-primary.start-task {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 34px;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: var(--r-sm);
+  background-color: var(--accent);
+  background-image: none;
+  color: var(--ink-fg);
+  font-size: var(--fs-ui);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-1) var(--ease),
+    opacity var(--dur-1) var(--ease);
+}
+.btn-primary.start-task:hover:not(:disabled) {
+  background-color: var(--accent-2);
+  color: var(--ink-fg);
+  opacity: 1;
+}
+.btn-primary.start-task:disabled {
+  background-color: var(--panel-2);
+  background-image: none;
+  border-color: var(--border-soft);
+  color: var(--faint);
+  cursor: default;
+  opacity: 1;
+}
+/* 带文字的主发送按钮（停靠态）：沿用 `.send.round` 的淡墨底，仅放宽宽度。 */
+.send.send--labeled {
+  width: auto;
+  min-width: 40px;
+  padding: 0 12px;
+  gap: 4px;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.send.round.send--preparing {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: auto;
+  min-width: 40px;
+  padding: 0 12px;
+  white-space: nowrap;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+.send-spinner {
+  width: 12px;
+  height: 12px;
+  border: 1.5px solid currentColor;
+  border-top-color: transparent;
+  border-radius: 50%;
+  animation: send-spin 0.8s linear infinite;
+}
+@keyframes send-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.send-cancel {
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--r-sm);
+  background: var(--panel);
+  background-image: none;
+  color: var(--dim);
+  font-size: var(--fs-xs);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.send-cancel:hover {
+  border-color: var(--border);
+  color: var(--text);
+}
+
+/* ---- 即时任务卡（用户诉求：--panel 底 + 发丝边，不加左侧 accent 竖条） ---- */
+.taskcard {
+  margin: 0 0 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--r-md);
+  background: var(--panel);
+  color: var(--text);
+}
+.taskcard--pending.is-failed {
+  border-color: color-mix(in srgb, var(--err) 42%, transparent);
+}
+.taskcard-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.taskcard-round {
+  color: var(--dim);
+  font-size: var(--fs-micro);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+.taskcard-state {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 8px;
+  border: 1px solid var(--border-soft);
+  border-radius: 999px;
+  color: var(--dim);
+  font-size: var(--fs-micro);
+  white-space: nowrap;
+}
+.taskcard-state.is-fail {
+  border-color: color-mix(in srgb, var(--err) 45%, transparent);
+  background: color-mix(in srgb, var(--err) 8%, var(--panel));
+  color: var(--err);
+}
+.taskcard-pending-dots {
+  color: var(--faint);
+  font-family: var(--mono);
+  letter-spacing: 1px;
+  animation: chat-pill-breathe 1.4s ease-in-out infinite;
+}
+.taskcard-text {
+  font-size: var(--fs-body);
+  line-height: 1.65;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.taskcard-atts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.taskcard-att {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  height: 22px;
+  padding: 0 8px;
+  overflow: hidden;
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-xs);
+  background: var(--bg);
+  color: var(--dim);
+  font-size: var(--fs-micro);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---- 任务内错误块（原因 + 技术详情 + 下一步） ---- */
+.task-failure {
+  margin: 0 0 14px;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--err) 38%, transparent);
+  border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--err) 6%, var(--panel));
+}
+.task-failure--load {
+  width: calc(100% - 56px);
+  max-width: 800px;
+  margin: 12px auto 0;
+}
+.task-failure-msg {
+  color: var(--text);
+  font-size: var(--fs-ui);
+  line-height: 1.6;
+  word-break: break-word;
+}
+.task-failure-detail {
+  margin-top: 8px;
+  color: var(--dim);
+  font-size: var(--fs-xs);
+}
+.task-failure-detail summary {
+  width: fit-content;
+  color: var(--dim);
+  cursor: pointer;
+}
+.task-failure-detail pre {
+  margin: 6px 0 0;
+  padding: 8px 10px;
+  max-height: 200px;
+  overflow: auto;
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-sm);
+  background: var(--bg);
+  color: var(--dim);
+  font-family: var(--mono);
+  font-size: var(--fs-micro);
+  line-height: 1.55;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.task-failure-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.task-failure-btn {
+  display: inline-flex;
+  align-items: center;
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--r-sm);
+  background: var(--panel);
+  background-image: none;
+  color: var(--text);
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.task-failure-btn:hover {
+  border-color: var(--border);
+}
+.task-failure-btn.primary {
+  border-color: var(--accent-line);
+  background: color-mix(in srgb, var(--accent) 12%, var(--panel));
+  color: var(--accent);
+  font-weight: 600;
+}
+.task-failure-btn.primary:hover {
+  background: color-mix(in srgb, var(--accent) 18%, var(--panel));
+}
+
+/* ---- 停止后的半截正文 ---- */
+.stopped-partial {
+  margin: 0 0 14px;
+}
+.stopped-partial-label {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  margin-bottom: 6px;
+  padding: 0 9px;
+  border: 1px solid var(--border-soft);
+  border-radius: 999px;
+  color: var(--dim);
+  font-size: var(--fs-micro);
+}
+.stopped-partial .stream-tail {
+  color: var(--dim);
+  font-size: var(--fs-body);
+  line-height: 1.7;
+}
+
+/* ---- 过程折叠：摘要行 + 失败按钮 + 展开头 ---- */
+.tt-head-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.tt-head-row .tt-head {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+}
+.tt-head .flex-spacer {
+  flex: 1 1 auto;
+  min-width: 8px;
+}
+.tt-title {
+  white-space: nowrap;
+}
+.tt-sep {
+  flex: none;
+  color: var(--faint);
+}
+.tt-summary-part {
+  flex: none;
+  color: var(--dim);
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.tt-fail-btn {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  height: 24px;
+  padding: 0 9px;
+  border: 1px solid color-mix(in srgb, var(--err) 40%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--err) 8%, var(--panel));
+  background-image: none;
+  color: var(--err);
+  font-size: var(--fs-micro);
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    border-color var(--dur-1) var(--ease),
+    background var(--dur-1) var(--ease);
+}
+.tt-fail-btn:hover {
+  border-color: var(--err);
+  background: color-mix(in srgb, var(--err) 14%, var(--panel));
+}
+.tt-expand-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 22px;
+  margin: 2px 0;
+  padding: 0 2px;
+}
+.tt-expand-meta {
+  color: var(--faint);
+  font-family: var(--mono);
+  font-size: var(--fs-micro);
+  font-variant-numeric: tabular-nums;
+}
+.tt-evidence-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  background-image: none;
+  color: var(--accent-2);
+  font-size: var(--fs-micro);
+  cursor: pointer;
+}
+.tt-evidence-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* ---- 右栏任务旁注（任务收据） ---- */
+.wb-receipt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 16px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--hairline);
+}
+.wb-metric {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  color: var(--dim);
+  font-size: var(--fs-xs);
+  white-space: nowrap;
+  /* 美化稿 P9：整行 tabular-nums——数字与标签混排时占宽稳定不抖。 */
+  font-variant-numeric: tabular-nums;
+}
+.wb-metric b {
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 12.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.wb-metric--fail,
+.wb-metric--fail b {
+  color: var(--err);
+}
+.wb-cost {
+  color: var(--faint);
+  font-family: var(--mono);
+  font-size: var(--fs-micro);
+}
+.wb-home--new {
+  padding-top: 26px;
+}
+.wb-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+}
+.wb-skeleton span {
+  display: block;
+  height: 12px;
+  border-radius: 6px;
+  background: var(--panel-2);
+  animation: wb-skeleton-pulse 1.4s ease-in-out infinite;
+}
+.wb-skeleton span:nth-child(2) {
+  width: 62%;
+}
+@keyframes wb-skeleton-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+.wb-error {
+  margin-top: 8px;
+}
+.wb-error .wb-note {
+  margin-top: 0;
+}
+.wb-retry {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  background-image: none;
+  color: var(--accent-2);
+  font: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.wb-error-detail {
+  margin-top: 6px;
+  color: var(--dim);
+  font-size: var(--fs-xs);
+}
+.wb-error-detail summary {
+  cursor: pointer;
+}
+.wb-error-detail pre {
+  margin: 6px 0 0;
+  padding: 8px 10px;
+  max-height: 160px;
+  overflow: auto;
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-sm);
+  background: var(--bg);
+  color: var(--dim);
+  font-family: var(--mono);
+  font-size: var(--fs-micro);
+  line-height: 1.55;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* ---- 收束事实行（设计 §5.4：只在有事实时才出现） ---- */
+.stream-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  margin: 2px 0 14px;
+  padding: 6px 2px 0;
+  border-top: 1px solid var(--hairline);
+}
+.stream-fact {
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  background-image: none;
+  color: var(--dim);
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.stream-fact:hover {
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.stream-fact--fail {
+  color: var(--err);
+}
+.stream-fact--fail:hover {
+  color: var(--err);
+}
+
+/* ---- 左栏本地任务行（T0：准备中 / 发送失败；真实会话行接管后消失） ---- */
+.session--pending {
+  cursor: default;
+  opacity: 0.85;
+}
+.session--pending .session-running-dot {
+  animation: chat-pill-breathe 1.4s ease-in-out infinite;
+}
+/* 失败占位行：静态 err 点、无呼吸——没在跑的东西不该有运行指示。 */
+.session-running-dot--fail {
+  background: var(--err);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--err) 22%, transparent);
+}
+.session--pending .session-running-dot--fail {
+  animation: none;
+}
+.session-time--fail {
+  color: var(--err);
+}
+
+/* ---- 响应式：中屏（≤1279）与窄屏（≤880） ---- */
+@media (max-width: 1279px) {
+  .task-page .chat-head {
+    gap: 8px;
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+  .task-page .stream {
+    padding-left: 20px;
+    padding-right: 20px;
+  }
+  .task-failure--load {
+    width: calc(100% - 40px);
+  }
+}
+@media (max-width: 880px) {
+  .task-page .chat-head {
+    flex-wrap: wrap;
+    row-gap: 6px;
+    padding: 9px 14px 8px;
+    gap: 6px 8px;
+  }
+  .chat-title {
+    font-size: 16px;
+    max-width: 22ch;
+  }
+  .chat-title-input {
+    font-size: 16px;
+    max-width: 22ch;
+  }
+  .chat-project {
+    max-width: 12ch;
+  }
+  .chat-rename {
+    opacity: 1;
+    width: 44px;
+    height: 44px;
+    margin: -10px 0;
+  }
+  .ts-toggle {
+    width: 44px;
+    height: 44px;
+    margin: -10px 0 -10px auto;
+  }
+  .chat-pill {
+    height: 22px;
+    padding: 0 8px;
+  }
+  .task-page.is-new-task .launch {
+    padding-top: 12px;
+  }
+  .composer--new {
+    padding: 10px 14px 12px;
+  }
+  .composer--new .composer-input textarea {
+    min-height: 64px;
+  }
+  .starter-chip {
+    height: 34px;
+    padding: 0 12px;
+  }
+  .task-failure--load {
+    width: calc(100% - 28px);
+  }
+  .task-failure-btn {
+    height: 38px;
+    padding: 0 14px;
+  }
+  .task-conn-strip {
+    padding: 6px 14px;
+  }
+  .stream-fact {
+    height: 36px;
+  }
+  .taskcard {
+    padding: 11px 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chat-pill-dot,
+  .taskcard-pending-dots,
+  .send-spinner,
+  .wb-skeleton span {
+    animation: none;
+  }
+  .chat-progress::after {
+    left: 35%;
+    width: 30%;
+    animation: none;
+    transform: none;
+  }
 }

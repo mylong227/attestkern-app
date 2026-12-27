@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'vitest';
 import { ROUTE } from '@attestkern/app-contracts';
 import { jsonRpc } from '../src/host/kernel/runtime.ts';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { HttpServer } from '../src/apps/server/transport/HttpServer.ts';
@@ -15,6 +15,7 @@ import type { AppServer } from '../src/apps/server/core/AppServer.ts';
 import { LifecycleController } from '../src/apps/server/runtime/LifecycleController.ts';
 import { RequestContext } from '../src/apps/server/runtime/RequestContext.ts';
 import type { ServerResponse } from 'node:http';
+import { rmRfSync } from './helpers/RmRfSync.ts';
 
 describe('W7 HTTP component boundaries', () => {
   it('error writer preserves structured response and status classification', () => {
@@ -100,7 +101,7 @@ describe('W7 HTTP component boundaries', () => {
     }
     assert.equal(lifecycle.accepting, false);
     assert.equal(lifecycle.current, 'draining');
-    rmSync(base, { recursive: true, force: true });
+    rmRfSync(base);
     const lifecycleAfter = new HttpServer({
       app: makeApp().app, bridge, webDir, host: '127.0.0.1', authToken: 'w7-transport-token', preview: false,
     });
@@ -113,7 +114,7 @@ describe('W7 HTTP component boundaries', () => {
       assert.equal(draining.status, 503, 'draining listener must fail readiness');
     } finally {
       await lifecycleAfter.close();
-      rmSync(base, { recursive: true, force: true });
+      rmRfSync(base);
     }
   });
 });
@@ -155,7 +156,7 @@ describe('W7 packaged workbench static root', () => {
         await server.close();
       }
       // Packaged layout has only web/index.html and web/assets (no nested dist).
-      rmSync(join(webRoot, 'dist'), { recursive: true, force: true });
+      rmRfSync(join(webRoot, 'dist'));
       const packagedBridge = new HttpBridgeTransport(undefined, { normalMs: 1000 });
       const packagedServer = new HttpServer({
         app, bridge: packagedBridge, webDir: webRoot, host: '127.0.0.1', authToken: 'static-root-token',
@@ -173,7 +174,7 @@ describe('W7 packaged workbench static root', () => {
         await packagedServer.close();
       }
     } finally {
-      rmSync(base, { recursive: true, force: true });
+      rmRfSync(base);
     }
   });
 });

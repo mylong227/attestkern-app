@@ -17,9 +17,9 @@ import * as React from 'react';
 import { BrandMark } from '../BrandMark.tsx';
 import { icon } from '../../kit/Icon.tsx';
 import { formatDuration } from '../../models/DurationFormat.ts';
-import { describeToolCall, processSummary } from '../../TextUtils.ts';
+import { describeToolCall } from '../../TextUtils.ts';
+import { TaskState } from '../../models/TaskState.ts';
 import { t } from '../../i18n/I18n.ts';
-import { useNow } from '../../hooks/UseNow.ts';
 import { EventFields } from '../../models/EventFields.ts';
 import { TrailFilter } from '../../models/TrailFilter.ts';
 import type { TrailCounts, TrailFilterMode, TrailRow } from '../../models/TrailFilter.ts';
@@ -35,10 +35,15 @@ export interface ThinkingTrailProps {
   fresh?: boolean;
   /** 本轮首条事件的时间戳（ms；用于第一步思考的耗时口径，0 表示未知）。 */
   startedAt?: number;
-  /** 本轮末条事件的时间戳（ms；收尾后与结果卡「耗时」同一口径，0 表示未知）。 */
-  endedAt?: number;
   /** 渲染单个非思考事件（工具调用 / 孤儿结果），由 StreamView 注入以避免循环依赖。 */
   renderEvent: (ev: ThreadEvent) => React.ReactElement | null;
+  /** 跳到证据视图（展开后的「在证据中查看全部」）。 */
+  onViewTrace?: () => void;
+  /**
+   * 外部「展开并定位失败组」信号（收束事实行用）：序号变化即展开本轨迹并切到失败筛选。
+   * 0 / undefined 表示无信号；只在持有失败步骤的那条轨迹上由 StreamView 注入。
+   */
+  openFailuresSignal?: number;
 }
 
 /** 单条思考行的入参。 */
@@ -100,32 +105,6 @@ function durationAt(events: readonly ThreadEvent[], index: number, startedAt: nu
 }
 
 /**
- * 步数：思考 / 过程旁白 / 工具调用各算一步（tool_result 只是回执，不重复计数）。
- * @param events 轨迹事件
- * @returns 动作数
- */
-function stepCount(events: readonly ThreadEvent[]): number {
-  let n = 0;
-  for (const ev of events) {
-    if (ev.type === 'reasoning' || ev.type === 'assistant' || ev.type === 'tool_call') n += 1;
-  }
-  return n;
-}
-
-/**
- * 失败结果数（`ok !== true` 都算失败，缺字段 fail-closed）。
- * @param events 轨迹事件
- * @returns 失败次数
- */
-function failureCount(events: readonly ThreadEvent[]): number {
-  let n = 0;
-  for (const ev of events) {
-    if (ev.type === 'tool_result' && EventFields.toolFailed(ev)) n += 1;
-  }
-  return n;
-}
-
-/**
  * 运行中的「此刻在做什么」：**最后一条事件**是工具调用时才给动作；
  * 工具已回执 / 正在思考时返回空串（由头部回落成「正在梳理思路」），
  * 避免把上一条调用的动作当成正在发生的事。
@@ -184,51 +163,54 @@ export function ReasoningStep(props: ReasoningStepProps): React.ReactElement {
 }
 
 /**
- * 轨迹头部：运行中 = 思考中 + 当前动作；收尾 = 总思考 + 本轮做了什么。
- * @param props 头部入参
- * @returns 头部按钮节点
+ * 过程折叠摘要（设计 §5.2 / R4）：`过程 · N 命令 · N 更新 · N 个步骤失败`。
+ * 零值项整体省略；失败项是独立可点条目（展开并定位到失败组），不藏在省略号里。
+ * @param props 运行态、展开态、统计与回调
+ * @returns 头部节点
  */
 function TrailHead(props: {
   running: boolean;
   open: boolean;
   action: string;
-  summary: string;
-  steps: number;
-  failures: number;
-  durationMs: number;
+  stats: ReturnType<typeof TaskState.processStats>;
   onToggle: () => void;
+  onOpenFailures: () => void;
 }): React.ReactElement {
-  const { running, open, action, summary, steps, failures, durationMs, onToggle } = props;
-  const seconds = durationMs >= 1000 ? Math.round(durationMs / 1000) : 0;
-  const meta = [t('{n} 步', { n: steps }), seconds > 0 ? formatDuration(seconds) : '']
-    .filter((part) => part !== '')
-    .join(' · ');
+  const { running, open, action, stats, onToggle, onOpenFailures } = props;
+  const parts = TaskState.summaryParts(stats).filter((p) => p.fail !== true);
   return (
-    <button
-      type="button"
-      className={'tt-head' + (running ? ' running' : '')}
-      aria-expanded={open}
-      title={open ? t('收起思考过程') : t('展开思考过程')}
-      onClick={onToggle}
-    >
-      <span className="tt-icon" aria-hidden="true">
-        {running ? <BrandMark bare /> : icon('brain', { size: 14 })}
-      </span>
-      <span className="tt-title">{running ? t('思考中') : t('总思考')}</span>
-      <span className="tt-sub" title={running ? action : summary}>
-        {running ? (action === '' ? t('正在梳理思路') : action) : summary}
-        {running ? (
-          <span className="tt-dots" aria-hidden="true">
-            <i></i>
-            <i></i>
-            <i></i>
-          </span>
-        ) : null}
-      </span>
-      {failures > 0 ? <span className="tt-fail">{t('{n} 个失败', { n: failures })}</span> : null}
-      <span className="tt-meta">{meta}</span>
-      <span className={'tt-chev' + (open ? ' open' : '')} aria-hidden="true" />
-    </button>
+    <div className={'tt-head-row' + (running ? ' running' : '')}>
+      <button
+        type="button"
+        className={'tt-head' + (running ? ' running' : '')}
+        aria-expanded={open}
+        title={open ? t('收起过程') : t('展开过程')}
+        onClick={onToggle}
+      >
+        <span className="tt-icon" aria-hidden="true">
+          {running ? <BrandMark bare /> : icon('brain', { size: 14 })}
+        </span>
+        {parts.map((part, index) => (
+          <React.Fragment key={part.key}>
+            {index > 0 ? <span className="tt-sep" aria-hidden="true">·</span> : null}
+            <span className={index === 0 ? 'tt-title' : 'tt-summary-part'}>{part.text}</span>
+          </React.Fragment>
+        ))}
+        {running && action !== '' ? <span className="tt-sub" title={action}>{action}</span> : null}
+        <span className="flex-spacer" aria-hidden="true" />
+        <span className={'tt-chev' + (open ? ' open' : '')} aria-hidden="true" />
+      </button>
+      {stats.failures > 0 ? (
+        <button
+          type="button"
+          className="tt-fail-btn"
+          aria-label={t('{n} 个步骤失败，展开过程查看', { n: stats.failures })}
+          onClick={onOpenFailures}
+        >
+          {t('{n} 个步骤失败', { n: stats.failures })}
+        </button>
+      ) : null}
+    </div>
   );
 }
 
@@ -296,6 +278,8 @@ function TrailBody(props: {
   renderEvent: (ev: ThreadEvent) => React.ReactElement | null;
   bodyRef: React.RefObject<HTMLDivElement | null>;
   onScroll: (e: React.UIEvent<HTMLDivElement>) => void;
+  thinking: number;
+  onViewTrace?: (() => void) | undefined;
 }): React.ReactElement {
   const {
     events,
@@ -308,10 +292,20 @@ function TrailBody(props: {
     renderEvent,
     bodyRef,
     onScroll,
+    thinking,
+    onViewTrace,
   } = props;
   const visible = TrailFilter.apply(rows, filter);
   return (
     <>
+      <div className="tt-expand-head">
+        {thinking > 0 ? <span className="tt-expand-meta">{t('{n} 思考', { n: thinking })}</span> : null}
+        {onViewTrace === undefined ? null : (
+          <button type="button" className="tt-evidence-link" onClick={onViewTrace}>
+            {t('在证据中查看全部')}
+          </button>
+        )}
+      </div>
       <TrailFilters counts={counts} active={filter} onSelect={onFilter} />
       <div className="tt-body" ref={bodyRef} onScroll={onScroll}>
         {visible.length === 0 ? (
@@ -354,7 +348,7 @@ function TrailBody(props: {
  * @returns 轨迹节点；本轮没有任何过程事件时返回 null
  */
 export function ThinkingTrail(props: ThinkingTrailProps): React.ReactElement | null {
-  const { events, busy, fresh, startedAt, endedAt, renderEvent } = props;
+  const { events, busy, fresh, startedAt, renderEvent, onViewTrace } = props;
   const running = busy === true;
   const [open, setOpen] = React.useState<boolean>(running);
   const [filter, setFilter] = React.useState<TrailFilterMode>('all');
@@ -362,15 +356,20 @@ export function ThinkingTrail(props: ThinkingTrailProps): React.ReactElement | n
   const runIdRef = React.useRef<string>(events[0]?.id ?? '');
   const bodyRef = React.useRef<HTMLDivElement | null>(null);
   const stickRef = React.useRef<boolean>(true);
-  const now = useNow(running);
-  // 派生收编（2026-11-17 性能批次）：stepCount / failureCount / latestAction / processSummary
-  // 都是 O(轮内事件) 全遍历，此前每帧重跑——与 view 的同一个 useMemo 合并成一次派生。
+  // 外部失败信号（收束事实行）：只处理新序号，避免同一信号反复触发。
+  const handledSignalRef = React.useRef<number>(0);
+  React.useEffect(() => {
+    const seq = props.openFailuresSignal ?? 0;
+    if (seq === 0 || seq === handledSignalRef.current) return;
+    handledSignalRef.current = seq;
+    setOpen(true);
+    setFilter('failures');
+  }, [props.openFailuresSignal]);
+  // 统计（命令 / 更新 / 步骤失败 / 思考）与旁注、页头共用 TaskState 同一份口径。
   const derived = React.useMemo(
     () => ({
-      steps: stepCount(events),
-      failures: failureCount(events),
+      stats: TaskState.processStats(events),
       action: latestAction(events),
-      summary: processSummary(events),
     }),
     [events],
   );
@@ -405,24 +404,9 @@ export function ThinkingTrail(props: ThinkingTrailProps): React.ReactElement | n
 
   if (events.length === 0) return null;
 
-  const steps = derived.steps;
-  const failures = derived.failures;
+  const stats = derived.stats;
   const action = derived.action;
-  const summary = derived.summary;
   const firstAt = startedAt !== undefined && startedAt > 0 ? startedAt : EventFields.timestamp(events[0]!);
-  // 收尾后优先用「本轮末条事件」（含助手正文 / turn_diff），与结果卡耗时一致；
-  // 老数据没有该字段时退回最后一条过程事件。
-  const lastAt =
-    endedAt !== undefined && endedAt > 0
-      ? endedAt
-      : EventFields.timestamp(events[events.length - 1]!);
-  const spanMs = running
-    ? firstAt > 0
-      ? Math.max(0, now - firstAt)
-      : 0
-    : firstAt > 0 && lastAt > firstAt
-      ? lastAt - firstAt
-      : 0;
   // 正在写作/调用工具时，最后一条思考已经结束：只有「最后一条过程事件是思考」才算运行中。
   const runningId =
     running && events[events.length - 1]!.type === 'reasoning' ? events[events.length - 1]!.id : '';
@@ -437,11 +421,12 @@ export function ThinkingTrail(props: ThinkingTrailProps): React.ReactElement | n
         running={running}
         open={open}
         action={action}
-        summary={summary}
-        steps={steps}
-        failures={failures}
-        durationMs={spanMs}
+        stats={stats}
         onToggle={() => setOpen((prev) => !prev)}
+        onOpenFailures={() => {
+          setOpen(true);
+          setFilter('failures');
+        }}
       />
       {open ? (
         <TrailBody
@@ -458,6 +443,8 @@ export function ThinkingTrail(props: ThinkingTrailProps): React.ReactElement | n
             const el = e.currentTarget;
             stickRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 32;
           }}
+          thinking={stats.thinking}
+          {...(onViewTrace === undefined ? {} : { onViewTrace })}
         />
       ) : null}
     </section>

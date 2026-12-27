@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 import { CliSkillFlags } from '../src/apps/cli/CliSkillFlags.ts';
 import { ConfigError } from '../src/host/kernel/config.ts';
+import { rmRfSync } from './helpers/RmRfSync.ts';
 
 test('CLI skill files reject malformed JSON with a fixed configuration error and retain source bytes', () => {
   const root = mkdtempSync(join(tmpdir(), 'attestkern-skill-flags-json-'));
@@ -34,7 +35,7 @@ test('CLI skill files reject malformed JSON with a fixed configuration error and
       assert.equal(readFileSync(file, 'utf8'), raw, `${label}: rejected input must not be rewritten`);
     }
   } finally {
-    rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(root);
   }
 });
 
@@ -76,6 +77,6 @@ test('CLI skill files retain array and wrapped formats, inline override merge, a
       (error: unknown) => error instanceof Error && error.message.includes('无法读取技能包文件') && error.message.includes(missing),
     );
   } finally {
-    rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(root);
   }
 });

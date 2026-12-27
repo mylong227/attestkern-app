@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
@@ -8,6 +8,7 @@ import { QuotaService } from '../src/apps/server/services/QuotaService.ts';
 import { QuotaStore } from '../src/apps/server/services/QuotaStore.ts';
 import { SessionArchive } from '../src/apps/server/services/session/SessionArchive.ts';
 import { LocalDay } from '../src/host/kernel/util.ts';
+import { rmRfSync } from './helpers/RmRfSync.ts';
 
 const MAX_SAFE = Number.MAX_SAFE_INTEGER;
 
@@ -15,12 +16,12 @@ function withWorkspace(run: (workspace: string) => Promise<void> | void): Promis
   const workspace = mkdtempSync(join(tmpdir(), 'attestkern-quota-bound-'));
   try {
     const result = run(workspace);
-    if (result instanceof Promise) return result.finally(() => rmSync(workspace, { recursive: true, force: true }));
+    if (result instanceof Promise) return result.finally(() => rmRfSync(workspace));
   } catch (error) {
-    rmSync(workspace, { recursive: true, force: true });
+    rmRfSync(workspace);
     throw error;
   }
-  rmSync(workspace, { recursive: true, force: true });
+  rmRfSync(workspace);
 }
 
 function quotaServiceAt(workspace: string, store: QuotaStore): QuotaService {

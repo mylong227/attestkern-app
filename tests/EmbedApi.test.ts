@@ -1,9 +1,10 @@
 import { afterAll, describe, expect, it } from 'vitest';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { AUTH, ROUTE } from '@attestkern/app-contracts';
 import { createAttestKernel, defineModule, type AttestKernelHandle } from '../src/apps/embed/CreateAttestKernel.ts';
+import { rmRfSync } from './helpers/RmRfSync.ts';
 
 /**
  * 嵌入 API 自动判据（2026-11-06 审计 #24 修）：本仓旗舰对接面此前只有手工样例
@@ -18,7 +19,7 @@ const runtimeHome = mkdtempSync(join(tmpdir(), 'attestkern-embed-home-'));
 
 afterAll(async () => {
   if (harness !== null) await harness.close();
-  rmSync(runtimeHome, { recursive: true, force: true });
+  rmRfSync(runtimeHome);
 });
 
 /** 带授权的 JSON-RPC 调用助手。 */

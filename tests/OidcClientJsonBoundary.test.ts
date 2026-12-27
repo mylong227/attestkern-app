@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 import { OidcClient } from '../src/apps/enterprise/OidcClient.ts';
 import { AppText } from '../src/apps/i18n/AppText.ts';
+import { rmRfSync } from './helpers/RmRfSync.ts';
 
 function encoded(value: string): string {
   return Buffer.from(value, 'utf8').toString('base64url');
@@ -130,6 +131,6 @@ test('OIDC auth state rejects malformed or non-object JSON with fixed errors whi
     client.writeAuthState(file, fresh);
     assert.deepEqual(client.readAuthState(file), fresh);
   } finally {
-    rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(root);
   }
 });

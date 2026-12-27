@@ -131,17 +131,34 @@ interface AddMenuPopoverProps {
   readonly onMenuKeyDown: (e: React.KeyboardEvent) => void;
   /** 菜单容器 ref。 */
   readonly menuRef: React.MutableRefObject<HTMLDivElement | null>;
+  /** 弹层定位（fixed + 视口坐标：朝向、锚点与高度夹紧，见 AddMenu 的 placement effect）。 */
+  readonly placement: {
+    readonly up: boolean;
+    readonly left: number;
+    readonly top: string;
+    readonly bottom: string;
+    readonly maxHeight: number;
+  };
 }
 
 /**
  * 「＋」的弹出层：搜索框 + 分组列表 + 空/加载提示。
+ * 定位：CSS 默认向上弹（bottom:calc(100% + 8px)）；placement.up=false 时 inline 覆盖为向下，
+ * maxHeight 始终夹紧到实测可用空间（内容超高时 .addmenu-scroll 内滚动）。
  * @param props 查询词、分组与键盘接线
  * @returns 弹出层节点
  */
 function AddMenuPopover(props: AddMenuPopoverProps): ReactElement {
-  const { query, onQuery, sections, searching, empty, activeItem, setActiveItem, onItem } = props;
+  const { query, onQuery, sections, searching, empty, activeItem, setActiveItem, onItem, placement } = props;
   /** 已启用项在整张菜单里的起始下标（roving tabindex 需要全局序号）。 */
   let base = 0;
+  const popStyle: React.CSSProperties = {
+    position: 'fixed',
+    left: placement.left,
+    top: placement.top,
+    bottom: placement.bottom,
+    maxHeight: placement.maxHeight,
+  };
   return (
     <div
       className="addmenu-pop"
@@ -150,6 +167,7 @@ function AddMenuPopover(props: AddMenuPopoverProps): ReactElement {
       ref={(el: HTMLDivElement | null) => {
         props.menuRef.current = el;
       }}
+      style={popStyle}
     >
       <div className="addmenu-search">
         <input
@@ -298,7 +316,12 @@ function dispatchAddMenuItem(
   if (id === 'attach') {
     ctx.onAttach();
     ctx.close();
-  } else if (id === 'goal') ctx.onGoal();
+  } else if (id === 'goal') {
+    // 持续目标用模态对话框编辑：不收菜单会出现「关掉对话框菜单还亮着」的重叠态，
+    // 与其他所有分支一致，打开对话框前先收起。
+    ctx.close();
+    ctx.onGoal();
+  }
   else if (id === 'plan') void ctx.toggleMode({ planMode: !ctx.planMode });
   else if (id === 'sketch') void ctx.toggleMode({ sketchMode: !ctx.sketchMode });
   else if (id.startsWith('plugin:')) {
@@ -372,6 +395,54 @@ export function AddMenu(props: AddMenuProps): ReactElement {
   const { goal, planMode, sketchMode, plugins, pluginsLoading, agents, agentsLoading, patchModes } = data;
   const { query, files, chats, searching, onQuery } = useAddMenuSearch(api, open);
 
+  // 弹层朝向与定位：新任务首屏的「+」在页面中部，CSS 恒向上弹（bottom:calc(100%+8px)，
+  // 100% 是包含块高度——不等于触发器位置）会越出视口顶（2026-12-27 PopoverFit 实测 -98..406）。
+  // 改为 fixed + 视口坐标：打开时实测触发器 rect，选上下空间更大的一侧、显式锚定、
+  // maxHeight 夹紧到该侧可用高度（内容超高时弹层内滚动）。
+  const [placement, setPlacement] = React.useState<{
+    readonly up: boolean;
+    readonly left: number;
+    readonly top: string;
+    readonly bottom: string;
+    readonly maxHeight: number;
+  }>({ up: true, left: -9999, top: '-9999px', bottom: 'auto', maxHeight: 520 });
+  // useLayoutEffect：在首帧绘制前定位，避免「先渲染在屏外占位、再跳到正确位置」的闪跳。
+  React.useLayoutEffect(() => {
+    if (!open) return;
+    const measure = (): void => {
+      const el = triggerRef.current;
+      if (el === null) return;
+      const r = el.getBoundingClientRect();
+      const cx = r.left + r.width / 2;
+      // 横向夹紧：弹层宽 min(320, 100vw-24) 且以 cx 居中（CSS translateX(-50%)），
+      // 触发器靠边（窄视口 / 左栏贴边）时把中心钳进弹层半宽内，左右都不越出视口。
+      const popWidth = Math.min(320, window.innerWidth - 24);
+      const half = popWidth / 2;
+      const left = Math.max(half, Math.min(cx, window.innerWidth - half));
+      const spaceUp = r.top - 8;
+      const spaceDown = window.innerHeight - r.bottom - 8;
+      const down = spaceDown > spaceUp;
+      setPlacement({
+        up: !down,
+        left: Math.round(left),
+        // fixed 定位相对视口：向下锚 trigger 底 + 8，向上锚 trigger 顶 - 8（bottom 距视口底）。
+        top: down ? String(Math.round(r.bottom + 8)) + 'px' : 'auto',
+        bottom: down ? 'auto' : String(Math.round(window.innerHeight - r.top + 8)) + 'px',
+        maxHeight: Math.max(220, Math.floor(down ? spaceDown : spaceUp)),
+      });
+    };
+    measure();
+    window.addEventListener('resize', measure);
+    // fixed 弹层不随文档流滚动：打开后外层容器（会话列表 / 页面）滚动会让触发器移动而
+    // 弹层留在原地（absolute 时代的隐含跟随被 fixed 打破）。capture 捕获任意祖先滚动，
+    // passive：measure 里只读 rect，无需阻止滚动默认行为。
+    window.addEventListener('scroll', measure, { capture: true, passive: true });
+    return () => {
+      window.removeEventListener('resize', measure);
+      window.removeEventListener('scroll', measure, { capture: true } as EventListenerOptions);
+    };
+  }, [open, triggerRef]);
+
   const { toggleMode, onGoal } = useAddMenuModes({
     goal,
     patchModes,
@@ -427,6 +498,7 @@ export function AddMenu(props: AddMenuProps): ReactElement {
           onItem={onItem}
           onMenuKeyDown={menu.onMenuKeyDown}
           menuRef={menu.menuRef}
+          placement={placement}
         />
       ) : null}
     </AddMenuTrigger>

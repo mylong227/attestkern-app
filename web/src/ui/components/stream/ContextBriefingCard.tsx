@@ -119,7 +119,10 @@ export function SystemNoteNode(props: SystemNoteNodeProps): ReactElement {
         <span className="ctx-inline__title">{view.title}</span>
         {view.meta === '' ? null : <span className="ctx-inline__meta">{view.meta}</span>}
         {view.kind === 'memory' && view.excerpt !== '' ? (
-          <span className="ctx-inline__text">{view.excerpt}</span>
+          // 单行省略号会截掉引导语后半句：title 给全句，悬停可核对而不撑高单行。
+          <span className="ctx-inline__text" title={view.excerpt}>
+            {view.excerpt}
+          </span>
         ) : null}
         {view.kind === 'compaction' && threadId !== null && threadId !== '' ? (
           <button

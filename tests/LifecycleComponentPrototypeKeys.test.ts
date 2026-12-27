@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
@@ -7,6 +7,7 @@ import { LifecycleController } from '../src/apps/server/runtime/LifecycleControl
 import { RecentErrorBuffer } from '../src/apps/server/services/observability/RecentErrorBuffer.ts';
 import { DiagnosticsService } from '../src/apps/server/services/observability/DiagnosticsService.ts';
 import { DiagnosticsReportBuilder } from '../src/apps/server/services/observability/DiagnosticsReportBuilder.ts';
+import { rmRfSync } from './helpers/RmRfSync.ts';
 
 const names = ['__proto__', 'constructor', 'toString', 'hasOwnProperty', 'valueOf', 'normal'];
 
@@ -122,6 +123,6 @@ test('DiagnosticsService collects real lifecycle readiness without prototype los
     assert.equal(raw.includes('probe cannot expose error details'), false);
     assert.equal(JSON.parse(raw).components['__proto__'], true);
   } finally {
-    rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(home);
   }
 });

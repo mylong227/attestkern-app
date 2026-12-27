@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
@@ -7,6 +7,7 @@ import { ServerServices } from '../src/apps/server/core/ServerServices.ts';
 import { ServerConfigStore } from '../src/apps/server/services/ServerConfigStore.ts';
 import { ConfigFactory } from '../src/host/kernel/config.ts';
 import type { ModelPort, ResolvedConfig } from '../src/host/kernel/contracts.ts';
+import { rmRfSync } from './helpers/RmRfSync.ts';
 
 const mockModel = {
   name: 'mock',
@@ -138,7 +139,7 @@ test('failed workspace switch commit restores runtime config, storage identity, 
     assert.equal(JSON.parse(readFileSync(context.file, 'utf8')).workspace.workspace, context.beta);
     assert.deepEqual(context.calls, ['agent', 'graph', 'agent', 'graph', 'agent', 'graph']);
   } finally {
-    rmSync(context.root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(context.root);
   }
 });
 
@@ -169,6 +170,6 @@ test('ownership rollback conflict is contained after runtime restoration and doe
     // This helper deliberately cannot steal back a lease owned elsewhere; the caller still receives the original failure.
     assert.equal(context.ownershipRoot(), context.beta);
   } finally {
-    rmSync(context.root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(context.root);
   }
 });

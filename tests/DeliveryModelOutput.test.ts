@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
@@ -9,6 +9,7 @@ import { DeliveryInput } from '../src/apps/server/services/delivery/DeliveryInpu
 import { DeliveryGit } from '../src/apps/server/services/delivery/DeliveryGit.ts';
 import { TaskReviewService } from '../src/apps/server/services/delivery/TaskReviewService.ts';
 import type { ModelPort } from '../src/host/kernel/contracts.ts';
+import { rmRfSync } from './helpers/RmRfSync.ts';
 
 const malformed = '{"findings":[{"message":"sk-model-output-must-not-echo"}] trailing';
 
@@ -66,7 +67,7 @@ test('task review rejects malformed model JSON as a structured error after readi
     );
     assert.equal(prompts, 1);
     assert.equal(git(['rev-parse', 'HEAD']).trim(), base, 'review does not change the revision');
-  } finally { rmSync(directory, { recursive: true, force: true }); }
+  } finally { rmRfSync(directory); }
 });
 
 test('missing model JSON keeps the existing boundary error', () => {

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { CollaborationStore } from '../src/apps/server/services/collaboration/CollaborationStore.ts';
@@ -16,6 +16,7 @@ import type { DeliveryCandidate } from '../src/types/delivery/DeliveryCandidate.
 import type { CollaborationOrder } from '../src/types/delivery/CollaborationOrder.ts';
 import { CollaborationRepairs } from '../src/apps/server/services/collaboration/CollaborationRepairs.ts';
 import { AppError } from '../src/apps/server/runtime/AppError.ts';
+import { rmRfSync } from './helpers/RmRfSync.ts';
 
 const owner = 'local-owner', head = 'a'.repeat(40), base = 'b'.repeat(40);
 class RemoteFixtureGit extends DeliveryGit {
@@ -162,7 +163,7 @@ test('diagnosis rejects malformed model JSON without echoing raw output while pr
     assert.ok(state.orders[0]!.repair.spentMicros > 0, 'repair diagnosis cost is accounted only through normal metering');
   } finally {
     store.close();
-    rmSync(root, { recursive: true, force: true });
+    rmRfSync(root);
   }
 });
 test('lost PR creation response reconciles one PR, preserves manual body, blocks stale head and reconciles lost merge', async () => {

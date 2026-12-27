@@ -160,7 +160,9 @@ function injectedBody() {
     // reasoningEffort 的真实形状见 ApiClient.ModelCatalog.reasoningEffort。
     "    'config.get': { modelAdapter:'mock', model:'mock-e2e', reasoning:'medium', approval:'ask' },",
     "    'sessions.list': { dir:'', sessions: [] },",
-    "    'workspace.list': { current:'', workspaces: [] },",
+    // current 必须非空（2026-12-27）：新任务首屏按设计「不会把任务发送到空目录」，
+    // 无项目时发送按钮禁点——stub 页留在空项目会让 fixture 的所有发送点击全部落空。
+    "    'workspace.list': { current:'D:/probe/fixture', workspaces: ['D:/probe/fixture'] },",
     "    'fs.list': { tree: [] },",
     // 回合结果卡挂载时会核对 created 行是否仍存在；夹具里的文件都是"假写入"，
     // 默认视为存在，否则所有结果卡用例都会被自动过滤成空卡。
@@ -259,8 +261,11 @@ function injectedBody() {
     '  var q = function(sel){ return document.querySelector(sel); };',
     '  var scenario = function(){',
     "    var ta, send; let sid;",
+    // 就绪等待是自愈式的：workspace.list 迟到 resolve 会 patch workspacePath 并可能重置
+    // 输入态——轮询里发现 value 被清就重设再 dispatch，任何 RPC 时序下最终都能就绪。
     "    return until(function(){ return q('.composer-input textarea') && q('button.send'); }, 800)",
-    "      .then(function(mounted){ if (!ok('app mounted', mounted)) throw new Error('app 未挂载'); ta = q('.composer-input textarea'); send = q('button.send'); ta.value = '给我写一个文件'; send.click(); return until(function(){ return RPC_CALLS.some(function(c){ return c.method === 'turns.run'; }); }, 600); })",
+    "      .then(function(mounted){ if (!ok('app mounted', mounted)) throw new Error('app 未挂载'); ta = q('.composer-input textarea'); ta.value = '给我写一个文件'; ta.dispatchEvent(new Event('input', { bubbles: true })); return until(function(){ var b = q('button.send'); if (b && !b.disabled) return true; ta = q('.composer-input textarea'); if (ta && ta.value !== '给我写一个文件') { ta.value = '给我写一个文件'; ta.dispatchEvent(new Event('input', { bubbles: true })); } return false; }, 800); })",
+    "      .then(function(ready){ if (!ok('send button enabled', ready)) throw new Error('发送按钮未就绪'); q('button.send').click(); return until(function(){ return RPC_CALLS.some(function(c){ return c.method === 'turns.run'; }); }, 600); })",
     "      .then(function(dispatched){ sid = RPC_CALLS.find(function(call){ return call.method === 'turns.run'; }).params.threadId; ok('turn dispatched', dispatched); return until(function(){ return SOURCES.length > 0; }, 400); })",
     "      .then(function(connected){ ok('sse connected', connected); push({ method:'thread.text_delta', params:{ text:'正在', sessionId:sid } }); push({ method:'thread.text_delta', params:{ text:'分析…', sessionId:sid } }); return until(function(){ return !!q('.streaming-assistant .content'); }, 400); })",
     "      .then(function(shown){ ok('streaming card visible', shown); var c = q('.streaming-assistant .content'); ok('streaming text merged', c && c.textContent === '正在分析…'); push({ method:'approval.request', params:{ requestId:'r1', toolName:'shell', target:'rm -rf /tmp/x' } }); return until(function(){ return !!q('.ant-modal[role=\"dialog\"]'); }, 400); })",

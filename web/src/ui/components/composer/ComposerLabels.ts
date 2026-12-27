@@ -32,6 +32,47 @@ export function placeholderOf(busy: boolean | undefined, mode: ChatMode | undefi
     : t('任务进行中：Enter 加入队列，结束后依次发送');
 }
 
+/** 任务态占位/辅助文案推导入参（设计 §7.2 状态矩阵）。 */
+export interface TaskPlaceholderInput {
+  /** 新任务大号态。 */
+  readonly isNewTask: boolean;
+  readonly busy: boolean;
+  readonly mode: ChatMode | undefined;
+  readonly preparing: boolean;
+  readonly stopPending: boolean;
+  /** 失败回执（null = 无失败）。 */
+  readonly failure: { readonly retryable?: boolean; readonly unknown?: boolean } | null;
+  /** 任务结果未知（needs_reconciliation / 超时）。 */
+  readonly unknown: boolean;
+  /** 有已提交内容（已完成/停止后）。 */
+  readonly hasTask: boolean;
+}
+
+/**
+ * 指令台占位文案：按任务态矩阵选一条（设计 §7.2）。
+ * @param input 任务态事实
+ * @returns 占位文案
+ */
+export function taskPlaceholderOf(input: TaskPlaceholderInput): string {
+  if (input.preparing) return t('正在建立任务…');
+  if (input.stopPending) return t('正在停止本轮…');
+  if (input.busy) {
+    if (input.mode === 'steer') return t('相关内容会并入当前任务；否则会中断并转新任务');
+    return t('继续输入，发送后会排在当前任务之后');
+  }
+  if (input.failure !== null) {
+    if (input.failure.unknown === true || input.unknown) {
+      return t('结果可能仍待核对；刷新状态，不要重复发送');
+    }
+    return input.failure.retryable === true
+      ? t('可重试本轮，或编辑后重发')
+      : t('查看证据；编辑后重发需确认可能重复副作用');
+  }
+  if (input.isNewTask) return t('把目标说清楚：要改什么、哪里算完成。');
+  if (input.hasTask) return t('继续追问，或开始新任务');
+  return placeholderOf(false, input.mode);
+}
+
 /**
  * busy 态发送按钮的三件文案（图标 / 可访问名 / 悬浮说明），按聊天模式区分。
  * @param mode 当前聊天模式（undefined 时按队列）

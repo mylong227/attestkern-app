@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
@@ -8,6 +8,7 @@ import { AppError } from '../src/apps/server/runtime/AppError.ts';
 import { SqliteDeliveryRepository } from '../src/apps/server/services/delivery/SqliteDeliveryRepository.ts';
 import { StorageRuntime } from '../src/apps/server/storage/StorageRuntime.ts';
 import type { DeliveryOrder } from '../src/types/delivery/DeliveryOrder.ts';
+import { rmRfSync } from './helpers/RmRfSync.ts';
 
 function orderAt(repoRoot: string, id: string, requestId: string, status: DeliveryOrder['status'] = STATUS.paused): DeliveryOrder {
   const now = '2026-12-21T00:00:00.000Z';
@@ -108,7 +109,7 @@ test('SQLite delivery reads reject malformed order payload rows without leaking 
     assert.equal(repository.list().length, 2);
   } finally {
     storage.close();
-    rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(home);
   }
 });
 
@@ -150,7 +151,7 @@ test('SQLite delivery row index columns must agree with the validated payload sn
     assert.equal(repository.change('order-one', (draft) => { draft.title = 'Still writable'; }).title, 'Still writable');
   } finally {
     storage.close();
-    rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(home);
   }
 });
 
@@ -181,6 +182,6 @@ test('SQLite legacy delivery import rejects malformed JSON or shapes with a boun
     assert.equal(repository.sequence(), 1);
   } finally {
     storage.close();
-    rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(home);
   }
 });

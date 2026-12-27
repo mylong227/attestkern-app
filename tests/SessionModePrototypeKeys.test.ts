@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 import { SessionModeStore } from '../src/apps/server/services/session/SessionModeStore.ts';
 import { StorageRuntime } from '../src/apps/server/storage/StorageRuntime.ts';
+import { rmRfSync } from './helpers/RmRfSync.ts';
 
 const EMPTY = { goal: '', planMode: false, sketchMode: false };
 const prototypeNames = ['__proto__', 'constructor', 'toString', 'hasOwnProperty'] as const;
@@ -50,7 +51,7 @@ test('legacy session modes isolate own entries for prototype-like IDs across set
     expected.set('ordinary', updated);
     assert.deepEqual(new SessionModeStore(() => root).get('ordinary'), expected.get('ordinary'));
   } finally {
-    rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(root);
   }
 });
 
@@ -87,7 +88,7 @@ test('legacy mode reads reject inherited values and preserve existing own __prot
     assert.deepEqual(disk['ordinary'], { goal: 'ordinary goal', planMode: false, sketchMode: true });
     assert.equal(disk['constructor'], null);
   } finally {
-    rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(root);
   }
 });
 
@@ -113,6 +114,6 @@ test('SQLite session mode metadata persists and clears prototype-like thread IDs
       'metadata path does not fall through to the legacy projection');
   } finally {
     storage.close();
-    rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(home);
   }
 });

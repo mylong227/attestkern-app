@@ -9,11 +9,12 @@
 // 直跑：npm run web:test（vitest 的 tests/** 项目）。
 // [互链] 同一功能的 web 端：web/test/sessionPins.test.ts（SessionGrouper 浮顶 + pinned 进 SessionEntry）。
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 import { SessionArchive } from '../src/apps/server/services/session/SessionArchive.ts';
+import { rmRfSync } from './helpers/RmRfSync.ts';
 
 /** 会话列表结果的最小形状（SessionInfo 未导出；判据只看 id 与 pinned）。 */
 interface ListRow {
@@ -70,7 +71,7 @@ test('置顶写侧车，列表回传 pinned；换实例（跨设备）仍看到�
     const second = archiveOf(dir);
     assert.deepEqual(await pinsOf(second), { s1: false, s2: true }, '跨设备/跨进程必须共享置顶');
   } finally {
-    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(dir);
   }
 });
 
@@ -92,7 +93,7 @@ test('取消置顶 / 重复置顶去重 / 多 id 保持登记顺序', async () =
     // 取消一个本来就没置顶的 id：幂等成功，不得报错。
     assert.deepEqual(archive.setPinned('s1', false), { ok: true });
   } finally {
-    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(dir);
   }
 });
 
@@ -105,6 +106,6 @@ test('非法 sessionId 拒绝且不写侧车（与 reorder 同一校验口径）
     }
     assert.equal(existsSync(join(dir, 'sessions.pinned.json')), false, '被拒绝的请求不得创建侧车文件');
   } finally {
-    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(dir);
   }
 });

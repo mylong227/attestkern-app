@@ -432,7 +432,9 @@ pre.json { border:1px solid var(--border-soft); padding:8px 10px; margin-top:7px
      （800px 窗口实测到 920px），被可滚动列裁掉右半边（用户报「页面被截断遮挡」）。
      改为基准 = `.composer` + 弹层居中：输入区恒 ≳570px 宽，任何窗口下都装得下。
      （上下文容量已于 2026-10-28 移入控制台面板，不再是这里的弹层。） */
-  position:relative; border:1px solid var(--border-soft);
+  /* 2026-12-27 用户圈注「外围这悬浮层去掉」：外层不画框（原 border 被 minimal.css
+     覆盖成死声明，直接从源头退场），唯一描边归 .composer-box。 */
+  position:relative; border:none;
   display:flex; flex-direction:column; gap:8px;
 }
 /* 控制行不再有常驻长文案（2026-10-07 用户：「不要占地方」）：权限说明改走悬浮提示
@@ -587,25 +589,45 @@ details.standalone summary::-webkit-details-marker { display:none; }
 }
 
 
-/* 压缩注的详情跳转入口（2026-11-28）：详情的家在右栏「上下文」面板——流内不重建。 */
+/* 压缩注的详情跳转入口（2026-11-28）：详情的家在右栏「上下文」面板——流内不重建。
+   命中区按 §8.1 做到桌面 ≥28 / 移动 ≥44，视觉框仍是 20×20（::before + 负外边距
+   抵消尺寸），单行注高度不受影响。 */
 .ctx-inline__jump {
+  position: relative;
   flex: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 20px;
-  height: 20px;
-  border: 1px solid var(--border-soft);
-  border-radius: 6px;
+  width: 28px;
+  height: 28px;
+  margin: -4px 0;
+  padding: 0;
+  border: 0;
   background: transparent;
   color: var(--faint);
   cursor: pointer;
 }
-.ctx-inline__jump:hover {
-  color: var(--accent);
-  border-color: var(--border);
+.ctx-inline__jump::before {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  border: 1px solid var(--border-soft);
+  border-radius: 6px;
+  background: transparent;
+  transition: border-color var(--dur-1) var(--ease);
 }
-.ctx-inline__jump:focus-visible {
+.ctx-inline__jump:hover { color: var(--accent); }
+.ctx-inline__jump:hover::before { border-color: var(--border); }
+.ctx-inline__jump:focus-visible { outline: none; }
+.ctx-inline__jump:focus-visible::before {
   outline: 1px solid var(--accent);
   outline-offset: 1px;
+}
+@media (max-width: 880px) {
+  .ctx-inline__jump {
+    width: 44px;
+    height: 44px;
+    margin: -12px 0;
+  }
+  .ctx-inline__jump::before { inset: 12px; }
 }

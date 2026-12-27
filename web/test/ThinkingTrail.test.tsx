@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
-// 思考轨迹（2026-11-01）组件判据：
-//   · 收尾后折叠成一行「总思考」，点开按顺序列出每条思考与工具调用；
+// 思考轨迹（2026-11-01；2026-12 对话页重设计改版）组件判据：
+//   · 收尾后折叠成一行摘要「过程 · N 命令 · N 更新」（R4：不含思考步数与时长，展开后头部才显示），点开按顺序列出每条思考与工具调用；
 //   · 完成的思考有勾选标记，点击单条可展开全文；
-//   · 运行中自动展开、标题是「思考中」，且只有**最后一条**思考处于运行态。
+//   · 运行中自动展开、摘要仍以「过程」起头，且只有**最后一条**思考处于运行态；
+//   · 有失败步骤时并列独立可点的失败按钮（展开并筛到失败）。
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { fireEvent, renderUi } from './RtlHarness.ts';
@@ -28,14 +29,14 @@ function renderEvent(e: ThreadEvent): ReactElement | null {
   return <div className="fake-tool">工具行</div>;
 }
 
-test('收尾后折叠成一行「总思考」，点开后按顺序列出思考与工具行', () => {
+test('收尾后折叠成一行摘要「过程」，点开后按顺序列出思考与工具行', () => {
   const ui = renderUi(ThinkingTrail, { props: { events: EVENTS, busy: false, renderEvent } });
   const head = ui.container.querySelector('.tt-head');
   assert.ok(head !== null);
   assert.strictEqual(head.getAttribute('aria-expanded'), 'false', '收尾后默认折叠');
-  assert.strictEqual(ui.container.querySelector('.tt-title')?.textContent, '总思考');
+  assert.strictEqual(ui.container.querySelector('.tt-title')?.textContent, '过程');
   assert.strictEqual(ui.container.querySelectorAll('.tt-step').length, 0, '折叠时不渲染步骤');
-  assert.ok((head.textContent ?? '').includes('3 步'), '折叠行给出步数（2 条思考 + 1 次工具调用）');
+  assert.ok(!(head.textContent ?? '').includes('思考'), 'R4：折叠摘要不含思考步数（展开后头部才显示）');
 
   fireEvent.click(head);
   const rows = ui.container.querySelectorAll('.tt-step');
@@ -71,7 +72,8 @@ test('过程旁白（中间的助手消息）在轨迹里显示为「说明」�
   ];
   const ui = renderUi(ThinkingTrail, { props: { events: withNote, busy: false, renderEvent } });
   const head = ui.container.querySelector('.tt-head');
-  assert.ok((head?.textContent ?? '').includes('说明 1 次'), '折叠行摘要要包含旁白次数');
+  assert.ok((head?.textContent ?? '').includes('过程'), '折叠行摘要以「过程」起头');
+  assert.ok(!(head?.textContent ?? '').includes('思考'), '摘要不含思考步数，也不把旁白算进任何统计');
   fireEvent.click(head!);
   const labels = Array.from(ui.container.querySelectorAll('.tt-step-label')).map(
     (node) => node.textContent,
@@ -81,9 +83,10 @@ test('过程旁白（中间的助手消息）在轨迹里显示为「说明」�
   assert.strictEqual(notes.length, 3, '两条思考 + 一条说明');
 });
 
-test('运行中：自动展开、标题「思考中」，只有最后一条思考在运行', () => {
+test('运行中：自动展开、摘要为「过程」，只有最后一条思考在运行', () => {
   const ui = renderUi(ThinkingTrail, { props: { events: EVENTS, busy: true, renderEvent } });
-  assert.strictEqual(ui.container.querySelector('.tt-title')?.textContent, '思考中');
+  assert.strictEqual(ui.container.querySelector('.tt-title')?.textContent, '过程');
+  assert.ok(ui.container.querySelector('.tt-head-row.running') !== null, '运行中头部带运行态');
   assert.strictEqual(ui.container.querySelector('.tt-head')?.getAttribute('aria-expanded'), 'true');
   const running = ui.container.querySelectorAll('.tt-step.running');
   assert.strictEqual(running.length, 1, '只有正在生成的那条思考带运行态');
@@ -126,4 +129,38 @@ test('筛选条：失败只留失败工具行，计数可读，点「全部」�
   fireEvent.click(all);
   assert.strictEqual(ui.container.querySelectorAll('.fake-tool').length, 2, '全部恢复两条工具行');
   assert.strictEqual(ui.container.querySelectorAll('.tt-step').length, 2, '全部恢复两条思考行');
+});
+
+test('有失败步骤时并列独立失败按钮：点它展开并筛到失败', () => {
+  const failEvents: ThreadEvent[] = [
+    ...EVENTS.slice(0, 2),
+    ev('c2', 'tool_call', 2_100, { callId: 'k2', name: 'shell', args: { cmd: 'false' } }),
+    ev('x2', 'tool_result', 2_150, { callId: 'k2', ok: false, output: '✗ failed' }),
+    ...EVENTS.slice(2),
+  ];
+  const ui = renderUi(ThinkingTrail, { props: { events: failEvents, busy: false, renderEvent } });
+  const btn = ui.container.querySelector('.tt-fail-btn');
+  assert.ok(btn !== null, '失败项独立成按钮');
+  assert.ok((btn?.textContent ?? '').includes('1 个步骤失败'));
+  assert.strictEqual(ui.container.querySelector('.tt-head')?.getAttribute('aria-expanded'), 'false');
+  fireEvent.click(btn!);
+  assert.strictEqual(ui.container.querySelector('.tt-head')?.getAttribute('aria-expanded'), 'true');
+  const pressed = ui.container.querySelector('.tt-filter[aria-pressed="true"]');
+  assert.ok((pressed?.textContent ?? '').includes('失败'), '点失败按钮直接切到失败筛选');
+  assert.strictEqual(ui.container.querySelectorAll('.fake-tool').length, 1);
+});
+
+test('外部失败信号（收束事实行）：挂载即展开并筛到失败', () => {
+  const failEvents: ThreadEvent[] = [
+    ...EVENTS.slice(0, 2),
+    ev('c2', 'tool_call', 2_100, { callId: 'k2', name: 'shell', args: { cmd: 'false' } }),
+    ev('x2', 'tool_result', 2_150, { callId: 'k2', ok: false, output: '✗ failed' }),
+    ...EVENTS.slice(2),
+  ];
+  const ui = renderUi(ThinkingTrail, {
+    props: { events: failEvents, busy: false, renderEvent, openFailuresSignal: 7 },
+  });
+  assert.strictEqual(ui.container.querySelector('.tt-head')?.getAttribute('aria-expanded'), 'true');
+  const pressed = ui.container.querySelector('.tt-filter[aria-pressed="true"]');
+  assert.ok((pressed?.textContent ?? '').includes('失败'), '信号直接切到失败筛选');
 });

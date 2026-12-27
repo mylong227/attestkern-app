@@ -7,6 +7,7 @@ import type * as React from 'react';
 import { pathsForDrop } from '../../models/AttachmentDrop.ts';
 import { desktopBridge } from '../../../core/desktop/DesktopBridge.ts';
 import type { AttachmentDraft } from '../../models/AttachmentIcon.ts';
+import type { ImageAttachment } from '../../models/ChatMessageQueue.ts';
 import type { FileAttachment } from '../../../types/Models.ts';
 
 /** 拖拽落点的解析结果。 */
@@ -59,11 +60,17 @@ export function filesFromDrop(e: React.DragEvent): DropFiles | null {
  */
 export function splitComposerAttachments(
   drafts: readonly AttachmentDraft[],
-  images: { data?: string; mediaType?: string }[],
+  images: ImageAttachment[],
   files: FileAttachment[],
 ): void {
   for (const a of drafts) {
-    const base = { name: a.name, mediaType: a.mediaType, data: a.data };
+    // data / url 二选一，按存在性透传：回填的 URL 图片发送时不丢 url。
+    const base: FileAttachment = {
+      name: a.name,
+      mediaType: a.mediaType,
+      ...(a.data === undefined ? {} : { data: a.data }),
+      ...(a.url === undefined ? {} : { url: a.url }),
+    };
     if (a.kind === 'image') images.push(base);
     else files.push(base);
   }

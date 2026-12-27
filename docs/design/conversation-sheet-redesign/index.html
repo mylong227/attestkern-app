@@ -3,31 +3,32 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>对话卷宗 · 新对话全流程设计超图</title>
+<title>对话页重设计 ·「纸与墨」风格 · 设计超图</title>
 <style>
   :root {
     color-scheme: light;
-    --board: #ece8dc;
-    --paper: #fbfaf5;
-    --paper-2: #f4f1e8;
-    --ink: #1b1e23;
-    --muted: #525b58;
-    --faint: #727871;
-    --line: #c8c2b3;
-    --hair: #ded9cb;
-    --accent: #34427a;
-    --accent-2: #5564a0;
-    --accent-soft: #eef0f8;
-    --warm: #805a1f;
-    --warm-soft: #f5eedf;
-    --red: #984437;
-    --red-soft: #f8ece7;
-    --ok: #37684c;
-    --ok-soft: #eaf2ec;
-    --mono: 'Cascadia Mono', ui-monospace, SFMono-Regular, Consolas, monospace;
-    --sans: 'Segoe UI', system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif;
-    --serif: 'Noto Serif SC', 'Songti SC', 'STSong', 'SimSun', Georgia, serif;
-    --seal: #9f3c2c;
+    /* 沿用 web/styles/theme.css 浅色 tokens */
+    --board: #e7e5df;
+    --paper: #fdfcf9;
+    --paper-2: #f1f0ec;
+    --ink: #1a1d21;
+    --muted: #565d66;
+    --faint: #5f666f;
+    --line: #d5d6d1;
+    --hair: #e4e4e0;
+    --accent: #3d4a86;
+    --accent-2: #2f3a6e;
+    --accent-soft: rgba(61,74,134,.09);
+    --warm: #7d5a1c;
+    --warm-soft: rgba(125,90,28,.08);
+    --red: #a6362f;
+    --red-soft: rgba(166,54,47,.07);
+    --ok: #3a7150;
+    --ok-soft: rgba(58,113,80,.08);
+    --mono: 'JetBrains Mono', 'Cascadia Mono', ui-monospace, SFMono-Regular, Consolas, monospace;
+    --sans: system-ui, 'Segoe UI', -apple-system, 'PingFang SC', 'Microsoft YaHei', 'Helvetica Neue', Arial, sans-serif;
+    --serif: var(--sans); /* 不引入衬线题名：标题沿用 UI 字体 */
+    --seal: #3d4a86;
   }
   * { box-sizing: border-box; }
   html { scroll-behavior: smooth; }
@@ -35,9 +36,8 @@
     margin: 0;
     color: var(--ink);
     background-color: var(--board);
-    background-image: url("assets/paper-grain.png");
     font-family: var(--sans);
-    font-size: 15px;
+    font-size: 14.5px;
     line-height: 1.78;
     -webkit-font-smoothing: antialiased;
   }
@@ -48,15 +48,15 @@
   .topbar {
     position: sticky; top: 0; z-index: 20;
     border-bottom: 1px solid var(--line);
-    background: rgba(236, 232, 220, .93);
+    background: rgba(241, 240, 236, .93);
     backdrop-filter: blur(12px);
   }
   .topbar .wrap { display: flex; align-items: center; gap: 24px; min-height: 54px; font-size: 12px; }
   .brand { display: flex; align-items: center; gap: 9px; font-weight: 700; letter-spacing: .015em; white-space: nowrap; }
   .brand i {
-    display: grid; place-items: center; width: 25px; height: 25px; border-radius: 8px;
+    display: grid; place-items: center; width: 28px; height: 28px; border-radius: 12px / 8px;
     background: #fff; border: 1px solid #c9d0ea; color: var(--accent);
-    font: 18px/1 Georgia, serif; font-style: normal;
+    font: 650 14px/1 var(--sans); font-style: normal;
   }
   .topbar .doc { color: var(--faint); }
   .topnav { display: flex; gap: 17px; margin-left: auto; }
@@ -66,16 +66,14 @@
   .cover { position: relative; overflow: hidden; display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(290px, .6fr); gap: 70px; padding: 64px 0 46px; align-items: end; }
   .cover > div, .cover > aside { position: relative; z-index: 2; }
   .kicker { font: 600 11px/1.5 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--accent); }
-  .cover h1 { margin: 14px 0 0 -5px; font-family: var(--serif); font-size: clamp(64px, 9vw, 124px); line-height: 1.02; letter-spacing: .02em; font-weight: 540; }
-  .cover h1 span { display: block; font-family: var(--sans); font-size: .2em; letter-spacing: .22em; font-weight: 600; margin-top: 20px; color: var(--accent); }
+  .cover h1 { margin: 14px 0 0; font-family: var(--sans); font-size: clamp(38px, 5vw, 56px); line-height: 1.15; letter-spacing: -.03em; font-weight: 650; }
+  .cover h1 span { display: block; font-family: var(--sans); font-size: .32em; letter-spacing: .12em; font-weight: 600; margin-top: 12px; color: var(--accent); }
   .cover .lede { max-width: 42rem; margin: 26px 0 0; color: var(--muted); font-size: 17px; line-height: 1.85; }
   .cover .lede b { color: var(--ink); font-weight: 650; }
   .cover .meta { margin-top: 20px; color: var(--faint); font-size: 12px; }
   .cover .meta b { color: var(--muted); font: 500 11px var(--mono); letter-spacing: .04em; }
-  .cover .revision { max-width: 40rem; margin: 18px 0 0; padding-left: 14px; border-left: 2px solid var(--seal); color: var(--muted); font-size: 12px; line-height: 1.8; }
-  .cover .revision b { color: var(--seal); font: 600 10px var(--mono); letter-spacing: .06em; }
-  .cover-seal { position: absolute; right: 400px; top: 42px; z-index: 3; width: 53px; height: 53px; display: grid; place-items: center; border: 2px solid var(--seal); border-radius: 2px; color: var(--seal); background: rgba(251,248,240,.35); font: 540 17px/1.12 var(--serif); letter-spacing: 3px; text-align: center; transform: rotate(2.2deg); opacity: .85; }
-  .cover-wash { position: absolute; left: -10px; right: -120px; top: -76px; height: 610px; z-index: 0; pointer-events: none; }
+  .cover .revision { max-width: 42rem; margin: 18px 0 0; padding-left: 14px; border-left: 2px solid var(--accent); color: var(--muted); font-size: 12.5px; line-height: 1.8; }
+  .cover .revision b { color: var(--accent); font: 600 11px var(--mono); letter-spacing: .06em; }
   .folio { border-top: 2px solid var(--ink); padding-top: 15px; }
   .folio .label { color: var(--faint); font: 11px var(--mono); letter-spacing: .07em; }
   .folio-row { display: grid; grid-template-columns: 34px 1fr; column-gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); align-items: baseline; }
@@ -88,42 +86,42 @@
   .section { border-top: 1px solid rgba(30,36,33,.6); padding: 30px 0 52px; scroll-margin-top: 54px; }
   .sec-head { display: grid; grid-template-columns: 64px minmax(0, 1fr); column-gap: 20px; align-items: baseline; margin-bottom: 24px; }
   .sec-head .no { color: var(--accent); font: 650 11px var(--mono); letter-spacing: .08em; }
-  .sec-head h2 { margin: 0; font-family: var(--serif); font-size: 32px; font-weight: 600; letter-spacing: .005em; line-height: 1.35; }
+  .sec-head h2 { margin: 0; font-family: var(--sans); font-size: 26px; font-weight: 650; letter-spacing: -.02em; line-height: 1.35; }
   .sec-head p { grid-column: 2; margin: 6px 0 0; max-width: 77ch; color: var(--muted); font-size: 13.5px; }
   .subhead { margin: 0 0 15px; font-size: 16px; font-weight: 680; letter-spacing: -.012em; }
   .ink-shots { display: grid; gap: 33px; }
   .ink-shot { margin: 0; }
-  .ink-shot img { display: block; width: 100%; height: auto; border: 1px solid #b8b09f; border-radius: 3px 13px 13px 13px; box-shadow: 0 20px 42px rgba(56,46,29,.11); }
+  .ink-shot img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 12px 28px rgba(38,40,46,.07); }
   .ink-shot figcaption { display: grid; grid-template-columns: 150px 1fr; gap: 15px; align-items: baseline; padding: 12px 6px 0; color: var(--muted); font-size: 12px; line-height: 1.7; }
-  .ink-shot figcaption b { color: var(--ink); font: 500 17px var(--serif); letter-spacing: .02em; }
+  .ink-shot figcaption b { color: var(--ink); font: 650 15px var(--sans); letter-spacing: -.01em; }
   .ink-shot figcaption b small { display: block; color: var(--accent); font: 10px var(--mono); letter-spacing: .08em; margin-top: 2px; }
   .ink-creed { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0; margin-top: 28px; border-top: 1px solid var(--ink); border-bottom: 1px solid var(--line); }
   .ink-creed div { padding: 14px 16px 15px 0; }
   .ink-creed div + div { padding-left: 16px; border-left: 1px solid var(--line); }
-  .ink-creed b { display: block; font: 550 19px var(--serif); }
+  .ink-creed b { display: block; font: 650 15px var(--sans); }
   .ink-creed span { display: block; color: var(--muted); font-size: 11px; line-height: 1.65; margin-top: 3px; }
 
   .fact-strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid var(--ink); border-bottom: 1px solid var(--line); margin-bottom: 24px; }
   .fact { padding: 16px 22px 17px 0; }
   .fact + .fact { padding-left: 22px; border-left: 1px solid var(--line); }
-  .fact .big { display: block; font-family: var(--serif); font-size: clamp(26px, 3vw, 42px); font-weight: 540; line-height: 1.1; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+  .fact .big { display: block; font-family: var(--sans); font-size: clamp(26px, 3vw, 34px); font-weight: 650; line-height: 1.1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
   .fact .big small { font-size: 13px; color: var(--faint); font-weight: 500; letter-spacing: 0; }
   .fact.warn .big { color: var(--warm); }
   .fact p { margin: 6px 0 0; color: var(--muted); font-size: 12px; line-height: 1.65; }
   .problem-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 45px; }
   .problem { display: grid; grid-template-columns: 36px 1fr; column-gap: 12px; padding: 15px 0 16px; border-bottom: 1px solid var(--line); }
   .problem .d { font: 650 11px var(--mono); color: var(--accent); letter-spacing: .05em; padding-top: 5px; }
-  .problem h3 { margin: 0 0 3px; font-family: var(--serif); font-size: 17px; line-height: 1.5; font-weight: 600; letter-spacing: .005em; }
+  .problem h3 { margin: 0 0 3px; font-family: var(--sans); font-size: 15.5px; line-height: 1.5; font-weight: 650; letter-spacing: -.01em; }
   .problem p { margin: 0; color: var(--muted); font-size: 12.5px; line-height: 1.75; }
   .problem code { padding: 1px 4px; border-radius: 4px; background: var(--paper-2); font: 11px var(--mono); color: var(--ink); }
 
   .thesis { display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, .92fr); gap: 52px; align-items: start; }
-  .thesis blockquote { margin: 0; padding: 0 0 0 24px; border-left: 3px solid var(--accent); font-family: var(--serif); font-size: 26px; line-height: 1.65; letter-spacing: .01em; font-weight: 560; }
+  .thesis blockquote { margin: 0; padding: 0 0 0 22px; border-left: 3px solid var(--accent); font-family: var(--sans); font-size: 21px; line-height: 1.6; letter-spacing: -.015em; font-weight: 650; }
   .thesis blockquote small { display: block; margin-top: 13px; color: var(--muted); font-size: 13px; line-height: 1.8; letter-spacing: 0; font-weight: 400; }
   .principles { display: grid; gap: 0; border-top: 1px solid var(--ink); }
   .principle { display: grid; grid-template-columns: 30px 1fr; gap: 8px; padding: 13px 0; border-bottom: 1px solid var(--line); }
   .principle .n { color: var(--accent); font: 650 11px var(--mono); padding-top: 4px; }
-  .principle strong { display: block; font-family: var(--serif); font-size: 15.5px; font-weight: 620; }
+  .principle strong { display: block; font-family: var(--sans); font-size: 14.5px; font-weight: 650; }
   .principle span { display: block; color: var(--muted); font-size: 12px; line-height: 1.7; }
   .vocab { display: flex; flex-wrap: wrap; gap: 7px 17px; margin-top: 15px; color: var(--muted); font-size: 12px; }
   .vocab b { color: var(--ink); font-weight: 650; }
@@ -133,22 +131,22 @@
   .graph-head h3 { margin: 0; font-size: 16px; font-weight: 680; letter-spacing: -.015em; }
   .graph-head span { color: var(--faint); font: 11px var(--mono); letter-spacing: .02em; }
   .supergraph { display: block; width: 100%; height: auto; margin-top: 4px; }
-  .sv-lane { font: 600 10px var(--mono); letter-spacing: .12em; fill: #767d76; }
-  .sv-node rect { fill: var(--paper); stroke: #c6c0b2; stroke-width: 1.2; }
+  .sv-lane { font: 600 11px var(--mono); letter-spacing: .1em; fill: #5f666f; }
+  .sv-node rect { fill: var(--paper); stroke: var(--line); stroke-width: 1.2; }
   .sv-node .h { fill: var(--ink); font-size: 15px; font-weight: 680; }
-  .sv-node .s { fill: #555e5b; font-size: 11px; }
-  .sv-node .x { fill: #777e78; font: 10px var(--mono); letter-spacing: .02em; }
-  .sv-node.accent rect { fill: #f5f6fb; stroke: var(--accent); stroke-width: 1.6; }
-  .sv-node.dark rect { fill: #2e3960; stroke: #2e3960; }
-  .sv-node.dark .h, .sv-node.dark .s, .sv-node.dark .x { fill: #f3f2f7; }
+  .sv-node .s { fill: #565d66; font-size: 11.5px; }
+  .sv-node .x { fill: #5f666f; font: 11px var(--mono); letter-spacing: .02em; }
+  .sv-node.accent rect { fill: #eff1f8; stroke: var(--accent); stroke-width: 1.6; }
+  .sv-node.dark rect { fill: #3d4a86; stroke: #3d4a86; }
+  .sv-node.dark .h, .sv-node.dark .s, .sv-node.dark .x { fill: #fdfcf9; }
   .sv-node.dark .x { opacity: .68; }
   .sv-node.warm rect { fill: var(--warm-soft); stroke: #b49a6d; stroke-dasharray: 4 4; }
   .sv-node.warm .x { fill: var(--warm); }
   .sv-node.fail rect { fill: #fcf7f2; stroke: #c4a984; }
-  .sv-edge { fill: none; stroke: #7b817a; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; marker-end: url(#arr); }
+  .sv-edge { fill: none; stroke: #7d838c; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; marker-end: url(#arr); }
   .sv-edge.dash { stroke-dasharray: 5 5; }
   .sv-guard { fill: var(--accent); font: 600 9px var(--mono); letter-spacing: .02em; }
-  .sv-note rect { fill: transparent; stroke: #bbb5a6; stroke-dasharray: 4 5; }
+  .sv-note rect { fill: transparent; stroke: var(--line); stroke-dasharray: 4 5; }
   .sv-note text { fill: var(--muted); font-size: 11px; }
   .sv-note .k { fill: var(--accent); font: 600 10px var(--mono); letter-spacing: .08em; }
   .graph-foot { display: flex; flex-wrap: wrap; gap: 8px 24px; padding: 12px 5px 3px; border-top: 1px solid var(--hair); color: var(--faint); font-size: 11.5px; }
@@ -188,7 +186,7 @@
   .checkers b { color: var(--accent); font-weight: 650; }
   .mock-turn { border-top: 1px solid var(--line); margin-top: 17px; padding-top: 13px; }
   .mock-turn .turn-meta { display: flex; gap: 8px; align-items: center; color: var(--faint); font: 10.5px var(--mono); margin-bottom: 7px; }
-  .taskcard { border-left: 2px solid var(--accent); background: var(--accent-soft); padding: 8px 11px; font-size: 11.5px; color: var(--ink); border-radius: 0 5px 5px 0; }
+  .taskcard { border: 1px solid var(--line); background: var(--paper); padding: 8px 11px; font-size: 11.5px; color: var(--ink); border-radius: 8px; }
   .process-line { display: flex; align-items: center; gap: 5px; margin: 9px 0 12px; padding: 5px 0; border-top: 1px dashed var(--line); border-bottom: 1px dashed var(--line); color: var(--muted); font-size: 10.5px; }
   .process-line .fail { margin-left: auto; color: var(--red); font-weight: 650; }
   .result-block h5 { margin: 0 0 5px; font-size: 15px; font-weight: 680; letter-spacing: -.015em; }
@@ -274,13 +272,13 @@
 <header class="topbar">
   <div class="wrap">
     <span class="brand"><i>Ω</i>AttestKernel</span>
-    <span class="doc">DESIGN SUPERGRAPH · 2026-12-26</span>
+    <span class="doc">DESIGN SUPERGRAPH · 2026-12-27</span>
     <nav class="topnav" aria-label="页内导航">
-      <a href="#ink-world">00 墨相</a>
+      <a href="#ink-world">00 风格</a>
       <a href="#diagnosis">01 排查</a>
       <a href="#thesis">02 命题</a>
       <a href="#supergraph">03 超图</a>
-      <a href="#opening">04 开卷</a>
+      <a href="#opening">04 新任务</a>
       <a href="#anatomy">05 对话</a>
       <a href="#acceptance">06 验收</a>
     </nav>
@@ -290,35 +288,18 @@
 <main>
   <div class="wrap">
     <section class="cover" aria-labelledby="cover-title">
-      <svg class="cover-wash" viewBox="0 0 1100 610" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
-        <defs>
-          <radialGradient id="cv-moon" cx="50%" cy="48%" r="50%"><stop offset="0" stop-color="#526185" stop-opacity=".17"/><stop offset=".7" stop-color="#526185" stop-opacity=".1"/><stop offset="1" stop-color="#526185" stop-opacity="0"/></radialGradient>
-          <radialGradient id="cv-rim"><stop offset=".84" stop-color="#526185" stop-opacity="0"/><stop offset=".94" stop-color="#526185" stop-opacity=".14"/><stop offset="1" stop-color="#526185" stop-opacity="0"/></radialGradient>
-          <linearGradient id="cv-hill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#465779" stop-opacity=".28"/><stop offset=".7" stop-color="#465779" stop-opacity=".08"/><stop offset="1" stop-color="#465779" stop-opacity="0"/></linearGradient>
-          <filter id="cv-blur" x="-20%" y="-40%" width="140%" height="190%"><feGaussianBlur stdDeviation="14 10"/></filter>
-          <filter id="cv-blur-soft" x="-20%" y="-40%" width="140%" height="190%"><feGaussianBlur stdDeviation="28 20"/></filter>
-        </defs>
-        <circle cx="790" cy="288" r="250" fill="url(#cv-moon)"/>
-        <circle cx="790" cy="288" r="194" fill="url(#cv-rim)"/>
-        <path d="M555 600 C625 542 676 490 708 409 C733 443 761 482 796 514 C833 459 862 412 885 356 C935 448 993 527 1085 600 Z" fill="url(#cv-hill)" filter="url(#cv-blur)"/>
-        <path d="M708 409 C724 432 735 450 749 471 C732 453 721 443 708 436 C695 449 681 461 668 473 C682 451 696 430 708 409Z" fill="#465779" opacity=".17"/>
-        <path d="M885 356 C897 380 910 400 925 422 C905 402 894 389 885 382 C877 394 867 407 853 423 C866 398 876 377 885 356Z" fill="#465779" opacity=".22"/>
-        <path d="M555 611 Q792 570 1092 598" fill="none" stroke="#4a5b79" stroke-width="5" opacity=".11" filter="url(#cv-blur)"/>
-        <g stroke="#3d4a6a" stroke-width="2" stroke-linecap="round" fill="none" opacity=".24"><path d="M600 323Q609 316 618 321"/><path d="M630 337Q637 331 644 336"/></g>
-      </svg>
-      <span class="cover-seal" aria-hidden="true">墨卷</span>
       <div>
-        <div class="kicker">Conversation page · ink scroll redesign · design requirements</div>
-        <h1 id="cover-title">墨卷<span>INK SCROLL</span></h1>
-        <p class="lede"><b>把对话从消息堆改成一份会工作的卷宗：</b>卷首立目标，正文先给结果，过程折成可查的夹页，下一步始终在手边。</p>
-        <p class="revision"><b>CR · 第二稿　</b>上一版只有纸，没有墨：暖米底、无衬线、框线和西式编辑排版，能放进任何效率工具。本稿把水墨请回结构：宣纸、墨分五色、宋体题名、一条「一笔」状态、朱砂落款、大面积留白。</p>
-        <p class="meta"><b>READ ONLY DESIGN</b> · 基于 2026-12-26 的对话页截图与当前前端实现排查 · 不含产品代码改动</p>
+        <div class="kicker">Conversation page · paper &amp; ink redesign · design requirements</div>
+        <h1 id="cover-title">对话页重设计<span>纸与墨 · 沿用现有设计体系</span></h1>
+        <p class="lede"><b>把对话从消息堆改成一份会工作的任务页：</b>页头立目标，正文先给结果，过程折成可查的一层，下一步始终在手边。</p>
+        <p class="revision"><b>修订 · 第二稿　</b>不改画风：沿用现有 theme.css / minimal.css 的纸白表面阶梯、单一靛墨签名色、系统无衬线、发丝线与 8–18px 圆角阶梯，只重排信息、状态词与交互层级。同步修正：保留一个实时计时、连接态单一住址、过程摘要统一格式、needs_reconciliation 不承诺可收敛。</p>
+        <p class="meta"><b>READ ONLY DESIGN</b> · 基于 2026-12-26 的对话页截图与当前前端实现排查 · 修订 2026-12-27 · 不含产品代码改动</p>
       </div>
       <aside class="folio" aria-label="四个阅读层次">
         <div class="label">ONE SHEET / FOUR LAYERS</div>
-        <div class="folio-row"><span class="n">01</span><div><strong>卷首</strong><small>项目、任务名、唯一状态、唯一计时</small></div></div>
+        <div class="folio-row"><span class="n">01</span><div><strong>任务头</strong><small>项目、任务名、唯一状态、唯一实时计时</small></div></div>
         <div class="folio-row"><span class="n">02</span><div><strong>正文</strong><small>任务卡 → 结果，能连续读下去</small></div></div>
-        <div class="folio-row"><span class="n">03</span><div><strong>夹页</strong><small>过程可展开；失败必须穿透折叠态</small></div></div>
+        <div class="folio-row"><span class="n">03</span><div><strong>过程</strong><small>可展开；失败必须穿透折叠态</small></div></div>
         <div class="folio-row"><span class="n">04</span><div><strong>旁注</strong><small>证据、变更、累计；需要时才打开</small></div></div>
         <div class="foot">本图是总图；完整规则、状态矩阵、文案与验收见同目录 <a href="DESIGN.md">DESIGN.md</a>。</div>
       </aside>
@@ -327,29 +308,29 @@
     <section class="section" id="ink-world" aria-labelledby="ink-world-title">
       <div class="sec-head">
         <span class="no">00 / INK</span>
-        <h2 id="ink-world-title">先看墨：三种状态，同一张纸。</h2>
-        <p>这不是给框线换颜色。宣纸的纤维、墨的浓淡、宋体的笔意、一条随状态生成／收束的「一笔」、朱砂落款，组成同一套语法。浅色是纸本，深色是夜墨；结构完全同构。</p>
+        <h2 id="ink-world-title">先看现有风格：三种状态，同一套纸与墨。</h2>
+        <p>不换字体、不换色板、不加纹理。系统无衬线 + 纸白表面阶梯（--bg / --bg-elev / --panel）+ 单一靛墨签名色 + 发丝线与 8–18px 圆角阶梯；浅色与深色是同一套 token 的两种光照。以下三张方向稿全部由当前 token 绘制。</p>
       </div>
       <div class="ink-shots">
         <figure class="ink-shot">
-          <img src="assets/screen-open.png" alt="新任务开卷：浅色宣纸、远山淡墨、宋体新任务标题、一滴未落的墨、大输入区与朱砂墨卷印">
-          <figcaption><b>开卷<small>PAPER / NEW TASK</small></b><span>宣纸留白 + 一轮淡墨 + 一滴「将落未落」的墨；宋体题名与朱砂小印。没有 0 统计，没有假装可点的空表单。输入区 T0 后停靠为底部。</span></figcaption>
+          <img src="assets/screen-open.png" alt="新任务页：纸白底、系统无衬线标题、panel 表面的大输入区、运行设定 chip 与四条起点示例">
+          <figcaption><b>新任务<small>LIGHT / NEW TASK</small></b><span>首屏只留标题、项目 chip、大输入区、运行设定 chip 与四条起点示例（文案与 StarterTasks 一致）。没有 0 统计，没有假装可点的空表单；输入区 T0 后停靠为底部。</span></figcaption>
         </figure>
         <figure class="ink-shot">
-          <img src="assets/screen-live.png" alt="进行中夜墨：深色石墨底、月白墨线、一枚月弧进行中状态、展开的过程夹与流式结果、底部指令台">
-          <figcaption><b>运笔<small>NIGHT INK / LIVE</small></b><span>深色不是反色：夜色云雾 + 月白墨线。整个屏幕只有一个计时（卷首 04:36）、一条正在生长的笔画，笔尖就是当前进度；结果还在流，上滚后不被抢走。</span></figcaption>
+          <img src="assets/screen-live.png" alt="进行中深色：石墨底、月白靛墨、进行中状态胶囊、展开的过程与流式结果、底部指令台">
+          <figcaption><b>进行中<small>DARK TOKENS / LIVE</small></b><span>深色不是反色：同一结构套用 [data-theme=dark] tokens，靛墨变为月白 #a8b4e8。整屏只有一个实时计时（任务头 04:36）；过程展开、结果流式；上滚后不被抢走。</span></figcaption>
         </figure>
         <figure class="ink-shot">
-          <img src="assets/screen-done.png" alt="已完成落款：浅色结果页、成字朱砂印、已折叠的过程夹露出五步失败、旁注显示任务累计与文件变更">
-          <figcaption><b>落款<small>PAPER / SEALED</small></b><span>结果先读；过程折成一道细墨带，失败露在折叠态。朱砂「成」是落款不是按钮；旁注只留任务累计、文件变更与真实说明，不重复标题和计时。</span></figcaption>
+          <img src="assets/screen-done.png" alt="已完成页：浅色结果优先、状态胶囊显示已完成与五步失败、折叠过程摘要、旁注显示任务累计与工作区变更">
+          <figcaption><b>已完成<small>LIGHT / COMPLETED</small></b><span>结果先读；过程折成一行完整摘要（过程 · 40 命令 · 3 更新 · 5 个步骤失败），失败露在折叠态。旁注只留任务累计、工作区变更与真实说明，不重复标题与计时。</span></figcaption>
         </figure>
       </div>
-      <div class="ink-creed" aria-label="墨卷五则">
-        <div><b>宣纸</b><span>极轻纤维与水痕，只做 2–4% 的质地，永不盖字。</span></div>
-        <div><b>墨分五色</b><span>焦浓重淡清先排层级，靛墨只做行动与焦点。</span></div>
-        <div><b>宋体题名</b><span>题名与结论有笔意；正文、按钮、代码仍是 UI 字。</span></div>
-        <div><b>一笔</b><span>墨滴→生长→停锋→收束。状态说话，不做循环装饰。</span></div>
-        <div><b>朱砂落款</b><span>只在「已完成」出现；失败用枯笔 + 朱批文字，不只靠红。</span></div>
+      <div class="ink-creed" aria-label="纸与墨五则">
+        <div><b>系统无衬线</b><span>页面、题名、按钮统一用现有 UI 字体；不引入宋体/题名体。</span></div>
+        <div><b>纸白阶梯</b><span>--bg / --bg-elev / --panel 立起层级；不铺纹理、不给卡片投影。</span></div>
+        <div><b>单一靛墨</b><span>--accent 只给主行动、当前项、链接与焦点，自动跟随主题色方案。</span></div>
+        <div><b>发丝线与胶囊</b><span>分隔只画在需要断开的地方；语义色只染状态小标。</span></div>
+        <div><b>状态词</b><span>等待、停止中、结果未知、有失败的完成，都各有一个名字。</span></div>
       </div>
     </section>
 
@@ -366,7 +347,7 @@
         <div class="fact"><span class="big">0 <small>乐观回执</small></span><p>首次发送就清空输入，用户自己刚写的内容要等服务端事件回来才出现在屏幕上。</p></div>
       </div>
       <div class="problem-grid">
-        <article class="problem"><span class="d">D1</span><div><h3>新任务不是一页「开卷」，只是一次清空。</h3><p>左栏「新建任务」只做本地 <code>newSession()</code>；中栏立刻变成「等待任务」+ 四条示例。项目是否就绪、用哪个模型、什么权限、草稿在哪，全部不说。</p></div></article>
+        <article class="problem"><span class="d">D1</span><div><h3>新任务不是一页开始，只是一次清空。</h3><p>左栏「新建任务」只做本地 <code>newSession()</code>；中栏立刻变成「等待任务」+ 四条示例。项目是否就绪、用哪个模型、什么权限、草稿在哪，全部不说。</p></div></article>
         <article class="problem"><span class="d">D2</span><div><h3>发送后的第一秒是空的。</h3><p><code>send()</code> 先清输入，没有乐观任务卡与会话行；首个 SSE 事件前，用户只能对着「新会话」和一个忙碌徽标等。失败了还可能刷新即失。</p></div></article>
         <article class="problem"><span class="d">D3</span><div><h3>时长没有名字，就都变成噪声。</h3><p>任务有效用时、本轮用时、运行中计时，被不同区块随缘摆出。用户无法用任何一个数字回答「它到底跑了多久、还在跑吗」。</p></div></article>
         <article class="problem"><span class="d">D4</span><div><h3>「5 个失败」是结果，不是脚注。</h3><p>头部写「已完成」，过程行又把「5 个失败」塞进单行溢出。失败没有任何独立、可点的入口，也没有和成功步骤分开陈述。</p></div></article>
@@ -382,34 +363,34 @@
     <section class="section" id="thesis" aria-labelledby="thesis-title">
       <div class="sec-head">
         <span class="no">02 / THESIS</span>
-        <h2 id="thesis-title">一张卷宗，三重阅读，一个主行动。</h2>
-        <p>保留「纸与墨」：暖纸底、墨色正文，靛墨只给主行动与当前焦点。改变的是秩序：答案先读，过程是夹页，旁注是证据，不再让人从三栏仪表盘里拼事故报告。</p>
+        <h2 id="thesis-title">一张任务页，三重阅读，一个主行动。</h2>
+        <p>保留「纸与墨」：纸白阶梯、墨色正文，靛墨只给主行动与当前焦点。改变的是秩序：答案先读，过程可折叠，旁注是证据，不再让人从三栏仪表盘里拼事故报告。</p>
       </div>
       <div class="thesis">
-        <blockquote>「每次发送不是发出一条消息，<br>而是提交一份可以回看的任务单。」<small>新任务 = 开卷：先对齐项目、目标与运行设定，再提交。提交后按 目标 → 工作过程 → 结果 → 下一步 生长。每个状态都有一句人话与一个可做的动作。</small></blockquote>
+        <blockquote>「每次发送不是发出一条消息，<br>而是提交一份可以回看的任务单。」<small>新任务 = 先对齐项目、目标与运行设定，再提交。提交后按 目标 → 工作过程 → 结果 → 下一步 生长。每个状态都有一句人话与一个可做的动作。</small></blockquote>
         <div class="principles" aria-label="四条设计原则">
-          <div class="principle"><span class="n">01</span><div><strong>一个事实只有一个主住址</strong><span>状态+时间在卷首；本轮统计在过程夹；任务累计在旁注；容量在左栏底。</span></div></div>
+          <div class="principle"><span class="n">01</span><div><strong>一个事实只有一个主住址</strong><span>状态+时间在任务头；本轮统计在过程折叠；任务累计在旁注；容量与连接态在左栏底。</span></div></div>
           <div class="principle"><span class="n">02</span><div><strong>先给可读结果，再给过程证据</strong><span>完成后从结果开始读；过程默认合上，但失败数量始终露在折叠态并可点。</span></div></div>
           <div class="principle"><span class="n">03</span><div><strong>每个状态都有下一步</strong><span>等待回答、等待批准、正在停止、失败、结果未知，都不是空白或灰色旁白。</span></div></div>
           <div class="principle"><span class="n">04</span><div><strong>即时承认用户的动作</strong><span>发送一出现就有任务卡；失败有位置与重试；停止不留「命令去哪了」的悬念。</span></div></div>
         </div>
       </div>
-      <div class="vocab"><span><b>任务</b> = 一份卷宗</span><span><b>新任务</b> = 开一份新卷宗</span><span><b>本轮</b> = 一次提交与回复</span><span><b>过程</b> = 思考/工具/命令</span><span><b>证据</b> = 完整轨迹（原「轨迹」）</span><span><b>结果</b> = 给用户最终答复</span></div>
+      <div class="vocab"><span><b>任务</b> = 一份任务页</span><span><b>新任务</b> = 一份新任务</span><span><b>本轮</b> = 一次提交与回复</span><span><b>过程</b> = 思考/工具/命令</span><span><b>证据</b> = 完整轨迹（原「轨迹」）</span><span><b>结果</b> = 给用户最终答复</span></div>
     </section>
 
     <section class="section" id="supergraph" aria-labelledby="supergraph-title">
       <div class="sec-head">
         <span class="no">03 / SUPERGRAPH</span>
-        <h2 id="supergraph-title">设计超图：从开卷到继续追问。</h2>
+        <h2 id="supergraph-title">设计超图：从新任务到继续追问。</h2>
         <p>实线是用户可走的主路径；下面的分支覆盖等待、停止、失败与未知。每个终点必须留下「下一步」，每个「是否完成」由事实（operation 终态 / 失败步骤数）决定，不由忙碌布尔值猜。</p>
       </div>
       <div class="graph-frame">
-        <div class="graph-head"><h3>对话卷宗 · 全流程总图</h3><span>NEW TASK → TURN → OUTCOME → NEXT / LOOP</span></div>
+        <div class="graph-head"><h3>任务对话页 · 全流程总图</h3><span>NEW TASK → TURN → OUTCOME → NEXT / LOOP</span></div>
         <svg class="supergraph" viewBox="0 0 1360 480" role="img" aria-labelledby="sg-title sg-desc">
-          <title id="sg-title">对话卷宗全流程设计超图</title>
-          <desc id="sg-desc">入口、新任务卷首、开始任务、进行中，以及等你处理、正在停止、运行失败、结果未知、已完成五个分支；括号内注明可重试、重新查询、继续追问或新任务等下一步。</desc>
+          <title id="sg-title">任务对话页全流程设计超图</title>
+          <desc id="sg-desc">入口、新任务页、开始任务、进行中，以及等你处理、正在停止、运行失败、结果未知、已完成五个分支；括号内注明可重试、刷新状态、继续追问或新任务等下一步。</desc>
           <defs>
-            <marker id="arr" viewBox="0 0 10 10" refX="8.4" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 1 1.5 L 8.5 5 L 1 8.5" fill="none" stroke="#7b817a" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></marker>
+            <marker id="arr" viewBox="0 0 10 10" refX="8.4" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 1 1.5 L 8.5 5 L 1 8.5" fill="none" stroke="#7d838c" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></marker>
           </defs>
 
           <text class="sv-lane" x="24" y="31">01 · ENTRY</text>
@@ -430,7 +411,7 @@
           <g class="sv-node">
             <rect x="226" y="75" width="146" height="76" rx="12" stroke-dasharray="5 4"/>
             <text class="h" x="242" y="103">项目已就绪？</text>
-            <text class="s" x="242" y="125">是 → 开卷</text>
+            <text class="s" x="242" y="125">是 → 新任务页</text>
             <text class="s" x="242" y="143">否 → 走下面的岔路</text>
           </g>
           <g class="sv-node warm">
@@ -440,7 +421,7 @@
           </g>
           <g class="sv-node accent">
             <rect x="414" y="58" width="240" height="126" rx="12"/>
-            <text class="h" x="432" y="88">新任务卷首</text>
+            <text class="h" x="432" y="88">新任务页</text>
             <text class="s" x="432" y="111">项目 chip · 目标输入</text>
             <text class="s" x="432" y="132">模型 / 推理 / 权限摘要</text>
             <text class="s" x="432" y="153">四条起点示例（只回填）</text>
@@ -465,8 +446,8 @@
           <g class="sv-note">
             <rect x="1174" y="66" width="158" height="104" rx="11"/>
             <text class="k" x="1188" y="88">ONE FACT, ONE HOME</text>
-            <text x="1188" y="111">状态 + 计时 → 卷首</text>
-            <text x="1188" y="130">本轮统计 → 过程夹</text>
+            <text x="1188" y="111">状态 + 计时 → 任务头</text>
+            <text x="1188" y="130">本轮统计 → 过程折叠</text>
             <text x="1188" y="149">任务累计 → 旁注</text>
           </g>
 
@@ -508,7 +489,7 @@
             <rect x="918" y="232" width="182" height="84" rx="11"/>
             <text class="h" x="934" y="259">结果未知</text>
             <text class="s" x="934" y="281">needs_reconciliation</text>
-            <text class="s" x="934" y="301">只给「重新查询」，不重试</text>
+            <text class="s" x="934" y="301">刷新状态 / 查看证据 · 不重试</text>
           </g>
           <g class="sv-node accent">
             <rect x="1110" y="232" width="170" height="84" rx="11"/>
@@ -539,7 +520,7 @@
             <rect x="1110" y="366" width="170" height="78" rx="11"/>
             <text class="h" x="1126" y="394">继续追问</text>
             <text class="s" x="1126" y="416">下一轮 ↺ 进行中</text>
-            <text class="s" x="1126" y="436">新任务 → 新卷首</text>
+            <text class="s" x="1126" y="436">新任务 → 新任务页</text>
           </g>
         </svg>
         <div class="graph-foot">
@@ -550,7 +531,7 @@
         <div class="state-map" aria-label="状态守卫表">
           <div><b>守卫来自 operation.state：</b><code>queued</code> → 准备中 · <code>running</code> → 进行中 · <code>waiting_input</code> → 等你处理 · <code>canceling</code> → 正在停止（超时转结果未知）。</div>
           <div><b>完成与失败分开：</b><code>succeeded</code> → 已完成（失败步骤数另算）· <code>failed(effect=none)</code> / <code>interrupted</code> → 可重试（走 <code>operations.retry</code>）· <code>failed(effect≠none)</code> → 不可自动重试。</div>
-          <div><b>停止与未知分开：</b><code>canceled</code> → 已取消 / 已停止 · <code>needs_reconciliation</code> → 结果未知（仅重新查询，不重试）；尚无 operationId ≠ 已受理。</div>
+          <div><b>停止与未知分开：</b><code>canceled</code> → 已取消 / 已停止 · <code>needs_reconciliation</code> → 结果未知（仅刷新状态 / 查看证据，不重试；服务端暂无收敛 RPC）；尚无 operationId ≠ 已受理。</div>
         </div>
       </div>
     </section>
@@ -558,31 +539,31 @@
     <section class="section" id="opening" aria-labelledby="opening-title">
       <div class="sec-head">
         <span class="no">04 / OPENING</span>
-        <h2 id="opening-title">新任务不是「等待任务」，是开卷。</h2>
-        <p>首屏只做四件事：说出在哪做、做什么、怎么跑、从哪个起点开始。发送后的每一拍都必须看得见，失败也有位置。</p>
+        <h2 id="opening-title">新任务不是「等待任务」，是一页新任务的开始。</h2>
+        <p>首屏只做四件事：说出在哪做、做什么、怎么跑、从哪个起点开始。发送后的每一拍都必须看得见，失败也有位置；视觉沿用现有 token，不另起炉灶。</p>
       </div>
       <div class="timeline" aria-label="首次发送时间线">
-        <article class="step now"><span class="t">T0 / SUBMIT</span><h3>即时任务卡</h3><p>文字与附件变成卷宗里的第 1 轮任务卡；左栏出现本地任务行「新任务 · 准备中」；输入清空、停靠到底部，错误可回填；同时出现「取消发送」。</p></article>
+        <article class="step now"><span class="t">T0 / SUBMIT</span><h3>即时任务卡</h3><p>文字与附件变成对话流里的第 1 轮任务卡；左栏出现本地任务行「新任务 · 准备中」；输入清空、停靠到底部，错误可回填；同时出现「取消发送」。</p></article>
         <article class="step"><span class="t">T1 / ACCEPT</span><h3>准备中 · mm:ss</h3><p>过程位置显示「正在建立任务…」；不闪回空态；后台旧会话事件不得污染新视图。还没有 operationId，所以按钮是「取消发送」，不是「停止」。</p></article>
-        <article class="step"><span class="t">T2 / LIVE</span><h3>进行中</h3><p>标题取首句单行摘要（绝非 sess_… id）；过程夹展开可收起；卷首只留一个运行计时。</p></article>
+        <article class="step"><span class="t">T2 / LIVE</span><h3>进行中</h3><p>标题取首句单行摘要（绝非 sess_… id）；过程展开可收起；任务头只留一个实时运行计时。</p></article>
         <article class="step"><span class="t">T3 / STREAM</span><h3>结果原位生成</h3><p>仅当用户在底部时跟随；上滚出现「有新进展 · 回到底部」。光标与完成态交接不重复渲染。</p></article>
         <article class="step"><span class="t">T4 / SETTLE</span><h3>终态</h3><p>成功、已完成但有失败步骤、已停止、失败、结果未知。每一种都说出下一步，不以空白收场。</p></article>
       </div>
       <div class="callout-row">
         <div class="callout"><span class="k">FIRST SEND FAILED · NO OPERATION ID</span><h4>任务卡不消失，错误有重试</h4><p>任务卡下出现错误块：可读原因、可展开详情、重试发送 / 编辑重发。原输入一键放回；尚无操作回执的重提交复用原 start 幂等 key，避免重复投递。</p></div>
-        <div class="callout"><span class="k">OUTCOME UNKNOWN · NO RETRY</span><h4>只说结果未知，不猜成功或失败</h4><p>网络、超时或 needs_reconciliation 都显示「结果未知」。主操作是重新查询；拿到终态后才改变。已受理的失败重试只走 operations.retry（仅 effect=none / interrupted），不拿旧幂等 key 当重跑。</p></div>
+        <div class="callout"><span class="k">OUTCOME UNKNOWN · NO RETRY</span><h4>只说结果未知，不猜成功或失败</h4><p>网络、超时或 needs_reconciliation 都显示「结果未知」。主操作是刷新状态与查看证据；服务端当前没有把 needs_reconciliation 收敛到终态的 RPC，界面不承诺刷新后即可继续。已受理的失败重试只走 operations.retry（仅 effect=none / interrupted），不拿旧幂等 key 当重跑。</p></div>
       </div>
     </section>
 
     <section class="section" id="anatomy" aria-labelledby="anatomy-title">
       <div class="sec-head">
         <span class="no">05 / ANATOMY</span>
-        <h2 id="anatomy-title">关键两屏：开卷要轻，完成要可读。</h2>
+        <h2 id="anatomy-title">关键两屏：新任务要轻，完成要可读。</h2>
         <p>新任务页不留无意义的仪表盘；完成后，结果先读、过程可展开、失败露在折叠态。右侧旁注只在有真实信息时出现。</p>
       </div>
       <div class="mockups">
         <div>
-          <div class="mock-cap"><h3>新任务 · 开卷</h3><span>T0 BEFORE SEND</span></div>
+          <div class="mock-cap"><h3>新任务 · 首屏</h3><span>T0 BEFORE SEND</span></div>
           <div class="mock" aria-label="新任务页面线框示意">
             <div class="mock-chrome"><span class="proj">attestkern-app</span><span class="state">新任务</span></div>
             <div class="mock-body launch">
@@ -598,15 +579,15 @@
           </div>
         </div>
         <div>
-          <div class="mock-cap"><h3>完成后 · 卷宗</h3><span>TURN n</span></div>
-          <div class="mock" aria-label="完成后的对话卷宗线框示意">
+          <div class="mock-cap"><h3>完成后 · 任务页</h3><span>TURN n</span></div>
+          <div class="mock" aria-label="完成后的对话页线框示意">
             <div class="mock-chrome"><span class="proj">attestkern-app /</span><span>请你检查当前项目</span><span class="state">已完成 · 5 步骤失败 · 有效 5分3秒</span></div>
             <div class="mock-body">
               <div style="display:flex;justify-content:space-between;align-items:center"><span style="font:600 10px var(--mono);letter-spacing:.06em;color:var(--accent)">对话</span><span style="color:var(--faint);font:10px var(--mono)">证据</span></div>
               <div class="mock-turn">
                 <div class="turn-meta">第 1 轮 · 23:12</div>
                 <div class="taskcard">请检查当前项目：测试、构建、运行时链路，按严重度报告。</div>
-                <div class="process-line"><span>过程 · 67 思考 · 40 命令 · 3 更新</span><span class="fail">5 步骤失败 ▾</span></div>
+                <div class="process-line"><span>过程 · 40 命令 · 3 更新</span><span class="fail">5 个步骤失败 ▾</span></div>
                 <div class="result-block"><h5>检查完成：CI 四关全绿</h5><p>5 个校验脚本全部通过，运行时链路已实测。发现一批文档漂移和小问题，按严重度列在下方。</p></div>
                 <div class="turn-actions"><span>本轮用时 7 秒</span><span>复制</span><span>引用</span><span class="r">编辑重发</span></div>
               </div>
@@ -619,12 +600,12 @@
         <span class="dk">DARK MIRROR · 同一结构，只换 theme tokens</span>
         <span class="dk-state">已完成 · 5 步骤失败</span>
         <span class="dk-body">结果先读，过程可展开。</span>
-        <span class="dk-quiet">正文 #eceef2 / 底 #17191c</span>
+        <span class="dk-quiet">正文 #eceef2 / 底 #17191c（theme.css dark tokens）</span>
         <span class="dk-primary">开始任务 ↑</span>
-        <p>深色使用同一套层级与语义位置：状态与时间只在卷首，失败仍用文字 + 琥珀/茜红信号，不用新品牌色或发光。Light 与 Dark 不是两套设计，是同一张纸的两种光照。</p>
+        <p>深色使用同一套层级与语义位置：状态与时间只在任务头，失败仍用文字 + 琥珀/茜红信号，不用新品牌色或发光。Light 与 Dark 不是两套设计，是同一套 token 的两种光照。</p>
       </div>
       <div class="callout-row">
-        <div class="callout"><span class="k">HEADER / ONE SOURCE</span><h4>卷首只留：项目 · 标题 · 状态 · 视图</h4><p>「已完成 · 5 个步骤失败」取代只说「已完成」；成功与有失败的完成不是同一个状态。等待、停止、未知也各有名字。</p></div>
+        <div class="callout"><span class="k">HEADER / ONE SOURCE</span><h4>任务头只留：项目 · 标题 · 状态 · 视图</h4><p>「已完成 · 5 个步骤失败」取代只说「已完成」；成功与有失败的完成不是同一个状态。等待、停止、未知也各有名字。</p></div>
         <div class="callout"><span class="k">RAIL / PROOF ONLY</span><h4>右栏 = 旁注，不再复述标题与计时</h4><p>新任务默认收起；有会话时只显示任务收据、工作区变更、上下文细节。变更不可读时只有一个错误块 + 重试，绝不并列「0 文件 / 干净」。</p></div>
       </div>
     </section>
@@ -636,11 +617,11 @@
         <p>只有把「谁负责说这个事实」钉死，重复的数字才会消失。这里不是配色建议，是信息架构的归属表。</p>
       </div>
       <div class="ownership">
-        <div class="own"><span class="thing">STATE + CLOCK</span><strong>卷首</strong><span>唯一任务状态、唯一运行/有效计时。过程与结果里不再出现第二个钟。</span></div>
-        <div class="own"><span class="thing">TURN STATS</span><strong>过程夹</strong><span>本轮思考/命令/更新计数；折叠态完整摘要，有失败则可点。</span></div>
+        <div class="own"><span class="thing">STATE + CLOCK</span><strong>任务头</strong><span>唯一任务状态与唯一实时运行计时；完成后的有效用时为静态值。</span></div>
+        <div class="own"><span class="thing">TURN STATS</span><strong>过程折叠</strong><span>本轮命令/更新计数；折叠态完整摘要（不含时长/思考），有失败则可点。</span></div>
         <div class="own"><span class="thing">SERVICE FEED</span><strong>证据</strong><span>全量工具轨迹、过滤、导出；失败直达；原「轨迹」视图保留。</span></div>
         <div class="own"><span class="thing">SESSION TOTALS</span><strong>旁注</strong><span>回合数、工具调用、失败、变更清单、估算成本；0 不填充，缺数据整项省略。</span></div>
-        <div class="own"><span class="thing">GLOBAL CAPACITY</span><strong>左栏底</strong><span>上下文容量与连接状态只留主源；窄屏收起时才在旁注提供替代。</span></div>
+        <div class="own"><span class="thing">GLOBAL CAPACITY</span><strong>左栏底</strong><span>上下文容量与连接态的唯一主住址；仅窄屏左栏收起时在任务头下给替代条。</span></div>
       </div>
       <ul class="state-words" aria-label="状态词表">
         <li>新任务</li><li>准备中 · 提交中</li><li>进行中 · mm:ss</li><li class="wait">等你回答</li><li class="wait">等你批准</li><li class="wait">正在停止</li><li class="bad">运行失败</li><li class="wait">已中断 · 可重试</li><li class="bad">结果未知</li><li>已停止 / 已取消</li><li class="done">已完成</li><li class="wait">已完成 · N 步骤失败</li><li class="bad">历史读取失败</li><li>连接中断 · 重连中</li>
@@ -654,24 +635,24 @@
         <p>完整 19 条验收矩阵在 DESIGN.md。这里只放最先应该通过、且会直接改变现有体验的九条。</p>
       </div>
       <div class="checks">
-        <div class="check"><span class="mark">A1</span><div><strong>新任务一打开就是新卷首</strong><span>无旧事件、旧标题、旧时长；旧任务仍在跑。焦点只在显式新建时进输入框。</span></div></div>
+        <div class="check"><span class="mark">A1</span><div><strong>新任务一打开就是新任务页</strong><span>无旧事件、旧标题、旧时长；旧任务仍在跑。焦点只在显式新建时进输入框。</span></div></div>
         <div class="check"><span class="mark">A5</span><div><strong>首轮发送在 RPC 返回前已有回执</strong><span>点击后同步出现任务卡 + 本地任务行；不闪回「等待任务」；输入错误可回填。</span></div></div>
         <div class="check"><span class="mark">A6</span><div><strong>首轮失败不是消失</strong><span>错误块 + 重试/编辑；尚无 operationId 时只复用原 start 幂等 key；刷新后草稿必须仍在。</span></div></div>
-        <div class="check"><span class="mark">A7</span><div><strong>只留一个运行计时</strong><span>卷首状态胶囊是唯一时钟；过程夹与回合脚注不再出现同义读数。</span></div></div>
+        <div class="check"><span class="mark">A7</span><div><strong>只留一个实时运行计时</strong><span>任务头状态胶囊是唯一走动的钟；完成后的有效用时与脚注本轮用时是静态历史值。</span></div></div>
         <div class="check"><span class="mark">A11</span><div><strong>停止有回执，不假装成功</strong><span>取得 operationId 后才显示「正在停止」；之前是「取消发送」。终态才显示已停止 / 未知；保留正文；队列暂停。</span></div></div>
         <div class="check"><span class="mark">A13</span><div><strong>有失败不能只说已完成</strong><span>显示「已完成 · N 步骤失败」；折叠态仍可见并可展开到失败组。</span></div></div>
         <div class="check"><span class="mark">A14</span><div><strong>右栏不再自相矛盾</strong><span>新任务无 0 假统计；变更错误只出现一次并支持重试；无重复标题/时间。</span></div></div>
-        <div class="check"><span class="mark">A16</span><div><strong>390px 也能走完整条路</strong><span>无横向溢出；卷首两行；抽屉焦点陷阱/Esc/回焦；触控目标 ≥44px。</span></div></div>
+        <div class="check"><span class="mark">A16</span><div><strong>390px 也能走完整条路</strong><span>无横向溢出；任务头两行；抽屉焦点陷阱/Esc/回焦；触控目标 ≥44px；连接态仅在左栏不可见时出现替代条。</span></div></div>
         <div class="check"><span class="mark">A17</span><div><strong>键盘与读屏可用</strong><span>新任务→发送→停止→重试→继续全可达；aria-expanded/aria-busy 如实；流式不逐字播报。</span></div></div>
       </div>
       <div class="closing">
         <p><strong>成功的样子：</strong>用户打开新任务，知道自己在哪、将怎么运行，写下目标。提交后一秒内看见自己的任务；工作时有唯一的计时和可停的控制；完成时先读懂结果，想追问时过程就在手边，出现失败时永远有一句话告诉他下一步。<br><br>设计不是再堆一块仪表盘，而是让任务被信任。</p>
-        <span class="stamp">DESIGN REQUIREMENTS<br>2026-12-26</span>
+        <span class="stamp">DESIGN REQUIREMENTS<br>2026-12-27</span>
       </div>
     </section>
   </div>
 </main>
 
-<footer><div class="wrap">AttestKernel · 「对话卷宗」新任务全流程重设计 · 本文件是设计超图；完整需求、数据状态与验收见 <a href="DESIGN.md">DESIGN.md</a> · 本页自包含，无外部依赖。</div></footer>
+<footer><div class="wrap">AttestKernel · 「纸与墨」对话页重设计（沿用现有设计体系） · 本文件是设计超图；完整需求、数据状态与验收见 <a href="DESIGN.md">DESIGN.md</a> · 本页自包含，无外部依赖。</div></footer>
 </body>
 </html>

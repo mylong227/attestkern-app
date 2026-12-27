@@ -214,3 +214,57 @@ test('stop：等待信号立即中止持久操作等待；请求取消，UI 收�
   assert.equal(state.busy, false);
   assert.equal((state.events as { type: string }[]).some((event) => event.type === 'assistant'), false);
 });
+
+test('提交失败收尾：failure 落档时占位卡保留 phase=failed（左栏「发送失败」占位行依赖它）', async () => {
+  OperationKey.resetForTests();
+  const { host, state } = makeHost();
+  const api = {
+    threads: { runTurn: async () => { throw new Error('boom'); }, abortTurn: async () => ({ ok: true }) },
+  };
+  const { services } = makeServices(api);
+  const ctrl = new ComposerController(host as unknown as AppHost, services as unknown as AppServices, makeSessions() as never);
+  await ctrl.send('会失败的提交', [], []);
+  await flush();
+  const failure = state.failure as { scope?: string } | null;
+  assert.notEqual(failure, null, '失败落档');
+  const pending = state.pendingPrompt as { phase?: string } | null;
+  assert.notEqual(pending, null, '失败收尾后占位卡必须保留——settleView 不得无条件清 null');
+  assert.equal(pending?.phase, 'failed', '占位卡停在 failed 相位');
+});
+
+test('重试本轮再次失败：失败回执原样保留图片/文件附件（followRetried 不丢附件）', async () => {
+  OperationKey.resetForTests();
+  const { host, state } = makeHost();
+  const images = [{ data: 'aGVsbG8=', mediaType: 'image/png' }];
+  const files = [{ name: 'spec.txt', mediaType: 'text/plain' }];
+  state.failure = {
+    scope: 'turn',
+    message: '上一轮失败',
+    retryable: true,
+    operationId: 'op-1',
+    prompt: '带附件重试',
+    images,
+    files,
+    at: 1,
+  };
+  const api = {
+    threads: { runTurn: async () => { throw new Error('must use operations.retry'); }, abortTurn: async () => ({ ok: true }) },
+    operations: {
+      retry: async () => operation('running', 2, { id: 'op-2' }),
+      get: async () => operation('failed', 3, {
+        id: 'op-2',
+        error: { code: 'tool_failed', message: 'again', effect: 'none' },
+      }),
+      cancel: async () => operation('canceled', 4),
+    },
+  };
+  const { services } = makeServices(api);
+  const ctrl = new ComposerController(host as unknown as AppHost, services as unknown as AppServices, makeSessions() as never);
+  await ctrl.retryTask();
+  await flush();
+  const failure = state.failure as { images?: unknown[]; files?: unknown[]; retryable?: boolean } | null;
+  assert.notEqual(failure, null, '重试失败后仍落失败回执');
+  assert.equal(failure?.retryable, true, 'effect=none 的失败仍可重试');
+  assert.deepEqual(failure?.images, images, '图片附件随回执保留，供下一次重试原样重发');
+  assert.deepEqual(failure?.files, files, '文件附件随回执保留，供即时任务卡如实展示');
+});

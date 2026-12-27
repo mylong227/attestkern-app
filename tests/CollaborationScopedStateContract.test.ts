@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
@@ -13,6 +13,7 @@ import { CollaborationInput } from '../src/apps/server/services/collaboration/Co
 import { READ_ONLY_RPC_METHODS } from '../src/apps/server/core/RpcAccessPolicy.ts';
 import { RPC } from '@attestkern/app-contracts';
 import type { DeliveryOrder } from '../src/types/delivery/DeliveryOrder.ts';
+import { rmRfSync } from './helpers/RmRfSync.ts';
 
 function order(id: string, requestId: string): DeliveryOrder {
   const now = '2026-12-18T00:00:00.000Z';
@@ -114,6 +115,6 @@ test('SQLite delivery commands replay idempotent, version-checked mutations and 
     first.close(); second.close();
   } finally {
     storage.close();
-    rmSync(home, { recursive: true, force: true });
+    rmRfSync(home);
   }
 });

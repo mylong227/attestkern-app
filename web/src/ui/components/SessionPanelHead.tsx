@@ -23,9 +23,8 @@ import type { SessionEntry } from '../Shared.ts';
 /** 本区块实际读到的面板 props 子集（结构化类型，不必引用完整 SessionPanelProps）。 */
 interface SessionPanelHeadPanel {
   readonly sessions: SessionEntry[];
-  readonly activePane?: string | undefined;
   readonly onNew: () => void;
-  readonly onOpenPane?: ((key: string) => void) | undefined;
+  readonly onNewExplicit?: (() => void) | undefined;
   readonly scopeAll?: boolean | undefined;
   readonly onToggleScope?: (() => void) | undefined;
 }
@@ -61,7 +60,7 @@ export function SessionPanelHead(props: SessionPanelHeadProps): ReactElement {
     <>
       {/* 品牌头：Ω + 本实现 + 命令面板 + 收起（原 TopBar 的品牌行职责收编于此）。 */}
       <SidebarHeader rail={chrome.rail} />
-      <SessionSideNav rail={chrome.rail} activePane={panel.activePane} onNew={panel.onNew} onOpenPane={panel.onOpenPane} />
+      <SessionSideNav rail={chrome.rail} onNew={panel.onNewExplicit ?? panel.onNew} />
       <SessionProjectSwitcher
         rail={chrome.rail}
         wsPath={workspace.wsPath}

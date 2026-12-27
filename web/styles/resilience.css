@@ -41,7 +41,7 @@
 /* 高对比度偏好：把发丝线全部换成实色边（Windows 高对比模式下描边常被系统覆盖掉）。 */
 @media (forced-colors: active) {
   .card,
-  .composer,
+  .composer-box,
   .metric,
   .plugin-card,
   .change-item {

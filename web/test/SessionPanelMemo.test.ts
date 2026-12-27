@@ -66,7 +66,6 @@ const stableHandlers = {
   onWorkspaceSwitched: () => {},
   onWorkspaceResolved: () => {},
   onToggleScope: () => {},
-  onOpenPane: () => {},
   onOpenSettings: () => {},
 };
 
@@ -77,7 +76,6 @@ function panelProps(sessions: Record<string, unknown>[], style: Record<string, s
     sessions,
     currentThreadId: 's1',
     scopeAll: false,
-    activePane: 'chat',
     connected: true,
     streamState: 'idle',
     open: true,

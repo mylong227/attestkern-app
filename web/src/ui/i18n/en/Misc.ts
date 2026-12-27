@@ -266,4 +266,20 @@ export const EN_MISC: Record<string, string> = {
   '信息字 on 卡片': 'Info text on card',
   '提示字 on 气泡底': 'Hint text on bubble background',
   '控件边线 on 卡片（非文本 3:1）': 'Control border on card (non-text 3:1)',
+
+  // —— 对话页重设计（右栏「任务旁注 / 任务收据」）——
+  // components/workbench/WorkbenchHome.tsx
+  '任务旁注': 'Task notes',
+  '任务开始后，这里会出现本轮结果、变更和上下文。':
+    'Once the task starts, this round’s results, changes and context will appear here.',
+  '任务累计': 'Task totals',
+  '本轮失败步骤数': 'Failed steps this round',
+  '步骤失败': 'steps failed',
+  '估算：按服务端价表（内核价表），未知单价的模型不计入，仅供量级参考，不是账单。':
+    'Estimate: server price table (kernel pricing); models without a known price are excluded. Rough magnitude only, not a bill.',
+  '估算：按内置参考价（{date} 快照），未知单价的模型不计入，仅供量级参考，不是账单。':
+    'Estimate: built-in reference prices ({date} snapshot); models without a known price are excluded. Rough magnitude only, not a bill.',
+  '上下文已用 {used} / {limit} token；按最近 {n} 轮增量估算（每轮约 {tokens} token），压缩 / 长附件会改变走势，仅作参考。':
+    'Context used {used} / {limit} tokens; estimated from the last {n} rounds (~{tokens} tokens/round). Compaction or large attachments change the trend; reference only.',
+  '无法读取变更': 'Could not load changes',
 };

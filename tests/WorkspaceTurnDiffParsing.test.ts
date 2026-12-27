@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 import { WorkspaceChanges } from '../src/apps/server/services/WorkspaceChanges.ts';
 import type { SessionEvent } from '../src/host/kernel/contracts.ts';
+import { rmRfSync } from './helpers/RmRfSync.ts';
 
 function eventOf(index: number, payload: unknown): SessionEvent {
   return {
@@ -62,7 +63,7 @@ test('non-git turn-diff parsing skips added content that looks like a file heade
     assert.ok(patch.patch.includes('\n--- quoted removal\n'), 'header-like removed content stays in the notes patch');
     assert.ok(patch.patch.includes('\n@@ -8,1 +10,1 @@\n-before\n+after'));
   } finally {
-    rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(root);
   }
 });
 
@@ -115,7 +116,7 @@ test('deleted turn-diff files use their old path for listing and patch lookup in
     assert.equal((await service.list({ path: '/dev/null' }) as { patch: string }).patch, '');
     assert.equal(readFileSync(join(root, 'notes.md'), 'utf8'), before, 'read-only fallback must not change workspace files');
   } finally {
-    rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(root);
   }
 });
 
@@ -139,6 +140,6 @@ test('non-string or absent turn-diff payloads are ignored without failing valid 
     const list = await service.list({}) as { files: Array<{ path: string; additions: number; deletions: number }> };
     assert.deepEqual(list.files, [{ path: 'kept.txt', status: 'M', additions: 1, deletions: 0 }]);
   } finally {
-    rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(root);
   }
 });

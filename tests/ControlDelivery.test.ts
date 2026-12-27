@@ -1,6 +1,6 @@
 // [互链] 同一功能的两端：web/test/controlDeliveryUi.test.tsx（交付面板 UI）。
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -10,6 +10,7 @@ import { AuditBundles, ExecutionCertificates } from '../src/host/kernel/util.ts'
 import { FleetPatchReader } from '../src/apps/server/services/fleet/FleetPatchReader.ts';
 import { FleetPatchApplier } from '../src/apps/server/services/fleet/FleetPatchApplier.ts';
 import { ProofVerifier } from '../src/apps/server/services/proof/ProofVerifier.ts';
+import { rmRfSync } from './helpers/RmRfSync.ts';
 
 /** 构造一条最小事件。 */
 function event(index: number, content: string): SessionEvent {
@@ -29,7 +30,7 @@ function withPatchWorkspace(run: (root: string) => void): void {
     mkdirSync(join(root, '.attestkern', 'subagent-patches'), { recursive: true });
     run(root);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    rmRfSync(root);
   }
 }
 
@@ -160,6 +161,6 @@ test('FleetPatchApplier：确认后在临时 git 工作区应用完整补丁', a
     assert.equal(applied.ok, true);
     assert.equal(readFileSync(join(root, 'added.txt'), 'utf8').trim(), 'hello');
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    rmRfSync(root);
   }
 });

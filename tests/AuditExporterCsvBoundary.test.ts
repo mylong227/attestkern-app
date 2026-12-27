@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 import { AuditExporter } from '../src/apps/server/services/AuditExporter.ts';
 import { AuditSink, type AuditEvent } from '../src/apps/server/services/AuditSink.ts';
+import { rmRfSync } from './helpers/RmRfSync.ts';
 
 const columns = ['ts', 'type', 'sessionId', 'actor'] as const;
 
@@ -98,6 +99,6 @@ test('live audit events exported through filters and the persisted read path pre
       reopened.close();
     }
   } finally {
-    rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(root);
   }
 });

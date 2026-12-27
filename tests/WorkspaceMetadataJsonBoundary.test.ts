@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
@@ -7,6 +7,7 @@ import { AppError } from '../src/apps/server/runtime/AppError.ts';
 import { QuotaStore } from '../src/apps/server/services/QuotaStore.ts';
 import { SessionModeStore } from '../src/apps/server/services/session/SessionModeStore.ts';
 import { StorageRuntime } from '../src/apps/server/storage/StorageRuntime.ts';
+import { rmRfSync } from './helpers/RmRfSync.ts';
 
 type MetadataRow = {
   namespace: string;
@@ -94,7 +95,7 @@ test('corrupt SQLite workspace metadata fails with one bounded error across dire
     assert.deepEqual(modes.get('session-two'), { goal: 'neighbor remains readable', planMode: false, sketchMode: true });
   } finally {
     storage.close();
-    rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(home);
   }
 });
 
@@ -129,6 +130,6 @@ test('valid workspace metadata still preserves ordinary JSON values and missing 
     assert.deepEqual(modes.get('s'), { goal: '', planMode: false, sketchMode: false });
   } finally {
     storage.close();
-    rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(home);
   }
 });

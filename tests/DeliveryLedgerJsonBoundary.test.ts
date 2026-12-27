@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
@@ -7,6 +7,7 @@ import { STATUS } from '@attestkern/app-contracts';
 import { AppError } from '../src/apps/server/runtime/AppError.ts';
 import { DeliveryRepository } from '../src/apps/server/services/delivery/DeliveryRepository.ts';
 import type { DeliveryOrder } from '../src/types/delivery/DeliveryOrder.ts';
+import { rmRfSync } from './helpers/RmRfSync.ts';
 
 function orderAt(repoRoot: string, id: string, requestId: string): DeliveryOrder {
   const now = '2026-12-21T00:00:00.000Z';
@@ -60,7 +61,7 @@ test('legacy delivery repository rejects corrupted snapshot JSON without leaking
       `[${marker},]`,
     ];
     // No valid backup is available in this scenario, so the primary must be rejected as-is.
-    rmSync(`${file}.bak`, { force: true });
+    rmRfSync(`${file}.bak`);
     for (const raw of malformed) {
       writeFileSync(file, raw, 'utf8');
       assert.throws(() => new DeliveryRepository(dir), (error: unknown) => malformedLedger(error, marker), raw.slice(0, 30));
@@ -99,7 +100,7 @@ test('legacy delivery repository rejects corrupted snapshot JSON without leaking
       held.close();
     }
   } finally {
-    rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(root);
   }
 });
 
@@ -149,6 +150,6 @@ test('corrupt JSON in primary or backup never replaces good evidence; only a val
       recovered.close();
     }
   } finally {
-    rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(root);
   }
 });

@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 import { ServerConfigStore } from '../src/apps/server/services/ServerConfigStore.ts';
+import { rmRfSync } from './helpers/RmRfSync.ts';
 
 interface WorkspaceFixture {
   readonly home: string;
@@ -101,12 +102,12 @@ test('workspace add, remove and switch roll back in-memory state when config per
     injectedStore.addWorkspace(injected.extra);
     assert.deepEqual(injectedStore.workspaces().workspaces, [injected.alpha, injected.beta, injected.extra]);
     assert.equal(existsSync(injected.file), true);
-    rmSync(injected.home, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(injected.home);
   } finally {
     try {
       chmodSync(file, 0o600);
     } catch { /* fixture cleanup; mode may already be writable */ }
-    rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(home);
   }
 });
 
@@ -136,6 +137,6 @@ test('workspace mutations persist normally and reload after a previous persisten
     assert.deepEqual(reopened.workspaces().workspaces, [alpha, extra], 'persisted list includes both selected and added roots');
     assert.deepEqual(reopened.removeWorkspace(beta).workspaces, [alpha, extra], 'removed workspace stays removed after reopen');
   } finally {
-    rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(home);
   }
 });

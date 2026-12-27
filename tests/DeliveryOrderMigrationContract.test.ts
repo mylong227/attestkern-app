@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
@@ -7,6 +7,7 @@ import { SqliteDeliveryRepository } from '../src/apps/server/services/delivery/S
 import { DeliveryRepository } from '../src/apps/server/services/delivery/DeliveryRepository.ts';
 import { StorageRuntime } from '../src/apps/server/storage/StorageRuntime.ts';
 import { STATUS } from '@attestkern/app-contracts';
+import { rmRfSync } from './helpers/RmRfSync.ts';
 
 function order(id: string, requestId: string) {
   return {
@@ -50,6 +51,6 @@ test('legacy delivery snapshot imports exactly once with digest evidence, then S
       storage.close();
     }
   } finally {
-    rmSync(home, { recursive: true, force: true });
+    rmRfSync(home);
   }
 });

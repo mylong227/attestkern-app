@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 import { DaemonController } from '../src/apps/daemon/DaemonController.ts';
 import { DaemonPidRecord } from '../src/apps/server/services/DaemonPidRecord.ts';
 import { DaemonStatusProbe } from '../src/apps/server/services/DaemonStatusProbe.ts';
+import { rmRfSync } from './helpers/RmRfSync.ts';
 
 test('canonical legacy and timestamped PID records stay readable through the shared decoder', () => {
   const root = mkdtempSync(join(tmpdir(), 'attestkern-daemon-pid-'));
@@ -26,7 +27,7 @@ test('canonical legacy and timestamped PID records stay readable through the sha
       assert.equal(readFileSync(file, 'utf8'), text, 'probing must not rewrite the PID file');
     }
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    rmRfSync(root);
   }
 });
 
@@ -56,7 +57,7 @@ test('malformed or out-of-range PID records are not treated as running processes
     }
     assert.equal(DaemonPidRecord.read(join(root, 'missing.pid')), undefined);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    rmRfSync(root);
   }
 });
 
@@ -75,6 +76,6 @@ test('daemon stop refuses a malformed identity record for a live PID instead of 
       assert.doesNotThrow(() => process.kill(process.pid, 0), 'the live process must not be signalled');
     }
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    rmRfSync(root);
   }
 });

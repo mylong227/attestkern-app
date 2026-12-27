@@ -87,7 +87,13 @@ test('③ 文案用客户语言：不得把内部工具名摆到第一屏', () =
 
 test('④ 接线：点击是「填进输入框」（seedDraft），不是直接发送（onSend）', () => {
   const app = readFileSync(join(WEB_ROOT, 'src', 'ui', 'App.ts'), 'utf8');
-  assert.match(app, /onUseStarter:\s*ctrl\.composer\.seedDraft/, 'App 必须把示例接到 seedDraft（填入而非发送）');
+  // 2026-12-27：起点示例显式传 `{ append: true }`（草稿非空时追加，设计 §4.2）；
+  // 守卫放宽到「接到 seedDraft 调用」——语义不变：填入而非发送。
+  assert.match(
+    app,
+    /onUseStarter:\s*\(text: string\) => ctrl\.composer\.seedDraft\(text, \{ append: true \}\)/,
+    'App 必须把示例接到 seedDraft（填入而非发送；草稿非空时追加）',
+  );
   // 2026-10-31：空态自 StreamView 抽到独立组件 `stream/StreamEmpty.tsx`（函数体基线），
   // 判据改为读该文件——「空态必须渲染示例清单」的语义不变。
   const view = readFileSync(

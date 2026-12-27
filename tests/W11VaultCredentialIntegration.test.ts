@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -15,6 +15,7 @@ import { SecretProvider } from '../src/apps/server/services/security/SecretProvi
 import { VaultSecretBackend } from '../src/apps/server/services/security/VaultSecretBackend.ts';
 import { configFile } from '../src/host/kernel/config.ts';
 import { skipUnlessRequired } from './helpers/RequireEnv.ts';
+import { rmRfSync } from './helpers/RmRfSync.ts';
 
 interface RecordedRequest {
   readonly method: string | undefined;
@@ -382,7 +383,7 @@ test('W11 真实 Vault 回退：仅有 Vault 的 SecretProvider 产出 AES-GCM �
   } finally {
     await harness?.close();
     await closeServer(modelEndpoint.server);
-    rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(root);
   }
 });
 
@@ -478,7 +479,7 @@ test.skipIf(skipUnlessRequired(runRealCliAcceptance, 'ATTESTKERN_REQUIRE_W11_CLI
       }
     }
     await closeServer(endpoint.server);
-    rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(root);
   }
 });
 
@@ -548,6 +549,6 @@ test('W11 Vault 宿主边界：模型覆盖关闭时不消费亦不铸造引用�
     else process.env[envKey] = previousEnv;
     await envHost?.close();
     await disabledHost?.close();
-    rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(root);
   }
 });

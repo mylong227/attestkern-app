@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
@@ -8,6 +8,7 @@ import { AppError } from '../src/apps/server/runtime/AppError.ts';
 import { DeliveryEnvironmentManager } from '../src/apps/server/services/delivery/DeliveryEnvironmentManager.ts';
 import type { DeliveryProcess } from '../src/apps/server/services/delivery/DeliveryProcess.ts';
 import type { DeliveryProcessResult } from '../src/types/delivery/DeliveryProcessResult.ts';
+import { rmRfSync } from './helpers/RmRfSync.ts';
 
 test('lockfile preparation rejects malformed package.json JSON without echoing manifest content or starting package managers', async () => {
   const root = mkdtempSync(join(tmpdir(), 'attestkern-delivery-manifest-'));
@@ -97,7 +98,7 @@ test('lockfile preparation rejects malformed package.json JSON without echoing m
     }
   } finally {
     manager.release(environment);
-    rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(root);
   }
 });
 
@@ -118,6 +119,6 @@ test('package manifest syntax error follows the application locale and restores 
   } finally {
     AppText.setLocale(locale);
     manager.release(environment);
-    rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(root);
   }
 });

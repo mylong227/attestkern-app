@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, test } from 'vitest';
 import { ServerConfigStore } from '../src/apps/server/services/ServerConfigStore.ts';
 import { RuntimeRootConfigLoader } from '../src/apps/server/services/RuntimeRootConfigLoader.ts';
 import { AttestHome } from '../src/host/kernel/util.ts';
+import { rmRfSync } from './helpers/RmRfSync.ts';
 
 const dirs: string[] = [];
 const scratch = (): string => {
@@ -15,7 +16,7 @@ const scratch = (): string => {
 };
 
 afterEach(() => {
-  for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
+  for (const dir of dirs.splice(0)) rmRfSync(dir);
 });
 
 function storeAt(

@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 import type { CliArgs } from '../src/apps/cli/ArgParser.ts';
 import { CliBuildConfig } from '../src/apps/cli/CliBuildConfig.ts';
 import { ConfigError, type ModelRouterConfig } from '../src/host/kernel/config.ts';
+import { rmRfSync } from './helpers/RmRfSync.ts';
 
 class RouterFileProbe extends CliBuildConfig {
   public resolve(args: Pick<CliArgs, 'modelRouter' | 'modelRouterFile'>) {
@@ -40,7 +41,7 @@ test('CLI model-router file turns malformed JSON into a fixed ConfigError withou
       assert.equal(readFileSync(file, 'utf8'), raw, `${label}: rejected bytes stay intact`);
     }
   } finally {
-    rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(root);
   }
 });
 
@@ -68,6 +69,6 @@ test('CLI model-router file retains valid file, inline override merge, absent ar
       'existing missing-file read failure remains distinct from JSON syntax rejection',
     );
   } finally {
-    rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(root);
   }
 });

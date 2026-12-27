@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
@@ -9,6 +9,7 @@ import { DeliveryRepository } from '../src/apps/server/services/delivery/Deliver
 import { SqliteDeliveryRepository } from '../src/apps/server/services/delivery/SqliteDeliveryRepository.ts';
 import { StorageRuntime } from '../src/apps/server/storage/StorageRuntime.ts';
 import type { DeliveryOrder } from '../src/types/delivery/DeliveryOrder.ts';
+import { rmRfSync } from './helpers/RmRfSync.ts';
 
 function orderAt(repoRoot: string, id: string, requestId: string): DeliveryOrder {
   const now = '2026-12-21T00:00:00.000Z';
@@ -75,13 +76,13 @@ test('legacy delivery receipts reject malformed persisted replay responses and r
       const corruptBytes = JSON.stringify(copy);
       writeFileSync(file, corruptBytes);
       // With no valid backup the corrupt primary is rejected and its bytes survive.
-      rmSync(`${file}.bak`, { force: true });
+      rmRfSync(`${file}.bak`);
       assert.throws(() => new DeliveryRepository(dir), (error: unknown) => internalReceiptError(error, 'receipt-marker-91'), label);
       assert.equal(readFileSync(file, 'utf8'), corruptBytes, `${label} must preserve original bytes`);
     }
     // An open writer refreshes from disk and refuses corrupted receipts before it can replay or commit.
     const held = fixture('held-writer');
-    rmSync(`${held.file}.bak`, { force: true });
+    rmRfSync(`${held.file}.bak`);
     const reopen = new DeliveryRepository(held.dir);
     try {
       const corruptReplay = structuredClone(held.original);
@@ -99,7 +100,7 @@ test('legacy delivery receipts reject malformed persisted replay responses and r
     for (const badCommands of [{}, 'unexpected', 42, null]) {
       const corruptBytes = JSON.stringify({ ...shape.original, commands: badCommands });
       writeFileSync(shape.file, corruptBytes);
-      rmSync(`${shape.file}.bak`, { force: true });
+      rmRfSync(`${shape.file}.bak`);
       assert.throws(() => new DeliveryRepository(shape.dir), (error: unknown) => internalReceiptError(error));
       assert.equal(readFileSync(shape.file, 'utf8'), corruptBytes);
     }
@@ -139,7 +140,7 @@ test('legacy delivery receipts reject malformed persisted replay responses and r
       recovered.close();
     }
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    rmRfSync(root);
   }
 });
 
@@ -210,6 +211,6 @@ test('SQLite delivery receipts reject corrupt replay JSON and responses without 
     repo.close();
   } finally {
     storage.close();
-    rmSync(home, { recursive: true, force: true });
+    rmRfSync(home);
   }
 });

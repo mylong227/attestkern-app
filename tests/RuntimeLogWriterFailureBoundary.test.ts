@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 import { RuntimeLogWriter, type RuntimeLogFields } from '../src/apps/server/services/observability/RuntimeLogWriter.ts';
+import { rmRfSync } from './helpers/RmRfSync.ts';
 
 test('invalid or throwing clock returns a dropped write instead of escaping or writing an unsafe timestamp', () => {
   const dir = mkdtempSync(join(tmpdir(), 'attestkern-runtime-log-bad-clock-'));
@@ -40,7 +41,7 @@ test('invalid or throwing clock returns a dropped write instead of escaping or w
     assert.equal(saved.ts, '2026-12-22T12:00:00.000Z');
     assert.equal(saved.ok, true);
   } finally {
-    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(dir);
   }
 });
 
@@ -83,6 +84,6 @@ test('hostile log fields are contained at the write boundary without leaking err
     assert.equal(saved.count, 2);
     assert.equal(saved.safe, undefined);
   } finally {
-    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(dir);
   }
 });

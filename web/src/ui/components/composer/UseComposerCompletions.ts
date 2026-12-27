@@ -230,8 +230,15 @@ export function useComposerSeed(
 ): void {
   React.useEffect(() => {
     if (seed === undefined || seed === null) return;
-    ComposerDraft.fill(taRef.current, seed.text);
-    growComposerTextarea(taRef.current);
+    const ta = taRef.current;
+    if (seed.append === true && ta !== null && ta.value.trim() !== '') {
+      // 起点示例：已有草稿时追加到末尾（不覆盖用户已写的内容）。
+      ComposerDraft.fill(ta, ta.value.replace(/\s+$/, '') + '\n' + seed.text);
+    } else {
+      ComposerDraft.fill(ta, seed.text);
+    }
+    growComposerTextarea(ta);
     clearSuggest();
+    ta?.focus();
   }, [seed]);
 }

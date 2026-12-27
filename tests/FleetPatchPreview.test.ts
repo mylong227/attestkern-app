@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 import { FleetPatchReader } from '../src/apps/server/services/fleet/FleetPatchReader.ts';
 import { FleetPatchApplier } from '../src/apps/server/services/fleet/FleetPatchApplier.ts';
+import { rmRfSync } from './helpers/RmRfSync.ts';
 
 const REL = '.attestkern/subagent-patches/';
 const LIMIT = 512 * 1024;
@@ -14,7 +15,7 @@ function withPatches(run: (root: string, write: (name: string, value: string | B
   const patches = join(root, REL);
   mkdirSync(patches, { recursive: true });
   const write = (name: string, value: string | Buffer): void => { writeFileSync(join(patches, name), value); };
-  const cleanup = (): void => rmSync(root, { recursive: true, force: true });
+  const cleanup = (): void => rmRfSync(root);
   try {
     const result = run(root, write);
     if (result instanceof Promise) return result.finally(cleanup);

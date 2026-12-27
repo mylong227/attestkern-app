@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'vitest';
 import { ModuleGraphAnalyzer } from '../scripts/release/ModuleGraph.ts';
+import { rmRfSync } from './helpers/RmRfSync.ts';
 
 function fixture(files: Record<string, string>): string {
   const root = mkdtempSync(join(tmpdir(), 'attestkern-module-graph-'));
@@ -42,6 +43,6 @@ test('module AST boundary catches private module imports and dynamic import spec
     assert.ok(report.violations.some((violation) => violation.rule === 'module-private-dependency'));
     assert.equal(report.ok, false);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    rmRfSync(root);
   }
 });

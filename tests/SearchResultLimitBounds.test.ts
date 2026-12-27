@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
@@ -9,6 +9,7 @@ import { WorkspaceContentSearch } from '../src/apps/server/services/WorkspaceCon
 import { WorkspaceSearchService } from '../src/apps/server/services/WorkspaceSearchService.ts';
 import { SessionContentSearch } from '../src/apps/server/services/session/SessionContentSearch.ts';
 import type { SessionEvent } from '../src/host/kernel/contracts.ts';
+import { rmRfSync } from './helpers/RmRfSync.ts';
 
 test('workspace content search returns no more than its configured bound for invalid or oversized limits', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'attestkern-search-content-limit-'));
@@ -37,7 +38,7 @@ test('workspace content search returns no more than its configured bound for inv
       assert.ok(result.hits.every((hit) => hit.kind === 'content' && hit.matchCount === 1), label);
     }
   } finally {
-    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(dir);
   }
 });
 
@@ -89,7 +90,7 @@ test('workspace search normalizes one bounded integer limit before every output 
       }
     }
   } finally {
-    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(dir);
   }
 });
 

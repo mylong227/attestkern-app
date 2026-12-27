@@ -49,6 +49,7 @@ import { useRecentLocalUrls } from './components/UseRecentLocalUrls.ts';
 import { FileTab } from './components/tabs/FileTab.tsx';
 import { ConsoleView, paneOf, prefetchLazyPanes } from './components/PaneRenderers.ts';
 import { SessionsScope } from './models/SessionsScope.ts';
+import { TaskState } from './models/TaskState.ts';
 import { desktopBridge } from '../core/desktop/DesktopBridge.ts';
 
 /** AppHost.patch 的入参形态（局部补丁 / 函数式 updater）。 */
@@ -117,6 +118,11 @@ function initialState(): AppState {
     streamText: '',
     finalizedStreamText: '',
     composerSeed: null,
+    pendingPrompt: null,
+    outcome: null,
+    stopPending: false,
+    failure: null,
+    loadError: null,
     chatMode: ChatModePreference.read(),
     queuedMessages: [],
     queuePaused: false,
@@ -194,16 +200,35 @@ function paletteCommandsOf(ctrl: AppController): CommandItem[] {
 }
 
 /**
- * 当前会话标题：优先自定义标签，未命名会话显示 id 前缀，再退化为空串（中栏头兜底「新会话」）。
+ * 当前会话标题（设计 §4.3 T2）：优先自定义标签；标签缺位或长得像内部 id
+ * （`sess_…` / `new_work_…`）时，取用户首句的单行摘要；再退化为空串（中栏头兜底）。
  * @param s 当前状态
  * @returns 标题文案
  */
 function sessionTitleOf(s: AppState): string {
   const cur = s.sessions.find((x) => x.id === s.currentThreadId);
-  if (cur !== undefined && cur.label !== '') return cur.label;
+  if (cur !== undefined && cur.label !== '' && !isInternalIdLike(cur.label)) return cur.label;
   // 不把裸会话 id 当标题：新会话在第一事件里**提前认领** currentThreadId（见 SessionController）
-  // 时它还没进 sessions 列表，直接把 id 顶上会让标题闪一串 UUID；落回空串由中栏兜底「新会话」。
-  return '';
+  // 时它还没进 sessions 列表，直接把 id 顶上会让标题闪一串 UUID。
+  const firstUser = s.events.find((ev) => ev.type === 'user');
+  const text = typeof firstUser?.payload?.content === 'string' ? firstUser.payload.content : '';
+  const source = text !== '' ? text : (s.pendingPrompt?.text ?? '');
+  return firstSentenceOf(source);
+}
+
+/** 内部 id 形态（`sess_…` / `new_work_…`）：绝不当作任务标题。 */
+function isInternalIdLike(label: string): boolean {
+  return /^(sess_|new_work_)/.test(label);
+}
+
+/** 首句单行摘要：取首个非空行，超长截断（hover 有重命名入口，全句可改）。 */
+function firstSentenceOf(text: string): string {
+  const line = text
+    .split('\n')
+    .map((row) => row.trim())
+    .find((row) => row !== '');
+  if (line === undefined || line === '') return '';
+  return line.length > 48 ? line.slice(0, 48) + '…' : line;
 }
 
 /** 当前会话服务端有效时长（ms；历史会话/新会话可能没有）。 */
@@ -336,6 +361,7 @@ function sessionPanelElement(
     currentThreadId: s.currentThreadId,
     onSelect: h.onSelect,
     onNew: ctrl.sessions.newSession,
+    onNewExplicit: () => ctrl.explicitNewSession(),
     onOpenFile: ctrl.files.openFile,
     onRename: ctrl.sessions.renameSession,
     onDelete: ctrl.sessions.deleteSession,
@@ -348,12 +374,12 @@ function sessionPanelElement(
     onWorkspaceResolved,
     scopeAll: s.sessionsScopeAll,
     onToggleScope: h.onToggleScope,
-    activePane: s.activePane,
-    onOpenPane: h.onOpenPane,
     // 设置固定在左栏页脚（2026-10-17）：它打开工作台控制台，不再从面板列表进入。
     onOpenSettings: h.onOpenSettings,
     connected: s.connected,
     streamState: s.streamState,
+    // T0 本地占位行（设计 §4.3）：服务端认领会话前，左栏先出现「新任务 · 准备中」。
+    pendingPrompt: s.currentThreadId === null ? s.pendingPrompt : null,
     // 多会话并行聚合（2026-11-17 粘性批次）：页脚徽标显示「N 个会话在跑」——
     // 运行态只在侧栏行内有指示，切走后用户回不到"全局还有几只在跑"的感知。
     runningCount: s.sessions.reduce((n, x) => (x.running === true ? n + 1 : n), 0),
@@ -429,7 +455,8 @@ function streamViewElement(
     onOpenTab: ctrl.openPane,
     onLoadThread: (id: string) => openThread(ctrl, id),
     // 空态「快速开始」示例 → 填进输入框（不是直接发送：示例是给人改的模板，且会立刻耗额度）。
-    onUseStarter: ctrl.composer.seedDraft,
+    // 起点示例（设计 §4.2）：草稿为空替换、已有草稿追加；其余回填通道（引用/编辑重发）保持替换。
+    onUseStarter: (text: string) => ctrl.composer.seedDraft(text, { append: true }),
     // 历史消息「从此处重开」：服务端回退事件流后，把该条原文回填输入框，用户改完直接回车。
     onRewindUser: (ev) => {
       const text = typeof ev.payload?.content === 'string' ? ev.payload.content : '';
@@ -443,6 +470,8 @@ function streamViewElement(
     api: ctrl.api,
     sessionTitle: sessionTitleOf(s),
     workspacePath,
+    // 新任务页头项目 chip 可点切换（设计 §4.2）：add+switch 工作区后复用 onWorkspaceSwitched 收口。
+    onPickProject: (path: string) => ctrl.sessions.switchProjectFromHeader(path),
     sessionActiveMs: sessionActiveMsOf(s),
     streamState: s.streamState,
     adapter: s.adapter,
@@ -451,6 +480,26 @@ function streamViewElement(
     rightCollapsed: s.rightCollapsed,
     focusMode: s.focusMode,
     onToggleFocus: () => ctrl.layout.toggleFocus(),
+    // 任务态（设计 §4.3 / §6）：即时任务卡、结果形态、停止确认、失败回执、历史读取失败、挂起审批。
+    pendingPrompt: s.pendingPrompt,
+    outcome: s.outcome,
+    stopPending: s.stopPending,
+    failure: s.failure,
+    loadError: s.loadError,
+    approvalPending: s.approval !== null,
+    onRenameSession: (title: string) => {
+      if (s.currentThreadId !== null) void ctrl.sessions.renameSession(s.currentThreadId, title);
+    },
+    onRetryTask: () => void ctrl.composer.retryTask(),
+    onRefreshTaskState: () => void ctrl.composer.refreshTaskState(),
+    onEditFailure: ctrl.composer.editFailurePrompt,
+    // 收束事实行（设计 §5.4）：变更计数随项目代数重取；入口打开右旁注「工作区变更」。
+    onOpenChanges: () => ctrl.openPane('changes'),
+    workspaceEpoch: s.workspaceEpoch,
+    onCancelSend: ctrl.composer.stop,
+    onReloadThread: () => {
+      if (s.currentThreadId !== null) void ctrl.sessions.loadThread(s.currentThreadId);
+    },
   });
 }
 
@@ -497,6 +546,19 @@ function rightPanelElement(
         api: ctrl.api,
         onOpenFile: (path: string) => void ctrl.files.openFile(path),
         onOpenChanges: () => ctrl.openPane('changes'),
+        // 口径唯一来源：TaskState.isNewTaskView（与 StreamView 首屏共用同一份判定）。
+        // 失败 / 已收束的任务不是「新任务」，右栏不该再挂「任务开始后…」占位
+        // （失败回执有自己的旁注呈现）。
+        isNewTask: TaskState.isNewTaskView({
+          threadId: s.currentThreadId,
+          events: s.events,
+          busy: s.busy === true,
+          liveInputs: s.liveInputs.length,
+          streaming: s.streamText,
+          pendingPrompt: s.pendingPrompt,
+          failure: s.failure,
+          outcome: s.outcome,
+        }),
       }),
     },
     // 右栏文件视图；功能面板与设置在下面的控制台（ConsoleView）里。

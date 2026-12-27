@@ -1,9 +1,10 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { OsDpapiCredentialStore } from '../src/apps/server/services/security/OsDpapiCredentialStore.ts';
+import { rmRfSync } from './helpers/RmRfSync.ts';
 
 test('W11 OS 凭据库：真实 DPAPI 只落密文、重启可读、删除后不可恢复，明文不进入文件', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'attestkern-w11-dpapi-'));
@@ -22,7 +23,7 @@ test('W11 OS 凭据库：真实 DPAPI 只落密文、重启可读、删除后不
     assert.equal(await second.get('model.openai'), undefined);
     assert.equal(await second.delete('model.openai'), false);
   } finally {
-    rmSync(dir, { recursive: true, force: true });
+    rmRfSync(dir);
   }
 });
 
@@ -55,6 +56,6 @@ test('W11 OS 凭据库：篡改密文、坏JSON与非法名称均 fail-closed �
     await assert.rejects(() => store.get('../escape'), /Invalid credential name/u);
     await assert.rejects(() => store.set('constructor', ''), /Invalid credential value/u);
   } finally {
-    rmSync(dir, { recursive: true, force: true });
+    rmRfSync(dir);
   }
 });

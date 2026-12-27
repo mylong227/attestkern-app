@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 import { WorkspaceChanges } from '../src/apps/server/services/WorkspaceChanges.ts';
 import { requireEnv } from './helpers/RequireEnv.ts';
+import { rmRfSync } from './helpers/RmRfSync.ts';
 
 interface RepoFixture {
   readonly root: string;
@@ -27,7 +28,7 @@ function fixtureOrSkip(skip: () => void): RepoFixture | undefined {
     symlinkSync(join(outside, 'private.txt'), join(repo, 'link.txt'), 'file');
     symlinkSync(outside, join(repo, 'linkdir'), 'junction');
   } catch (error) {
-    rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(root);
     const code = (error as NodeJS.ErrnoException).code;
     if (code === 'EPERM' || code === 'ENOTSUP' || code === 'EACCES') {
       if (requireEnv('ATTESTKERN_REQUIRE_SYMLINKS')) throw error;
@@ -75,7 +76,7 @@ test('git changes list omits escaping file targets while keeping ordinary untrac
     assert.equal(serialized.includes('OUTSIDE_SECRET_CONTENT'), false, 'no external file contents');
     assert.equal(serialized.includes(fixture.outside.replaceAll('\\', '/')), false, 'no forward-slash external path');
   } finally {
-    rmSync(fixture.root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(fixture.root);
   }
 });
 
@@ -105,7 +106,7 @@ test('git changes patch returns no untracked contents through external symlink o
       assert.equal(rejected.source, 'git');
     }
   } finally {
-    rmSync(fixture.root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(fixture.root);
   }
 });
 
@@ -129,6 +130,6 @@ test('an escaping link inside a tracked file fails closed without reading its ta
     assert.match(changed.patch, /\+tracked changed/u);
     assert.equal(changed.patch.includes('OUTSIDE_SECRET_CONTENT'), false);
   } finally {
-    rmSync(fixture.root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(fixture.root);
   }
 });

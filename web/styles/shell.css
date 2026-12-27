@@ -61,19 +61,8 @@
 }
 .new-chat .nc-ico { display: inline-flex; }
 
-/* 侧栏一等导航项（插件 / 设置） */
-.side-item {
-  display: flex;
-  align-items: center;
-  border: none;
-  background: transparent;
-  font-size: 13px;
-  cursor: pointer;
-  text-align: left;
-  transition: background 0.15s ease, color 0.15s ease;
-}
-.side-item.active { background: var(--panel-2); color: var(--text); }
-.side-item .si-ico { display: inline-flex; }
+/* 2026-12-27（用户截图圈注）：一级导航只剩「新建任务」（.new-chat），
+   原 `.side-item` 规则已退场；设置固定在左栏页脚，不走导航项。 */
 
 /* 「工作区」区块头：标题 + 右对齐图标簇 */
 .side-sec-head {
@@ -115,8 +104,7 @@
 .col.left.side.rail .side-brand .side-wordmark,
 .col.left.side.rail .side-brand .flex-spacer { display: none; }
 .col.left.side.rail .side-brand .iconbtn { margin: 0; }
-.col.left.side.rail .new-chat.compact,
-.col.left.side.rail .side-item { margin: 0 8px; padding: 8px 0; justify-content: center; }
+.col.left.side.rail .new-chat.compact { margin: 0 8px; padding: 8px 0; justify-content: center; }
 .col.left.side.rail .ws-switch { padding: 4px 8px; }
 .col.left.side.rail .ws-switch-btn { justify-content: center; padding: 6px 0; }
 .col.left.side.rail .ws-switch-name,
@@ -225,6 +213,25 @@
 }
 .chat-slash {
   color: var(--faint);
+}
+/* 新任务态项目 chip 可点切换（设计 §4.2）：按钮复用同一外观，剥掉按钮 chrome。 */
+button.chat-project {
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  font-family: var(--mono);
+}
+button.chat-project:hover,
+button.chat-project:hover .chat-project-ico {
+  color: var(--dim);
+}
+/* 尚未选择项目：--dim 提示这是待办入口，不假装已有项目。 */
+.chat-project--none {
+  color: var(--dim);
+}
+.chat-project--none .chat-project-ico {
+  color: var(--dim);
 }
 .chat-busy {
   display: inline-flex;
@@ -745,13 +752,11 @@ button.mob-only { display: none; }
 
 /* 右侧栏用 --bg-elev（最亮/最暗之外的一层），左栏与中栏同底、由发丝线分隔。 */
 
-/* 卡片：去掉描边，改用「表面 + 极淡顶高光」。深色里描边会让界面变成线框图，
-   而底色差本身已经足够表达层级（三栏阶梯见第 1 节）。 */
+/* 卡片：去掉描边与投影，靠底色阶梯表达层级（三栏阶梯见第 1 节、DESIGN.md「投影不给卡片与输入区」）。
+   2026-12-27 CR 清掉 `[data-theme='light'] .card` 的 0 1px 2px 投影：与输入区外围悬浮层
+   同类——高特异性规则绕过 minimal.css 的 `box-shadow: none`，浅色下给每张卡加了一层假深度。 */
 .card {
   border-color: transparent;
-}
-[data-theme='light'] .card {
-  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
 }
 .ev.assistant .card {
   border-color: transparent;
@@ -789,19 +794,6 @@ button.mob-only { display: none; }
   margin: 4px 12px 10px;
   border-color: var(--hairline);
 }
-.side-item {
-  margin: 0 8px 2px;
-  padding: 11px 12px;
-  gap: 10px;
-  /* iOS 列表行口径（2026-10-31 用户截图：全局按钮的内发丝环落在导航行上像常驻边框，
-     两行 35px 也挤）：静止**完全无框**（不吃全局毛玻璃三件套），hover 才落 --hover
-     表面，选中是 7% 签名色淡底——层级靠留白与色相，不靠框。 */
-  box-shadow: none;
-  background-image: none;
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-}
-
 /* 会话行：hover 用 --panel-2（深色下比 --panel 亮一档），选中＝底 + 品牌左标。 */
 .session {
   margin-bottom: 2px;
@@ -1011,6 +1003,18 @@ body {
   font-size: 11px;
   line-height: 1.5;
   color: var(--dim);
+}
+/* 高影响档（完全访问）的后果说明（设计 §4.2）：菜单顶部一句 warn 色小字，不铺色块。 */
+.perm-warn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 2px 4px 6px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--hairline);
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--warn);
 }
 
 /* 添加菜单：分组用小标题 + 更大组间距，项与项之间靠留白而非分隔线。 */

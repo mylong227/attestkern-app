@@ -36,7 +36,7 @@ interface ShotOutcome {
 /** 把页面推进到「有会话 + 已收尾回合」的渲染态（与 visualProbe.seedSession 同源）。 */
 async function seed(cdp: CdpSession): Promise<void> {
   await cdp.evaluate(
-    "(function(){ var ta=document.querySelector('.composer-input textarea'); var b=document.querySelector('button.send'); if(ta&&b){ ta.value='打磨工作台视觉层'; b.dispatchEvent(new Event('input',{bubbles:true})); b.click(); } })()",
+    "(async function(){ var ta=document.querySelector('.composer-input textarea'); if(!ta) return false; ta.value='打磨工作台视觉层'; ta.dispatchEvent(new Event('input',{bubbles:true})); for(var i=0;i<200;i++){ var b=document.querySelector('button.send'); if(b && !b.disabled){ b.click(); return true; } await new Promise(function(r){ setTimeout(r,0); }); } return false; })()",
   );
   await cdp.waitFor('!!window.__RESOLVE_TURN__', 800);
   await cdp.evaluate(
@@ -161,7 +161,7 @@ async function captureOne(
     if (key === 'streaming') {
       // 流式态的回合必须保持在飞：seed 已收尾，这里重开一回合供增量落进流式卡片。
       await cdp.evaluate(
-        "(function(){ var ta=document.querySelector('.composer-input textarea'); var b=document.querySelector('button.send'); if(ta&&b){ ta.value='第二回合'; b.dispatchEvent(new Event('input',{bubbles:true})); b.click(); } })()",
+        "(async function(){ var ta=document.querySelector('.composer-input textarea'); if(!ta) return false; ta.value='第二回合'; ta.dispatchEvent(new Event('input',{bubbles:true})); for(var i=0;i<200;i++){ var b=document.querySelector('button.send'); if(b && !b.disabled){ b.click(); return true; } await new Promise(function(r){ setTimeout(r,0); }); } return false; })()",
       );
       await cdp.waitFor('!!window.__RESOLVE_TURN__', 800);
     }

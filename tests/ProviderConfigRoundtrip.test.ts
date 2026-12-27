@@ -6,7 +6,7 @@
 // 或「删除成功但重启复活」，只测服务层 add/remove 抓不到。
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ServerConfigStore } from '../src/apps/server/services/ServerConfigStore.ts';
@@ -15,6 +15,7 @@ import {
   projectConfigs,
   PROVIDER_CONFIG_TEMPLATE_IDS,
 } from '../src/apps/server/services/ProviderConfigService.ts';
+import { rmRfSync } from './helpers/RmRfSync.ts';
 
 /** 造一个隔离的 store（临时家目录 + 预写空配置的临时工作区）。 */
 function storeOf(): { store: ServerConfigStore; file: string; home: string } {
@@ -96,7 +97,7 @@ test('添加配置：内核校验通过 + 落用户级文件 + get 回传实例�
     assert.ok(masked['pc-openai-compatible-1'] !== undefined, 'get 必须回传打码 Key');
     assert.ok(!masked['pc-openai-compatible-1']?.includes('sk-secret'), 'Key 原文不得回传 UI');
   } finally {
-    rmSync(home, { recursive: true, force: true });
+    rmRfSync(home);
   }
 });
 
@@ -125,7 +126,7 @@ test('删除配置：实例与凭据同时消失，落盘结果不会复活（�
     // 从旧 overrides 里复活（落盘文件被 persistSecrets 整段覆盖，但 get 面此前仍回传）。
     assert.deepEqual(live['providerKeys'] ?? {}, {}, 'config.get 不得回传已删实例凭据');
   } finally {
-    rmSync(home, { recursive: true, force: true });
+    rmRfSync(home);
   }
 });
 
@@ -154,7 +155,7 @@ test('删除带 Key 的实例：config.get 视图不得回传已删凭据（深�
     assert.deepEqual(live['providerKeys'] ?? {}, {}, '已删实例凭据必须从 get 面消失');
     assert.deepEqual(live['providerPresets'] ?? [], [], '已删实例必须从 get 面消失');
   } finally {
-    rmSync(home, { recursive: true, force: true });
+    rmRfSync(home);
   }
 });
 
@@ -202,7 +203,7 @@ test('删除当前生效的带 Key 实例：顶层身份字段清干净，重启
     assert.notEqual(afterRestart.baseUrl, endpoint, '重启后已删端点不得复活');
     assert.notEqual(afterRestart.model, 'm-active', '重启后已删模型不得复活');
   } finally {
-    rmSync(home, { recursive: true, force: true });
+    rmRfSync(home);
   }
 });
 
@@ -230,7 +231,7 @@ test('删除当前生效的免 Key 实例：端点/适配器/模型一并清除'
     assert.notEqual(cleared.model, 'local-model', '免 Key 实例的模型不得残留');
     assert.deepEqual(cleared.providerPresets ?? [], [], '实例本体也要删干净');
   } finally {
-    rmSync(home, { recursive: true, force: true });
+    rmRfSync(home);
   }
 });
 
@@ -275,7 +276,7 @@ test('删除非生效实例：不动当前生效配置的顶层字段', async ()
     assert.equal(keys[active], 'sk-a', 'A 的凭据必须保留');
     assert.equal(keys[other], undefined, 'B 的凭据必须删除');
   } finally {
-    rmSync(home, { recursive: true, force: true });
+    rmRfSync(home);
   }
 });
 
@@ -353,6 +354,6 @@ test('新模板 id / 非法端点被 fail-closed 拒绝（不落盘）', async (
     // 两次写入都被 fail-closed 拒绝 ⇒ 用户级文件根本不该生成。
     assert.strictEqual(existsSync(file), false);
   } finally {
-    rmSync(home, { recursive: true, force: true });
+    rmRfSync(home);
   }
 });

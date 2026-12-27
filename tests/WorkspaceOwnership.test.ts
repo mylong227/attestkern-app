@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -14,6 +14,7 @@ import { WorkspaceOwnershipConflict } from '../src/apps/server/runtime/Workspace
 import { AppError } from '../src/apps/server/runtime/AppError.ts';
 import { ServerServices } from '../src/apps/server/core/ServerServices.ts';
 import { AgentRuntimeHost } from '../src/apps/server/core/AgentRuntimeHost.ts';
+import { rmRfSync } from './helpers/RmRfSync.ts';
 
 const PROBE = fileURLToPath(new URL('./helpers/WorkspaceOwnershipProbe.ts', import.meta.url));
 
@@ -65,8 +66,8 @@ test('工作区所有权：同身份冲突、释放后可获取且 fencing epoch
     assert.ok((second.status().epoch ?? 0) > (firstEpoch ?? 0));
     second.release();
   } finally {
-    rmSync(root, { recursive: true, force: true });
-    rmSync(home, { recursive: true, force: true });
+    rmRfSync(root);
+    rmRfSync(home);
   }
 });
 
@@ -90,7 +91,7 @@ test('切换工作区先取得新锁：冲突保留旧所有权，释放后切�
     oldOwner.release();
     first.release();
   } finally {
-    for (const path of [rootA, rootB, home]) rmSync(path, { recursive: true, force: true });
+    for (const path of [rootA, rootB, home]) rmRfSync(path);
   }
 });
 
@@ -119,8 +120,8 @@ test('真实子进程：父进程持有时工作区/会话冲突，释放后可�
     assert.equal(acquiredSession.ok, true);
     assert.ok((acquiredSession.epoch ?? 0) > held!.epoch);
   } finally {
-    rmSync(root, { recursive: true, force: true });
-    rmSync(home, { recursive: true, force: true });
+    rmRfSync(root);
+    rmRfSync(home);
   }
 });
 
@@ -136,8 +137,8 @@ test('真实子进程异常退出：租约过期后可接管，旧 epoch 不阻�
     assert.ok((recovered.status().epoch ?? 0) > 0);
     recovered.release();
   } finally {
-    rmSync(root, { recursive: true, force: true });
-    rmSync(home, { recursive: true, force: true });
+    rmRfSync(root);
+    rmRfSync(home);
   }
 });
 
@@ -156,8 +157,8 @@ test('fencing：旧持有者被接管后 assertHeld 拒绝，release 不得删�
     current.assertHeld();
     current.release();
   } finally {
-    rmSync(root, { recursive: true, force: true });
-    rmSync(home, { recursive: true, force: true });
+    rmRfSync(root);
+    rmRfSync(home);
   }
 });
 
@@ -183,7 +184,7 @@ test('会话 fencing：旧租约被接管后 guard 拒绝并触发丢失回调�
     current!.guard();
     current!.release();
   } finally {
-    rmSync(home, { recursive: true, force: true });
+    rmRfSync(home);
   }
 });
 
@@ -225,7 +226,7 @@ test('throwing lease-lost observers are contained in heartbeat and fencing paths
     });
     assert.equal(direct.acquire(), true);
     // Simulate externally losing the lock directory; the next actual timer tick observes it.
-    rmSync(join(home, 'direct.lock'), { recursive: true, force: true });
+    rmRfSync(join(home, 'direct.lock'));
     await new Promise<void>((resolve) => setTimeout(resolve, 90));
     assert.equal(direct.healthy, false);
     assert.equal(direct.lost, true);
@@ -302,7 +303,7 @@ test('throwing lease-lost observers are contained in heartbeat and fencing paths
   assert.equal(owner.tryAcquireSession('failed-session'), true);
   owner.activeTurns.delete('failed-session');
 } finally {
-  rmSync(home, { recursive: true, force: true });
+  rmRfSync(home);
 }
 });
 
@@ -389,7 +390,7 @@ test('AppServer 集成：owner 独占，显式 read-only 可查询但统一拒�
   } finally {
     await reader?.close().catch(() => undefined);
     await owner?.close().catch(() => undefined);
-    rmSync(root, { recursive: true, force: true });
-    rmSync(home, { recursive: true, force: true });
+    rmRfSync(root);
+    rmRfSync(home);
   }
 });

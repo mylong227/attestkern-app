@@ -101,6 +101,16 @@ export interface ComposerProps {
   busy?: boolean;
   /** 当前正在调用的工具名（无则显示"思考中"）。 */
   activeTool?: string | null;
+  /** 新任务大号态（首屏大输入区） / 停靠态（底部固定输入）。 */
+  variant?: 'new' | 'docked';
+  /** 任务态占位文案（由 StreamView 按 §7.2 状态矩阵给出；缺省走旧的 busy/mode 口径）。 */
+  placeholder?: string;
+  /** 已提交、等待受理（准备中）：主按钮禁点 + 取消发送。 */
+  preparing?: boolean;
+  /** 用户已请求停止、取消尚未确认。 */
+  stopPending?: boolean;
+  /** 取消发送（准备中阶段）。 */
+  onCancelSend?: () => void;
 }
 
 /** 输入区工具条（控制行）的入参。 */
@@ -111,6 +121,8 @@ interface ComposerToolbarProps {
   readonly attachments: ComposerAttachmentsApi;
   /** 语音接口（麦克风按钮的开关与态）。 */
   readonly voice: ComposerVoiceApi;
+  /** 是否有可发送内容（空文本且无附件 ⇒ 主按钮禁用）。 */
+  readonly hasContent: boolean;
 }
 
 /**
@@ -165,6 +177,11 @@ function ComposerToolbar(p: ComposerToolbarProps): ReactElement {
           busy={c.busy}
           mode={c.queue?.mode}
           disabled={c.disabled}
+          {...(c.variant === undefined ? {} : { variant: c.variant })}
+          {...(p.hasContent === undefined ? {} : { canSend: p.hasContent })}
+          preparing={c.preparing === true}
+          stopPending={c.stopPending === true}
+          {...(c.onCancelSend === undefined ? {} : { onCancelSend: c.onCancelSend })}
           onSend={p.attachments.send}
           onStop={c.onStop}
         />
@@ -181,6 +198,10 @@ function ComposerToolbar(p: ComposerToolbarProps): ReactElement {
 export function Composer(props: ComposerProps): ReactElement {
   const taRef = React.useRef<HTMLTextAreaElement | null>(null);
   const completions = useComposerCompletions({ api: props.api, taRef });
+  /** 是否有可发送内容（空文本时禁用主按钮并给可读说明；附件另计）。 */
+  const [hasText, setHasText] = React.useState(false);
+  /** 草稿是否真的已落盘（300ms 防抖写入完成后才置真）：「已保存在本机」标注必须跟事实走，不超前。 */
+  const [draftSaved, setDraftSaved] = React.useState(false);
   // 会话草稿（2026-11-17 粘性批次）：换会话时旧稿落盘、新稿回填；输入防抖落盘；发送清场。
   const threadKeyRef = React.useRef<string | null>(props.threadId ?? null);
   const draftTimerRef = React.useRef(0);
@@ -201,6 +222,9 @@ export function Composer(props: ComposerProps): ReactElement {
     if (!firstMount) ComposerDraftStore.write(prev, ta.value);
     const draft = ComposerDraftStore.read(key);
     ta.value = draft;
+    setHasText(draft.trim() !== '');
+    // 读回的草稿本来就来自盘上——「已保存」标注可以直接为真。
+    setDraftSaved(draft.trim() !== '');
     // 回填不抢焦点：用户刚点的是侧栏会话，焦点留在原地（键盘导航不被打断）。
     if (typeof ta.setSelectionRange === 'function') ta.setSelectionRange(draft.length, draft.length);
   }, [props.threadId]);
@@ -215,12 +239,20 @@ export function Composer(props: ComposerProps): ReactElement {
   );
   const onTextInput = React.useCallback((value: string): void => {
     composerHistory.break();
+    setHasText(value.trim() !== '');
+    // 键入即标注「未落盘」：300ms 防抖窗口内杀进程草稿会丢，标注不能抢跑。
+    setDraftSaved(false);
     window.clearTimeout(draftTimerRef.current);
     const key = threadKeyRef.current;
-    draftTimerRef.current = window.setTimeout(() => ComposerDraftStore.write(key, value), 300);
+    draftTimerRef.current = window.setTimeout(() => {
+      ComposerDraftStore.write(key, value);
+      setDraftSaved(true);
+    }, 300);
   }, []);
   const onSent = React.useCallback((prompt: string): void => {
     composerHistory.push(prompt);
+    setHasText(false);
+    setDraftSaved(false);
     // 先取消在途的 300ms 防抖：否则发送后定时器会把刚发出的文本写回草稿，切走再回来“复活”。
     window.clearTimeout(draftTimerRef.current);
     ComposerDraftStore.clear(threadKeyRef.current);
@@ -228,16 +260,33 @@ export function Composer(props: ComposerProps): ReactElement {
   const attachments = useComposerAttachments({
     api: props.api,
     taRef,
+    seed: props.seed,
     onSend: props.onSend,
     clearSuggest: completions.clearSuggest,
     onSent,
   });
   const voice = useComposerVoice(taRef);
   useComposerSeed(props.seed, taRef, completions.clearSuggest);
+  React.useEffect(() => {
+    if (props.seed === null || props.seed === undefined) return;
+    // seed 回填（编辑重发 / 起点示例）直接写 DOM，不经过 onTextInput——若不在这里落盘，
+    // 300ms 防抖永远不会触发：草稿要等切会话/卸载才写入，「已保存在本机」标注也永不出现。
+    // 同时清掉在途防抖：否则旧的 value 定时器会覆盖刚回填的内容。
+    const ta = taRef.current;
+    if (ta === null) return;
+    const value = ta.value;
+    window.clearTimeout(draftTimerRef.current);
+    ComposerDraftStore.write(threadKeyRef.current, value);
+    setHasText(value.trim() !== '');
+    // 已写入 store，标注可以如实为真；空文本（理论上不出现）则两者都关。
+    setDraftSaved(value.trim() !== '');
+  }, [props.seed]);
 
+  const variant = props.variant ?? 'docked';
+  const hasContent = hasText || attachments.attachments.length > 0;
   return (
     <div
-      className="composer"
+      className={'composer composer--' + variant}
       role="region"
       aria-label={t('任务输入区')}
       onDragOver={(e: React.DragEvent) => e.preventDefault()}
@@ -247,7 +296,7 @@ export function Composer(props: ComposerProps): ReactElement {
       <div className="composer-box">
         <ComposerInput
           taRef={taRef}
-          placeholder={placeholderOf(props.busy, props.queue?.mode)}
+          placeholder={props.placeholder ?? placeholderOf(props.busy, props.queue?.mode)}
           completions={completions}
           onPaste={attachments.onPaste}
           onSubmit={attachments.send}
@@ -258,8 +307,18 @@ export function Composer(props: ComposerProps): ReactElement {
           attachments={attachments.attachments}
           onRemove={attachments.removeAt}
         />
-        <ComposerToolbar props={props} attachments={attachments} voice={voice} />
+        <ComposerToolbar props={props} attachments={attachments} voice={voice} hasContent={hasContent} />
       </div>
+      {variant === 'new' ? (
+        <div className="composer-hintline">
+          <span><kbd>Enter</kbd> {t('开始')}</span>
+          <span><kbd>Shift + Enter</kbd> {t('换行')}</span>
+          <span><kbd>@</kbd> {t('引用文件')}</span>
+          <span><kbd>/</kbd> {t('调用技能')}</span>
+          {/* 「已保存在本机」只在防抖写入完成后显示——文案不许超前于事实。 */}
+          {hasText && draftSaved ? <span className="composer-draft-saved">{t('草稿已保存在本机')}</span> : null}
+        </div>
+      ) : null}
 
       {attachments.pickerErr ? (
         <div className="fp-err" style={PICKER_ERR_BOX}>

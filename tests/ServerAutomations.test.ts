@@ -7,12 +7,13 @@
 // web/test/skillsAutomationsTabs.test.ts
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { ServerAutomations } from '../src/apps/server/services/ServerAutomations.ts';
 import { RoutineScheduler } from '../src/apps/daemon/RoutineScheduler.ts';
+import { rmRfSync } from './helpers/RmRfSync.ts';
 
 test('ServerAutomations：旧 automations.json 一次性迁移（幂等 + 留证 + lastRun 防全量触发）', () => {
   const dir = mkdtempSync(join(tmpdir(), 'automations-'));
@@ -71,7 +72,7 @@ test('ServerAutomations：旧 automations.json 一次性迁移（幂等 + 留证
     // 禁用条目继承 enabled=false。
     assert.equal(automations.get('auto_b')?.enabled, false);
   } finally {
-    rmSync(dir, { recursive: true, force: true });
+    rmRfSync(dir);
   }
 });
 
@@ -117,7 +118,7 @@ test('ServerAutomations：CRUD + 到期 + enabled 跳过 + markRun 持久化（�
     const reopened = new ServerAutomations(scheduler, undefined, () => clock);
     assert.equal(reopened.list().length, 0); // 已删干净
   } finally {
-    rmSync(dir, { recursive: true, force: true });
+    rmRfSync(dir);
   }
 });
 
@@ -145,6 +146,6 @@ test('scope 隔离：server 条目不进 daemon runDue，daemon 条目不进 ser
     assert.deepEqual(scheduler.runDue(later, 'server').map((r) => r.name), ['web巡检']);
     assert.deepEqual(automations.due(0), []);
   } finally {
-    rmSync(dir, { recursive: true, force: true });
+    rmRfSync(dir);
   }
 });

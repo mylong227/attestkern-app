@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
@@ -7,6 +7,7 @@ import { NativeResearchFs } from '../src/apps/server/services/NativeResearchFs.t
 import { WorkspaceSearchService } from '../src/apps/server/services/WorkspaceSearchService.ts';
 import type { SearchHit } from '../src/apps/server/services/WorkspaceSearchService.ts';
 import { requireEnv, skipUnlessRequired } from './helpers/RequireEnv.ts';
+import { rmRfSync } from './helpers/RmRfSync.ts';
 
 interface SearchFixture {
   readonly root: string;
@@ -41,7 +42,7 @@ function fixtureOrSkip(skip: () => void): SearchFixture | undefined {
     symlinkSync(outside, join(workspace, 'src', 'nested-escape'), 'junction');
     symlinkSync(join(workspace, 'src', 'deep'), join(workspace, 'inside-alias'), 'junction');
   } catch (error) {
-    rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(root);
     const code = (error as NodeJS.ErrnoException).code;
     if (code === 'EPERM' || code === 'ENOTSUP' || code === 'EACCES') {
       if (requireEnv('ATTESTKERN_REQUIRE_SYMLINKS')) throw error;
@@ -99,7 +100,7 @@ test('workspace path search prunes junction escapes before traversal and keeps i
       assert.equal(limited.files.every((hit) => fixture.expected.includes(hit.id)), true, `limit=${limit}`);
     }
   } finally {
-    rmSync(fixture.root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(fixture.root);
   }
 });
 
@@ -126,7 +127,7 @@ test('native workspace search returns no junction escapes even when its capped l
     assertContained(fast, fixture.expected.length);
     assert.deepEqual(fast, js);
   } finally {
-    rmSync(fixture.root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(fixture.root);
   }
 });
 
@@ -149,6 +150,6 @@ test('a native result exhausted by escaping hits falls back to guarded traversal
     assertContained(result, 1);
     assert.equal(fixture.expected.includes(result.files[0]!.id), true);
   } finally {
-    rmSync(fixture.root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(fixture.root);
   }
 });

@@ -98,6 +98,8 @@ interface PermissionMenuProps {
   readonly permission: string;
   /** 可访问名（与触发器同一标题）。 */
   readonly label: string;
+  /** 当前档位是否高影响（完全访问）：菜单顶部出一句后果说明（设计 §4.2）。 */
+  readonly warn: boolean;
   /** 当前活动项下标。 */
   readonly activeItem: number;
   /** 菜单键盘处理（来自 useMenuNavigation）。 */
@@ -118,7 +120,7 @@ interface PermissionMenuProps {
  * @returns 菜单节点
  */
 function PermissionMenu(props: PermissionMenuProps): ReactElement {
-  const { tiers, permission, label, activeItem, onMenuKeyDown, menuRef, onFocusItem, onPick, stopBubble } =
+  const { tiers, permission, label, warn, activeItem, onMenuKeyDown, menuRef, onFocusItem, onPick, stopBubble } =
     props;
   return (
     <div
@@ -131,6 +133,11 @@ function PermissionMenu(props: PermissionMenuProps): ReactElement {
         menuRef.current = el;
       }}
     >
+      {warn ? (
+        <div className="perm-warn" role="note">
+          {icon('alert', { size: 12 })} {t('工具可直接读写当前项目')}
+        </div>
+      ) : null}
       {tiers.map((tier, index) => (
         <PermissionTierOption
           key={tier.value}
@@ -247,6 +254,7 @@ export function PermissionPicker(props: PermissionPickerProps): ReactElement {
           tiers={model.all()}
           permission={permission}
           label={baseTitle}
+          warn={fullAccess}
           activeItem={menu.activeItem}
           onMenuKeyDown={menu.onMenuKeyDown}
           menuRef={menu.menuRef}

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
@@ -10,6 +10,7 @@ import { AppError } from '../src/apps/server/runtime/AppError.ts';
 import { CollaborationCommandValidationError } from '../packages/contracts/src/collaboration/CollaborationCommandValidationError.ts';
 import { CollaborationCommandValidator } from '../packages/contracts/src/collaboration/CollaborationCommandValidator.ts';
 import { CollaborationRpcMethods } from '../packages/contracts/src/collaboration/CollaborationRpcMethods.ts';
+import { rmRfSync } from './helpers/RmRfSync.ts';
 
 const owner = 'local-owner';
 const prototypeNames = ['constructor', 'toString', 'valueOf', 'hasOwnProperty', '__proto__'];
@@ -130,6 +131,6 @@ test('real scoped dispatch rejects prototype-named methods and fields with typed
   } finally {
     await service.close().catch(() => undefined);
     store.close();
-    rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(root);
   }
 });

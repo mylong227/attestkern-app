@@ -290,6 +290,8 @@ test('StreamView 契约：事件流容器是 role=log + aria-live=polite 的播�
   const { StreamView } = await import('../src/ui/components/StreamView.tsx');
   const vnode = renderFacade(StreamView, {
     props: {
+      // 已有任务的会话才渲染事件流容器；threadId=null 且无事件时是「新任务」首屏（无 log 区）。
+      threadId: 't-mount',
       events: [],
       toolResults: {},
       liveInputs: [],

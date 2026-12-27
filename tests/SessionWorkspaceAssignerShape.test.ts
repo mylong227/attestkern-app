@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 import { SessionArchive } from '../src/apps/server/services/session/SessionArchive.ts';
 import { SessionWorkspaceAssigner } from '../src/apps/server/services/session/SessionWorkspaceAssigner.ts';
 import { WorkspaceIdentity } from '../src/host/kernel/util.ts';
+import { rmRfSync } from './helpers/RmRfSync.ts';
 
 test('workspace assignment skips malformed session_meta payloads and appends a clean readable marker', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'attestkern-assign-payload-'));
@@ -49,7 +50,7 @@ test('workspace assignment skips malformed session_meta payloads and appends a c
       assert.equal(row?.workspace, normalized, `${label}: the appended marker makes the archive assignable and listable`);
     }
   } finally {
-    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(dir);
   }
 });
 
@@ -81,7 +82,7 @@ test('workspace assignment patches a later valid metadata object in place and le
     assert.equal(lines[1]!.includes('bad-entry'), false);
     assert.equal(lines[1]!.includes('other-entry'), false);
   } finally {
-    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(dir);
   }
 });
 
@@ -115,6 +116,6 @@ test('workspace assignment still applies valid object edits and fills absent or 
     assert.deepEqual(SessionWorkspaceAssigner.assign(dir, 'missing', '   '), { ok: false, error: 'invalid_workspace' });
     assert.equal(readFileSync(badFile, 'utf8'), original, 'invalid target must fail before rewriting malformed metadata');
   } finally {
-    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(dir);
   }
 });

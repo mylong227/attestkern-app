@@ -1,5 +1,5 @@
-// 判据：输入区的**焦点可见性归谁**，以及"外层发丝框 / 内层输入表面 / textarea 不出第三层框"
-// 这条外观契约（2026-10-20 用户要求外层框四角圆润、顶边轻微可见）。
+// 判据：输入区的**焦点可见性归谁**，以及"外层不画框不投影 / 内层输入表面 / textarea 不出第三层框"
+// 这条外观契约（2026-12-27 用户两次截图圈注定案：去掉外围悬浮层，只留原本的聊天输入框）。
 //
 // 为什么需要它（2026-10-17 的教训）：
 //   输入区的焦点信号在一天内被搬了三次，每次都是"用户看图才发现"，而且我前两轮在
@@ -180,21 +180,51 @@ test('④ 输入面板是可见的圆润表面（否则"加大圆角"不可见�
   );
 });
 
-test('⑤ 输入区外层框是四角圆角的发丝框（暗色下也看得见，不用高亮）', () => {
-  // 2026-10-20 用户口径：外层框要有圆角、顶边在暗色下也轻微可见，但不能用高亮色。
-  // 历史坑：曾经是 `border-top: none` + `border-radius: 0 0 22px 22px`，
-  // 形成"上方缺一条线、上角还是直角"的残缺外框。
-  const rule = declsOf('.composer');
-  assert.ok(rule !== null, 'minimal.css 必须有 .composer 规则');
+test('⑤ 输入区只有一层框：外层退场、内层 .composer-box 持发丝描边；卡片与输入区不投影', () => {
+  // 2026-12-27（用户截图圈注）：外层底框退场——.composer-box 已有面板底 + 发丝描边，
+  // 外面再包一圈是双重边框，纯视觉噪声。旧判据（外层四角发丝框）随该口径一起退役。
+  const outer = declsOf('.composer');
+  assert.ok(outer !== null, 'minimal.css 必须有 .composer 规则');
+  assert.match(outer.decls, /border:\s*none/, '外层不得再画框');
+  assert.match(outer.decls, /box-shadow:\s*none/, '外层不得再投影');
+  assert.ok(!/border-radius/.test(outer.decls), '外层不画框时也不该留死圆角');
+  const inner = declsOf('.composer-box');
+  assert.ok(inner !== null, 'minimal.css 必须有 .composer-box 规则');
   assert.match(
-    rule.decls,
+    inner.decls,
     /border:\s*1px solid var\(--border-soft\)/,
-    '外层框必须用 --border-soft 发丝描边（暗色可见、但不是高亮）',
+    '唯一发丝描边归内层 .composer-box（暗色可见、但不是高亮）',
   );
-  const radius = /border-radius:\s*(\d+)px/.exec(rule.decls);
-  assert.ok(radius !== null, '外层框必须显式圆角');
-  assert.ok(Number(radius[1]) >= 22, `外层框圆角 ${String(radius?.[1])}px 太小；应四角圆润`);
-  assert.ok(!/border-top:\s*none/.test(rule.decls), '外层框不得去掉顶边（暗色下会缺一条线）');
+
+  // 2026-12-27 第二轮圈注「外围这悬浮层去掉」+ 同日 CR：base.css 的
+  // `[data-theme='light'] .composer` 与 shell.css 的 `[data-theme='light'] .card` 投影
+  // 特异性都高于 minimal.css 的 `box-shadow: none`，浅色主题下一直赢过覆盖，
+  // 前者把输入框包成悬浮卡片、后者给每张消息卡加了假深度（与 DESIGN.md 冲突）。
+  // 只在 minimal.css 写覆盖会再次被绕开，故扫全样式表禁止外层 .composer / .card 投影。
+  const styles = readdirSync(STYLE_DIR).filter((f) => f.endsWith('.css'));
+  for (const file of styles) {
+    const body = readFileSync(join(STYLE_DIR, file), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    for (const m of body.matchAll(/([^{}]*)\{([^{}]*)\}/g)) {
+      const decls = m[2];
+      for (const sel of m[1].split(',').map((s) => s.trim())) {
+        // 仅命中选择器**末尾**就是外层 .composer / .card 的规则（含 `[data-theme='light'] …`、
+        // `.body.focus …`），排除 `.composer .chip` / `.composer--new` 等后代或变体。
+        const outerComposer = /(?:^|[\s>+~])\.composer(?::[\w-]+)?$/.test(sel);
+        const card = /(?:^|[\s>+~])\.card(?::[\w-]+)?$/.test(sel);
+        if (!outerComposer && !card) continue;
+        assert.ok(
+          !/box-shadow\s*:/.test(decls) || /box-shadow:\s*none/.test(decls),
+          `${file} 的「${sel}」给 ${outerComposer ? '外层 .composer' : '.card'} 加了投影，浅色下会重新造出用户要去掉的悬浮层`,
+        );
+        if (outerComposer) {
+          assert.ok(
+            !/border\s*:/.test(decls) || /border:\s*none/.test(decls),
+            `${file} 的「${sel}」给外层 .composer 画了框，应归内层 .composer-box`,
+          );
+        }
+      }
+    }
+  }
 });
 
 test('⑥ 样式表引用的 token 都存在（防"描边写成不存在的变量 ⇒ 静默退化"）', () => {

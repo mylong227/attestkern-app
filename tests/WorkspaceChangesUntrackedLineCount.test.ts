@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 import { WorkspaceChanges } from '../src/apps/server/services/WorkspaceChanges.ts';
+import { rmRfSync } from './helpers/RmRfSync.ts';
 
 interface ChangeRow {
   readonly path: string;
@@ -73,6 +74,6 @@ test('untracked new-file additions match real git numstat for empty, terminated,
       assert.deepEqual(after.files.find((row) => row.path === path), { path, status: 'A', additions: expected, deletions: 0 }, `staged new file ${path}`);
     }
   } finally {
-    rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(root);
   }
 });

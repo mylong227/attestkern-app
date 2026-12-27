@@ -1,4 +1,7 @@
-// 左栏一等导航（从 SessionPanel 抽出）：新建任务 / 自动化 / 插件市场三颗按钮。
+// 左栏一等导航：新建任务一颗按钮。
+//
+// 2026-12-27（用户截图圈注）：自动化 / 插件市场两个一级入口退场——右栏面板仍有
+// 完整功能（插件另可从输入区「＋」菜单进入），侧栏只留最高频的「新建任务」。
 //
 // 纯展示（函数组件范式）：只画按钮，行为全由宿主回调注入；图标条态只留图标。
 // 注释里的口径保持原样——它们是「为什么长这样」的唯一记录，不要删。
@@ -18,21 +21,17 @@ function newChatKbd(): string {
 export interface SessionSideNavProps {
   /** 左栏是否已收成图标条（收起时只留图标）。 */
   readonly rail: boolean;
-  /** 当前激活的右栏面板 key（「插件 / 设置」入口的高亮态）。 */
-  readonly activePane?: string | undefined;
   /** 新建会话。 */
   readonly onNew: () => void;
-  /** 打开右栏某面板（插件入口等走这里）。 */
-  readonly onOpenPane?: ((key: string) => void) | undefined;
 }
 
 /**
- * 左栏一等导航：新建任务 + 自动化 + 插件市场。
+ * 左栏一等导航：新建任务。
  * @param props 组件入参
- * @returns 导航节点（三颗按钮的兄弟片段，不额外包一层 DOM）
+ * @returns 导航节点
  */
 export function SessionSideNav(props: SessionSideNavProps): ReactElement {
-  const { rail, activePane, onNew, onOpenPane } = props;
+  const { rail, onNew } = props;
   const kbd = newChatKbd();
   return (
     <>
@@ -53,28 +52,6 @@ export function SessionSideNav(props: SessionSideNavProps): ReactElement {
             {kbd}
           </span>
         )}
-      </button>
-      {/* 自动化：截图式侧栏的一等导航项（打开右栏自动化面板）。 */}
-      <button
-        className={'side-item' + (activePane === 'automations' ? ' active' : '')}
-        onClick={() => onOpenPane?.('automations')}
-        aria-label={activePane === 'automations' ? t('自动化（当前页）') : t('自动化')}
-      >
-        <span className="si-ico" aria-hidden="true">
-          {icon('workflow', { size: 16 })}
-        </span>
-        {rail ? null : <span>{t('自动化')}</span>}
-      </button>
-      {/* 插件市场：截图式侧栏的一等导航项（打开右栏插件面板）。 */}
-      <button
-        className={'side-item' + (activePane === 'plugins' ? ' active' : '')}
-        onClick={() => onOpenPane?.('plugins')}
-        aria-label={activePane === 'plugins' ? t('插件市场（当前页）') : t('插件市场')}
-      >
-        <span className="si-ico" aria-hidden="true">
-          {icon('plug', { size: 16 })}
-        </span>
-        {rail ? null : <span>{t('插件市场')}</span>}
       </button>
     </>
   );

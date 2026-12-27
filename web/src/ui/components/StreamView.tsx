@@ -7,7 +7,7 @@
 // 组件分层（2026-11-02 S2 长函数清偿；原 `StreamView` 体 437 行）：
 //   · 本文件：props 契约 + 事件分派（renderEventNode / renderBlockNode）+ 滚动锚定接线；
 //   · `stream/StreamFeed`：`.stream` 滚动容器、虚拟窗口内的块铺排、空态；
-//   · `stream/StreamBottom` / `stream/StreamStatusBar`：输入区挂件与状态栏；
+//   · `stream/StreamBottom`：输入区挂件（常驻状态栏已移除，连接态主住址在左栏底）；
 //   · `stream/StreamLiveRow`：流式参数占位行；
 //   · `stream/useSessionClock` / `stream/useStreamModel`：时钟与渲染模型（缓存单例）。
 //
@@ -26,6 +26,7 @@
 // 贴底策略：只在「此前处于底部」时才把新事件拉到屏内；用户上滚后一律保持 scrollTop 不变。
 // 可断言信号：根节点 data-virtual / data-rendered-count / data-total-count / data-event-count。
 
+import { CONNECTION_STATE } from '@attestkern/app-contracts';
 import type { ApplyOutcome, ConnectionState, ToastKind } from '@attestkern/app-contracts';
 import * as React from 'react';
 import { icon } from '../kit/Icon.tsx';
@@ -47,11 +48,16 @@ import { UserCard } from './stream/UserCard.tsx';
 import { TurnSummaryCard } from './stream/TurnSummaryCard.tsx';
 import { StreamFeed } from './stream/StreamFeed.tsx';
 import { StreamBottom } from './stream/StreamBottom.tsx';
-import { StreamStatusBar } from './stream/StreamStatusBar.tsx';
+import { NewTaskIntro, NewTaskStarters } from './stream/NewTaskLaunch.tsx';
+import { LoadErrorBanner } from './stream/TaskCards.tsx';
+import { FolderPicker } from './FolderPicker.tsx';
+import { useWorkspaceChangeBrief } from './workbench/UseWorkspaceChangeBrief.ts';
+import { TaskState, TASK_PHASE } from '../models/TaskState.ts';
+import { taskPlaceholderOf } from './composer/ComposerLabels.ts';
 import { useSessionClock } from './stream/UseSessionClock.ts';
 import { useStreamModel } from './stream/UseStreamModel.ts';
 import type { ThreadEvent, FileAttachment, QuestionRequest, QuestionAnswerSubmission, GraphRunState } from '../../types/Models.ts';
-import type { ComposerSeed, LiveInput } from '../Shared.ts';
+import type { ComposerSeed, LiveInput, PendingPrompt, TaskFailure, TaskOutcome } from '../Shared.ts';
 import type { ChatQueueView } from '../models/ChatMessageQueue.ts';
 import type { ApiClient } from '../../core/ApiClient.ts';
 import type { ToolResultView } from '../Shared.ts';
@@ -184,6 +190,12 @@ export interface StreamViewProps {
   sessionTitle?: string;
   /** 当前项目绝对路径（中栏「项目 / 线程」面包屑；空串不渲染项目段）。 */
   workspacePath?: string;
+  /**
+   * 新任务页头的项目 chip 切换（设计 §4.2）：提供后页头项目 chip 可点、无项目时显示
+   * 「未选择项目」入口；内部走 add+switch 工作区与 onWorkspaceSwitched 收口。
+   * 仅新任务态使用；返回 false（切换失败）时选择器保持打开以便重试。
+   */
+  onPickProject?: (path: string) => Promise<boolean>;
   /** 当前会话服务端有效时长（ms；undefined 表示历史会话没有该字段）。 */
   sessionActiveMs?: number;
   /** SSE 三态（透传给状态栏的连接口径；缺省不显示状态栏右段）。 */
@@ -209,6 +221,42 @@ export interface StreamViewProps {
   focusMode?: boolean;
   /** 进入 / 退出专注模式（中栏头按钮与快捷键共用）。 */
   onToggleFocus?: () => void;
+  /** 即时任务卡（设计 §4.3）：提交后、服务端 user 事件到达前。 */
+  pendingPrompt?: PendingPrompt | null;
+  /** 任务结果形态（设计 §6.2）。 */
+  outcome?: TaskOutcome | null;
+  /** 用户已点停止、取消尚未确认。 */
+  stopPending?: boolean;
+  /** 任务内持久失败回执。 */
+  failure?: TaskFailure | null;
+  /** 历史读取失败原因。 */
+  loadError?: string | null;
+  /** 是否正在等待审批（挂起审批槽；与 waiting_input 取并集）。 */
+  approvalPending?: boolean;
+  /** 重命名当前任务（任务头 h1 可重命名）。 */
+  onRenameSession?: (title: string) => void;
+  /** 重试本轮/重试发送（提交级失败复用原幂等键；已受理走 operations.retry）。 */
+  onRetryTask?: () => void;
+  /** 刷新结果未知状态（只读最新快照，不承诺终态）。 */
+  onRefreshTaskState?: () => void;
+  /** 失败后「编辑后重发」：把原提交回填指令台。 */
+  onEditFailure?: () => void;
+  /** 取消发送（准备中阶段尚未受理）。 */
+  onCancelSend?: () => void;
+  /** 重新加载当前会话（历史读取失败的重试）。 */
+  onReloadThread?: () => void;
+  /** 打开工作区变更面板（收束事实行「工作区有 N 个未提交文件」→ 右旁注）。 */
+  onOpenChanges?: () => void;
+  /** 项目身份代数（收束事实行的变更计数随项目切换重取）。 */
+  workspaceEpoch?: number;
+  /** 切换中栏阅读层（对话 / 证据）。 */
+  onViewChange?: (view: ChatViewKind) => void;
+  /** 指令台版式（StreamView 计算后透传给 Composer；调用方不必传）。 */
+  composerVariant?: 'new' | 'docked';
+  /** 指令台占位文案（StreamView 按状态矩阵计算；调用方不必传）。 */
+  composerPlaceholder?: string;
+  /** 已提交等待受理（准备中）。 */
+  preparing?: boolean;
 }
 
 /**
@@ -335,11 +383,14 @@ function renderBlockNode(b: DisplayBlock, ctx: EventCtx): React.ReactElement | n
         key={b.key}
         events={b.events}
         startedAt={b.startedAt}
-        endedAt={b.endedAt}
         // busy 是会话级状态：新回合开跑时，历史回合的轨迹不能跟着进入「思考中」。
         busy={b.current === true && ctx.busy === true}
         fresh={b.current === true && ctx.clusterFresh}
         renderEvent={(ev) => renderEventNode(ev, ctx)}
+        {...(ctx.onViewTrace === undefined ? {} : { onViewTrace: ctx.onViewTrace })}
+        {...(ctx.failuresSignal !== undefined && ctx.failuresSignal.key === b.key
+          ? { openFailuresSignal: ctx.failuresSignal.seq }
+          : {})}
       />
     );
   }
@@ -688,7 +739,13 @@ function useBlockMeasurements(deps: BlockMeasurementDeps): void {
  * @param clusterFresh 是否刚收尾（过程簇回闪）
  * @returns 渲染上下文
  */
-function buildEventCtx(props: StreamViewProps, model: StreamModel, clusterFresh: boolean): EventCtx {
+function buildEventCtx(
+  props: StreamViewProps,
+  model: StreamModel,
+  clusterFresh: boolean,
+  onViewTrace: () => void,
+  failuresSignal?: { readonly key: string; readonly seq: number },
+): EventCtx {
   return {
     threadId: props.threadId ?? null,
     toolResults: props.toolResults,
@@ -708,25 +765,121 @@ function buildEventCtx(props: StreamViewProps, model: StreamModel, clusterFresh:
     turnDurations: model.turnDurations,
     questionPending: props.question != null,
     clusterFresh,
+    onViewTrace,
+    ...(failuresSignal === undefined ? {} : { failuresSignal }),
   };
+}
+
+/**
+ * 收束事实行的数据源（设计 §5.4）：任务收束后才取工作区变更（省一次 git 扫描）；
+ * 失败步骤与「展开失败组」的目标轨迹同源派生（最后一条含失败的过程簇）。
+ * @param props StreamView 入参
+ * @param blocks 可视块（找含失败的过程簇 key）
+ * @returns 失败数 / 变更数 / 信号序号与回调
+ */
+function useClosureFacts(
+  props: StreamViewProps,
+  blocks: readonly DisplayBlock[],
+): {
+  readonly failures: number;
+  readonly changesCount: number | null;
+  readonly trailKey: string | null;
+  readonly seq: number;
+  readonly openFailures: () => void;
+} {
+  const finalized = (props.outcome ?? null) !== null;
+  const changes = useWorkspaceChangeBrief(props.api, props.workspaceEpoch ?? 0, {
+    enabled: finalized,
+  });
+  const [seq, setSeq] = React.useState(0);
+  const failures = React.useMemo(() => TaskState.failureCount(props.events), [props.events]);
+  const trailKey = React.useMemo(() => {
+    for (let i = blocks.length - 1; i >= 0; i -= 1) {
+      const b = blocks[i]!;
+      if (b.kind === 'process' && TaskState.failureCount(b.events) > 0) return b.key;
+    }
+    return null;
+  }, [blocks]);
+  const openFailures = React.useCallback((): void => setSeq((n) => n + 1), []);
+  const changesCount = finalized && changes.brief !== undefined ? changes.brief.total : null;
+  return { failures, changesCount, trailKey, seq, openFailures };
 }
 
 /**
  * 事件流组件：渲染事件块、流式占位与底部输入区，并锚定滚动到底部。
  *
  * 本组件只做**数据编排**（模型 → 窗口 → 各分区），DOM 结构分别由 StreamFeed /
- * StreamBottom / StreamStatusBar 产出；函数体刻意保持薄（check.mjs 铁律 80 行）。
+ * StreamBottom / NewTaskLaunch / TraceView 产出；函数体刻意保持薄（check.mjs 铁律 80 行）。
  * @param props 组件入参
  * @returns 中栏节点
  */
 export function StreamView(props: StreamViewProps): React.ReactElement {
-  /** 中栏视图：对话流 / 工具轨迹（头部标签切换；默认对话）。 */
+  /** 中栏视图：对话流 / 证据轨迹（头部标签切换；默认对话）。 */
   const [view, setView] = React.useState<ChatViewKind>('chat');
+  /** 新任务页头项目 chip 的目录选择器开合（设计 §4.2 可点切换）。 */
+  const [pickingProject, setPickingProject] = React.useState(false);
   const scroll = useStreamScroll(props.events, props.liveInputs, props.streamText, props.threadId);
   const { sessionClock, clusterFresh } = useSessionClock(props.sessionActiveMs, props.busy, props.threadId);
   const model = useStreamModel(props.events, props.busy === true);
-  const ctx = buildEventCtx(props, model, clusterFresh);
+  const showTrace = (): void => {
+    setView('trace');
+  };
+  const closure = useClosureFacts(props, model.blocks);
+  const ctx = buildEventCtx(
+    props,
+    model,
+    clusterFresh,
+    showTrace,
+    closure.trailKey === null ? undefined : { key: closure.trailKey, seq: closure.seq },
+  );
   const streaming = props.streamText ?? '';
+  // 新任务首屏：尚无任务、无事件、无进行中的回合（设计 §4.2 / §6）。
+  // 口径唯一来源在 TaskState.isNewTaskView（右栏旁注共用同一份，不许两处手写漂移）。
+  const isNewTask = TaskState.isNewTaskView({
+    threadId: props.threadId ?? null,
+    events: props.events,
+    busy: props.busy === true,
+    liveInputs: props.liveInputs.length,
+    streaming,
+    pendingPrompt: props.pendingPrompt ?? null,
+    failure: props.failure ?? null,
+    outcome: props.outcome ?? null,
+  });
+  const status = TaskState.deriveStatus({
+    threadId: props.threadId ?? null,
+    events: props.events,
+    busy: props.busy === true,
+    question: props.question != null,
+    approval: props.approvalPending === true,
+    pendingPrompt: props.pendingPrompt ?? null,
+    stopPending: props.stopPending === true,
+    outcome: props.outcome ?? null,
+    failure: props.failure ?? null,
+    loadError: props.loadError ?? null,
+    elapsedMs: sessionClock.elapsedMs,
+    elapsedVisible: sessionClock.visible,
+  });
+  // 新任务 / 提交失败态没有「对话 / 证据」tab：此时把可能残留的 'trace' 复位到 'chat'，
+  // 否则首次发送成功（tab 重新出现）时旧阅读层会突然生效，刚发出消息就被甩进证据视图。
+  React.useEffect(() => {
+    if (!status.showTabs) setView('chat');
+  }, [status.showTabs]);
+  const placeholder = taskPlaceholderOf({
+    isNewTask,
+    busy: props.busy === true,
+    mode: props.queue?.mode,
+    preparing: status.phase === TASK_PHASE.PREPARING,
+    stopPending: props.stopPending === true,
+    failure: props.failure ?? null,
+    unknown: props.outcome === 'unknown',
+    hasTask: (props.threadId ?? null) !== null || props.events.length > 0,
+  });
+  // 目录选择器只在「新任务态」存在：切到已有任务 / 路由恢复时若不清，fixed 选择器
+  // 会浮在任务页上不请自回（与 reading view 残留同类：跨会话存活的组件 state）。
+  React.useEffect(() => {
+    if (!isNewTask) setPickingProject(false);
+  }, [isNewTask]);
+  const noProject = (props.workspacePath ?? '').trim() === '';
   // 虚拟化的单位是「可视块」（过程事件已合并成簇），末尾的流式行恒在窗口之外单独渲染。
   const tailCount = props.liveInputs.length + (streaming !== '' ? 1 : 0);
   // 真实高度路径：用 BlockHeightIndex 回填的逐块高度算窗口（padTop/padBottom 为前缀偏移）。
@@ -748,15 +901,19 @@ export function StreamView(props: StreamViewProps): React.ReactElement {
     win,
     blockCount: model.blocks.length,
   });
+  const currentView = view === 'trace' && !status.showTabs ? 'chat' : view;
   return (
-    <div className="col center">
+    <div className={'col center task-page' + (isNewTask ? ' is-new-task' : '')}>
       <ChatHeader
-        title={props.sessionTitle ?? ''}
+        key="header"
+        title={isNewTask ? '' : props.sessionTitle ?? ''}
         projectPath={props.workspacePath}
         busy={props.busy === true}
-        duration={sessionClock.visible ? sessionClock.label : ''}
-        durationState={sessionClock.state}
-        view={view}
+        status={status}
+        {...(props.onRenameSession === undefined || isNewTask
+          ? {}
+          : { onRename: props.onRenameSession, renameIdentity: props.threadId ?? '' })}
+        view={currentView}
         onView={setView}
         onToggleLeft={props.onToggleLeft}
         onOpenSettings={props.onOpenSettings}
@@ -764,29 +921,92 @@ export function StreamView(props: StreamViewProps): React.ReactElement {
         rightCollapsed={props.rightCollapsed}
         focusMode={props.focusMode}
         onToggleFocus={props.onToggleFocus}
+        {...(isNewTask && props.onPickProject !== undefined
+          ? { onPickProject: () => setPickingProject(true) }
+          : {})}
       />
-      <StreamFeed
-        stream={props}
-        view={view}
-        win={win}
-        blocks={model.blocks}
-        streaming={streaming}
-        tailCount={tailCount}
-        onScroll={scroll.onScroll}
-        jump={{ distance: scroll.scrollDistance, onJump: scroll.jumpToBottom }}
-        streamRef={scroll.streamRef}
-        blockElsRef={scroll.blockElsRef}
-        renderBlock={(b) => renderBlockNode(b, ctx)}
+      {props.streamState === undefined || props.streamState === CONNECTION_STATE.open ? null : (
+        <div
+          key="conn-strip"
+          className={'task-conn-strip' + (props.focusMode === true ? ' force' : '')}
+          role="status"
+        >
+          {props.streamState === CONNECTION_STATE.connecting
+            ? t('连接中断 · 重连中…')
+            : t('已断开 · 重新连接')}
+        </div>
+      )}
+      {props.loadError != null && props.loadError !== '' ? (
+        <LoadErrorBanner
+          key="load-error"
+          message={props.loadError}
+          {...(props.onReloadThread === undefined ? {} : { onRetry: props.onReloadThread })}
+        />
+      ) : null}
+      {isNewTask ? (
+        <NewTaskIntro key="new-intro" workspacePath={props.workspacePath} />
+      ) : (
+        <StreamFeed
+          key="feed"
+          stream={props}
+          view={currentView}
+          win={win}
+          blocks={model.blocks}
+          streaming={streaming}
+          tailCount={tailCount}
+          onScroll={scroll.onScroll}
+          jump={{ distance: scroll.scrollDistance, onJump: scroll.jumpToBottom }}
+          streamRef={scroll.streamRef}
+          blockElsRef={scroll.blockElsRef}
+          renderBlock={(b) => renderBlockNode(b, ctx)}
+          onViewTrace={showTrace}
+          closure={
+            props.outcome == null
+              ? undefined
+              : {
+                  failures: closure.failures,
+                  changesCount: closure.changesCount,
+                  onOpenFailures: closure.openFailures,
+                  ...(props.onOpenChanges === undefined ? {} : { onOpenChanges: props.onOpenChanges }),
+                }
+          }
+        />
+      )}
+      {isNewTask ? null : (
+        <TraceView
+          key="trace"
+          events={props.events}
+          liveInputs={props.liveInputs}
+          toolResults={props.toolResults}
+          hidden={currentView !== 'trace'}
+          onExport={props.onExportTrace}
+        />
+      )}
+      <StreamBottom
+        key="bottom"
+        {...props}
+        composerVariant={isNewTask ? 'new' : 'docked'}
+        composerPlaceholder={placeholder}
+        preparing={status.phase === TASK_PHASE.PREPARING}
+        disabled={props.disabled === true || (isNewTask && noProject)}
+        {...(props.onCancelSend === undefined ? {} : { onCancelSend: props.onCancelSend })}
       />
-      <TraceView
-        events={props.events}
-        liveInputs={props.liveInputs}
-        toolResults={props.toolResults}
-        hidden={view !== 'trace'}
-        onExport={props.onExportTrace}
-      />
-      <StreamBottom {...props} />
-      <StreamStatusBar {...props} />
+      {isNewTask ? <NewTaskStarters key="starters" onUseStarter={props.onUseStarter} /> : null}
+      {isNewTask && pickingProject && props.onPickProject !== undefined ? (
+        <FolderPicker
+          api={props.api}
+          onCancel={() => setPickingProject(false)}
+          onPick={(path) => {
+            // 切换成功才收起选择器；失败保持打开以便重试。catch 兜底：
+            // onPickProject 现约定永不 reject，但契约改坏时不得变成 unhandled rejection。
+            void props.onPickProject!(path)
+              .then((ok) => {
+                if (ok) setPickingProject(false);
+              })
+              .catch(() => {});
+          }}
+        />
+      ) : null}
     </div>
   );
 }

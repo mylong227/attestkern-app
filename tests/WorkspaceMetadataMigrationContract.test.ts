@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
@@ -8,6 +8,7 @@ import { SessionModeStore } from '../src/apps/server/services/session/SessionMod
 import { DiffCommentStore } from '../src/apps/server/services/DiffCommentStore.ts';
 import { StorageRuntime } from '../src/apps/server/storage/StorageRuntime.ts';
 import { RepoPathGuard } from '../src/apps/server/services/RepoPathGuard.ts';
+import { rmRfSync } from './helpers/RmRfSync.ts';
 
 function root(): { home: string; workspace: string } {
   const home = mkdtempSync(join(tmpdir(), 'attestkern-metadata-import-'));
@@ -55,6 +56,6 @@ test('quota, session mode and comment files import once with evidence; legacy fi
       storage.close();
     }
   } finally {
-    rmSync(home, { recursive: true, force: true });
+    rmRfSync(home);
   }
 });

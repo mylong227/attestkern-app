@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { createHash, generateKeyPairSync, sign } from 'node:crypto';
 import { tmpdir } from 'node:os';
@@ -23,6 +23,7 @@ import { SecretProvider } from '../src/apps/server/services/security/SecretProvi
 import type { SecretBackend } from '../src/apps/server/services/security/SecretBackend.ts';
 import { ENV } from '@attestkern/app-contracts';
 import { DoctorRunner } from '../src/apps/cli/DoctorRunner.ts';
+import { rmRfSync } from './helpers/RmRfSync.ts';
 
 function storeFor(directory: string, credentials: ModelCredentialStore): ServerConfigStore {
   const runtimeHome = runtimeHomeFor(directory);
@@ -143,7 +144,7 @@ test('W11 配置与模型引用：真实 DPAPI 落盘、重启解析引用与删
     }
   } finally {
     await secondSecrets.close();
-    rmSync(directory, { recursive: true, force: true });
+    rmRfSync(directory);
   }
 });
 
@@ -225,7 +226,7 @@ test('W11 模型引用：真实 DPAPI + loopback HTTP 发送解密后的凭据�
   } finally {
     await readerSecrets.close();
     await new Promise<void>((resolve, reject) => server.close((error) => error === undefined ? resolve() : reject(error)));
-    rmSync(directory, { recursive: true, force: true });
+    rmRfSync(directory);
   }
 });
 
@@ -269,7 +270,7 @@ test('W11 配置回滚：真实 DPAPI 新建后校验失败，恢复内存/磁�
     assert.equal(readFileSync(credentialFile, 'utf8'), credentialBytesBefore);
   } finally {
     await inspect.close();
-    rmSync(directory, { recursive: true, force: true });
+    rmRfSync(directory);
   }
 });
 
@@ -304,7 +305,7 @@ test('W11 配置并发：同一存储的排队更新保留各自字段与凭据�
     }
   } finally {
     await inspector.close();
-    rmSync(directory, { recursive: true, force: true });
+    rmRfSync(directory);
   }
 });
 
@@ -350,7 +351,7 @@ test('W11 配置失败：保存异常既不清退休旧密文，也不将明文�
     assert.equal((await inspector.listStatus()).length, 1);
   } finally {
     await inspector.close();
-    rmSync(directory, { recursive: true, force: true });
+    rmRfSync(directory);
   }
 });
 
@@ -396,7 +397,7 @@ test('W11 配置排队：DPAPI 写入期间完成的工作区操作在模型更�
   } finally {
     release();
     await inspector.close();
-    rmSync(directory, { recursive: true, force: true });
+    rmRfSync(directory);
   }
 });
 
@@ -469,7 +470,7 @@ test('W11 探测：托管厂商引用经短期句柄真实请求 /models，结�
   } finally {
     await secrets.close();
     await new Promise<void>((resolve, reject) => server.close((error) => error === undefined ? resolve() : reject(error)));
-    rmSync(directory, { recursive: true, force: true });
+    rmRfSync(directory);
   }
 });
 
@@ -566,7 +567,7 @@ test('W11 AppServer：config.update 生成真实 DPAPI 引用，下一回合用�
     const internals = harness.app as unknown as { services?: { secretsClosed?: boolean } };
     assert.equal(internals.services?.secretsClosed, true);
     await new Promise<void>((resolve, reject) => server.close((error) => error === undefined ? resolve() : reject(error)));
-    rmSync(directory, { recursive: true, force: true });
+    rmRfSync(directory);
   }
 });
 
@@ -705,7 +706,7 @@ test('W11 探测失败：缺失、解码失败或后端不可用的受管引用�
   } finally {
     await realSecrets.close();
     await new Promise<void>((resolve, reject) => server.close((error) => error === undefined ? resolve() : reject(error)));
-    rmSync(directory, { recursive: true, force: true });
+    rmRfSync(directory);
   }
 });
 
@@ -779,7 +780,7 @@ test('W11 doctor：受管凭据探针用真实 DPAPI 解析一次，失败不做
     else process.env[ENV.home] = oldHome;
     await secrets.close();
     await new Promise<void>((resolve, reject) => server.close((error) => error === undefined ? resolve() : reject(error)));
-    rmSync(directory, { recursive: true, force: true });
+    rmRfSync(directory);
   }
 });
 
@@ -1045,6 +1046,6 @@ test('W11 OIDC：DPAPI 保护完整登录中间态，真实回调核验 PKCE、s
     if (oldHome === undefined) delete process.env[ENV.home];
     else process.env[ENV.home] = oldHome;
     await new Promise<void>((resolve, reject) => server.close((error) => error === undefined ? resolve() : reject(error)));
-    rmSync(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(directory);
   }
 });

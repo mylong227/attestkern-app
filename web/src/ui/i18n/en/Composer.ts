@@ -164,4 +164,52 @@ export const EN_COMPOSER: Record<string, string> = {
   '切换会话面板': 'Toggle session panel',
   '切换工具面板': 'Toggle tools panel',
   '专注模式': 'Focus mode',
+
+  // —— 对话页重设计（指令台新任务版式 / 状态提示文案 / 结果未知与重试）——
+  // components/Composer.tsx
+  '开始': 'Start',
+  '换行': 'newline',
+  '草稿已保存在本机': 'Draft saved locally',
+  '取消发送': 'Cancel send',
+  '正在停止': 'Stopping',
+  '正在停止本轮…': 'Stopping this round…',
+  '开始任务': 'Start task',
+  '写下目标后开始': 'Describe the goal to start',
+  '开始任务（Enter）': 'Start task (Enter)',
+  '发送': 'Send',
+  // composer/ComposerLabels.ts（按状态矩阵的占位文案）
+  '正在建立任务…': 'Creating task…',
+  '相关内容会并入当前任务；否则会中断并转新任务':
+    'Related input merges into the current task; otherwise it interrupts and starts a new one',
+  '继续输入，发送后会排在当前任务之后': 'Keep typing; sending will queue after the current task',
+  '结果可能仍待核对；刷新状态，不要重复发送':
+    'Outcome may still need checking; refresh status instead of resending',
+  '可重试本轮，或编辑后重发': 'Retry this round, or edit and resend',
+  '查看证据；编辑后重发需确认可能重复副作用':
+    'View evidence; editing and resending may repeat side effects',
+  '继续追问，或开始新任务': 'Ask a follow-up, or start a new task',
+  // controllers/ComposerController.ts
+  '结果未知：任务可能仍在后台继续，或已产生副作用':
+    'Outcome unknown: the task may still be running in the background or already caused side effects',
+  '结果未知：停止尚未得到确认，任务可能已停止或仍在继续':
+    'Outcome unknown: stop is not confirmed; the task may have stopped or still be running',
+  '停止请求超时（8 秒）': 'Stop request timed out (8s)',
+  '当前服务端不支持重试本轮': 'This server does not support retrying a round',
+  '重试失败：{msg}': 'Retry failed: {msg}',
+  '已重新读取最新状态': 'Reloaded latest state',
+  '状态来源：操作回执 · 已重新读取（{time}）；服务端仍待核对':
+    'Source: operation receipt · reloaded at {time}; server still pending reconciliation',
+  '已重新读取最新状态：{state}': 'Reloaded latest state: {state}',
+  '刷新状态失败：{msg}': 'Refresh failed: {msg}',
+
+  // —— CR 修复（2026-12-27）：刷新状态无回执时的诚实文案 ——
+  '当前失败没有可查询的操作回执': 'No operation receipt is available to query for this failure',
+
+  // —— 需求补齐（2026-12-27）：附件移除可读名 / 权限后果 / 插话持久回执 ——
+  '移除附件 {name}': 'Remove attachment {name}',
+  '工具可直接读写当前项目': 'Tools can directly read and write the current project',
+  '插话已并入当前任务，下一步生效。':
+    'The interjection was merged into the current task and takes effect next turn.',
+  '检测到新任务：当前任务已中断，插话将作为新任务开始。':
+    'New task detected: the current task was interrupted; the interjection will start as a new task.',
 };

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
@@ -7,6 +7,7 @@ import { DiffCommentStore, type DiffCommentRecord } from '../src/apps/server/ser
 import { RepoPathGuard } from '../src/apps/server/services/RepoPathGuard.ts';
 import { StorageRuntime } from '../src/apps/server/storage/StorageRuntime.ts';
 import { AppError } from '../src/apps/server/runtime/AppError.ts';
+import { rmRfSync } from './helpers/RmRfSync.ts';
 
 interface AddedComment {
   readonly ok: boolean;
@@ -76,7 +77,7 @@ test('legacy diff-comment records reject malformed fields without losing valid n
     assert.equal(saved[0]!.line, 3);
     assert.equal(saved[0]!.side, 'old');
   } finally {
-    rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(home);
   }
 });
 
@@ -99,7 +100,7 @@ test('comment persistence rejects invalid and unsafe line bounds before modifyin
     assert.equal(listOf(store).length, 2);
     assert.equal(listOf(store)[1]!.line, Number.MAX_SAFE_INTEGER);
   } finally {
-    rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(home);
   }
 });
 
@@ -144,6 +145,6 @@ test('SQLite comments validate semantic fields, skip bad legacy entries, retain 
       storage.close();
     }
   } finally {
-    rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(home);
   }
 });

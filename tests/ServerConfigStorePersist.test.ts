@@ -5,12 +5,13 @@
 //  normalizeConfig / clearedKeys / 用户级路径推断三层，任何一层断了 UI 都会"显示已保存"。
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ServerConfigStore } from '../src/apps/server/services/ServerConfigStore.ts';
 import type { ProviderPreset } from '../src/host/kernel/config.ts';
 import { ConfigError } from '../src/host/kernel/config.ts';
+import { rmRfSync } from './helpers/RmRfSync.ts';
 
 /** 造一个隔离的 store（临时家目录 + 预写空配置的临时工作区，回调全部 no-op）。 */
 function storeOf(): { store: ServerConfigStore; file: string; home: string } {
@@ -71,7 +72,7 @@ test('设置页新键：update → 落盘用户级文件 → 重读回得来（�
     assert.strictEqual(live['costBudgetUsd'], 5);
     assert.strictEqual(live['modelCircuitBreakerOpenMs'], 30000);
   } finally {
-    rmSync(home, { recursive: true, force: true });
+    rmRfSync(home);
   }
 });
 
@@ -85,7 +86,7 @@ test('null = 显式清除：键从用户级文件里删掉（「留空=默认」
     assert.strictEqual('costBudgetUsd' in sectionOf(saved, 'cost'), false, 'null 必须删除键而不是写成 null');
     assert.strictEqual('longTermMemoryKeyFile' in sectionOf(saved, 'memory'), false);
   } finally {
-    rmSync(home, { recursive: true, force: true });
+    rmRfSync(home);
   }
 });
 
@@ -101,7 +102,7 @@ test('内核校验拒绝的越界值不落盘（fail-closed，错误回传 UI）
     const written = existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>) : {};
     assert.strictEqual('costBudgetSoftRatio' in written, false);
   } finally {
-    rmSync(home, { recursive: true, force: true });
+    rmRfSync(home);
   }
 });
 
@@ -127,7 +128,7 @@ test('上下文三段：整段落盘 + 重读回得来；按段替换（删嵌�
     assert.deepEqual(live['retrievalContext'], { mode: 'bm25' });
     assert.deepEqual(live['contextPolicy'], { degradeLadder: { shapersAggressive: true } });
   } finally {
-    rmSync(home, { recursive: true, force: true });
+    rmRfSync(home);
   }
 });
 
@@ -155,7 +156,7 @@ test('alpha.21 读缓存/防火墙：整段落盘 + 按段替换 + 非法拒绝'
       'LRU 上限必须为正整数',
     );
   } finally {
-    rmSync(home, { recursive: true, force: true });
+    rmRfSync(home);
   }
 });
 
@@ -176,7 +177,7 @@ test('上下文三段：非法枚举/越界不落盘（fail-closed）', async ()
     assert.strictEqual('retrievalContext' in sectionOf(written, 'context'), false);
     assert.strictEqual('contextPolicy' in sectionOf(written, 'context'), false);
   } finally {
-    rmSync(home, { recursive: true, force: true });
+    rmRfSync(home);
   }
 });
 

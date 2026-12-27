@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
@@ -7,6 +7,7 @@ import { QuotaService } from '../src/apps/server/services/QuotaService.ts';
 import { QuotaStore } from '../src/apps/server/services/QuotaStore.ts';
 import { SessionArchive } from '../src/apps/server/services/session/SessionArchive.ts';
 import { LocalDay } from '../src/host/kernel/util.ts';
+import { rmRfSync } from './helpers/RmRfSync.ts';
 
 const noon = new Date(2026, 11, 23, 12, 0, 0);
 
@@ -73,7 +74,7 @@ test('catalog names colliding with Object.prototype never surface inherited valu
       assert.equal(Number.isFinite(row.remainingPercent), true);
     }
   } finally {
-    rmSync(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(directory);
   }
 });
 
@@ -101,7 +102,7 @@ test('unused prototype-like catalog names get an own zero row even when stored u
     assert.equal(status.usedTokens, 0);
     assert.equal(status.remainingPercent, 100);
   } finally {
-    rmSync(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(directory);
   }
 });
 
@@ -127,6 +128,6 @@ test('valid own usage values remain unchanged while malformed or inherited looka
     ]);
     assert.equal(getterReads, 0, 'projection does not invoke an accessor while reading a row');
   } finally {
-    rmSync(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(directory);
   }
 });

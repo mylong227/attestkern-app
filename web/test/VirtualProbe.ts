@@ -110,7 +110,7 @@ async function main() {
     if (!mounted) throw new Error('app 未挂载');
 
     // 建立 SSE 连接：发一条消息触发 turns.run，再用 __RESOLVE_TURN__ 收尾，使 app 进入有 thread 的渲染态。
-    await cdp.evaluate("(function(){ var ta=document.querySelector('.composer-input textarea'); var send=document.querySelector('button.send'); if(ta&&send){ ta.value='探针长会话'; send.click(); } })()");
+    await cdp.evaluate("(async function(){ var ta=document.querySelector('.composer-input textarea'); if(!ta) return false; ta.value='探针长会话'; ta.dispatchEvent(new Event('input',{bubbles:true})); for(var i=0;i<200;i++){ var b=document.querySelector('button.send'); if(b && !b.disabled){ b.click(); return true; } await new Promise(function(r){ setTimeout(r,0); }); } return false; })()");
     await cdp.waitFor("!!window.__RESOLVE_TURN__ && document.querySelectorAll('.composer-input textarea').length>0", 600);
     await cdp.evaluate("if(window.__RESOLVE_TURN__) window.__RESOLVE_TURN__({ threadId:'t-probe', finalText:'', steps:1 });");
 

@@ -1,9 +1,27 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { test } from 'vitest';
+import { afterAll, beforeEach, test } from 'vitest';
 import { CliAgentCmds } from '../src/apps/cli/CliAgentCmds.ts';
+import { rmRfSync } from './helpers/RmRfSync.ts';
+
+// 用户级配置层（AttestHome.dir → ATTESTKERN_HOME）必须隔离：本机真实
+// attestkern.json 里的 modelRouter 条目会在 configDefaults 阶段被物化，
+// 受管凭据引用直接抛 ConfigError——测试读的是「分层配置」而不是机器状态。
+let fakeHome: string | null = null;
+const originalAttestHome = process.env.ATTESTKERN_HOME;
+beforeEach(() => {
+  if (fakeHome !== null) rmRfSync(fakeHome);
+  fakeHome = mkdtempSync(join(tmpdir(), 'attestkern-workflow-home-'));
+  // AttestHome.dir 对 env 路径直接 resolve（不拼 .attestkern），目录本身即归属根。
+  process.env.ATTESTKERN_HOME = fakeHome;
+});
+afterAll(() => {
+  process.env.ATTESTKERN_HOME = originalAttestHome;
+  if (fakeHome !== null) rmRfSync(fakeHome);
+});
+
 
 class WorkflowProbe extends CliAgentCmds {
   public workflow(args: readonly string[]): Promise<number> {
@@ -49,7 +67,7 @@ test('CLI workflow files turn malformed JSON into a fixed diagnostic without ech
       }
     }
   } finally {
-    rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(root);
   }
 });
 
@@ -104,6 +122,6 @@ test('CLI workflow file loading retains real JSON decode, read failures, help pr
       process.stdout.write = originalWrite;
     }
   } finally {
-    rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(root);
   }
 });

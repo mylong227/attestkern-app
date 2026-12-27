@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, test } from 'vitest';
@@ -16,6 +16,7 @@ import { createAttestKernel } from '../src/apps/embed/CreateAttestKernel.ts';
 import { ROUTE } from '@attestkern/app-contracts';
 import type { SessionEvent } from '../src/host/kernel/contracts.ts';
 import type { FileConfig } from '../src/host/kernel/config.ts';
+import { rmRfSync } from './helpers/RmRfSync.ts';
 
 const dirs: string[] = [];
 const tempDir = (): string => {
@@ -25,7 +26,7 @@ const tempDir = (): string => {
 };
 
 afterEach(() => {
-  for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
+  for (const dir of dirs.splice(0)) rmRfSync(dir);
 });
 
 const modelEvent = (sessionId: string, model: string, promptTokens: number, completionTokens: number): SessionEvent => ({

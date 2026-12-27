@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 import { ENV } from '@attestkern/app-contracts';
 import { createAttestKernel } from '../src/apps/embed/CreateAttestKernel.ts';
+import { rmRfSync } from './helpers/RmRfSync.ts';
 
 function git(cwd: string, ...args: string[]): void {
   execFileSync('git', args, { cwd, encoding: 'utf8', windowsHide: true, stdio: 'pipe' });
@@ -89,6 +90,6 @@ test('explicit runtimeHome isolates proof key, decision settings, delivery/impac
     else process.env[ENV.home] = previousAttestHome;
     if (previousPermissions === undefined) delete process.env[ENV.pluginPermissions];
     else process.env[ENV.pluginPermissions] = previousPermissions;
-    rmSync(root, { recursive: true, force: true });
+    rmRfSync(root);
   }
 });

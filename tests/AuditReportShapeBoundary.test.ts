@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, test, vi } from 'vitest';
@@ -9,6 +9,7 @@ import { AuditReportStore } from '../src/apps/audit/AuditReportStore.ts';
 import { AuditReportVerifier } from '../src/apps/audit/AuditReportVerifier.ts';
 import { AuditTool } from '../src/apps/audit/AuditTool.ts';
 import type { AuditLoadedSource, AuditReport } from '../src/apps/audit/AuditTypes.ts';
+import { rmRfSync } from './helpers/RmRfSync.ts';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -168,6 +169,6 @@ test('audit verify command returns stable structured and human failure for malfo
     );
     assert.equal(readFileSync(missing, 'utf8'), missingRaw);
   } finally {
-    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(dir);
   }
 });

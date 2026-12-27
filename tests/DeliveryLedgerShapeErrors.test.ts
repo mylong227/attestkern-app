@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
@@ -7,6 +7,7 @@ import { STATUS } from '@attestkern/app-contracts';
 import { AppError } from '../src/apps/server/runtime/AppError.ts';
 import { DeliveryRepository } from '../src/apps/server/services/delivery/DeliveryRepository.ts';
 import type { DeliveryOrder } from '../src/types/delivery/DeliveryOrder.ts';
+import { rmRfSync } from './helpers/RmRfSync.ts';
 
 function fixture(root: string): { readonly dir: string; readonly file: string; readonly original: DeliveryOrder } {
   const dir = join(root, 'data');
@@ -62,7 +63,7 @@ test('legacy snapshots with rejected stored shapes report ledger corruption and 
       ['plan-null', { ...baseline, orders: [{ ...original, plans: [null] }] }],
       ['rejected-id-with-marker', { ...baseline, orders: [{ ...original, id: `${marker}!` }], secret: marker }],
     ];
-    rmSync(`${file}.bak`, { force: true });
+    rmRfSync(`${file}.bak`);
     for (const [label, shape] of variants) {
       const corruptBytes = JSON.stringify(shape);
       writeFileSync(file, corruptBytes, 'utf8');
@@ -84,7 +85,7 @@ test('legacy snapshots with rejected stored shapes report ledger corruption and 
       held.close();
     }
   } finally {
-    rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(root);
   }
 });
 
@@ -120,7 +121,7 @@ test('a rejected primary shape uses a valid backup without losing its evidence a
     assert.equal(seedOrder.id, 'order-one');
     const raw = JSON.parse(readFileSync(persisted, 'utf8')) as Record<string, unknown>;
     const corruptReceipts = JSON.stringify({ ...raw, commands: [null] });
-    rmSync(`${persisted}.bak`, { force: true });
+    rmRfSync(`${persisted}.bak`);
     writeFileSync(persisted, corruptReceipts, 'utf8');
     assert.throws(() => new DeliveryRepository(receiptDir), (error: unknown) => {
       assert.ok(error instanceof AppError);
@@ -132,6 +133,6 @@ test('a rejected primary shape uses a valid backup without losing its evidence a
     });
     assert.equal(readFileSync(persisted, 'utf8'), corruptReceipts);
   } finally {
-    rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(root);
   }
 });

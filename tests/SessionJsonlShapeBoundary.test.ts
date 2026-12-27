@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, test, vi } from 'vitest';
 import { SessionCommand } from '../src/apps/cli/SessionCommand.ts';
 import { SessionArchive } from '../src/apps/server/services/session/SessionArchive.ts';
 import { SessionFileScanner } from '../src/apps/server/services/session/SessionFileScanner.ts';
+import { rmRfSync } from './helpers/RmRfSync.ts';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -99,7 +100,7 @@ test('session list marks non-object JSON lines and invalid sessionId shapes as u
     assert.equal(rows.get('valid-id')?.length, 3, 'valid string sessionId remains accepted without a marker');
     assert.equal(rows.get('no-id')?.length, 3, 'historical first line without sessionId keeps filename without a marker');
   } finally {
-    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(dir);
   }
 });
 
@@ -140,6 +141,6 @@ test('archive list and usage preserve valid neighboring session summaries and me
     assert.deepEqual(usage.byModel, { alpha: { calls: 1, prompt: 7, completion: 2, total: 9 } });
     assert.deepEqual(usage.total, { calls: 1, prompt: 7, completion: 2, total: 9 });
   } finally {
-    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(dir);
   }
 });

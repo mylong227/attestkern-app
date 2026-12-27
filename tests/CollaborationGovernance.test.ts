@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash, createHmac } from 'node:crypto';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
@@ -21,6 +21,7 @@ import type { CollaborationExecution } from '../src/apps/server/services/collabo
 import type { CollaborationRepairs } from '../src/apps/server/services/collaboration/CollaborationRepairs.ts';
 import type { CollaborationOrder } from '../src/types/delivery/CollaborationOrder.ts';
 import type { CollaborationPullRequest } from '../src/types/delivery/CollaborationPullRequest.ts';
+import { rmRfSync } from './helpers/RmRfSync.ts';
 
 const owner = 'local-owner';
 class TestOsSecrets implements SecretBackend {
@@ -228,7 +229,7 @@ test('webhook delivery ids are scoped per repository and a reused id with altere
       restored.secrets.values.clear();
     } finally { reopened.close(); }
     assert.equal(first.repairs(), 2);
-  } finally { setup.close(); rmSync(root, { recursive: true, force: true }); }
+  } finally { setup.close(); rmRfSync(root); }
 });
 
 test('member gateway exposes only the signed webhook route without the workstation token', async () => {
@@ -284,7 +285,7 @@ test('signed malformed webhook JSON returns no raw parser text and performs no i
     await webhooks.close();
   } finally {
     store.close();
-    rmSync(root, { recursive: true, force: true });
+    rmRfSync(root);
   }
 });
 
@@ -314,7 +315,7 @@ test('webhook protected secret replacement rolls back backend failure and rotate
     await assert.rejects(webhooks.receive('check_run', 'delivery-3', signedBy(first), Buffer.from(payload)), /signature rejected/u);
     assert.equal((await webhooks.receive('check_run', 'delivery-4', signedBy(second), Buffer.from(payload))).duplicate, false);
     await webhooks.close();
-  } finally { store.close(); rmSync(storeRoot, { recursive: true, force: true }); }
+  } finally { store.close(); rmRfSync(storeRoot); }
 });
 
 test('durable webhook receipts survive diagnostic ledger truncation and authorized repair retries survive a restart', async () => {
@@ -387,6 +388,6 @@ test('durable webhook receipts survive diagnostic ledger truncation and authoriz
     assert.equal(reopened.pendingRepairs().length, 0, 'failed delivery transaction rolls back repair intent');
   } finally {
     reopened.close();
-    rmSync(root, { recursive: true, force: true });
+    rmRfSync(root);
   }
 });

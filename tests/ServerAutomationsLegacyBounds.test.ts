@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 import { RoutineScheduler } from '../src/apps/daemon/RoutineScheduler.ts';
 import { ServerAutomations } from '../src/apps/server/services/ServerAutomations.ts';
+import { rmRfSync } from './helpers/RmRfSync.ts';
 
 function isolated(label: string): string {
   return mkdtempSync(join(tmpdir(), `attestkern-automations-legacy-${label}-`));
@@ -50,7 +51,7 @@ test('legacy automation import retains only valid 5-1440 minute intervals and do
     assert.deepEqual(bounds.list().map((routine) => routine.id), ['legacy-bad']);
     assert.throws(() => store.create({ name: 'new', prompt: 'x', intervalMinutes: 4.5 }), /5–1440/u);
   } finally {
-    rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(root);
   }
 });
 
@@ -83,6 +84,6 @@ test('duplicate legacy IDs import once idempotently and do not repeat writes on 
     assert.equal(restarted.delete('legacy-dup'), true);
     assert.deepEqual(scheduler.list().map((routine) => routine.id), ['legacy-other']);
   } finally {
-    rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(root);
   }
 });

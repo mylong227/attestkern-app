@@ -74,8 +74,18 @@ function measure(cdp: CdpSession, sel: string): Promise<FitMeasure | null> {
     if (!el) return null;
     var r = el.getBoundingClientRect();
     var clippedBy = [];
+    var isFixed = getComputedStyle(el).position === 'fixed';
     for (var p = el.parentElement; p; p = p.parentElement) {
       var cs = getComputedStyle(p);
+      if (isFixed) {
+        // fixed 元素相对视口定位，不被普通 overflow 祖先裁切；只有建立 containing block 的
+        // 祖先（transform / filter / will-change / perspective / contain）才会把它变回
+        // "相对该祖先定位并受其 overflow 裁切"——只对这类祖先继续裁切判定。
+        var cb = cs.transform !== 'none' || cs.filter !== 'none' || cs.perspective !== 'none' ||
+          (cs.willChange || '').indexOf('transform') >= 0 ||
+          (cs.contain && /paint|layout|strict|content/.test(cs.contain));
+        if (!cb) continue;
+      }
       if (cs.overflowX === 'visible' && cs.overflowY === 'visible') continue;
       var pr = p.getBoundingClientRect();
       if (r.left < pr.left - 0.5 || r.right > pr.right + 0.5 || r.top < pr.top - 0.5 || r.bottom > pr.bottom + 0.5) {

@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 import { WorkspaceChanges } from '../src/apps/server/services/WorkspaceChanges.ts';
+import { rmRfSync } from './helpers/RmRfSync.ts';
 
 function repository(): { readonly root: string; readonly git: (...args: string[]) => string } {
   const root = mkdtempSync(join(tmpdir(), 'attestkern-changes-names-'));
@@ -32,7 +33,7 @@ test('real Git modified, deleted and nested untracked files retain their origina
     git('add', '--', modified, removed);
     git('commit', '-m', 'fixture');
     writeFileSync(join(root, modified), '新第一行\n旧第二行\n新第三行\n新第四行\n', 'utf8');
-    rmSync(join(root, removed));
+    rmRfSync(join(root, removed));
     mkdirSync(join(root, '说明 目录'));
     writeFileSync(join(root, added), '第一行\n第二行\n第三行\n', 'utf8');
     // The human-oriented format used before this repair emitted C-quoted octal
@@ -60,7 +61,7 @@ test('real Git modified, deleted and nested untracked files retain their origina
     assert.match(patch.patch, /\+新第一行/u);
     assert.match(patch.patch, /\+新第四行/u);
   } finally {
-    rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(root);
   }
 });
 
@@ -98,6 +99,6 @@ test('real Git staged renames with and without content edits keep the destinatio
     await serviceFor(root).list({ path: newUnicode });
     assert.equal(git('diff', '--cached', '--', newUnicode), indexBefore, 'listing and preview are read-only');
   } finally {
-    rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(root);
   }
 });

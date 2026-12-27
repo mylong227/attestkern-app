@@ -3,7 +3,7 @@
 // ③detector 对普通 JSONL 的预筛（不误判信封）；④ClaudeCode tool_result 文件路径真去重。
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -14,6 +14,7 @@ import { AuditSourceLoader } from '../src/apps/audit/AuditSourceLoader.ts';
 import { AuditSourceDetector } from '../src/apps/audit/AuditSourceDetector.ts';
 import { ClaudeCodeParser } from '../src/apps/audit/ClaudeCodeParser.ts';
 import type { AuditLoadedSource, AuditReport } from '../src/apps/audit/AuditTypes.ts';
+import { rmRfSync } from './helpers/RmRfSync.ts';
 
 /** 构造一份最小但结构完整的报告（经真实 builder 上链，可被 verifier 复核）。 */
 function makeReport(): AuditReport {
@@ -57,7 +58,7 @@ test('Info-1 报告原子写：落盘无 .tmp 残留，read 往返一致且链�
     assert.equal(back.report.records.length, report.records.length);
     assert.equal(new AuditReportVerifier().verify(back.report).ok, true);
   } finally {
-    rmSync(dir, { recursive: true, force: true });
+    rmRfSync(dir);
   }
 });
 
@@ -79,7 +80,7 @@ test('Info-2 超限文件在读入前被 stat 拒绝（不把 GB 级文件读进
       (AuditSourceLoader as unknown as { MAX_BYTES: number }).MAX_BYTES = original;
     }
   } finally {
-    rmSync(dir, { recursive: true, force: true });
+    rmRfSync(dir);
   }
 });
 

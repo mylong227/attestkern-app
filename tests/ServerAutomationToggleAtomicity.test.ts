@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 import { RoutineScheduler } from '../src/apps/daemon/RoutineScheduler.ts';
 import { ServerAutomations } from '../src/apps/server/services/ServerAutomations.ts';
+import { rmRfSync } from './helpers/RmRfSync.ts';
 
 test('server automation rejects a persisted cross-scope name conflict as corrupt and preserves its bytes', () => {
   const dir = mkdtempSync(join(tmpdir(), 'attestkern-automation-toggle-conflict-'));
@@ -35,7 +36,7 @@ test('server automation rejects a persisted cross-scope name conflict as corrupt
     assert.equal(quarantined.length, 1);
     assert.equal(readFileSync(join(dir, quarantined[0]!), 'utf8'), original, 'quarantine must preserve the original bytes');
   } finally {
-    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(dir);
   }
 });
 
@@ -74,6 +75,6 @@ test('server automation toggle updates in place, preserves lastRun and durable s
     assert.deepEqual(reopened.list(), automations.list(), 'durable row round-trips without a delete window');
     assert.equal(automations.setEnabled('missing', false), undefined);
   } finally {
-    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(dir);
   }
 });

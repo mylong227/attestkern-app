@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
@@ -8,6 +8,7 @@ import { OperationsRepository } from '../src/apps/server/operations/OperationsRe
 import { OperationService } from '../src/apps/server/operations/OperationService.ts';
 import { StorageRuntime } from '../src/apps/server/storage/StorageRuntime.ts';
 import { AppError } from '../src/apps/server/runtime/AppError.ts';
+import { rmRfSync } from './helpers/RmRfSync.ts';
 
 const scratch = (): string => mkdtempSync(join(tmpdir(), 'attestkern-operation-ledger-'));
 
@@ -53,7 +54,7 @@ test('start is idempotent on same digest, rejects changed input, and scopes read
       storage.close();
     }
   } finally {
-    rmSync(home, { recursive: true, force: true });
+    rmRfSync(home);
   }
 });
 
@@ -84,7 +85,7 @@ test('running work becomes needs_reconciliation after restart, never replayed', 
       storage.close();
     }
   } finally {
-    rmSync(home, { recursive: true, force: true });
+    rmRfSync(home);
   }
 });
 
@@ -146,7 +147,7 @@ test('idempotency keys are isolated per workspace while legacy unscoped rows rem
       storage.close();
     }
   } finally {
-    rmSync(home, { recursive: true, force: true });
+    rmRfSync(home);
   }
 });
 
@@ -193,7 +194,7 @@ test('service cancel reaches canceled only from runner completion, and reports b
       storage.close();
     }
   } finally {
-    rmSync(home, { recursive: true, force: true });
+    rmRfSync(home);
   }
 });
 
@@ -283,6 +284,6 @@ test('malformed persisted operation payloads fail with a stable typed error inst
       storage.close();
     }
   } finally {
-    rmSync(home, { recursive: true, force: true });
+    rmRfSync(home);
   }
 });

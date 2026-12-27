@@ -1,6 +1,7 @@
 // 附件图标与草稿构建：Composer 附件区用（与文件浏览器的图标语义略有差异，故独立成类）。
 
 import type { FileAttachment } from '../../types/Models.ts';
+import type { ImageAttachment } from './ChatMessageQueue.ts';
 import type { IconName } from '../kit/Icon.tsx';
 import type { ChatAttachmentKind } from '@attestkern/app-contracts';
 
@@ -88,5 +89,54 @@ export class AttachmentDraftFactory {
       previewUrl: kind === 'file' ? undefined : `data:${f.mediaType};base64,${f.data}`,
       size: f.size,
     };
+  }
+
+  /**
+   * 失败回执里的图片/文件附件 → 输入区草稿（「编辑后重发」原样回填，不丢图/文件）。
+   * 图片没有 name 字段，按序号补一个可读文件名供附件区显示。
+   * @param images 原始图片附件
+   * @param files 原始文件附件
+   * @param idBase 草稿 id 前缀（同一次回填内保持唯一）
+   * @returns 附件草稿清单
+   */
+  public static fromAttachments(
+    images: readonly ImageAttachment[],
+    files: readonly FileAttachment[],
+    idBase = 'att' + Date.now(),
+  ): AttachmentDraft[] {
+    const drafts: AttachmentDraft[] = [];
+    images.forEach((img, i) => {
+      const mediaType = img.mediaType ?? 'image/png';
+      const ext = mediaType.split('/')[1]?.split(';')[0] ?? 'png';
+      const previewUrl = img.url ?? (img.data === undefined ? undefined : `data:${mediaType};base64,${img.data}`);
+      drafts.push({
+        id: `${idBase}_img_${i}`,
+        name: `image_${i + 1}.${ext}`,
+        mediaType,
+        kind: 'image',
+        ...(img.data === undefined ? {} : { data: img.data }),
+        ...(img.url === undefined ? {} : { url: img.url }),
+        ...(previewUrl === undefined ? {} : { previewUrl }),
+      });
+    });
+    files.forEach((f, i) => {
+      const lower = (f.mediaType || '').toLowerCase();
+      const kind: AttachmentDraft['kind'] = lower.startsWith('image/')
+        ? 'image'
+        : lower.startsWith('video/')
+          ? 'video'
+          : 'file';
+      const previewUrl =
+        kind === 'file'
+          ? undefined
+          : (f.url ?? (f.data === undefined ? undefined : `data:${f.mediaType};base64,${f.data}`));
+      drafts.push({
+        ...f,
+        id: `${idBase}_file_${i}`,
+        kind,
+        ...(previewUrl === undefined ? {} : { previewUrl }),
+      });
+    });
+    return drafts;
   }
 }

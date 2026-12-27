@@ -1,28 +1,35 @@
-// 中栏头（截图式三栏壳）：会话标题 + 忙碌徽标 + 「对话 / 轨迹」视图切换。
-// 取代原全局 TopBar 在中栏的位置；移动端抽屉开关（左栏 / 右栏）也收编在这两枚仅窄屏显示的按钮里。
-// 视图切换是组件内局部状态吗——不是：视图由父组件（StreamView）持有，切到「轨迹」要换整个流区。
-// 纯展示组件（函数组件范式）：展示 + 回调，无内部状态、无副作用。
+// 任务头（设计 §5.1）：项目 chip + 任务标题（h1，可重命名）+ 唯一状态胶囊 + 阅读层切换。
+// 取代旧「标题 + 时长 + 忙碌徽标」的三份重复：状态与计时只在页头出现一次。
+// 兼容旧调用：未传 `status` 时保留旧的 duration / busy 渲染（组件测试与旧宿主仍可用）。
 
 import * as React from 'react';
 import { icon } from '../kit/Icon.tsx';
 import { PathJoiner } from '../models/PathJoiner.ts';
 import { t } from '../i18n/I18n.ts';
+import { TASK_PHASE } from '../models/TaskState.ts';
+import type { TaskStatusView } from '../models/TaskState.ts';
 
-/** 中栏视图（对话流 / 工具轨迹）。 */
+/** 中栏视图（对话流 / 证据轨迹）。 */
 export type ChatViewKind = 'chat' | 'trace';
 
 /** ChatHeader 组件的入参。 */
 export interface ChatHeaderProps {
-  /** 当前会话标题（未命名会话显示占位）。 */
+  /** 当前任务标题（未命名任务显示占位）。 */
   title: string;
-  /** 当前项目绝对路径（Codex 式「项目 / 线程」面包屑；空串不渲染项目段）。 */
+  /** 当前项目绝对路径（项目 chip；空串不渲染项目段）。 */
   projectPath?: string;
-  /** 回合进行中——显示忙碌徽标（诚实口径：有多少显示多少，不虚构后台任务数）。 */
+  /** 回合进行中（旧渲染路径的忙碌徽标；新路径以 status.running 为准）。 */
   busy: boolean;
-  /** 当前会话时长文案（形如「已完成，用时 4秒」；空串/缺省不渲染）。 */
+  /** 旧渲染路径：当前会话时长文案（未传 status 时使用）。 */
   duration?: string;
-  /** 时长展示态（running 高亮计时、done 常规）。 */
+  /** 旧渲染路径：时长展示态。 */
   durationState?: 'running' | 'done';
+  /** 新渲染路径：唯一状态胶囊视图（设计 §5.1）。 */
+  status?: TaskStatusView;
+  /** 重命名任务（Enter 保存、Esc 取消、空标题回退原值）。 */
+  onRename?: (title: string) => void;
+  /** 重命名编辑态的身份键（切会话即重置编辑框，防止旧草稿写到新任务；缺省退回 title）。 */
+  renameIdentity?: string;
   /** 当前视图。 */
   view: ChatViewKind;
   /** 切换视图。 */
@@ -39,20 +46,19 @@ export interface ChatHeaderProps {
   focusMode?: boolean;
   /** 进入 / 退出专注模式（与快捷键共用同一控制器方法）。 */
   onToggleFocus?: () => void;
+  /** 项目 chip 点击（新任务态可点切换项目；提供后 chip 渲染为按钮）。 */
+  onPickProject?: () => void;
 }
 
-/** 「对话 / 轨迹」两个视图的静态清单（渲染顺序即展示顺序）。 */
+/** 「对话 / 证据」两个阅读层的静态清单（渲染顺序即展示顺序）。 */
 const VIEWS: readonly { key: ChatViewKind; label: string }[] = [
   { key: 'chat', label: '对话' },
-  { key: 'trace', label: '轨迹' },
+  { key: 'trace', label: '证据' },
 ];
 
 /**
- * 「对话 / 轨迹」视图标签（WAI-ARIA Tabs：tablist / tab + aria-selected + roving tabindex）。
- *
- * 键盘模型（APG）：←/→/↑/↓ 环绕切换视图、Home/End 到首尾。视图切换会换整个流区，
- * 所以是**自动激活**（焦点与选中一起走），不做"先聚焦再 Enter"。
- *
+ * 「对话 / 证据」视图标签（WAI-ARIA Tabs：tablist / tab + aria-selected + roving tabindex）。
+ * 键盘模型（APG）：←/→/↑/↓ 环绕切换视图、Home/End 到首尾；自动激活。
  * @param props 当前视图与切换回调
  * @returns 标签组节点
  */
@@ -61,14 +67,8 @@ function ViewTabs(props: {
   onView: (v: ChatViewKind) => void;
 }): ReactElement {
   const { view, onView } = props;
-  /** 标签按钮引用：方向键要把焦点送到下一枚。 */
   const tabRefs = React.useRef<Array<HTMLButtonElement | null>>([]);
 
-  /**
-   * @param e 键盘事件
-   * @param index 当前标签下标
-   * @returns 无
-   */
   const onTabKey = (e: React.KeyboardEvent, index: number): void => {
     let next = index;
     if (e.key === 'ArrowRight' || e.key === 'ArrowDown') next = (index + 1) % VIEWS.length;
@@ -94,7 +94,6 @@ function ViewTabs(props: {
           }}
           role="tab"
           aria-selected={view === v.key ? 'true' : 'false'}
-          // 整组只有一个 Tab 落点（当前项）——WAI-ARIA Tabs 的 roving tabindex。
           tabIndex={view === v.key ? 0 : -1}
           className={'chat-tab' + (view === v.key ? ' active' : '')}
           onClick={() => onView(v.key)}
@@ -108,17 +107,103 @@ function ViewTabs(props: {
 }
 
 /**
- * 中栏头：标题行 + 视图标签（WAI-ARIA Tabs 的 tablist / tab + aria-selected）。
+ * 可重命名标题：默认展示 h1；hover/聚焦出现重命名入口，Enter 保存、Esc 取消。
+ * @param props 标题与提交回调
+ * @returns 标题区节点
+ */
+function TitleBlock(props: {
+  title: string;
+  fallback: string;
+  onRename?: (title: string) => void;
+}): ReactElement {
+  const { title, fallback, onRename } = props;
+  const [editing, setEditing] = React.useState(false);
+  const [draft, setDraft] = React.useState(title);
+  // Enter 提交后卸载输入框在部分浏览器仍会补一次 blur：用 ref 保证一次编辑只提交一回。
+  const editingRef = React.useRef(false);
+  React.useEffect(() => {
+    setDraft(title);
+  }, [title]);
+  const shown = title === '' ? fallback : title;
+  const startEdit = (): void => {
+    editingRef.current = true;
+    setDraft(title);
+    setEditing(true);
+  };
+  const cancelEdit = (): void => {
+    editingRef.current = false;
+    setDraft(title);
+    setEditing(false);
+  };
+  const commit = (): void => {
+    if (!editingRef.current) return;
+    editingRef.current = false;
+    const next = draft.trim();
+    setEditing(false);
+    if (next === '' || next === title) {
+      setDraft(title);
+      return;
+    }
+    onRename?.(next);
+  };
+  if (editing) {
+    return (
+      <input
+        className="chat-title-input"
+        aria-label={t('任务标题')}
+        value={draft}
+        autoFocus
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e: React.KeyboardEvent<HTMLInputElement>) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            commit();
+          } else if (e.key === 'Escape') {
+            e.preventDefault();
+            cancelEdit();
+          }
+        }}
+      />
+    );
+  }
+  return (
+    <div className="chat-title-wrap">
+      <h1 className="chat-title" title={shown}>
+        {shown}
+      </h1>
+      {onRename === undefined ? null : (
+        <button
+          type="button"
+          className="chat-rename"
+          aria-label={t('重命名任务')}
+          title={t('重命名任务')}
+          onClick={startEdit}
+        >
+          {icon('pencil', { size: 12 })}
+        </button>
+      )}
+    </div>
+  );
+}
+
+/**
+ * 任务头。
  * @param props 组件入参
- * @returns 中栏头节点
+ * @returns 任务头节点
  */
 export function ChatHeader(props: ChatHeaderProps): ReactElement {
   const { title, projectPath, busy, view, onView, onToggleLeft, onToggleRight, rightCollapsed } = props;
-  const { focusMode, onToggleFocus, onOpenSettings } = props;
+  const { focusMode, onToggleFocus, onOpenSettings, status, onRename, renameIdentity, onPickProject } = props;
   const project =
     projectPath === undefined || projectPath === '' ? '' : PathJoiner.basename(projectPath);
+  const showTabs = status === undefined ? true : status.showTabs;
+  const fallback =
+    status !== undefined && (status.phase === TASK_PHASE.NEW || status.phase === TASK_PHASE.DRAFT)
+      ? t('新任务')
+      : t('新会话');
   return (
-    <div className="chat-head">
+    <div className={'chat-head' + (status?.running === true ? ' is-running' : '')}>
       {onToggleLeft === undefined ? null : (
         <button
           className="iconbtn mob-only"
@@ -139,7 +224,20 @@ export function ChatHeader(props: ChatHeaderProps): ReactElement {
           {icon('gear', { size: 16 })}
         </button>
       )}
-      {project === '' ? null : (
+      {project === '' && onPickProject === undefined ? null : project === '' ? (
+        // 新任务态且尚未选择项目（设计 §4.2）：页头给出「未选择项目」入口，不假装可发送。
+        <button
+          type="button"
+          className="chat-project chat-project--none"
+          title={t('未选择项目')}
+          onClick={onPickProject}
+        >
+          <span className="chat-project-ico" aria-hidden="true">
+            {icon('folder', { size: 14 })}
+          </span>
+          {t('未选择项目')}
+        </button>
+      ) : onPickProject === undefined ? (
         <span className="chat-project" title={projectPath}>
           <span className="chat-project-ico" aria-hidden="true">
             {icon('folder', { size: 14 })}
@@ -149,29 +247,69 @@ export function ChatHeader(props: ChatHeaderProps): ReactElement {
             {' / '}
           </span>
         </span>
-      )}
-      <div className="chat-title" title={title}>
-        {title === '' ? t('新会话') : title}
-      </div>
-      {props.duration === undefined || props.duration === '' ? null : (
-        <span
-          className={
-            'chat-duration' +
-            (props.durationState === 'running' ? ' chat-duration-running' : '')
-          }
-          role="status"
-          aria-live="off"
+      ) : (
+        // 新任务态的项目 chip：可点切换项目（title 给完整绝对路径）。
+        <button
+          type="button"
+          className="chat-project"
+          title={t('切换项目（当前：{path}）', { path: projectPath ?? '' })}
+          onClick={onPickProject}
         >
-          {props.duration}
-        </span>
+          <span className="chat-project-ico" aria-hidden="true">
+            {icon('folder', { size: 14 })}
+          </span>
+          {project}
+          <span className="chat-slash" aria-hidden="true">
+            {' / '}
+          </span>
+        </button>
       )}
-      {busy ? (
-        <span className="chat-busy" role="status">
-          <span className="wi-dot" aria-hidden="true"></span>{t('任务进行中')}
-        </span>
-      ) : null}
+      <TitleBlock
+        key={renameIdentity ?? title}
+        title={title}
+        fallback={fallback}
+        {...(onRename === undefined ? {} : { onRename })}
+      />
+      {status === undefined ? (
+        <>
+          {props.duration === undefined || props.duration === '' ? null : (
+            <span
+              className={
+                'chat-duration' +
+                (props.durationState === 'running' ? ' chat-duration-running' : '')
+              }
+              role="status"
+              aria-live="off"
+            >
+              {props.duration}
+            </span>
+          )}
+          {busy ? (
+            <span className="chat-busy" role="status">
+              <span className="wi-dot" aria-hidden="true"></span>{t('任务进行中')}
+            </span>
+          ) : null}
+        </>
+      ) : (
+        <>
+          <span
+            className={'chat-pill chat-pill--' + status.tone + (status.running ? ' is-run' : '')}
+            role="status"
+            aria-live="off"
+          >
+            {status.running ? <span className="chat-pill-dot wi-dot" aria-hidden="true"></span> : null}
+            <span className="chat-pill-label">{status.label}</span>
+            {status.time === '' ? null : <span className="chat-pill-time">{status.time}</span>}
+          </span>
+          {status.failures > 0 ? (
+            <span className="chat-pill chat-pill--err" title={t('本轮有 {n} 个步骤失败', { n: status.failures })}>
+              {t('{n} 个步骤失败', { n: status.failures })}
+            </span>
+          ) : null}
+        </>
+      )}
       <span className="flex-spacer" aria-hidden="true"></span>
-      <ViewTabs view={view} onView={onView} />
+      {showTabs ? <ViewTabs view={view} onView={onView} /> : null}
       <span className="flex-spacer" aria-hidden="true"></span>
       {onToggleFocus === undefined ? null : (
         <button
@@ -190,9 +328,6 @@ export function ChatHeader(props: ChatHeaderProps): ReactElement {
       )}
       {onToggleRight === undefined ? null : (
         <button
-          // 2026-10-21（用户按截图「按钮去掉换成小箭头形式」）：原来是 `columns` 图标 + `.active`
-          // 的淡色底块，看着像一枚「选中态视图」；它其实是「把右栏推到右边 / 拉回来」的开关，
-          // 故改成与左栏「«」、右栏头「»」同源的**纯字形小箭头**，也不再加 `.active` 底块。
           className="iconbtn chat-panel-toggle"
           title={rightCollapsed ? t('展开功能面板（Ctrl/Cmd+Shift+E）') : t('收起功能面板（Ctrl/Cmd+Shift+E）')}
           aria-label={rightCollapsed ? t('展开功能面板') : t('收起功能面板')}
@@ -202,6 +337,7 @@ export function ChatHeader(props: ChatHeaderProps): ReactElement {
           {rightCollapsed ? '«' : '»'}
         </button>
       )}
+      {status?.running === true ? <span className="chat-progress" aria-hidden="true" /> : null}
     </div>
   );
 }

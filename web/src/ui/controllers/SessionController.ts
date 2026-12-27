@@ -1,3 +1,4 @@
+import { errorMessageOf } from '../../core/ErrorText.ts';
 import { UI_TUNABLES } from '../../config/RuntimeConfig.ts';
 // 会话 / 事件 / 文件相关控制器（C3 拆分，标准 class 方式）。
 // 承接原 useAppController 中与会话、事件流、工具结果、文件预览、钻取、抽屉相关的回调，
@@ -171,6 +172,10 @@ export class SessionController {
     }
     if (ev.type === 'assistant' || ev.type === 'reasoning') {
       this.host.patch({ activeTool: null });
+    }
+    // 即时任务卡（设计 §4.3）：服务端 user 事件到达后由真实事件接管，本地占位卡退场。
+    if (ev.type === 'user') {
+      this.host.patch((s) => (s.pendingPrompt === null ? {} : { pendingPrompt: null }));
     }
     this.host.patch((s) => this.services.reducers.ingestEvent(s, ev));
     // 面板数据（指标/审计/治理/回滚/记忆…）跟随回合推进：语义事件后去抖 +1，不随 token 增量抖动。
@@ -410,6 +415,7 @@ export class SessionController {
         historyHasMore: r.hasMore === true,
         oldestEventId: items[0]?.id ?? null,
         historyLoading: false,
+        loadError: null,
       });
       // 记录「busy 来自远端回合」的线程：打开空闲会话时也要清掉旧记录，
       // 否则上一线程的收尾检测会误伤当前视图。
@@ -424,7 +430,10 @@ export class SessionController {
     } catch (e) {
       // 已被更新的请求取代：这条失败属于用户已经离开的加载，不该弹到新视图上。
       if (generation !== this.loadGeneration) return;
-      this.services.toast(t('加载会话失败：{msg}', { msg: (e as Error).message }), 'err');
+      const msg = (e as Error).message || t('未知错误');
+      // 历史读取失败不能伪装成空态（设计 §6）：保留已有内容，记录失败原因供错误块重试。
+      this.host.patch({ loadError: msg });
+      this.services.toast(t('加载会话失败：{msg}', { msg }), 'err');
     }
   }
 
@@ -530,6 +539,11 @@ export class SessionController {
       historyHasMore: false,
       oldestEventId: null,
       historyLoading: false,
+      pendingPrompt: null,
+      outcome: null,
+      stopPending: false,
+      failure: null,
+      loadError: null,
     });
     // 新视图没有「远端在跑」的概念（loadThread 会按新线程重记）。
     this.remoteBusyThread = null;
@@ -549,6 +563,26 @@ export class SessionController {
     this.advanceWorkspaceEpoch();
     this.newSession();
     void this.refreshSessions();
+  }
+
+  /**
+   * 新任务页头的项目 chip 切换（设计 §4.2）：选中目录 → 加入项目清单并切换工作区 →
+   * 复用 `onWorkspaceSwitched` 的同一收口（推进代数让侧栏/文件树重取 + 清当前视图）。
+   * 仅新任务态暴露入口；已有任务的页头 chip 不提供切换（不打断进行中的上下文）。
+   * @param path 项目绝对路径
+   * @returns 是否切换成功
+   */
+  public async switchProjectFromHeader(path: string): Promise<boolean> {
+    try {
+      await this.services.api.workspace.addWorkspace(path);
+      await this.services.api.workspace.switchWorkspace(path);
+    } catch (e) {
+      this.services.toast(t('切换失败：{msg}', { msg: errorMessageOf(e) }), 'err');
+      return false;
+    }
+    this.onWorkspaceSwitched();
+    this.services.toast(t('已切换项目'));
+    return true;
   }
 
   /**

@@ -26,6 +26,8 @@ export interface WorkspaceChangeBrief {
   readonly source: string;
   /** 当前分支（非 git 时 undefined）。 */
   readonly branch?: string;
+  /** 变更文件总数（服务端返回的清单长度；首页行列表另有展示上限）。 */
+  readonly total: number;
   /** 变更文件（最多保留前 6 条，够首页展示）。 */
   readonly files: readonly WorkspaceChangeRow[];
 }
@@ -38,6 +40,8 @@ export interface WorkspaceChangeState {
   readonly brief: WorkspaceChangeBrief | undefined;
   /** 失败原因（成功清空）。 */
   readonly error: string | null;
+  /** 重新读取（错误块的重试入口）。 */
+  readonly reload: () => void;
 }
 
 /** 首页最多展示的变更行数。 */
@@ -69,6 +73,8 @@ function toBrief(value: unknown): WorkspaceChangeBrief | undefined {
   }
   return {
     source: typeof record['source'] === 'string' ? record['source'] : 'unknown',
+    // 总数取自服务端清单原长（截断展示不影响计数；收束事实行要报真数）。
+    total: rawFiles.length,
     ...(typeof record['branch'] === 'string' && record['branch'] !== ''
       ? { branch: record['branch'] }
       : {}),
@@ -76,21 +82,38 @@ function toBrief(value: unknown): WorkspaceChangeBrief | undefined {
   };
 }
 
+/** 可选取数开关（对话页收束事实行只在任务收束后取数；右栏挂载时恒取）。 */
+export interface WorkspaceChangeOpts {
+  /** false 时跳过取数（保持 idle，不发 RPC）。 */
+  readonly enabled?: boolean;
+}
+
 /**
  * 取当前工作区的变更概览。
  * @param api API 客户端（控制器单例，身份稳定）
  * @param workspaceEpoch 项目身份代数（变化即重取）
+ * @param opts 可选开关：enabled=false 不取数
  * @returns 加载 / 结果 / 错误
  */
 export function useWorkspaceChangeBrief(
   api: ApiClient,
   workspaceEpoch: number,
+  opts?: WorkspaceChangeOpts,
 ): WorkspaceChangeState {
-  const [loading, setLoading] = React.useState(true);
+  const enabled = opts?.enabled !== false;
+  const [loading, setLoading] = React.useState(enabled);
   const [brief, setBrief] = React.useState<WorkspaceChangeBrief | undefined>(undefined);
   const [error, setError] = React.useState<string | null>(null);
+  const [reloadKey, setReloadKey] = React.useState(0);
 
   React.useEffect(() => {
+    if (!enabled) {
+      // 取数开关从 true 关到 false 时必须把 loading 一起收掉：
+      // 否则禁用期间没有任何请求会 resolve/reject，loading 会永远停在 true（假「加载中」）。
+      setLoading(false);
+      setError(null);
+      return;
+    }
     let alive = true;
     setLoading(true);
     setError(null);
@@ -109,7 +132,7 @@ export function useWorkspaceChangeBrief(
     return () => {
       alive = false;
     };
-  }, [api, workspaceEpoch]);
+  }, [api, workspaceEpoch, reloadKey, enabled]);
 
-  return { loading, brief, error };
+  return { loading, brief, error, reload: () => setReloadKey((n) => n + 1) };
 }

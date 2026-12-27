@@ -11,10 +11,12 @@ import type {
   TurnRunResult,
 } from '../../types/Models.ts';
 import type { ToolResultView } from '../Shared.ts';
+import type { TaskFailure, TaskOutcome } from '../Shared.ts';
 import type { SessionController } from './SessionController.ts';
 import { MethodBinder } from './MethodBinder.ts';
 import { EventFields } from '../models/EventFields.ts';
 import { MessageQuote } from '../models/MessageQuote.ts';
+import { AttachmentDraftFactory, type AttachmentDraft } from '../models/AttachmentIcon.ts';
 import { ComposerOptions } from '../models/ComposerOptions.ts';
 import { RpcError, INVALID_PARAMS_CODE, SERVER_WAIT_TIMEOUT_CODE } from '../../core/RpcError.ts';
 import { ConfigEnums } from '../../core/ConfigEnums.ts';
@@ -23,6 +25,7 @@ import type { RpcParamsOf } from '@attestkern/app-contracts';
 import { t } from '../i18n/I18n.ts';
 import { desktopBridge, notifyDesktop } from '../../core/desktop/DesktopBridge.ts';
 import { ChatQueueController } from './ChatQueueController.ts';
+import { PENDING_PHASE } from '../models/TaskState.ts';
 import type { ImageAttachment } from '../models/ChatMessageQueue.ts';
 import { OperationKey } from '../../core/transport/OperationKey.ts';
 import { RequestPolicy } from '../../core/transport/RequestPolicy.ts';
@@ -63,6 +66,8 @@ interface ComposerRun {
   operationKey?: string;
   /** 终止本回合「等待操作终态」的循环；只结束等待/轮询，不取消已提交操作。 */
   waitAbort?: AbortController;
+  /** 最近一次观察到的操作终态快照（失败分类 / 是否可重试用）。 */
+  terminal?: OperationView;
 }
 
 /** 输入框 / 发送控制器：单一职责，仅供 App 组合使用。 */
@@ -87,6 +92,8 @@ export class ComposerController {
   private newRunKey: string | null = null;
   /** 队列模式协作件（队列真相 / 暂停态 / 聊天模式偏好，见 ChatQueueController）。 */
   private readonly queueController: ChatQueueController;
+  /** 「正在停止」超时定时器：取消发出后 8s 未到终态转结果未知（设计 R8）。 */
+  private stopTimer: ReturnType<typeof setTimeout> | null = null;
 
   /**
    * 构造并绑定对外回调。
@@ -328,6 +335,20 @@ export class ComposerController {
       waitAbort: new AbortController(),
     };
     this.runs.set(key, run);
+    // 即时任务卡（设计 §4.3 T0）：同步落本地占位卡 + 清上一轮失败/结果态；服务端 user 事件到达后由真实事件接管。
+    this.host.patch({
+      pendingPrompt: {
+        text: prompt,
+        images: images.length,
+        files: files.map((f) => f.name),
+        at: Date.now(),
+        phase: PENDING_PHASE.SUBMITTING,
+      },
+      outcome: null,
+      failure: null,
+      stopPending: false,
+      loadError: null,
+    });
     // 新回合：开一份干净的流式缓冲（上一个回合的残留在 flushStream/discard 时已释放）。
     // 只在没有别的回合在跑时清空/开缓冲：并行时清空会把另一个会话正在展示的正文抹掉。
     if (this.runs.size === 1) {
@@ -353,10 +374,14 @@ export class ComposerController {
       // 视图已换掉时也不写错误提示：那条报错属于用户已离开的回合，写进去只会让新视图莫名多出一条 system 事件。
       if (!run.abortRequested && run.waitAbort?.signal.aborted !== true && this.sessions.viewAttachment.epoch() === run.epoch) {
         const msg = (e as Error).message || t('未知错误');
+        const { failure, outcome } = this.taskFailureOf(run, e, prompt, images, files);
         // 错误不再弹窗阻断，而是写进对话流作为 system 提示 + toast，页面保持可用。
         this.services.toast(t('运行失败：{msg}', { msg }), 'err');
         this.host.patch((s) => ({
           events: [...s.events, this.systemNote(t('运行失败：{msg}{hint}', { msg, hint: ComposerController.failureHint(e) }))],
+          pendingPrompt: s.pendingPrompt === null ? null : { ...s.pendingPrompt, phase: PENDING_PHASE.FAILED },
+          failure,
+          outcome,
         }));
       }
     } finally {
@@ -368,10 +393,134 @@ export class ComposerController {
       const ownsView = this.sessions.viewAttachment.epoch() === run.epoch;
       this.syncRunState();
       if (ownsView) this.settleView(aborted, run);
+      if (aborted) this.settleStopped();
       // 队列模式：本回合结束后立刻续发下一条（暂停态 / 别的会话的项不发；
       // 只在收口的是当前视图时续发，后台会话结束不替当前视图开跑）。
       if (ownsView) this.queueController.drain();
     }
+  }
+
+  /**
+   * 把失败/未知归因为任务级回执（设计 §6.1 / §6.2）。
+   * @param run 收口的回合
+   * @param error 抛出错
+   * @param prompt 原始提交文本
+   * @param images 原始图片附件（提交级失败的重试要原样重发）
+   * @param files 原始文件附件（同上）
+   * @returns 回执、结果形态（canceled/interrupted/unknown/failed 与服务端状态对齐 §6.1）
+   */
+  private taskFailureOf(
+    run: ComposerRun,
+    error: unknown,
+    prompt: string,
+    images: readonly ImageAttachment[],
+    files: readonly FileAttachment[],
+  ): { failure: TaskFailure; outcome: TaskOutcome } {
+    const msg = (error as Error).message || t('未知错误');
+    const terminal = run.terminal;
+    const state = terminal?.state;
+    const effect = terminal?.error?.effect;
+    const transient = RequestPolicy.isTransientFailure(error);
+    const unknown =
+      state === OPERATION_VIEW_STATES.needsReconciliation ||
+      (run.operationId !== undefined && state === undefined && transient);
+    // 附件原样进回执：提交级失败的重试 send() 要带上（不丢图/文件）。
+    const attachments = {
+      ...(images.length > 0 ? { images: [...images] } : {}),
+      ...(files.length > 0 ? { files: [...files] } : {}),
+    };
+    if (unknown) {
+      return {
+        failure: {
+          scope: 'turn',
+          unknown: true,
+          message: t('结果未知：任务可能仍在后台继续，或已产生副作用'),
+          detail: msg,
+          retryable: false,
+          ...(run.operationId === undefined ? {} : { operationId: run.operationId }),
+          prompt,
+          ...attachments,
+          at: Date.now(),
+        },
+        outcome: 'unknown',
+      };
+    }
+    const retryable =
+      state === OPERATION_VIEW_STATES.interrupted
+        ? true
+        : state === OPERATION_VIEW_STATES.failed
+          ? effect === 'none'
+          : run.operationId === undefined;
+    // 服务端状态对齐 §6.1 的胶囊专名：canceled/interrupted 不落「运行失败」。
+    const outcome: TaskOutcome =
+      state === OPERATION_VIEW_STATES.canceled
+        ? 'canceled'
+        : state === OPERATION_VIEW_STATES.interrupted
+          ? 'interrupted'
+          : 'failed';
+    return {
+      failure: {
+        scope: run.operationId === undefined ? 'submit' : 'turn',
+        message: msg,
+        detail: errorMessageOf(error),
+        retryable,
+        ...(run.operationId === undefined ? {} : { operationId: run.operationId }),
+        prompt,
+        ...attachments,
+        at: Date.now(),
+      },
+      outcome,
+    };
+  }
+
+  /** 清理停止确认定时器（收尾/重试/退出时调用）。 */
+  private clearStopTimer(): void {
+    if (this.stopTimer !== null) {
+      clearTimeout(this.stopTimer);
+      this.stopTimer = null;
+    }
+  }
+
+  /** 卸载清理：8s 停止确认超时不得在控制器销毁后继续 patch 状态。 */
+  public dispose(): void {
+    this.clearStopTimer();
+  }
+
+  /** 进入「正在停止」：8s 未到终态转结果未知（设计 R8），不悄悄假称已停止。 */
+  private beginStopping(): void {
+    this.clearStopTimer();
+    this.stopTimer = setTimeout(() => {
+      this.stopTimer = null;
+      if (!this.host.getState().stopPending) return;
+      const f = this.host.getState().failure;
+      // 原话回执：编辑后重发要从这里拿内容（failure.prompt 缺位时退回末条用户消息）。
+      const prompt = f?.prompt ?? this.lastUserMessage()?.text ?? '';
+      this.host.patch({
+        stopPending: false,
+        outcome: 'unknown',
+        failure: {
+          scope: 'turn',
+          unknown: true,
+          message: t('结果未知：停止尚未得到确认，任务可能已停止或仍在继续'),
+          detail: t('停止请求超时（8 秒）'),
+          retryable: false,
+          ...(f?.operationId === undefined ? {} : { operationId: f.operationId }),
+          ...(prompt === '' ? {} : { prompt }),
+          at: Date.now(),
+        },
+      });
+    }, 8_000);
+    this.host.patch({ stopPending: true });
+  }
+
+  /** 停止收尾：清除「正在停止」，写入已停止/结果未知。 */
+  private settleStopped(): void {
+    this.clearStopTimer();
+    if (!this.host.getState().stopPending) return;
+    this.host.patch((s) => ({
+      stopPending: false,
+      outcome: s.outcome === 'unknown' ? 'unknown' : 'stopped',
+    }));
   }
 
   /**
@@ -441,16 +590,26 @@ export class ComposerController {
     }
     // 用户已中止但等待先被终态解除：仍按中止收口（不再补最终正文）。
     if (run.abortRequested || signal?.aborted) throw new Error(t('已中止（用户中断）。'));
-    return this.outcomeOf(terminal);
+    return this.outcomeOf(terminal, run);
   }
 
-  private outcomeOf(operation: OperationView): TurnRunResult {
+  private outcomeOf(operation: OperationView, run?: ComposerRun): TurnRunResult {
+    if (run !== undefined) run.terminal = operation;
     // 观察到终态即释放幂等登记（含没有注入 OperationStore 的兼容轮询路径），下一回合用新键。
     OperationKey.settle(operation.id);
     if (operation.state === OPERATION_VIEW_STATES.succeeded) {
       const result = operation.result as Partial<TurnRunResult> | undefined;
       if (result !== undefined && typeof result === 'object' && typeof result.threadId === 'string') return result as TurnRunResult;
       throw new Error(t('操作成功但缺少回合结果'));
+    }
+    if (operation.state === OPERATION_VIEW_STATES.needsReconciliation) {
+      throw new Error(t('结果未知：任务可能仍在后台继续，或已产生副作用'));
+    }
+    if (operation.state === OPERATION_VIEW_STATES.interrupted) {
+      throw new Error(operation.error?.message ?? t('已中断'));
+    }
+    if (operation.state === OPERATION_VIEW_STATES.canceled) {
+      throw new Error(operation.error?.message ?? t('已取消'));
     }
     throw new Error(operation.error?.message ?? t('操作未完成：{state}', { state: operation.state }));
   }
@@ -566,6 +725,11 @@ export class ComposerController {
       return;
     }
     if (result.ok && result.action === INTERJECT_ACTION.steered) {
+      // 持久回执（A10）：结果不只活在 toast 里——写一条 system 旁白进对话流，
+      // 用户回看本轮时能看到「这条插话发生了什么」。视图已切走则不写（避免污染新视图）。
+      if (this.sessions.viewAttachment.epoch() === owner.draftEpoch) {
+        this.host.patch((s) => ({ events: [...s.events, this.systemNote(t('插话已并入当前任务，下一步生效。'))] }));
+      }
       this.services.toast(t('已并入当前任务，下一步生效'), 'info');
       return;
     }
@@ -578,6 +742,9 @@ export class ComposerController {
       }
       this.queueController.enqueue(prompt, images, files, true, owner);
       if (this.sessions.viewAttachment.epoch() === owner.draftEpoch) {
+        this.host.patch((s) => ({
+          events: [...s.events, this.systemNote(t('检测到新任务：当前任务已中断，插话将作为新任务开始。'))],
+        }));
         this.services.toast(t('检测到新任务，已中断当前任务并转入新任务'), 'info');
       }
       return;
@@ -609,6 +776,7 @@ export class ComposerController {
       void this.sessions.refreshSessions();
       this.services.navigate({ threadId: res.threadId });
     }
+    this.host.patch({ pendingPrompt: null, failure: null, stopPending: false, outcome: 'completed' });
     this.host.patch((s) => ({ events: this.services.reducers.appendFinalText(s.events, res.finalText) }));
     this.host.patch((s) =>
       s.streamText === '' ? {} : { streamText: '', finalizedStreamText: s.streamText },
@@ -638,7 +806,13 @@ export class ComposerController {
       this.queueController.pauseIfPending(threadId);
       this.host.patch({ busy: false, streamOwnedByView: false });
       this.settleView(true, null);
-      void this.services.api.threads.abortTurn(threadId).catch(() => {});
+      this.beginStopping();
+      // 只有确认（resolve）才收口为「已停止」；请求被拒（网络断等）不收口，
+      // 留给 8s 超时转「结果未知」——取消失败不得静默假称成功（设计 A11）。
+      void this.services.api.threads
+        .abortTurn(threadId)
+        .then(() => this.settleStopped())
+        .catch(() => {});
       return;
     }
     if (viewRun.abortRequested) return;
@@ -660,6 +834,7 @@ export class ComposerController {
     if (this.newRunKey === viewRun.key) this.newRunKey = null;
     this.syncRunState();
     this.settleView(true, viewRun);
+    this.beginStopping();
     // 带上当前 threadId：服务端允许多回合并行，不带 id 会退化成「取消全部在跑回合」
     // （2026-09-22 修：此前不带 id，并发会话下会误停别的会话）。
     void this.services.api
@@ -705,6 +880,11 @@ export class ComposerController {
     this.host.patch((s) => ({
       activeTool: null,
       liveInputs: [],
+      // 失败收尾保留占位卡（catch 里已把 phase 写成 FAILED）：左栏「未开始 · 发送失败」
+      // 占位行与中栏失败块都依赖它；成功 / 中止（failure 为 null）才清——真实行接管。
+      // 此前无条件清 null，会把 catch 刚写的 FAILED 覆盖掉（同一同步批次后者赢），
+      // 「发送失败」占位行从未真正显示过。
+      pendingPrompt: s.failure === null ? null : s.pendingPrompt,
       // 已流出的半截正文收口为「已定稿」（避免它再被当成流式内容重播），并清空流式缓冲。
       finalizedStreamText: s.streamText === '' ? s.finalizedStreamText : s.streamText,
       streamText: '',
@@ -760,15 +940,29 @@ export class ComposerController {
    * @param text 要填入输入框的文本
    * @returns 无
    */
-  public seedDraft(text: string): void {
+  public seedDraft(
+    text: string,
+    opts?: {
+      readonly append?: boolean;
+      readonly attachments?: readonly AttachmentDraft[];
+    },
+  ): void {
     const trimmed = text.trim();
-    if (trimmed === '') {
-      // fail-closed：空文本不写状态（否则用户看到"点了没反应"，却查不出原因）。
+    const seedAttachments = opts?.attachments;
+    if (trimmed === '' && (seedAttachments === undefined || seedAttachments.length === 0)) {
+      // fail-closed：空文本且无附件不写状态（否则用户看到"点了没反应"，却查不出原因）。
       this.services.toast(t('示例内容为空，已忽略'), 'err');
       return;
     }
     this.host.patch((s) => ({
-      composerSeed: { text: trimmed, nonce: (s.composerSeed?.nonce ?? 0) + 1 },
+      // 仅起点示例（显式传 append）在已有草稿时追加；引用 / 编辑重发 / 从此处重开
+      // 都走**替换**——回填的是"要发送的原文"，拼在旧草稿后面会发出拼凑内容。
+      composerSeed: {
+        text: trimmed,
+        nonce: (s.composerSeed?.nonce ?? 0) + 1,
+        ...(opts?.append === true ? { append: true } : {}),
+        ...(seedAttachments === undefined ? {} : { attachments: [...seedAttachments] }),
+      },
     }));
   }
 
@@ -801,6 +995,162 @@ export class ComposerController {
     }
     this.host.patch((s) => ({ composerSeed: { text: last.text, nonce: (s.composerSeed?.nonce ?? 0) + 1 } }));
     this.services.toast(t('已填回输入框，编辑后回车重发'), 'info');
+  }
+
+  /**
+   * 重试本轮（设计 §6.1 / §7.2）：尚无 operationId 的提交失败复用原 start 幂等键重发；
+   * 已受理的失败/中断只走 `operations.retry(id)` 生成新操作，绝不用旧终态键重放。
+   * @returns 异步完成
+   */
+  public async retryTask(): Promise<void> {
+    const s = this.host.getState();
+    const f = s.failure;
+    if (f === null || s.busy || s.stopPending === true || !f.retryable) return;
+    const prompt = f.prompt ?? '';
+    if (f.scope === 'submit' || f.operationId === undefined) {
+      this.host.patch({ failure: null, pendingPrompt: null, outcome: null });
+      // 复用原 start 幂等键重发：原话 + 原附件原样重投（不丢图/文件）。
+      await this.send(prompt, [...(f.images ?? [])], [...(f.files ?? [])]);
+      return;
+    }
+    const ops = this.services.api.operations;
+    if (typeof ops?.retry !== 'function') {
+      this.services.toast(t('当前服务端不支持重试本轮'), 'err');
+      return;
+    }
+    this.clearStopTimer();
+    this.host.patch({ failure: null, outcome: null, stopPending: false });
+    try {
+      const next = await ops.retry(f.operationId);
+      await this.followRetried(next, prompt, [...(f.images ?? [])], [...(f.files ?? [])]);
+    } catch (e) {
+      const msg = errorMessageOf(e);
+      this.host.patch({
+        failure: { ...f, message: msg, detail: msg, at: Date.now() },
+        outcome: 'failed',
+      });
+      this.services.toast(t('重试失败：{msg}', { msg }), 'err');
+    }
+  }
+
+  /**
+   * 跟随重试创建的新操作直到终态（与 runRound 同一套收尾口径）。
+   * @param op 重试得到的操作快照
+   * @param prompt 原提交文本
+   * @param images 原图片附件（即时任务卡如实显示附件数）
+   * @param files 原文件附件（同上）
+   * @returns 异步完成
+   */
+  private async followRetried(
+    op: OperationView,
+    prompt: string,
+    images: readonly ImageAttachment[] = [],
+    files: readonly FileAttachment[] = [],
+  ): Promise<void> {
+    const threadId = op.sessionId ?? this.viewThreadId() ?? this.newThreadId();
+    const epoch = this.sessions.viewAttachment.attach(threadId);
+    const run: ComposerRun = {
+      key: threadId,
+      threadId,
+      epoch,
+      abortRequested: false,
+      abortNoted: false,
+      waitAbort: new AbortController(),
+      operationId: op.id,
+    };
+    this.runs.set(threadId, run);
+    this.host.patch({
+      currentThreadId: threadId,
+      // 即时任务卡如实带原附件（turn 级重试不丢图/文件的可见性；submit 级走 send 原路）。
+      pendingPrompt: {
+        text: prompt,
+        images: images.length,
+        files: files.map((f) => f.name),
+        at: Date.now(),
+        phase: PENDING_PHASE.SUBMITTING,
+      },
+      outcome: null,
+      failure: null,
+    });
+    this.syncRunState();
+    try {
+      this.operations()?.track(op.id);
+      this.operations()?.apply(op);
+      const res = await this.awaitOperation(op.id, run);
+      if (run.abortRequested) return;
+      if (this.sessions.viewAttachment.epoch() !== run.epoch) return;
+      this.applySuccess(res, prompt, []);
+    } catch (e) {
+      if (!run.abortRequested && run.waitAbort?.signal.aborted !== true && this.sessions.viewAttachment.epoch() === run.epoch) {
+        const msg = (e as Error).message || t('未知错误');
+        // 原附件进回执：二次重试时即时任务卡与重试载荷不丢图/文件（与 runRound 同口径）。
+        const { failure, outcome } = this.taskFailureOf(run, e, prompt, images, files);
+        this.services.toast(t('运行失败：{msg}', { msg }), 'err');
+        this.host.patch((s) => ({
+          events: [...s.events, this.systemNote(t('运行失败：{msg}{hint}', { msg, hint: ComposerController.failureHint(e) }))],
+          pendingPrompt: s.pendingPrompt === null ? null : { ...s.pendingPrompt, phase: PENDING_PHASE.FAILED },
+          failure,
+          outcome,
+        }));
+      }
+    } finally {
+      const aborted = run.abortRequested;
+      if (this.runs.get(run.key) === run) this.runs.delete(run.key);
+      this.syncRunState();
+      const ownsView = this.sessions.viewAttachment.epoch() === run.epoch;
+      if (ownsView) this.settleView(aborted, run);
+      if (aborted) this.settleStopped();
+      if (ownsView) this.queueController.drain();
+    }
+  }
+
+  /**
+   * 刷新结果未知/待核对状态（设计 §6.1）：只读取最新快照并如实播报，不承诺能收敛为终态。
+   * @returns 异步完成
+   */
+  public async refreshTaskState(): Promise<void> {
+    const f = this.host.getState().failure;
+    if (f === null) return;
+    const id = f.operationId;
+    const ops = this.services.api.operations;
+    if (id === undefined || typeof ops?.get !== 'function') {
+      // 没有回执就没有可读的快照：如实说明，不假称「已读取」。
+      this.services.toast(t('当前失败没有可查询的操作回执'), 'info');
+      return;
+    }
+    try {
+      const op = await ops.get(id);
+      const time = new Date().toLocaleTimeString();
+      if (op.state === OPERATION_VIEW_STATES.needsReconciliation) {
+        this.host.patch({
+          failure: {
+            ...f,
+            message: t('结果未知 · 仍待核对'),
+            detail: t('状态来源：操作回执 · 已重新读取（{time}）；服务端仍待核对', { time }),
+            retryable: false,
+            at: Date.now(),
+          },
+          outcome: 'unknown',
+        });
+        this.services.toast(t('已重新读取最新状态'), 'info');
+        return;
+      }
+      this.services.toast(t('已重新读取最新状态：{state}', { state: op.state }), 'info');
+    } catch (e) {
+      this.services.toast(t('刷新状态失败：{msg}', { msg: errorMessageOf(e) }), 'err');
+    }
+  }
+
+  /**
+   * 失败后「编辑重发」：把原提交文本与图片/文件附件一并回填到指令台，
+   * 由用户确认/修改后再发送（不自动重投、不丢附件）。
+   * @returns 无
+   */
+  public editFailurePrompt(): void {
+    const f = this.host.getState().failure;
+    if (f === null) return;
+    const attachments = AttachmentDraftFactory.fromAttachments(f.images ?? [], f.files ?? []);
+    this.seedDraft(f.prompt ?? '', { attachments });
   }
 
   /**

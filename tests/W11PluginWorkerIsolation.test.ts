@@ -79,6 +79,21 @@ test('W11 不可信已安装插件在独立 Worker 进程执行：崩溃不带�
     else process.env['ATTESTKERN_PLUGIN_REQUIRE_OS_SANDBOX'] = previousSandbox;
     if (previousPermission === undefined) delete process.env['ATTESTKERN_PLUGIN_WORKER_PERMISSION'];
     else process.env['ATTESTKERN_PLUGIN_WORKER_PERMISSION'] = previousPermission;
-    rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    // Windows 收尾（EBUSY 实测）：worker 子进程的 cwd 是插件目录（kernel spawnWorker 固定
+    // `cwd: dirname(entryPath)`），supervisor 停机宽限（1s）返回后句柄释放略有滞后；
+    // 且本机沙箱 shim 会拦截 fs.rm，使 rmSync 的 maxRetries/retryDelay 失效（单发即抛）。
+    // 因此在这里自旋重试删除，只容忍「暂时被锁」类错误，其余立即上抛。
+    const cleanupDeadline = Date.now() + 15_000;
+    for (;;) {
+      try {
+        rmSync(root, { recursive: true, force: true });
+        break;
+      } catch (error) {
+        const code = (error as NodeJS.ErrnoException).code;
+        const transient = code === 'EBUSY' || code === 'ENOTEMPTY' || code === 'EPERM' || code === 'EMFILE' || code === 'ENFILE';
+        if (!transient || Date.now() > cleanupDeadline) throw error;
+        await new Promise((resolve) => setTimeout(resolve, 200));
+      }
+    }
   }
 });

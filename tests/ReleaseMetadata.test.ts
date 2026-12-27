@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { test } from 'vitest';
 import { ReleaseMetadataCodec, type ReleaseMetadata } from '../scripts/release/ReleaseMetadata.ts';
 import { ReleasePackageSet } from '../scripts/release/ReleasePackageSet.ts';
+import { rmRfSync } from './helpers/RmRfSync.ts';
 
 const root = resolve(import.meta.dirname, '..');
 const metadata = (): ReleaseMetadata => ReleaseMetadataCodec.parse(readFileSync(join(root, 'config/release/release-metadata.json'), 'utf8'), 'fixture');
@@ -56,6 +57,6 @@ test('metadata check detects package version drift and reports the lock migratio
     writeFileSync(join(temp, 'src/apps/server/storage/migrations/0004_gap.sql'), 'SELECT 1;');
     assert.ok(new ReleasePackageSet(temp).check().errors.some((error) => error.includes('migration.latestSchemaVersion')));
   } finally {
-    rmSync(temp, { recursive: true, force: true });
+    rmRfSync(temp);
   }
 });

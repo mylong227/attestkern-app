@@ -1,9 +1,10 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { afterEach, describe, expect, it } from 'vitest';
 import { DecisionSettingsStore } from '../src/apps/server/services/decision/DecisionSettingsStore.ts';
 import { DecisionSettingsService } from '../src/apps/server/services/decision/DecisionSettingsService.ts';
+import { rmRfSync } from './helpers/RmRfSync.ts';
 
 const dirs: string[] = [];
 
@@ -16,7 +17,7 @@ function tempStore(): { store: DecisionSettingsStore; file: string; dir: string 
 }
 
 afterEach(() => {
-  for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
+  for (const dir of dirs.splice(0)) rmRfSync(dir);
 });
 
 describe('DecisionSettingsStore / Service', () => {

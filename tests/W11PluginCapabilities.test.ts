@@ -8,7 +8,7 @@
  */
 import assert from 'node:assert/strict';
 import { ENV } from '@attestkern/app-contracts';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
@@ -24,6 +24,7 @@ import { PluginHost } from '../src/apps/server/services/PluginHost.ts';
 import { pluginsModuleFor } from '../src/apps/server/modules/PluginsModule.ts';
 import type { PluginsModuleDependencies } from '../src/apps/server/core/ModuleDependencies.ts';
 import type { RpcHandler, ServerModuleContext } from '../src/apps/server/core/ServerModule.ts';
+import { rmRfSync } from './helpers/RmRfSync.ts';
 
 /** 构造带固定时钟与审计收集器的注册表。 */
 function registryWithAudit(): {
@@ -320,7 +321,7 @@ test('W11 PluginHost.reloadInstalled registers capabilities for runtime-loaded p
       (error: unknown) => error instanceof AppError && error.appCode === 'forbidden',
     );
     await host.manager!.uninstall('runtime-good');
-    rmSync(join(pluginsDir, 'runtime-good'), { recursive: true, force: true });
+    rmRfSync(join(pluginsDir, 'runtime-good'));
     await host.reloadInstalled();
     assert.equal(host.capabilityRegistry.status('runtime-good').installed, false);
     assert.equal(host.capabilityRegistry.status('runtime-good').revoked.length, 0);
@@ -330,7 +331,7 @@ test('W11 PluginHost.reloadInstalled registers capabilities for runtime-loaded p
     assert.equal(host.capabilityRegistry.status('runtime-good').installed, false);
     if (previousPermissions === undefined) delete process.env[ENV.pluginPermissions];
     else process.env[ENV.pluginPermissions] = previousPermissions;
-    rmSync(root, { recursive: true, force: true });
+    rmRfSync(root);
   }
 });
 
@@ -373,7 +374,7 @@ test('W11 profile.apply stays on PluginHost: transition unloads old grants and p
     await host.shutdown();
     if (previousPermissions === undefined) delete process.env[ENV.pluginPermissions];
     else process.env[ENV.pluginPermissions] = previousPermissions;
-    rmSync(root, { recursive: true, force: true });
+    rmRfSync(root);
   }
 });
 
@@ -480,7 +481,7 @@ test('W11 plugins.remove refuses a loaded plugin and allows removal only after i
     await host.shutdown();
     if (previousPermissions === undefined) delete process.env[ENV.pluginPermissions];
     else process.env[ENV.pluginPermissions] = previousPermissions;
-    rmSync(root, { recursive: true, force: true });
+    rmRfSync(root);
   }
 });
 

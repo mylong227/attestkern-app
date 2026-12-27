@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, renameSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -13,6 +13,7 @@ import { DeliveryProject } from '../src/apps/server/services/delivery/DeliveryPr
 import type { DeliveryRuntimeFactory } from '../src/apps/server/services/delivery/DeliveryRuntimeFactory.ts';
 import type { SubagentPortsShape } from '../src/host/kernel/contracts.ts';
 import type { TaskContract } from '@attestkern/app-contracts/task';
+import { rmRfSync } from './helpers/RmRfSync.ts';
 
 const contractOf = (fields: Partial<TaskContract>): TaskContract =>
   ({ goal: 'g', acceptance: ['a'], ...fields }) as TaskContract;
@@ -166,7 +167,7 @@ test('real Git rename and quoted names keep the deletion path visible to forbidd
     assert.throws(() => enforcer.assertPathsAllowed(contractOf({ forbiddenPaths: ['secret'] }), paths), /路径约束违规/);
     assert.throws(() => enforcer.assertPathsAllowed(contractOf({ allowedPaths: ['public.txt', '基.txt'] }), paths), /路径约束违规/);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    rmRfSync(root);
   }
 });
 
@@ -222,6 +223,6 @@ test('real task execution contract sees uncommitted forbidden changes before ver
     assert.equal(order.status, 'needs_attention');
   } finally {
     await project.close();
-    rmSync(root, { recursive: true, force: true });
+    rmRfSync(root);
   }
 });

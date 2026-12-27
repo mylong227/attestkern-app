@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
@@ -23,6 +23,7 @@ import type { DeliveryOrder } from '../src/types/delivery/DeliveryOrder.ts';
 import { FileLock } from '../src/host/kernel/util.ts';
 import { AppError } from '../src/apps/server/runtime/AppError.ts';
 import type { ImpactReport } from '@attestkern/app-contracts';
+import { rmRfSync } from './helpers/RmRfSync.ts';
 
 function fixture() {
   const root = mkdtempSync(join(tmpdir(), 'attestkern-impact-'));
@@ -557,7 +558,7 @@ test('malformed persisted dismissals fail closed and cannot impersonate or dupli
     assert.equal(duplicates.dismissal.reason, valid.reason);
   } finally {
     store.close();
-    rmSync(root, { recursive: true, force: true });
+    rmRfSync(root);
   }
 });
 

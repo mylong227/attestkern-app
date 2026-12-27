@@ -281,7 +281,6 @@ async function setupPanel() {
     onRename: () => {},
     onDelete: () => {},
     onFork: () => {},
-    onOpenPane: (key: string) => calls.panes.push(key),
     open: true,
     style: {},
     // 同步调度：把防抖变成「flush 即执行」，测试无需等真实定时器。

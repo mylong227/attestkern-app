@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'vitest';
 import { CollaborationStore } from '../src/apps/server/services/collaboration/CollaborationStore.ts';
 import { AppError } from '../src/apps/server/runtime/AppError.ts';
+import { rmRfSync } from './helpers/RmRfSync.ts';
 
 function rawDocument(path: string): unknown {
   const db = new DatabaseSync(path);
@@ -79,7 +80,7 @@ test('collaboration store rejects malformed persisted JSON with bounded errors a
       persisted.close();
     }
   } finally {
-    rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(root);
   }
 });
 
@@ -109,6 +110,6 @@ test('a damaged live collaboration document fails reads and rolls back mutations
     assert.equal(store.read().version, 2);
   } finally {
     store.close();
-    rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(root);
   }
 });

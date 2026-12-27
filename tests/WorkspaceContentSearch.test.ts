@@ -3,12 +3,13 @@
  * 单文件命中聚合、二进制/超大文件跳过、截断显式回报、空查询短路。
  */
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, test } from 'vitest';
 
 import { WorkspaceContentSearch } from '../src/apps/server/services/WorkspaceContentSearch.ts';
+import { rmRfSync } from './helpers/RmRfSync.ts';
 
 /** 内容命中触达的单文件命中上限（与 appLimits 出厂值一致）。 */
 const MAX_MATCHES_PER_FILE = 5;
@@ -17,7 +18,7 @@ describe('工作区内容搜索（R36）', () => {
   const workspace = mkdtempSync(join(tmpdir(), 'content-search-'));
   afterAll(() => {
     try {
-      rmSync(workspace, { recursive: true, force: true });
+      rmRfSync(workspace);
     } catch {
       // 句柄占用时忽略（Windows）。
     }

@@ -4,6 +4,10 @@ import type { ToolStatus } from '@attestkern/app-contracts';
 
 import type { ToastKind } from '../core/ToastService.ts';
 
+import type { FileAttachment } from '../types/Models.ts';
+import type { ImageAttachment } from './models/ChatMessageQueue.ts';
+import type { AttachmentDraft } from './models/AttachmentIcon.ts';
+
 export interface ToolItem {
   callId: string;
   name: string;
@@ -91,5 +95,62 @@ export interface ComposerSeed {
   text: string;
   /** 回填序号：变化即触发一次回填。 */
   nonce: number;
+  /** 已有草稿时追加到末尾（起点示例用）；缺省为整段替换。 */
+  append?: boolean;
+  /** 一并回填的附件草稿：undefined=不动当前附件，空数组=清空（失败编辑回填用）。 */
+  attachments?: readonly AttachmentDraft[];
+}
+
+/**
+ * 即时任务卡（设计 §4.3 / §6.2）：提交后、服务端 user 事件到达前的本地快照。
+ * phase='failed' 表示提交尚未受理就失败（任务卡保留 + 错误块给出重试/编辑）。
+ */
+export interface PendingPrompt {
+  /** 用户原话。 */
+  text: string;
+  /** 图片附件数（仅用于展示）。 */
+  images: number;
+  /** 文件附件名。 */
+  files: string[];
+  /** 提交时刻（ms）。 */
+  at: number;
+  /** submitting=等待受理；failed=未受理即失败。 */
+  phase: 'submitting' | 'failed';
+}
+
+/** 任务级结果形态（设计 §6.2 outcome）。 */
+export type TaskOutcome =
+  | 'completed'
+  | 'stopped'
+  | 'canceled'
+  | 'interrupted'
+  | 'failed'
+  | 'unknown';
+
+/**
+ * 任务内持久失败回执（设计 §6.2 failure）：覆盖会话直到重载或下一次提交。
+ * scope='submit' 表示尚无 operationId（复用原 start 幂等键重试）；
+ * scope='turn' 表示操作已受理（安全重试只能走 operations.retry(id)）。
+ */
+export interface TaskFailure {
+  scope: 'submit' | 'turn';
+  /** 结果未知（网络/超时/needs_reconciliation）：只给刷新状态与查看证据，不提供重试。 */
+  unknown?: boolean;
+  /** 可读原因。 */
+  message: string;
+  /** 技术详情（可展开）。 */
+  detail?: string;
+  /** 是否允许安全重试。 */
+  retryable: boolean;
+  /** 已受理操作的 id（scope='turn' 时用于 retry / get）。 */
+  operationId?: string;
+  /** 原始提交内容（回填 / 重试用）。 */
+  prompt?: string;
+  /** 原始图片附件（提交级失败的重试要原样重发，不丢附件）。 */
+  images?: ImageAttachment[];
+  /** 原始文件附件（同上；File 对象仅内存引用，AppState 不落盘）。 */
+  files?: FileAttachment[];
+  /** 失败时刻（ms）。 */
+  at: number;
 }
 

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
@@ -8,6 +8,7 @@ import { AppError } from '../src/apps/server/runtime/AppError.ts';
 import { DiffCommentStore } from '../src/apps/server/services/DiffCommentStore.ts';
 import { DiffReview } from '../src/apps/server/services/DiffReview.ts';
 import { RepoPathGuard } from '../src/apps/server/services/RepoPathGuard.ts';
+import { rmRfSync } from './helpers/RmRfSync.ts';
 
 function git(cwd: string, args: readonly string[]): string {
   const result = spawnSync('git', ['-c', 'core.autocrlf=false', '-c', 'user.name=AttestKernel', '-c', 'user.email=attestkern@localhost', ...args], {
@@ -71,6 +72,6 @@ test('RepoPathGuard admits literal dot-leading filenames while rejecting real pa
     assert.deepEqual(listed.comments.map((row) => [row.path, row.text]), [['..draft.txt', 'keep the dot']]);
     assert.equal(readFileSync(siblingPath, 'utf8'), 'outside\n');
   } finally {
-    rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(root);
   }
 });

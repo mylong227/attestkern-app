@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 import { DoctorRunner } from '../src/apps/cli/DoctorRunner.ts';
+import { rmRfSync } from './helpers/RmRfSync.ts';
 
 const FIXED = '文件不是合法 JSON 对象（数组或标量无效）';
 
@@ -29,7 +30,7 @@ async function isolatedDoctor(
   } finally {
     if (previousHome === undefined) delete process.env['ATTESTKERN_HOME'];
     else process.env['ATTESTKERN_HOME'] = previousHome;
-    rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(root);
   }
 }
 
@@ -111,7 +112,7 @@ test('doctor accepts valid JSON objects, preserves mock probe reporting, and tre
     assert.equal(readFileSync(configPath, 'utf8'), configRaw);
     assert.equal(readFileSync(manifestPath, 'utf8'), manifestRaw);
 
-    rmSync(manifestPath);
+    rmRfSync(manifestPath);
     const absentManifest = await DoctorRunner.runDoctor({ workspaceRoot: workspace, configPath });
     assert.deepEqual(absentManifest.config, { exists: true, valid: true });
     assert.equal(absentManifest.permissionsManifestReadable, true);
@@ -137,7 +138,7 @@ test('doctor model probe uses the fixed decode reason and file read failures kee
     assert.equal(probe.issues.some((line) => line.includes(marker)), false);
     assert.equal(/Unexpected|SyntaxError|at position \d|Bad escaped|is not valid JSON/iu.test(JSON.stringify(probe)), false);
 
-    rmSync(configPath);
+    rmRfSync(configPath);
     mkdirSync(configPath);
     const ioFailure = await DoctorRunner.runDoctor({ workspaceRoot: workspace, configPath });
     assert.equal(ioFailure.config.exists, true);

@@ -8,7 +8,7 @@
  */
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
@@ -16,6 +16,7 @@ import { ArtifactDigestManifest } from '../desktop/scripts/lib/ArtifactDigestMan
 import { SbomDocument } from '../desktop/scripts/lib/SbomDocument.mts';
 import type { SignatureFacts } from '../desktop/scripts/lib/SignatureInspector.mts';
 import { SupplyChainReleaseGate } from '../desktop/scripts/lib/SupplyChainReleaseGate.mts';
+import { rmRfSync } from './helpers/RmRfSync.ts';
 
 const LOCK = JSON.stringify({
   name: 'attestkern-app',
@@ -63,7 +64,7 @@ function withArtifacts(run: (dir: string, files: readonly string[]) => void): vo
     writeFileSync(files[1]!, 'asar-bytes');
     run(dir, files);
   } finally {
-    rmSync(dir, { recursive: true, force: true });
+    rmRfSync(dir);
   }
 }
 

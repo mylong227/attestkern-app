@@ -128,8 +128,8 @@ test('回合结果卡：生成/修改分组 + 增删统计 + 打开/下载/差�
     );
     assert.ok(body > 0, '展开后应有行级 diff 着色块，实得 ' + body);
 
-    // 思考轨迹：收尾后折叠成一行「总思考」，点开后按顺序回看每条思考与工具调用，
-    // 单条思考还能再展开全文（2026-11-01 用户口径）。
+    // 思考轨迹：收尾后折叠成一行 R4 摘要「过程 · 1 更新」（折叠摘要不含思考步数，也不含时长），
+    // 点开后按顺序回看每条思考与工具调用，单条思考还能再展开全文。
     const trail = await cdp.evaluate(`(function(){
       var t = document.querySelector('.thinking-trail');
       if (!t) return { found: false };
@@ -138,16 +138,16 @@ test('回合结果卡：生成/修改分组 + 增删统计 + 打开/下载/差�
       return {
         found: true,
         title: title ? title.textContent : '',
+        headText: head ? head.textContent : '',
         collapsed: !!head && head.getAttribute('aria-expanded') === 'false',
         steps: t.querySelectorAll('.tt-step').length,
-        sub: (t.querySelector('.tt-sub') || {}).textContent || '',
       };
     })()`);
     assert.strictEqual(trail.found, true, '应渲染思考轨迹');
-    assert.strictEqual(trail.title, '总思考', '收尾后轨迹标题为「总思考」');
+    assert.strictEqual(trail.title, '过程', '收尾后轨迹标题为「过程」（R4 摘要口径）');
     assert.strictEqual(trail.collapsed, true, '收尾后默认折叠成一行');
     assert.strictEqual(trail.steps, 0, '折叠时不应展开步骤');
-    assert.ok(trail.sub.indexOf('思考 1 次') >= 0, '折叠行要讲清这一轮做了什么：' + trail.sub);
+    assert.ok(trail.headText.indexOf('更新') >= 0, '折叠摘要要讲清这一轮做了什么：' + trail.headText);
 
     await cdp.click('.thinking-trail .tt-head');
     await new Promise((r) => setTimeout(r, 200));

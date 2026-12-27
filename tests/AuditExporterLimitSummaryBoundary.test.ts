@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 import { AuditExporter } from '../src/apps/server/services/AuditExporter.ts';
 import { AuditSink, type AuditEvent } from '../src/apps/server/services/AuditSink.ts';
 import type { AuditFormat } from '../src/apps/server/services/AuditExporter.ts';
+import { rmRfSync } from './helpers/RmRfSync.ts';
 
 function eventOf(seq: number, type: string, overrides: Partial<AuditEvent> = {}): AuditEvent {
   return {
@@ -124,6 +125,6 @@ test('audit limits and summary counts stay isolated after reopening a persisted 
       reopened.close();
     }
   } finally {
-    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(dir);
   }
 });

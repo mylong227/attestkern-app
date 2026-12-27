@@ -18,6 +18,7 @@ import { icon } from '../../kit/Icon.tsx';
 import { StreamEmpty } from './StreamEmpty.tsx';
 import { StreamingAssistantCard } from './StreamingAssistantCard.tsx';
 import { StreamLiveRow } from './StreamLiveRow.tsx';
+import { PendingTaskCard, TaskFailureBlock, ClosureFactsRow } from './TaskCards.tsx';
 import type { ChatViewKind } from '../ChatHeader.tsx';
 import type { DisplayBlock } from '../../TextUtils.ts';
 import type { StreamWindowMetrics } from '../../models/StreamWindow.ts';
@@ -47,6 +48,18 @@ export interface StreamFeedProps {
   readonly blockElsRef: React.RefObject<Map<string, HTMLElement>>;
   /** 单块渲染函数（分派器留在 StreamView，这里只调用）。 */
   readonly renderBlock: (b: DisplayBlock) => React.ReactElement | null;
+  /** 打开证据视图（失败块「查看证据」；由 StreamView 提供）。 */
+  readonly onViewTrace?: () => void;
+  /**
+   * 收束事实行（设计 §5.4）：任务收束后给出失败步骤 / 工作区变更的事实入口。
+   * 无事实（两个计数都空）时组件自身返回 null；undefined 表示任务未收束，不渲染。
+   */
+  readonly closure?: {
+    readonly failures: number;
+    readonly changesCount: number | null;
+    readonly onOpenFailures: () => void;
+    readonly onOpenChanges?: (() => void) | undefined;
+  };
 }
 
 /**
@@ -82,8 +95,13 @@ function StreamPad(props: { readonly side: 'top' | 'bottom'; readonly height: nu
  * @returns 滚动容器节点
  */
 export function StreamFeed(props: StreamFeedProps): React.ReactElement {
-  const { events, liveInputs, onUseStarter } = props.stream;
-  const empty = events.length === 0 && liveInputs.length === 0 && props.streaming === '';
+  const { events, liveInputs, onUseStarter, pendingPrompt, failure } = props.stream;
+  const empty =
+    events.length === 0 &&
+    liveInputs.length === 0 &&
+    props.streaming === '' &&
+    (pendingPrompt ?? null) === null &&
+    (failure ?? null) === null;
   return (
     <div
       className={'stream' + (props.view === 'trace' ? ' view-hidden' : '')}
@@ -124,6 +142,27 @@ function StreamInner(props: StreamFeedProps): React.ReactElement {
   const { liveInputs, onLoadEarlier, historyHasMore, historyLoading } = props.stream;
   const blockElsRef = props.blockElsRef;
   const visible = props.blocks.slice(props.win.start, props.win.end);
+  const pending = props.stream.pendingPrompt ?? null;
+  const failure = props.stream.failure ?? null;
+  // 轮次序号缓存：events 引用不变时不重算（长会话每次渲染全量遍历是纯浪费；
+  // 滚动等无事件变化的重渲染每帧省一趟 O(n)）。
+  const round = React.useMemo(
+    () => props.stream.events.reduce((n, ev) => (ev.type === 'user' ? n + 1 : n), 0) + 1,
+    [props.stream.events],
+  );
+  const stoppedText = props.stream.outcome === 'stopped' ? (props.stream.finalizedStreamText ?? '') : '';
+  // 末条 assistant 从尾部倒序找：长会话每渲染全量拷贝 + 反转是 O(n)，这里 O(1) 定位。
+  let lastAssistantText = '';
+  for (let i = props.stream.events.length - 1; i >= 0; i -= 1) {
+    const ev = props.stream.events[i]!;
+    if (ev.type === 'assistant') {
+      const c = (ev.payload as { content?: unknown } | undefined)?.content;
+      lastAssistantText = typeof c === 'string' ? c : '';
+      break;
+    }
+  }
+  const showStoppedPartial =
+    stoppedText !== '' && props.streaming === '' && lastAssistantText !== stoppedText;
   return (
     <div className="stream-inner">
       {onLoadEarlier !== undefined && historyHasMore === true ? (
@@ -151,10 +190,36 @@ function StreamInner(props: StreamFeedProps): React.ReactElement {
         );
       })}
       <StreamPad key="stream-pad-bottom" side="bottom" height={props.win.padBottom} />
+      {pending === null ? null : <PendingTaskCard key="pending-task" pending={pending} round={round} />}
+      {failure === null ? null : (
+        <TaskFailureBlock
+          key="task-failure"
+          failure={failure}
+          {...(props.stream.onRetryTask === undefined ? {} : { onRetry: props.stream.onRetryTask })}
+          {...(props.stream.onRefreshTaskState === undefined ? {} : { onRefresh: props.stream.onRefreshTaskState })}
+          {...(props.stream.onEditFailure === undefined ? {} : { onEdit: props.stream.onEditFailure })}
+          {...(props.onViewTrace === undefined ? {} : { onViewEvidence: props.onViewTrace })}
+        />
+      )}
+      {showStoppedPartial ? (
+        <div key="stopped-partial" className="stopped-partial">
+          <div className="stopped-partial-label">{t('已停止 · 这是已生成的部分')}</div>
+          <div className="stream-tail">{stoppedText}</div>
+        </div>
+      ) : null}
       {liveInputs.map((li) => (
         <StreamLiveRow key={li.id} li={li} />
       ))}
       {props.streaming !== '' ? <StreamingAssistantCard key="streaming-assistant" text={props.streaming} /> : null}
+      {props.closure === undefined ? null : (
+        <ClosureFactsRow
+          key="closure-facts"
+          failures={props.closure.failures}
+          changesCount={props.closure.changesCount}
+          onOpenFailures={props.closure.onOpenFailures}
+          {...(props.closure.onOpenChanges === undefined ? {} : { onOpenChanges: props.closure.onOpenChanges })}
+        />
+      )}
     </div>
   );
 }

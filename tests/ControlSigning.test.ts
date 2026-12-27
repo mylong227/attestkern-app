@@ -1,6 +1,6 @@
 // [互链] 同一域的两端：web/test/proofSemantics.test.tsx（未验签口径渲染）。
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
@@ -9,6 +9,7 @@ import { AuditBundles, ExecutionCertificates } from '../src/host/kernel/util.ts'
 import { ProofSignerService } from '../src/apps/server/services/proof/ProofSignerService.ts';
 import { ProofService } from '../src/apps/server/services/proof/ProofService.ts';
 import { ProofVerifier } from '../src/apps/server/services/proof/ProofVerifier.ts';
+import { rmRfSync } from './helpers/RmRfSync.ts';
 
 /** 构造一条最小事件。 */
 function event(index: number, content: string): SessionEvent {
@@ -37,7 +38,7 @@ test('ProofSignerService：本机 Ed25519 签名可被本机信任根复核', as
   } finally {
     if (previous === undefined) delete process.env['ATTESTKERN_HOME'];
     else process.env['ATTESTKERN_HOME'] = previous;
-    rmSync(home, { recursive: true, force: true });
+    rmRfSync(home);
   }
 });
 
@@ -65,7 +66,7 @@ test('ProofService：配置本机签名器后 state=signed 且 SIGNATURE 真正�
   } finally {
     if (previous === undefined) delete process.env['ATTESTKERN_HOME'];
     else process.env['ATTESTKERN_HOME'] = previous;
-    rmSync(home, { recursive: true, force: true });
+    rmRfSync(home);
   }
 });
 
@@ -87,6 +88,6 @@ test('ProofVerifier：本机签名包在 trustStore 下 signatureChecked=true', 
   } finally {
     if (previous === undefined) delete process.env['ATTESTKERN_HOME'];
     else process.env['ATTESTKERN_HOME'] = previous;
-    rmSync(home, { recursive: true, force: true });
+    rmRfSync(home);
   }
 });

@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { test } from 'vitest';
 import { DiffReview } from '../src/apps/server/services/DiffReview.ts';
 import { RepoPathGuard } from '../src/apps/server/services/RepoPathGuard.ts';
+import { rmRfSync } from './helpers/RmRfSync.ts';
 
 interface RepoResult {
   readonly status: number | null;
@@ -77,7 +78,7 @@ test('real Git repository stages one modified hunk and reverts another with vali
     assert.equal(gitOk(root, ['diff', '--', 'other.txt']), '');
     assert.equal(gitOk(root, ['status', '--porcelain']).trim(), `M  ${path}`);
   } finally {
-    rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(root);
   }
 });
 
@@ -98,7 +99,7 @@ test('stageHunk intent-to-add for a new file stages valid hunk content verbatim 
     assert.equal(gitOk(root, ['show', ':fresh.txt']), fresh, 'new file is fully staged with whitespace preserved');
     assert.equal(readFileSync(join(root, 'fresh.txt'), 'utf8'), fresh);
   } finally {
-    rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(root);
   }
 });
 
@@ -127,6 +128,6 @@ test('invalid or inapplicable new-file hunk leaves index and worktree untouched,
     assert.equal(gitOk(root, ['diff', '--cached', '--', 'base.txt']), stagedBefore, 'unrelated staged edit stays intact');
     assert.equal(readFileSync(join(root, 'bad-new.txt'), 'utf8'), fresh);
   } finally {
-    rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(root);
   }
 });

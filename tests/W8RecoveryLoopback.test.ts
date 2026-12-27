@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -21,6 +21,7 @@ import { GitHubDeliveryClient } from '../src/apps/server/services/collaboration/
 import { DeliveryGit } from '../src/apps/server/services/delivery/DeliveryGit.ts';
 import { GitHubConnectionStore } from '../src/apps/server/services/security/GitHubConnectionStore.ts';
 import type { DeliveryCandidate } from '../src/types/delivery/DeliveryCandidate.ts';
+import { rmRfSync } from './helpers/RmRfSync.ts';
 
 const owner = 'local-owner';
 const head = 'a'.repeat(40);
@@ -307,7 +308,7 @@ test('W8 recovery：真实 SQLite/DPAPI 重开后 PR 创建与合并的响应丢
   } finally {
     await closeLayer();
     await new Promise<void>((resolve) => server.close(() => resolve()));
-    rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(root);
   }
 });
 
@@ -494,6 +495,6 @@ test('W8 recovery：真实 HTTP Webhook 的持久 repair intent 跨重启恢复�
     assert.equal(conflict.status, 409, 'reused delivery id with a different payload must fail closed');
   } finally {
     await closeReceiver();
-    rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(root);
   }
 });

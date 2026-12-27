@@ -37,6 +37,7 @@ import type { ThemeScheme } from '../theme/Palette.ts';
 import type { Locale } from '../i18n/I18n.ts';
 import { KeyboardShortcuts } from '../models/KeyboardShortcuts.ts';
 import type { BrowserView, FileView, LiveInput, SessionEntry, ToolResultView, ToastState } from '../Shared.ts';
+import type { PendingPrompt, TaskFailure, TaskOutcome } from '../Shared.ts';
 import type { ComposerSeed } from '../Shared.ts';
 import { AppReducers } from './AppReducers.ts';
 import { OperationStore } from '../../core/OperationStore.ts';
@@ -195,6 +196,16 @@ export interface AppState {
   finalizedStreamText: string;
   /** 输入框回填指令（F4「编辑重发」：把末条用户消息填回底部输入框；null 表示无待回填内容）。 */
   composerSeed: ComposerSeed | null;
+  /** 即时任务卡（提交后、服务端 user 事件到达前的本地快照；设计 §4.3）。 */
+  pendingPrompt: PendingPrompt | null;
+  /** 任务结果形态（设计 §6.2 outcome；null = 尚无结果/未判定）。 */
+  outcome: TaskOutcome | null;
+  /** 用户已点停止、取消尚未确认（设计 §6.2 stopPending）。 */
+  stopPending: boolean;
+  /** 任务内持久失败回执（设计 §6.2 failure）。 */
+  failure: TaskFailure | null;
+  /** 历史会话读取失败原因（null = 正常；设计 §6「历史读取失败」）。 */
+  loadError: string | null;
   /** 当前会话是否还有更早事件可补拉（`threads.get` 分页）。 */
   historyHasMore: boolean;
   /** 当前已加载的最早事件 id（下一页 `before`）。 */
@@ -424,7 +435,7 @@ export class AppController {
       keyBindings: new KeyboardShortcuts(),
       shortcuts: new ShortcutActions({
         togglePalette: () => this.host.patch((s) => ({ paletteOpen: !s.paletteOpen })),
-        newSession: () => sessions.newSession(),
+        newSession: () => this.explicitNewSession(),
         toggleLeft: () => this.children.layout.toggleLeft(),
         toggleRight: () => this.children.layout.toggleRight(),
         toggleFocus: () => this.children.layout.toggleFocus(),
@@ -555,6 +566,7 @@ export class AppController {
     for (const timer of this.toastTimers) window.clearTimeout(timer);
     this.toastTimers.clear();
     this.children.graph.dispose();
+    this.children.composer.dispose();
     if (this.memoryReloadTimer !== null) {
       clearTimeout(this.memoryReloadTimer);
       this.memoryReloadTimer = null;
@@ -889,6 +901,17 @@ export class AppController {
   }
 
   /**
+   * 显式新建任务（左栏「新建任务」/ Ctrl+N / 命令面板）：设计 §4.1 A1——
+   * 清空视图后把焦点送进输入框；路由恢复、项目切换、删除当前会话等被动新任务态
+   * 仍走 `sessions.newSession()`，不抢焦点（避免移动端弹键盘）。
+   * @returns 无
+   */
+  public explicitNewSession(): void {
+    this.children.sessions.newSession();
+    this.focusComposer();
+  }
+
+  /**
    * 把焦点送回输入框：关闭压在中间的控制台 / 命令面板，等 DOM 更新后聚焦 textarea。
    *
    * 桌面端的全局「快速提问」快捷键与标题条按钮都走这里；浏览器里也可由调用方复用。
@@ -1100,7 +1123,7 @@ export class AppController {
     return this.services.reducers.buildCommands({
       setActivePane: (key: string) => this.setActivePane(key),
       setRightOpen: (open: boolean) => this.host.patch({ rightOpen: open }),
-      newSession: () => this.children.sessions.newSession(),
+      newSession: () => this.explicitNewSession(),
       refreshSessions: () => void this.children.sessions.refreshSessions(),
       toggleTheme: () => this.children.layout.toggleTheme(),
       toggleLeft: () => this.children.layout.toggleLeft(),

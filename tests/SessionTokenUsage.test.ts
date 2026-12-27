@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
@@ -10,6 +10,7 @@ import { QuotaService } from '../src/apps/server/services/QuotaService.ts';
 import { QuotaStore } from '../src/apps/server/services/QuotaStore.ts';
 import { DeliveryUsageCollector } from '../src/apps/server/services/delivery/DeliveryUsageCollector.ts';
 import type { SessionEvent } from '../src/host/kernel/contracts.ts';
+import { rmRfSync } from './helpers/RmRfSync.ts';
 
 const MAX = Number.MAX_VALUE;
 const now = new Date();
@@ -31,7 +32,7 @@ function line(model: string, usage: unknown, timestamp = today): string {
 
 async function withArchive(run: (directory: string) => Promise<void>): Promise<void> {
   const directory = mkdtempSync(join(tmpdir(), 'attestkern-token-usage-'));
-  try { await run(directory); } finally { rmSync(directory, { recursive: true, force: true }); }
+  try { await run(directory); } finally { rmRfSync(directory); }
 }
 
 test('session usage rejects invalid token measurements without inventing or coercing usage', async () => {

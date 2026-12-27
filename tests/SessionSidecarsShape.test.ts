@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 import { SessionRanking } from '../src/apps/server/services/session/SessionRanking.ts';
 import { SessionSidecars } from '../src/apps/server/services/session/SessionSidecars.ts';
+import { rmRfSync } from './helpers/RmRfSync.ts';
 
 test('sidecar title reads reject arrays and non-objects instead of treating indexes as session IDs', () => {
   const dir = mkdtempSync(join(tmpdir(), 'attestkern-sidecars-titles-'));
@@ -37,7 +38,7 @@ test('sidecar title reads reject arrays and non-objects instead of treating inde
     sidecars.writeTitles({ s3: 'repaired title' });
     assert.deepEqual(new SessionSidecars(() => dir).readTitles(), { s3: 'repaired title' });
   } finally {
-    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(dir);
   }
 });
 
@@ -82,6 +83,6 @@ test('sidecar order reads ignore array-shaped rank tables while preserving legac
     assert.deepEqual(SessionRanking.parse(densified), { rank: { second: 0, first: 1 }, at: 300 });
     assert.deepEqual(SessionRanking.densify(['second'], { rank: {}, at: 0 }, 50), { rank: { second: 0 }, at: 50 });
   } finally {
-    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(dir);
   }
 });

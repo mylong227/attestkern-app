@@ -40,7 +40,12 @@ export function ComposerAttachments(props: ComposerAttachmentsProps): ReactEleme
               <span className="att-name">{a.name}</span>
             </div>
           ) : null}
-          <button className="att-x" title={t('移除')} onClick={() => onRemove(a.id)}>
+          <button
+            className="att-x"
+            title={t('移除')}
+            aria-label={t('移除附件 {name}', { name: a.name })}
+            onClick={() => onRemove(a.id)}
+          >
             ×
           </button>
           <span className="att-size">{a.size === undefined ? '' : FileSizeFormatter.human(a.size)}</span>

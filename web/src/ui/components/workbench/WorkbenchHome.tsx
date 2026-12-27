@@ -1,14 +1,8 @@
-// 右栏工作台概览：没有打开文件 / 网页时，用最少的字回答「我在哪、这摊活做到哪了」。
+// 右栏任务旁注（设计 §5.6）：没有打开文件 / 网页时的「任务收据」。
 //
-// 2026-11-10 第二轮收敛（用户口径：界面更简洁、同一面板不要多个重复入口、别太紧凑）：
-//   · 删掉「新建任务 / 命令面板 / 查看变更 / 设置」四个快捷按钮——左栏、页脚和快捷键
-//     已经各有一个入口，右栏再放一遍只是把面板变成仪表盘；
-//   · 删掉「继续最近」——左栏会话列表就是这件事的唯一入口；
-//   · 删掉上下文压力条与连接 / 模型页脚——左栏容量图表与页脚已经是它们的事实源；
-//   · 只保留三块：项目身份、本会话一句话摘要、工作区变更（最多 4 条 + 一个「全部变更」）。
-//
-// 数据仍来自两处：`changes.list`（git / 非 git 回退）与当前事件流（内核会话摘要 +
-// model 事件里的上下文快照），零额外轮询。
+// 重新定义后只回答四件事：任务累计（回合 / 工具 / 失败）、工作区变更、上下文（仅预测行）、
+// 成本（≈$ 必带估算口径）。不重复任务标题 / 状态 / 计时（它们的主住址在任务头）。
+// 新任务态不显示 0 统计，只说明「任务开始后这里会出现什么」。
 
 import * as React from 'react';
 import type { ApiClient } from '../../../core/ApiClient.ts';
@@ -17,11 +11,11 @@ import type { ThreadEvent } from '../../../types/Models.ts';
 import { icon } from '../../kit/Icon.tsx';
 import { t } from '../../i18n/I18n.ts';
 import { PathJoiner } from '../../models/PathJoiner.ts';
-import { SessionBrief, type SessionBriefStats, type SessionContextStat } from '../../models/SessionBrief.ts';
+import { SessionBrief, type SessionContextStat } from '../../models/SessionBrief.ts';
 import { ContextForecast } from '../../models/ContextForecast.ts';
-import { formatDurationMs } from '../../models/DurationFormat.ts';
 import { PRICES_AS_OF, ModelPricing } from '../../models/ModelPricing.ts';
 import { TokenScaleFormatter } from '../../models/TokenScaleFormatter.ts';
+import { TaskState } from '../../models/TaskState.ts';
 import { useWorkspaceChangeBrief } from './UseWorkspaceChangeBrief.ts';
 import type { WorkspaceChangeBrief, WorkspaceChangeState } from './UseWorkspaceChangeBrief.ts';
 
@@ -41,6 +35,8 @@ export interface WorkbenchHomeProps {
   readonly onOpenFile: (path: string) => void;
   /** 打开完整的「变更」面板。 */
   readonly onOpenChanges: () => void;
+  /** 是否处于新任务态（不显示 0 统计，只显示占位说明）。 */
+  readonly isNewTask?: boolean;
 }
 
 /** 概览最多展示的变更行数（再长就该去完整面板）。 */
@@ -75,7 +71,7 @@ function changeStatusLabel(status: string): string {
 }
 
 /**
- * 项目头：标题 / 路径 / 分支与变更计数。
+ * 项目头：标题 / 分支与变更计数（错误态不在这里重复成红色 chip）。
  * @param props 路径与变更状态
  * @returns 头部节点
  */
@@ -91,8 +87,6 @@ function WorkbenchHead(props: {
       <h2 className="wb-title" title={path}>
         {workspaceName(path)}
       </h2>
-      {/* 完整绝对路径层已撤（2026-11-20 遗留 #10 去重口径）：与标题 basename 同面板重复显示
-          两层；全路径悬停 title 仍在，常驻路径见中栏页头面包屑（chat-project）。 */}
       <div className="wb-chips">
         {brief?.branch === undefined ? null : (
           <span className="wb-chip wb-chip--branch" title={t('当前分支')}>
@@ -101,95 +95,71 @@ function WorkbenchHead(props: {
           </span>
         )}
         {changes.loading ? <span className="wb-chip">{t('读取变更…')}</span> : null}
-        {changes.error !== null ? (
-          <span className="wb-chip wb-chip--error" title={changes.error}>
-            {t('变更不可读')}
-          </span>
-        ) : null}
         {!changes.loading && changes.error === null && dirty > 0 ? (
           <span className="wb-chip wb-chip--dirty" title={t('未提交的变更文件数')}>
             {t('{n} 个变更', { n: dirty })}
           </span>
         ) : null}
-        {!changes.loading && changes.error === null && dirty === 0 ? (
-          <span className="wb-chip wb-chip--clean">{t('工作区干净')}</span>
-        ) : null}
+        {/* 干净态只在下方「工作区变更」说一次（§5.6）：页头再挂一枚「工作区干净」
+            是同屏重复，留白比重复状态更安静；有变更时页头仍给「N 个变更」快览。 */}
       </div>
     </header>
   );
 }
 
 /**
- * 本会话一句话摘要：回合 / 工具 / 文件 / 上下文 / 有效时长。
- *
- * `turns` / `durationMs` 可被服务端会话摘要覆盖：长会话首屏只加载尾部事件时，
- * 事件里可能还没有 user 事件，直接显示 `0 回合` 会与左栏「2 回合」自相矛盾。
- * @param props 摘要数字与服务端摘要覆盖值
- * @returns 摘要行；无内容时 null
+ * 任务累计：回合数、工具调用数、失败数（没有数据整项不显示；失败与过程折叠同源）。
+ * @param props 事件与可选的会话摘要覆盖值
+ * @returns 累计行；无数据时 null
  */
-function SessionLine(props: {
-  readonly stats: SessionBriefStats;
+function ReceiptLine(props: {
+  readonly events: readonly ThreadEvent[];
   readonly turns?: number | undefined;
-  readonly activeMs?: number | undefined;
 }): React.ReactElement | null {
-  const { stats } = props;
+  const stats = React.useMemo(() => TaskState.processStats(props.events), [props.events]);
+  const brief = React.useMemo(() => SessionBrief.from(props.events), [props.events]);
   const turns = Math.max(stats.turns, props.turns ?? 0);
-  const durationMs =
-    props.activeMs !== undefined && props.activeMs > 0 ? props.activeMs : stats.durationMs;
-  if (SessionBrief.isEmpty({ ...stats, turns })) return null;
+  const tools = stats.tools;
+  const failures = stats.failures;
+  if (turns === 0 && tools === 0 && failures === 0) return null;
   return (
-    <div
-      className="wb-session"
-      aria-label={t('本会话摘要')}
-      title={t('统计当前已加载的会话区间')}
-    >
-      <span className="wb-session-item">
-        <strong>{turns}</strong> {t('回合')}
-      </span>
-      <span
-        className="wb-session-item"
-        title={stats.toolFailures > 0 ? t('{n} 次工具失败', { n: stats.toolFailures }) : ''}
-      >
-        <strong>{stats.toolCalls}</strong> {t('工具')}
-      </span>
-      <span className="wb-session-item">
-        <strong>{stats.files}</strong> {t('文件')}
-      </span>
-      {stats.context === undefined ? null : (
-        <span
-          className="wb-session-item"
-          title={t('已用 {used} / {limit} token', {
-            used: TOKENS.compact(stats.context.usedTokens),
-            limit: TOKENS.compact(stats.context.windowTokens),
-          })}
-        >
-          {t('上下文 {percent}%', { percent: stats.context.percent })}
+    <div className="wb-receipt" aria-label={t('任务累计')} title={t('任务累计')}>
+      {turns > 0 ? (
+        <span className="wb-metric">
+          <b>{turns}</b> {t('回合')}
         </span>
-      )}
-      {stats.costUsd === undefined || stats.costUsd <= 0 ? null : (
+      ) : null}
+      {tools > 0 ? (
+        <span className="wb-metric">
+          <b>{tools}</b> {t('工具')}
+        </span>
+      ) : null}
+      {failures > 0 ? (
+        <span className="wb-metric wb-metric--fail" title={t('本轮失败步骤数')}>
+          <b>{failures}</b> {t('步骤失败')}
+        </span>
+      ) : null}
+      {brief.costUsd === undefined || brief.costUsd <= 0 ? null : (
         <span
-          className="wb-session-item"
+          className="wb-metric wb-cost"
           title={
             ModelPricing.serverActive()
-              ? t('按服务端价表估算（内核价表）：未知单价的模型不计入，仅供量级参考，不是账单。')
+              ? t('估算：按服务端价表（内核价表），未知单价的模型不计入，仅供量级参考，不是账单。')
               : t(
-                  '按内置参考价估算（{date} 快照）：未知单价的模型不计入，仅供量级参考，不是账单。',
+                  '估算：按内置参考价（{date} 快照），未知单价的模型不计入，仅供量级参考，不是账单。',
                   { date: PRICES_AS_OF },
                 )
           }
         >
-          ≈ {ModelPricing.formatUsd(stats.costUsd)}
+          ≈ {ModelPricing.formatUsd(brief.costUsd)} · {t('估算')}
         </span>
       )}
-      {durationMs > 0 ? <span>{t('有效 {d}', { d: formatDurationMs(durationMs) })}</span> : null}
     </div>
   );
 }
 
 /**
- * 本会话上下文余量预测行（2026-11-17 粘性批次）：「按近 N 轮增速，大约还能再撑 M 轮」。
- *
- * 数据不足 / 非实测快照 / 已近满（剩余 <1 轮）都不渲染——预测是**参考**，宁缺毋滥。
+ * 本会话上下文余量预测行（参考值，宁缺毋滥）。
  * @param props 已加载事件与最近一次上下文快照
  * @returns 预测行；不可估时 null
  */
@@ -208,7 +178,9 @@ function ContextForecastLine(props: {
   return (
     <div
       className="wb-forecast"
-      title={t('按最近 {n} 轮的上下文增量估算（每轮约 {tokens} token）；压缩 / 长附件会改变走势，仅作参考。', {
+      title={t('上下文已用 {used} / {limit} token；按最近 {n} 轮增量估算（每轮约 {tokens} token），压缩 / 长附件会改变走势，仅作参考。', {
+        used: TOKENS.compact(context.usedTokens),
+        limit: TOKENS.compact(context.windowTokens),
         n: samples,
         tokens: TOKENS.compact(medianDelta),
       })}
@@ -222,7 +194,7 @@ function ContextForecastLine(props: {
 }
 
 /**
- * 工作区变更清单（最多 4 行）。
+ * 工作区变更清单（最多 4 行）；错误态只保留一个清晰错误块 + 重试 + 可展开原因。
  * @param props 变更状态与打开回调
  * @returns 变更区
  */
@@ -240,18 +212,32 @@ function WorkspaceChanges(props: {
         <h3 className="wb-sec-title" id="wb-changes-title">
           {t('工作区变更')}
         </h3>
-        <button type="button" className="wb-sec-action" onClick={onOpenChanges}>
-          {t('全部变更')}
-        </button>
+        {changes.error === null && !changes.loading ? (
+          <button type="button" className="wb-sec-action" onClick={onOpenChanges}>
+            {t('全部变更')}
+          </button>
+        ) : null}
       </div>
       {changes.loading ? (
-        <p className="wb-note">{t('正在读取变更…')}</p>
+        <div className="wb-skeleton" aria-label={t('正在读取变更…')}>
+          <span />
+          <span />
+        </div>
       ) : changes.error !== null ? (
-        <p className="wb-note wb-note--error">{t('读取变更失败：{msg}', { msg: changes.error })}</p>
+        <div className="wb-error" role="alert">
+          <p className="wb-note wb-note--error">
+            {t('无法读取变更')} ·{' '}
+            <button type="button" className="wb-retry" onClick={changes.reload}>
+              {t('重试')}
+            </button>
+          </p>
+          <details className="wb-error-detail">
+            <summary>{t('原因')}</summary>
+            <pre>{changes.error}</pre>
+          </details>
+        </div>
       ) : files.length === 0 ? (
-        <p className="wb-note">
-          {brief?.branch === undefined ? t('没有未提交的变更') : t('工作区干净，可以开始新任务。')}
-        </p>
+        <p className="wb-note">{t('工作区干净')}</p>
       ) : (
         <div className="wb-list">
           {files.map((file) => (
@@ -279,18 +265,28 @@ function WorkspaceChanges(props: {
 }
 
 /**
- * 右栏工作台概览。
+ * 右栏任务旁注（任务收据）。
  * @param props 组件入参
- * @returns 概览节点
+ * @returns 旁注节点
  */
 export function WorkbenchHome(props: WorkbenchHomeProps): React.ReactElement {
   const changes = useWorkspaceChangeBrief(props.api, props.workspaceEpoch);
   const stats = React.useMemo(() => SessionBrief.from(props.events), [props.events]);
   const current = props.currentSession;
+  if (props.isNewTask === true) {
+    return (
+      <div className="wb-home wb-home--new">
+        <section className="wb-sec">
+          <h3 className="wb-sec-title">{t('任务旁注')}</h3>
+          <p className="wb-note">{t('任务开始后，这里会出现本轮结果、变更和上下文。')}</p>
+        </section>
+      </div>
+    );
+  }
   return (
     <div className="wb-home">
       <WorkbenchHead path={props.workspacePath} changes={changes} />
-      <SessionLine stats={stats} turns={current?.turns} activeMs={current?.activeMs} />
+      <ReceiptLine events={props.events} turns={current?.turns} />
       <ContextForecastLine events={props.events} context={stats.context} />
       <WorkspaceChanges
         changes={changes}

@@ -1,6 +1,6 @@
 // [互链] 同一功能的两端：web/test/controlTab.test.tsx（控制室面板渲染/路由）。
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
@@ -8,6 +8,7 @@ import type { SessionEvent } from '../src/host/kernel/contracts.ts';
 import { ProofTurnSlicer } from '../src/apps/server/services/proof/ProofTurnSlicer.ts';
 import { FleetLaneParser } from '../src/apps/server/services/fleet/FleetLaneParser.ts';
 import { FleetRegistry } from '../src/apps/server/services/fleet/FleetRegistry.ts';
+import { rmRfSync } from './helpers/RmRfSync.ts';
 
 /** 构造一条最小会话事件。 */
 function event(index: number, type: SessionEvent['type'], payload: unknown = {}): SessionEvent {
@@ -217,6 +218,6 @@ test('FleetRegistry：事件流畸形、父子树与轨迹探测故障不逃出�
     assert.equal(parserFailed.runningCount, 0);
     assert.equal(parserFailed.error, undefined, 'FleetLaneParser already degrades individual malformed events');
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    rmRfSync(root);
   }
 });

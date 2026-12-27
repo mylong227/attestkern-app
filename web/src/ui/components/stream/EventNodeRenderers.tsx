@@ -68,6 +68,13 @@ export interface EventCtx {
   questionPending: boolean;
   /** 回合刚收尾（1.5s 内）：思考轨迹挂载瞬间的「回闪」高亮。历史加载恒 false。 */
   clusterFresh: boolean;
+  /** 过程面板「在证据中查看全部」：切到证据视图。 */
+  onViewTrace?: () => void;
+  /**
+   * 收束事实行的「展开失败组」信号：只注入到**持有失败步骤的最后一条**过程轨迹
+   * （key 相等才下发），序号变化即展开并切到失败筛选。
+   */
+  failuresSignal?: { readonly key: string; readonly seq: number };
 }
 
 /** 事件包装器形态（给 ev 套统一外壳并可点击钻取）。 */

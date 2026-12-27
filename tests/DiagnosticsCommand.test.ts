@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, test, vi } from 'vitest';
 import { ENV } from '@attestkern/app-contracts';
 import { DiagnosticsCommand } from '../src/apps/cli/DiagnosticsCommand.ts';
+import { rmRfSync } from './helpers/RmRfSync.ts';
 
 const dirs: string[] = [];
 const tempDir = (): string => {
@@ -16,7 +17,7 @@ const tempDir = (): string => {
 afterEach(() => {
   vi.restoreAllMocks();
   delete process.env[ENV.storageFailure];
-  for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
+  for (const dir of dirs.splice(0)) rmRfSync(dir);
 });
 
 const captureRun = (args: readonly string[]): { code: number; stdout: string; stderr: string } => {

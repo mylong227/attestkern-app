@@ -63,6 +63,11 @@ export function StreamBottom(props: StreamViewProps): React.ReactElement {
         activeTool={props.activeTool}
         api={props.api}
         onStop={props.onStop}
+        {...(props.composerVariant === undefined ? {} : { variant: props.composerVariant })}
+        {...(props.composerPlaceholder === undefined ? {} : { placeholder: props.composerPlaceholder })}
+        preparing={props.preparing === true}
+        stopPending={props.stopPending === true}
+        {...(props.onCancelSend === undefined ? {} : { onCancelSend: props.onCancelSend })}
       />
     </>
   );

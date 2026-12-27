@@ -1006,15 +1006,16 @@ pre.json {
    ========================================================================= */
 
 /* =========================================================================
-   5. 输入区（Composer）：主操作区，给它最实的层级
+   5. 输入区（Composer）：外层只管间距，输入表面归 .composer-box
+   -------------------------------------------------------------------------
+   2026-12-27（用户截图圈注「外围这悬浮层去掉，就保留原本的聊天输入框即可」）：
+   这里原有 `[data-theme='light'] .composer { box-shadow: 0 6px 20px rgba(0,0,0,.07),
+   inset 0 1px 0 var(--hairline) }`——选择器特异性高于 minimal.css 的 `.composer`，
+   浅色主题下始终赢过 `box-shadow: none`，把输入框与提示行包成一张悬浮卡片，
+   与 DESIGN.md「投影不给卡片与输入区」冲突。整条退场，不在此处画框或投影。
    ========================================================================= */
 .composer {
   margin: 0 16px 16px;
-  border-color: var(--border-soft);
-  transition: border-color var(--dur-2) var(--ease), box-shadow var(--dur-2) var(--ease);
-}
-[data-theme='light'] .composer {
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.07), inset 0 1px 0 var(--hairline);
 }
 /* 聚焦态用 :focus-within —— 整块输入区一起亮，用户视线落到"我要在这里打字"。 */
 .composer textarea {

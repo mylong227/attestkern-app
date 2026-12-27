@@ -11,6 +11,8 @@ import {
   type RemoteFile,
 } from '../../models/AttachmentIcon.ts';
 import type { FileAttachment } from '../../../types/Models.ts';
+import type { ComposerSeed } from '../../Shared.ts';
+import type { ImageAttachment } from '../../models/ChatMessageQueue.ts';
 import type { ApiClient } from '../../../core/ApiClient.ts';
 import { t } from '../../i18n/I18n.ts';
 import { growComposerTextarea } from './ComposerCompletions.ts';
@@ -25,9 +27,11 @@ export interface ComposerAttachmentsOptions {
   /** 发送上抛（路由由 ComposerController 按聊天模式分流）。 */
   readonly onSend: (
     prompt: string,
-    images: { url?: string; data?: string; mediaType?: string }[],
+    images: ImageAttachment[],
     files: FileAttachment[],
   ) => void;
+  /** 回填指令：带 attachments 时整批替换当前附件草稿（失败编辑重发用）。 */
+  readonly seed?: ComposerSeed | null;
   /** 收起补全（发送后清场）。 */
   readonly clearSuggest: () => void;
   /** 已发送（输入历史入栈 / 会话草稿清场用；prompt 为发送文本）。 */
@@ -133,6 +137,13 @@ export function useComposerAttachments(o: ComposerAttachmentsOptions): ComposerA
   const [pickerErr, setPickerErr] = React.useState<string | null>(null);
   const loaders = useAttachmentLoaders(o.api, setAttachments, setPickerErr);
 
+  // 与文本回填同一个 seed.nonce 驱动：只有显式带 attachments 的回填才替换草稿，
+  // 空数组表示原提交没有附件（清掉残留）；普通示例/引用回填不带该字段，不动用户附件。
+  React.useEffect(() => {
+    if (o.seed == null || o.seed.attachments === undefined) return;
+    setAttachments([...o.seed.attachments]);
+  }, [o.seed]);
+
   /** 粘贴：从中取文件附件。 @returns 无 */
   const onPaste = (e: React.ClipboardEvent<HTMLTextAreaElement>): void => {
     const files = filesFromClipboard(e);
@@ -179,7 +190,7 @@ export function useComposerAttachments(o: ComposerAttachmentsOptions): ComposerA
     if (prompt === '' && attachments.length === 0) return;
     // 发送路由在 ComposerController：空闲=直接开跑；在飞=按聊天模式排队或插话
     // （2026-10-31 起两种模式都由控制器统一分流，输入区不再自己判断）。
-    const images: { data?: string; mediaType?: string }[] = [];
+    const images: ImageAttachment[] = [];
     const files: FileAttachment[] = [];
     splitComposerAttachments(attachments, images, files);
     ta.value = '';

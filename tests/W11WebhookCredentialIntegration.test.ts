@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHmac } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
@@ -13,6 +13,7 @@ import { AppText } from '../src/apps/i18n/AppText.ts';
 import { AppError } from '../src/apps/server/runtime/AppError.ts';
 import type { ModelPort, SubagentPortsShape } from '../src/host/kernel/contracts.ts';
 import { scopedDispatch } from './helpers/ScopedCollaboration.ts';
+import { rmRfSync } from './helpers/RmRfSync.ts';
 
 const owner = 'local-owner';
 
@@ -158,7 +159,7 @@ test('W11 Webhook 密钥：真实 DPAPI 轮换先暂存、失败回滚旧密文�
     assert.equal(headCount(active), 0);
   } finally {
     await activeStore?.close();
-    rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(root);
   }
 });
 
@@ -275,6 +276,6 @@ test('W11 Webhook 密钥：真实宿主重启经环回送达验证 DPAPI 引用�
     await host?.close();
     host = undefined;
     if (oldHome === undefined) delete process.env['ATTESTKERN_HOME']; else process.env['ATTESTKERN_HOME'] = oldHome;
-    rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(root);
   }
 });

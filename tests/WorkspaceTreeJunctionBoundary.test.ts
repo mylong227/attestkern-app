@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
@@ -7,6 +7,7 @@ import { NativeResearchFs } from '../src/apps/server/services/NativeResearchFs.t
 import { SafeFs } from '../src/apps/server/services/SafeFs.ts';
 import { WorkspaceTree } from '../src/apps/server/services/WorkspaceTree.ts';
 import { requireEnv, skipUnlessRequired } from './helpers/RequireEnv.ts';
+import { rmRfSync } from './helpers/RmRfSync.ts';
 
 interface LinkFixture {
   readonly root: string;
@@ -37,7 +38,7 @@ function fixtureOrSkip(skip: () => void): LinkFixture {
     } catch (error) {
       const code = (error as NodeJS.ErrnoException).code;
       if (code === 'EPERM' || code === 'ENOTSUP' || code === 'EACCES') {
-        rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+        rmRfSync(root);
         if (requireEnv('ATTESTKERN_REQUIRE_SYMLINKS')) throw error;
         skip();
         return { root, workspace, outside };
@@ -45,7 +46,7 @@ function fixtureOrSkip(skip: () => void): LinkFixture {
       throw error;
     }
   } catch (error) {
-    rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(root);
     throw error;
   }
   return { root, workspace, outside };
@@ -85,7 +86,7 @@ test('workspace tree listing prunes junction escapes while retaining in-workspac
     assert.equal(SafeFs.safeReadFile(fixture.workspace, 'escape-outside/secret.txt', 1000).ok, false);
     assert.equal(SafeFs.safeReadFile(fixture.workspace, 'inside-alias/leaf.ts', 1000).ok, true);
   } finally {
-    rmSync(fixture.root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(fixture.root);
   }
 });
 
@@ -112,7 +113,7 @@ test.skipIf(skipUnlessRequired(nativeAvailable, 'ATTESTKERN_REQUIRE_NATIVE'))(
         assert.equal(serialized.includes('nested-escape'), false);
       }
     } finally {
-      rmSync(fixture.root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+      rmRfSync(fixture.root);
     }
   },
 );

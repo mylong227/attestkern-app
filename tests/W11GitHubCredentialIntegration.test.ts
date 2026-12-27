@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test, vi } from 'vitest';
@@ -12,6 +12,7 @@ import { AppText } from '../src/apps/i18n/AppText.ts';
 import { AppError } from '../src/apps/server/runtime/AppError.ts';
 import type { ModelPort, SubagentPortsShape } from '../src/host/kernel/contracts.ts';
 import { scopedDispatch } from './helpers/ScopedCollaboration.ts';
+import { rmRfSync } from './helpers/RmRfSync.ts';
 
 const owner = 'local-owner';
 const token = `github-real-secret-${process.pid}-${Date.now()}`;
@@ -129,7 +130,7 @@ test('W11 GitHub 凭据：真实 DPAPI 保存失败保留旧绑定，损坏拒�
     assert.equal(Object.keys(empty.entries).length, 0);
   } finally {
     await store?.close();
-    rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(root);
   }
 });
 
@@ -250,6 +251,6 @@ test('W11 GitHub 凭据：真实协作服务通过 DPAPI 句柄发出 PR 同步�
     host = undefined;
     fetchMock.mockRestore();
     if (oldHome === undefined) delete process.env['ATTESTKERN_HOME']; else process.env['ATTESTKERN_HOME'] = oldHome;
-    rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(root);
   }
 });

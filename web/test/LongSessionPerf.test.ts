@@ -400,7 +400,7 @@ test('对话/轨迹切换：双视图常驻，切换只切显示，不卸载聊�
   assert.strictEqual(chatRoot().props['aria-hidden'], undefined);
   assert.ok(String(traceRoot().props['className']).includes('view-hidden'));
 
-  fireEvent.click(tabOf('轨迹').el);
+  fireEvent.click(tabOf('证据').el);
   assert.ok(String(chatRoot().props['className']).includes('view-hidden'));
   assert.ok(!String(traceRoot().props['className']).includes('view-hidden'));
   assert.strictEqual(chatRoot().props['aria-hidden'], 'true');

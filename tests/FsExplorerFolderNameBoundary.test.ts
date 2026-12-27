@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, test, vi } from 'vitest';
 import { FsExplorer } from '../src/apps/server/services/FsExplorer.ts';
 import { AppText } from '../src/apps/i18n/AppText.ts';
+import { rmRfSync } from './helpers/RmRfSync.ts';
 
 let root = '';
 beforeEach(() => {
@@ -12,7 +13,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.restoreAllMocks();
-  rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  rmRfSync(root);
 });
 
 test('fs.mkdir rejects invalid or Windows-reserved names without creating redirected directories', async () => {

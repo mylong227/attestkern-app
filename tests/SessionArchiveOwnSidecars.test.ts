@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 import { SessionArchive } from '../src/apps/server/services/session/SessionArchive.ts';
 import { SessionRanking } from '../src/apps/server/services/session/SessionRanking.ts';
+import { rmRfSync } from './helpers/RmRfSync.ts';
 
 interface SessionList {
   readonly sessions: ReadonlyArray<{ readonly sessionId: string; readonly label: unknown }>;
@@ -73,7 +74,7 @@ test('real archive list shows custom prototype-like titles across fresh readers 
       ['__proto__', ''], ['constructor', 'ctor title'], ['normal', 'ordinary title'], ['toString', ''],
     ]);
   } finally {
-    rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(root);
   }
 });
 
@@ -95,7 +96,7 @@ test('legacy title file containing an own __proto__ title is read and survives u
     assert.equal(stored['rev'], 8);
     assert.equal(Object.getOwnPropertyDescriptor(stored, '__proto__')?.value, 'stored proto');
   } finally {
-    rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(root);
   }
 });
 
@@ -125,7 +126,7 @@ test('real archive list and reorder persist an own __proto__ rank without distur
       ['normal', 0], ['constructor', 1], ['__proto__', 2], ['toString', 3],
     ], 'unsubmitted own __proto__ rank stays behind the new ordering like any other ID');
   } finally {
-    rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(root);
   }
 });
 

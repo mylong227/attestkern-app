@@ -63,6 +63,13 @@ test(
         ),
         '第一条任务没有发出 operations.start',
       );
+      // 真实服务端受理后会推带 sessionId 的 user 事件（客户端由此提前认领会话）；
+      // stub 不推，这里补一条与真实流同形的事件——否则页面停在「准备中」（发送按钮按
+      // 设计 §7.2 禁点防重复发送），第二条永远进不了队列。与插话测试的前置同构。
+      await cdp.evaluate(
+        "window.__PUSH__({ method:'thread.event', params:{ event:{ id:'e0', sessionId:window.__RPC_CALLS__.find(function(call){ return call.method === 'operations.start'; }).params.input.threadId, type:'user', timestamp:0, payload:{ content:'第一条任务' } } } }); true",
+      );
+      await new Promise((r) => setTimeout(r, 200));
       const idleDock = await readDock(cdp);
       assert.strictEqual(idleDock.present, false, '只有一条在飞任务时不应出现队列坞');
 

@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, test, vi } from 'vitest';
 import { DiagnosticsCommand } from '../src/apps/cli/DiagnosticsCommand.ts';
+import { rmRfSync } from './helpers/RmRfSync.ts';
 
 const roots: string[] = [];
 const tempRoot = (): string => {
@@ -15,7 +16,7 @@ const tempRoot = (): string => {
 
 afterEach(() => {
   vi.restoreAllMocks();
-  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+  for (const root of roots.splice(0)) rmRfSync(root);
 });
 
 async function captureAsync(args: readonly string[]): Promise<{ code: number; stdout: string; stderr: string }> {

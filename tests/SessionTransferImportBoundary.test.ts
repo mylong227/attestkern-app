@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
@@ -7,6 +7,7 @@ import { SessionCommand } from '../src/apps/cli/SessionCommand.ts';
 import { SessionTransfer } from '../src/apps/cli/SessionTransfer.ts';
 import { JsonlStorage } from '../src/host/kernel/adapters-misc.ts';
 import type { SessionEvent } from '../src/host/kernel/contracts.ts';
+import { rmRfSync } from './helpers/RmRfSync.ts';
 
 const TARGET_WORKSPACE = 'D:/work/import-target';
 const TARGET_SESSION = 'sess_import_target';
@@ -129,7 +130,7 @@ test('real SDK storage round-trip preserves valid exported events, rewrites iden
     assert.deepEqual(loaded, parsed.events, 'kernel JsonlStorage validates and reads back the imported session');
     assert.equal(existsSync(join(root, `${TARGET_SESSION}.jsonl`)), true);
   } finally {
-    rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(root);
   }
 });
 
@@ -167,6 +168,6 @@ test('session import CLI returns a readable failure for malformed event entries 
       process.stderr.write = originalStderr;
     }
   } finally {
-    rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(root);
   }
 });

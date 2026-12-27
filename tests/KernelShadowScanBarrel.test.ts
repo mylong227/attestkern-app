@@ -8,11 +8,12 @@
 // 本案用临时仓库夹具把这条漏检钉死：桶承诺 + extensions 同名实现 ⇒ 必须判红，且报错要指出
 // 承诺它的桶（让维护者知道「内核已承诺，别再自留」）。
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 import { spawnSync } from 'node:child_process';
+import { rmRfSync } from './helpers/RmRfSync.ts';
 
 /**
  * 造一个最小夹具：内核包只有一个 curated 桶 `./barrel`，桶再导出 `Widget`；
@@ -60,7 +61,7 @@ test('curated 桶再导出的名字也是承诺面：extensions 同名实现必�
     assert.match(result.stderr, /Widget/u, '报错要点名冲突符号');
     assert.match(result.stderr, /dist\/barrel\.d\.ts/u, '报错要指出承诺它的桶（可操作归因）');
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    rmRfSync(root);
   }
 });
 
@@ -72,6 +73,6 @@ test('没有同名实现时通过（对照组，防「扫描器一律判红」�
     assert.match(result.stdout, /kernel:shadow OK/u);
     assert.match(result.stdout, /承诺导出名 1 个/u, '桶里 1 个名字必须真的扫到');
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    rmRfSync(root);
   }
 });

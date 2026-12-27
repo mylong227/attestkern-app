@@ -7,11 +7,12 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ServerConfigStore } from '../src/apps/server/services/ServerConfigStore.ts';
 import { ServerServices } from '../src/apps/server/core/ServerServices.ts';
+import { rmRfSync } from './helpers/RmRfSync.ts';
 
 /** 测试壳：只保留 removeWorkspace 真正读写的两个协作者。 */
 interface RemovalShell {
@@ -71,7 +72,7 @@ test('移除项目：只删列表记录并落盘，当前项目不变', () => {
     assert.equal(saved.workspace?.workspaces?.length, 1, '用户级文件必须同步只有 alpha');
     assert.equal(store.workspaces().current, alpha, '移除别的项目不得改变当前项目');
   } finally {
-    rmSync(home, { recursive: true, force: true });
+    rmRfSync(home);
   }
 });
 
@@ -98,7 +99,7 @@ test('移除项目：重复移除幂等，且目录已不存在也能移除', ()
     assert.deepEqual(fresh.removeWorkspace(gone).workspaces, [alpha], '不存在的目录也必须能移除');
     assert.deepEqual(fresh.removeWorkspace(gone).workspaces, [alpha], '重复移除不得报错或改坏列表');
   } finally {
-    rmSync(home, { recursive: true, force: true });
+    rmRfSync(home);
   }
 });
 
@@ -123,7 +124,7 @@ test('用户级列表里的可移植路径（~/…）必须展开成绝对路径
     assert.deepEqual(store.workspaces().workspaces, [alpha, beta], '列表必须回传本机绝对路径');
     assert.deepEqual(store.removeWorkspace(beta).workspaces, [alpha], '展开后才能精确匹配并移除');
   } finally {
-    rmSync(home, { recursive: true, force: true });
+    rmRfSync(home);
   }
 });
 
@@ -232,7 +233,7 @@ test('移除当前项目：真实 store 识别可移植路径、家目录相对�
       assert.deepEqual(store.workspaces().workspaces, [beta], `${input}: removed current stays gone until restart`);
     }
   } finally {
-    rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(home);
   }
 });
 
@@ -255,6 +256,6 @@ test('移除项目：非当前路径与空值不会误触发切换或删除当�
     assert.deepEqual(remove('   ').workspaces, [alpha]);
     assert.deepEqual(calls, []);
   } finally {
-    rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(home);
   }
 });

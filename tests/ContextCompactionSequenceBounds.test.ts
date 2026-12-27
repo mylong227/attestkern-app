@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
@@ -8,6 +8,7 @@ import { JsonlStorage as KernelJsonlStorage } from '../src/host/kernel/adapters-
 import { AppendOnlyEventLog, SessionRecorder } from '../src/host/kernel/core.ts';
 import type { SessionEvent } from '../src/host/kernel/contracts.ts';
 import { ContextCompactionService } from '../src/apps/server/services/context/ContextCompactionService.ts';
+import { rmRfSync } from './helpers/RmRfSync.ts';
 
 function history(seqs: readonly (number | undefined)[], id = 'sess_compact_seq'): SessionEvent[] {
   return seqs.map((seq, index) => ({
@@ -59,7 +60,7 @@ test('manual compaction writes the next safe persisted sequence after numbered h
       assert.deepEqual(reopened, saved, id);
     }
   } finally {
-    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(dir);
   }
 });
 
@@ -86,7 +87,7 @@ test('legacy unnumbered histories keep the cursor unnumbered and a real recorder
     assert.equal(reloaded.at(-1)?.seq, next.seq);
     assert.equal(reloaded.filter((event) => event.seq === 1).length, 0, 'no older legacy record shares the new sequence');
   } finally {
-    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(dir);
   }
 });
 
@@ -112,6 +113,6 @@ test('invalid numeric sequences and exhausted safe range fail before saving a cu
       assert.deepEqual(await storage.load(id), baseline, `existing events remain readable for ${String(invalid)}`);
     }
   } finally {
-    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(dir);
   }
 });

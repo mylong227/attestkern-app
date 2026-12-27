@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
@@ -7,6 +7,7 @@ import { AuditReportBuilder } from '../src/apps/audit/AuditReportBuilder.ts';
 import { AuditReportStore } from '../src/apps/audit/AuditReportStore.ts';
 import { AuditReportVerifier } from '../src/apps/audit/AuditReportVerifier.ts';
 import type { AuditLoadedSource, AuditReport } from '../src/apps/audit/AuditTypes.ts';
+import { rmRfSync } from './helpers/RmRfSync.ts';
 
 function makeReport(): AuditReport {
   const source = {
@@ -62,7 +63,7 @@ test('audit report readers normalize malformed JSON syntax without leaking parse
       );
     }
   } finally {
-    rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(root);
   }
 });
 
@@ -118,6 +119,6 @@ test('audit report compatibility keeps real carrier round trips, structural diag
     assert.equal(result.ok, false);
     assert.equal(result.reason, 'hash');
   } finally {
-    rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(root);
   }
 });

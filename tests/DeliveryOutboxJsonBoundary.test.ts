@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 import { NOTIFY } from '@attestkern/app-contracts';
 import { DeliveryOutboxPublisher } from '../src/apps/server/collaboration/DeliveryOutboxPublisher.ts';
 import { StorageRuntime } from '../src/apps/server/storage/StorageRuntime.ts';
+import { rmRfSync } from './helpers/RmRfSync.ts';
 
 type OutboxRow = {
   readonly seq: number;
@@ -81,7 +82,7 @@ test('malformed delivery outbox JSON records a fixed retry error, keeps raw payl
     }
   } finally {
     storage.close();
-    rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(home);
   }
 });
 
@@ -162,6 +163,6 @@ test('delivery outbox keeps typed coordinate rejections and only exposes the thr
     assert.equal(db.get<OutboxRow>('SELECT last_error FROM outbox WHERE seq=?', transportSeq)!.last_error, null);
   } finally {
     storage.close();
-    rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(home);
   }
 });

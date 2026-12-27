@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
@@ -8,6 +8,7 @@ import { DiagnosticsMaterial } from '../src/apps/server/services/observability/D
 import { DiagnosticsService } from '../src/apps/server/services/observability/DiagnosticsService.ts';
 import { RecentErrorBuffer } from '../src/apps/server/services/observability/RecentErrorBuffer.ts';
 import type { FileConfig } from '../src/host/kernel/config.ts';
+import { rmRfSync } from './helpers/RmRfSync.ts';
 
 const apiKeyShape = 'sk-abcdefghijklmnopqrstuvwxyz0123456789';
 
@@ -81,7 +82,7 @@ test('DiagnosticsMaterial redacts real user-config labels before the 80-characte
     assert.equal(report.config.access.providers[0]?.status, 'present');
     assert.equal(report.config.model.length <= 80, true);
   } finally {
-    rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(root);
   }
 });
 
@@ -103,6 +104,6 @@ test('ordinary diagnostic labels retain readable text and the existing output bo
     assert.equal(serviceReport({ model: longPlain }).config.model, longPlain.slice(0, 80));
     assert.equal(serviceReport({ model: longPlain }).config.model.length, 80);
   } finally {
-    rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(root);
   }
 });

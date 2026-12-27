@@ -899,7 +899,7 @@ async function openPaneByLabel(cdp: CdpSession, label: string, key: string) {
  */
 async function seedSession(cdp: CdpSession, opts: { keepTurnInFlight?: boolean } = {}) {
   await cdp.evaluate(
-    "(function(){ var ta=document.querySelector('.composer-input textarea'); var b=document.querySelector('button.send'); if(ta&&b){ ta.value='打磨工作台视觉层'; b.dispatchEvent(new Event('input',{bubbles:true})); b.click(); } })()",
+    "(async function(){ var ta=document.querySelector('.composer-input textarea'); if(!ta) return false; ta.value='打磨工作台视觉层'; ta.dispatchEvent(new Event('input',{bubbles:true})); for(var i=0;i<200;i++){ var b=document.querySelector('button.send'); if(b && !b.disabled){ b.click(); return true; } await new Promise(function(r){ setTimeout(r,0); }); } return false; })()",
   );
   await cdp.waitFor('!!window.__RESOLVE_TURN__', 800);
   if (opts.keepTurnInFlight !== true) {

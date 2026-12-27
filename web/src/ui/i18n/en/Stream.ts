@@ -222,4 +222,63 @@ export const EN_STREAM: Record<string, string> = {
   '引用追问：把这条回复填回输入框，补一句继续问':
     'Quote & follow up: put this reply back into the composer and add a question',
   '这条消息没有可引用的正文': 'This message has no quotable content',
+
+  // —— 对话页重设计（任务头 / 状态胶囊 / 新任务首屏 / 任务卡 / 失败块 / 过程折叠）——
+  // ChatHeader.tsx（任务头）
+  '重命名任务': 'Rename task',
+  '本轮有 {n} 个步骤失败': '{n} steps failed in this round',
+  '{n} 个步骤失败': '{n} steps failed',
+  // ThinkingTrail.tsx / TaskState.ts
+  '过程': 'Process',
+  '{n} 思考': '{n} thinking',
+  '{n} 命令': '{n} commands',
+  '{n} 更新': '{n} updates',
+  '{n} 个步骤失败，展开过程查看': '{n} steps failed — expand to view the process',
+  '展开过程': 'Expand process',
+  '收起过程': 'Collapse process',
+  '在证据中查看全部': 'View all in Evidence',
+  '有效用时 {duration}': 'Active time {duration}',
+  // TaskState.ts（状态胶囊文案）
+  '等你回答': 'Waiting for your answer',
+  '等你批准': 'Waiting for your approval',
+  '结果未知': 'Outcome unknown',
+  '结果未知 · 仍待核对': 'Outcome unknown · needs checking',
+  '已停止': 'Stopped',
+  '已取消 · 尚未开始': 'Canceled · not started',
+  '已中断 · 可重试': 'Interrupted · retryable',
+  '运行失败': 'Run failed',
+  '运行失败 · 可重试': 'Run failed · retryable',
+  '读取失败': 'Load failed',
+  // StreamView.tsx（连接状态条）
+  '连接中断 · 重连中…': 'Connection lost · reconnecting…',
+  '已断开 · 重新连接': 'Disconnected · reconnect',
+  // StreamFeed.tsx
+  '已停止 · 这是已生成的部分': 'Stopped · partial output',
+  // TaskCards.tsx（即时任务卡 / 失败块 / 读取失败条）
+  '未开始 · 发送失败': 'Not started · send failed',
+  '{n} 张图片': '{n} images',
+  '技术详情': 'Technical details',
+  '重试发送': 'Retry send',
+  '重试本轮': 'Retry this round',
+  '刷新状态': 'Refresh status',
+  '编辑后重发': 'Edit and resend',
+  '查看证据': 'View evidence',
+  '读取任务历史失败：{msg}': 'Failed to load task history: {msg}',
+  // NewTaskLaunch.tsx / ComposerLabels.ts（新任务首屏与输入框占位）
+  '把目标说清楚：要改什么、哪里算完成。': 'Describe the goal: what to change and what done looks like.',
+  '先选择项目': 'Choose a project first',
+  '在左栏选择一个项目后再开始任务；不会把任务发送到空目录。':
+    'Pick a project in the left sidebar before starting; tasks are never sent to an empty directory.',
+  '起点示例': 'Starters',
+  '起点': 'Start with',
+
+  // —— 对话页重设计评审补项（§5.4 收束事实行 / §4.3 左栏本地任务行）——
+  '仍有 {n} 个步骤失败': '{n} steps still failed',
+  '仍有 {n} 个步骤失败，展开过程查看': '{n} steps still failed — expand to view',
+  '展开过程，定位失败步骤': 'Expand the process to locate failed steps',
+  '工作区有 {n} 个未提交文件': '{n} uncommitted files in the workspace',
+  '工作区有 {n} 个未提交文件，查看工作区变更': '{n} uncommitted files in the workspace — view changes',
+  '查看工作区变更': 'View workspace changes',
+  '新任务 · 准备中': 'New task · preparing',
+  '新任务 · 未开始 · 发送失败': 'New task · not started · send failed',
 };

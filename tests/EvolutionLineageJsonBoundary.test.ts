@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
@@ -7,6 +7,7 @@ import { EvolutionCommand } from '../src/apps/cli/EvolutionCommand.ts';
 import { Ed25519AgentIdentity } from '../src/host/kernel/adapters-misc.ts';
 import { HashChainPromotionLedger } from '../src/host/kernel/evolution.ts';
 import { ProvenanceIssuer } from '../src/host/kernel/platform.ts';
+import { rmRfSync } from './helpers/RmRfSync.ts';
 
 async function captureCli(run: () => Promise<number>): Promise<{ code: number; stdout: string; stderr: string }> {
   const originalStdout = process.stdout.write;
@@ -67,7 +68,7 @@ test('lineage verify keeps syntax failures separate from a readable malformed ce
       assert.equal(readFileSync(file, 'utf8'), raw);
     }
   } finally {
-    rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(root);
   }
 });
 
@@ -137,6 +138,6 @@ test('lineage verify preserves I/O diagnostics and valid signed provenance verdi
     assert.equal(tamperedVerdict.codes.includes('signature-invalid'), true);
     assert.equal(tamperedResult.stderr.includes('证书文件不是合法 JSON'), false);
   } finally {
-    rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    rmRfSync(root);
   }
 });

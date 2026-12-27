@@ -4,11 +4,12 @@
  * 只回答存在的普通文件，越界/目录/空路径一律 false（fail-closed）；不读正文、不产生副作用。
  */
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 import { WorkspaceTree } from '../src/apps/server/services/WorkspaceTree.ts';
+import { rmRfSync } from './helpers/RmRfSync.ts';
 
 test('WorkspaceTree.exists：文件 true；缺失/目录/越界/空路径 false', () => {
   const root = mkdtempSync(join(tmpdir(), 'attestkern-tree-'));
@@ -22,6 +23,6 @@ test('WorkspaceTree.exists：文件 true；缺失/目录/越界/空路径 false'
     assert.deepEqual(tree.exists({ path: '../outside.ts' }), { exists: false }, '越界拒绝');
     assert.deepEqual(tree.exists({ path: '' }), { exists: false });
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    rmRfSync(root);
   }
 });
