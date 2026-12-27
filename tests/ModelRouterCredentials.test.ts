@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import type { FileConfig, ModelRouterConfig } from '../src/host/kernel/contracts.ts';
-import { ModelRouterCredentials } from '../src/apps/cli/ModelRouterCredentials.ts';
+import { ModelRouterCredentials } from '../src/apps/server/services/ModelRouterCredentials.ts';
 import { CredentialBackedModel } from '../src/apps/server/services/CredentialBackedModel.ts';
 import { ConfigError } from '../src/host/kernel/config.ts';
 

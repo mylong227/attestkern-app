@@ -1,18 +1,21 @@
-import type { FileConfig, ModelRouterConfig } from '../../host/kernel/contracts.ts';
-import { ConfigError, providerPresets } from '../../host/kernel/config.ts';
-import { CredentialBackedModel } from '../server/services/CredentialBackedModel.ts';
+import type { FileConfig, ModelRouterConfig } from '../../../host/kernel/contracts.ts';
+import { ConfigError, providerPresets } from '../../../host/kernel/config.ts';
+import { CredentialBackedModel } from './CredentialBackedModel.ts';
 
 /** 厂商预设（`providerPresets.resolve` 的元素类型；不在应用侧另抄一份结构）。 */
 type ProviderPreset = ReturnType<typeof providerPresets.resolve>[number];
 
 /**
- * 模型路由条目的**凭据/端点物化**（2026-11-27 真机故障的根因修复 · 应用侧一半）。
+ * 模型路由条目的**凭据/端点物化**（2026-11-27 真机故障的根因修复；2026-12-27 服务/CLI 共源）。
  *
  * ## 为什么需要
  *
  * 内核路由条目此前的凭据来源只有「适配器环境变量」，而桌面/Web 用户的主配置走的是
  * `providerKeys`（DPAPI 加密落盘）。于是「主配置用 deepseek 的 Key、路由条目写 deepseek-flash」
  * 这种完全正常的组合在启动期就 fail-closed，还会把端点错指到 api.openai.com。
+ *
+ * 本类由 CLI 启动装配（`ArgConfigDefaults`）与服务端配置落盘闸门（`ServerConfigStore`）共用，
+ * 是「什么样的 modelRouter 会炸」的单一真源：受管凭据引用（`modelcred.*`）一律拒绝。
  *
  * 本类在**装配期**把条目补成内核能直接消费的形状（`baseUrl` / `apiKey` / `adapter`）：
  * - 解析顺序与主模型 `ArgParser.fillProviderCredentials` 同口径：显式值 > 条目 `provider` 指定的

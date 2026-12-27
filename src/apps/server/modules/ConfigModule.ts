@@ -40,7 +40,8 @@ export class ConfigModule implements ServerModule {
     ctx.rpc(RPC.model.probe, (params) => s.modelCatalog.probe(params));
     // 适配器凭据面（2026-11-21 P2，Router 卡保存时 env 预检）：registry.ids() 逐个走
     // endpointDefaults.resolveAdapter（env=进程环境），credentialReady=false = 该适配器
-    // requiresApiKey 且 env 缺钥——路由条目落到它时 serve 下次装配 fail-closed。
+    // requiresApiKey 且 env 缺钥——路由条目落到它时生成期落占位模型（真正导致启动
+    // fail-closed 的是受管凭据引用，见 model.adapters 之外的 catalog 禁路由信号）。
     // 只回布尔与 env 名，不回凭据值。
     ctx.rpc(RPC.model.adapters, () =>
       Promise.resolve({

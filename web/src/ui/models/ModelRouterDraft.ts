@@ -7,7 +7,9 @@
 //     （配置错误不能静默换成别的模型）；
 //   · entries 的 adapter 缺省 mock；条目可声明 `provider`（厂商预设 id）/ `baseUrl` / `apiKey`，
 //     端点优先级 baseUrl > 厂商预设 > 适配器兜底；凭据由服务端从 `providerKeys` 物化，
-//     不再要求用户额外设 OPENAI_API_KEY。常驻服务下缺凭据只会得到「未配置占位」，不再阻塞启动。
+//     不再要求用户额外设 OPENAI_API_KEY。常驻服务下缺明文凭据只会得到「未配置占位」，不再阻塞启动；
+//     但受管凭据引用（`modelcred.*`）例外：内核路由适配器只接收构造期明文，落盘前由
+//     ServerConfigStore 拒绝、启动装配由 ModelRouterCredentials 拒绝（fail-closed）。
 //
 // 分层与 SettingsModel 一致：这里只管「草稿 ⇄ 配置段」的翻译与预挡校验，落盘统一走
 // SettingsModel.save（整段提交，服务端按段替换；内核 normalizeConfig 是最终裁决）。

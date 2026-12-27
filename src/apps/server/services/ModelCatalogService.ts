@@ -35,6 +35,11 @@ export interface ModelCatalogDeps {
   readonly modelDirty?: (() => boolean) | undefined;
   /** Shared credential boundary used for short-lived model-key handles. */
   readonly secrets?: SecretProvider | undefined;
+  /**
+   * 当前生效配置是否含受管凭据引用（`modelcred.*`）；设置页据此预挡 modelRouter。
+   * 缺省 `() => false` 保持既有单测/嵌入方行为。
+   */
+  readonly managedCredentials?: (() => boolean) | undefined;
 }
 
 /**
@@ -55,6 +60,8 @@ export class ModelCatalogService {
   /** 模型身份是否被本进程改过（未改则继续用启动装配的装饰模型）。 */
   private readonly modelDirty: () => boolean;
   private readonly secrets: SecretProvider | undefined;
+  /** 当前配置是否含受管凭据引用（路由适配器的禁用信号）。 */
+  private readonly managedCredentials: () => boolean;
   /**
    * 探测结果缓存：厂商 id → 实测连通状态与真实模型清单。
    * 「检测」按钮与「启用此厂商」时填充；model.catalog 用它把 Composer 下拉
@@ -82,6 +89,7 @@ export class ModelCatalogService {
     this.adapterOverride = deps.adapterOverride;
     this.modelDirty = deps.modelDirty ?? (() => true);
     this.secrets = deps.secrets;
+    this.managedCredentials = deps.managedCredentials ?? (() => false);
   }
 
   /**
@@ -149,8 +157,15 @@ export class ModelCatalogService {
     // 与旧 `providers` 网格并存——旧视图/判据仍读 providers，新配置列表读 configList。
     const templates = this.providerConfigs.templates();
     const configList = this.configList(file);
+    const routerBlockedByManagedCredentials = this.managedCredentials();
     if (active === undefined) {
-      return { providers, templates, configs: configList, active: undefined };
+      return {
+        providers,
+        templates,
+        configs: configList,
+        active: undefined,
+        routerBlockedByManagedCredentials,
+      };
     }
     const probed = this.probeCache.get(active.id);
     // 模型清单的单一真源：已保存且实测连通的**配置实例**（用户加一条就多一组模型，
@@ -162,6 +177,7 @@ export class ModelCatalogService {
       providers,
       templates,
       configs: configList,
+      routerBlockedByManagedCredentials,
       active: {
         id: active.id,
         label: active.label,

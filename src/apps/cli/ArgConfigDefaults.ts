@@ -1,6 +1,6 @@
 import type { FileConfig } from '../../host/kernel/contracts.ts';
 import type { CliArgs } from './CliArgs.ts';
-import { ModelRouterCredentials } from './ModelRouterCredentials.ts';
+import { ModelRouterCredentials } from '../server/services/ModelRouterCredentials.ts';
 
 /**
  * `ArgParser.configDefaults` 的**分段映射**协作类（2026-10-31 从 argParser 抽出；该文件贴

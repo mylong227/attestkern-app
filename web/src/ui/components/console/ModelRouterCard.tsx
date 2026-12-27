@@ -6,9 +6,11 @@
 //   · 未启用（cfg 无 modelRouter）→ 引导语 + 「启用」种子（默认模型 + 当前适配器做 entries[0]）；
 //   · 已启用 → 策略 / 条目（模型名 + 适配器）/ 角色映射（仅 by-role 策略）编辑 + 预挡校验；
 //   · 停用 → 整段发 null（显式清除，服务端删键）。
-// 诚实边界（内核 alpha.48 起的装配语义）：条目可用 `provider` 指向厂商预设，端点随预设走、
-// 凭据由服务端从 `providerKeys` 物化；未声明 `provider` 时才退回适配器环境变量。常驻服务下
-// 缺凭据不会再阻塞启动（占位模型只在真正生成时报错），但这里仍提前告知，避免用户白跑一轮。
+// 诚实边界（2026-12-27 与 CLI serve 对齐）：条目可用 `provider` 指向厂商预设，端点随预设走、
+// 凭据由服务端从 `providerKeys` 物化，未声明 `provider` 时退回适配器环境变量。但内核路由适配器
+// 只接收构造期明文字符串——受管凭据引用（`modelcred.*`，DPAPI）写进路由条目会在下次 serve
+// 启动期 fail-closed；服务端经 `modelCatalog.routerBlockedByManagedCredentials` 下发信号，
+// 本卡据此预挡（禁用启用/保存，保留停用自救），`config.update` 侧亦有同源保存闸门。
 
 import * as React from 'react';
 import { useApp } from '../../Context.ts';
@@ -169,10 +171,12 @@ export function ModelRouterCard(props: ModelRouterCardProps): ReactElement {
   const { settings } = props;
   const snapshot = settings.getSnapshot();
   // 适配器凭据面（2026-11-21 P2）：服务端 env 实测一次；credentialReady=false 的适配器
-  // 被草稿条目引用时显示非阻断警示（内核启动 fail-closed 是最终裁决，这里只做提前告知）。
+  // 被草稿条目引用时显示非阻断警示（生成时落占位模型，这里提前告知）。
   const [adapters, setAdapters] = React.useState<readonly AdapterCredentialInfo[] | null>(null);
   // 厂商目录（model.catalog）：条目「厂商」下拉的来源；选择后端点/凭据随之走 providerKeys。
   const [providers, setProviders] = React.useState<readonly ProviderPreset[]>([]);
+  // 受管凭据禁路由信号（服务端单一真源）：true 时禁用启用/保存，保留停用按钮供遗留配置自救。
+  const [routerBlocked, setRouterBlocked] = React.useState(false);
   React.useEffect(() => {
     let alive = true;
     api
@@ -187,7 +191,10 @@ export function ModelRouterCard(props: ModelRouterCardProps): ReactElement {
     api.config
       .modelCatalog()
       .then((r) => {
-        if (alive) setProviders(r.providers);
+        if (alive) {
+          setProviders(r.providers);
+          setRouterBlocked(r.routerBlockedByManagedCredentials === true);
+        }
       })
       .catch(() => {
         if (alive) setProviders([]);
@@ -203,7 +210,7 @@ export function ModelRouterCard(props: ModelRouterCardProps): ReactElement {
     setDraft(committed);
   }, [committed]);
   const issues = draft === null ? [] : validateDraft(draft);
-  const disabled = issues.length > 0 || snapshot.saving;
+  const disabled = issues.length > 0 || snapshot.saving || routerBlocked;
   const strategyHint =
     draft === null
       ? undefined
@@ -221,16 +228,23 @@ export function ModelRouterCard(props: ModelRouterCardProps): ReactElement {
     <ConsoleCard
       title={t('模型角色路由')}
       meta={draft === null ? t('未启用') : `${t('已启用')} · ${draft.strategy}`}
-      description={t('按角色给规划、执行、审查、压缩等工作负载分配不同模型；未配置时所有请求走默认模型。保存后需重启服务生效。')}
-      footer={t('条目可选「厂商」：端点随厂商预设走，凭据由服务端从「厂商 Key」物化；未选厂商时退回该适配器的环境变量，缺凭据也只会得到占位模型、不再阻塞启动。定价与上下文上限经配置文件设置。')}
+      description={t('按角色给规划、执行、审查、压缩等工作负载分配不同模型；未配置时所有请求走默认模型。保存后需重启服务生效；受管凭据（DPAPI）暂不支持路由条目。')}
+      footer={t('条目可选「厂商」：端点随厂商预设走，凭据由服务端从「厂商 Key」物化（明文 Key 或适配器环境变量）；受管凭据引用只支持主模型配置，写进路由条目会导致下次启动失败。定价与上下文上限经配置文件设置。')}
     >
+      {routerBlocked ? (
+        <Alert
+          type="error"
+          showIcon
+          message={t('当前配置含受管凭据（DPAPI），内核路由适配器只接收构造期明文，启用或保存角色路由会导致下次启动失败。请停用角色路由或改用主模型配置，待内核支持按次凭据解析后再启用。')}
+        />
+      ) : null}
       {draft === null ? (
         <>
           <p className="csl-empty">
             {t('启用后按角色映射选模型：同一会话里规划要强、执行要稳、压缩要便宜。')}
           </p>
           <Flex gap={8}>
-            <Button type="primary" onClick={() => setDraft(seedDraft(props.cfg ?? {}))}>
+            <Button type="primary" disabled={disabled} onClick={() => setDraft(seedDraft(props.cfg ?? {}))}>
               {t('启用角色路由')}
             </Button>
           </Flex>
@@ -314,7 +328,7 @@ export function ModelRouterCard(props: ModelRouterCardProps): ReactElement {
                 if (spec === undefined || !spec.requiresApiKey || spec.credentialReady) return null;
                 return (
                   <div key={i}>
-                    {t('条目 {n}（{adapter}）：环境变量 {env} 未检测到，且未选厂商；生成时会提示补配置（启动不受影响）', {
+                    {t('条目 {n}（{adapter}）：环境变量 {env} 未检测到，且未选厂商；生成时会落占位模型', {
                       n: String(i + 1),
                       adapter: entry.adapter,
                       env: spec.apiKeyEnv ?? '-',

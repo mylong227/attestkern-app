@@ -51,6 +51,11 @@ export class ConfigApi {
       /** 每模型推理档位：优先于厂商档；空数组/缺字段由 UI 兜底为四档，不隐藏强度。 */
       effortsByModel?: Record<string, string[]>;
     };
+    /**
+     * 当前生效配置是否含受管凭据引用（`modelcred.*`）：内核路由适配器只接收构造期
+     * 明文，含受管凭据时启用 modelRouter 会在下次 serve 启动期 fail-closed。
+     */
+    routerBlockedByManagedCredentials?: boolean;
   }> {
     return this.rpc(RPC.model.catalog, {});
   }

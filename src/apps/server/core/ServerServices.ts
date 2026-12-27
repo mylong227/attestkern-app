@@ -330,6 +330,7 @@ export class ServerServices {
       fileConfig: () => this.configStore.fileConfig(),
       adapterOverride: () => this.configStore.adapterOverride(),
       modelDirty: () => this.configStore.modelDirty(),
+      managedCredentials: () => this.configStore.hasManagedCredentials(),
       ...(this.secrets === undefined ? {} : { secrets: this.secrets }),
     });
     this.configStore = new ServerConfigStore({

@@ -12,6 +12,7 @@ import { UserLevelConfigStore } from './UserLevelConfigStore.ts';
 import { AppError } from '../runtime/AppError.ts';
 import type { ModelCredentialStore } from './ModelCredentialStore.ts';
 import { CredentialBackedModel } from './CredentialBackedModel.ts';
+import { ModelRouterCredentials } from './ModelRouterCredentials.ts';
 
 /**
  * 由 config.update 特殊动作**整段构造**的凭据/实例段：按段替换而非深合并。
@@ -403,6 +404,22 @@ export class ServerConfigStore {
         this.overrides = committed;
         this.clearedKeys = cleared;
         try {
+          // 路由条目保存闸门（与 CLI 启动装配共用 ModelRouterCredentials）：内核路由适配器
+          // 只接收构造期明文字符串，受管凭据引用（modelcred.*）会在下次 serve 启动时
+          // fail-closed。必须针对**分层生效配置**（含用户级 providerKeys）预检，而非仅
+          // 本次覆盖补丁；只在触及路由或模型凭据时预检，避免历史遗留坏路由卡住无关设置
+          // 的保存（用户仍可经 modelRouter: null 停来自救）。
+          // `modelRouter: null` 走 cleared（不进 patch），因此停用天然跳过闸门。
+          const touchesRouterOrCredentials =
+            patch.modelRouter !== undefined ||
+            'apiKey' in patch ||
+            'providerKeys' in patch;
+          if (touchesRouterOrCredentials) {
+            const effective = this.fileConfig();
+            if (effective.modelRouter !== undefined) {
+              ModelRouterCredentials.materialize(effective.modelRouter, effective);
+            }
+          }
           this.persist();
         } catch (error) {
           this.overrides = previousOverrides;
