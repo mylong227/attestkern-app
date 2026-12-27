@@ -95,11 +95,14 @@ export default defineConfig({
           environment: 'node',
           fileParallelism: true,
           // worker 并发上限：无界并发会把机器打满、worker 启动超时（实测 7 个文件
-          // 「Failed to start forks worker」）——限到 CPU 的一半量级，稳定优先。
+          // 「Failed to start forks worker」）——限到 CPU 的一半以下，稳定优先。
           // （2026-11-21 修：原写法是 Vitest 4 的 `poolOptions.forks.maxForks`——Vitest 5 已删
           // 该键并静默忽略，限幅实际一直未生效；继任选项是 `maxWorkers`（forks/threads 池统一）。
           // chrome 项目 fileParallelism:false 串行，不受此限影响。）
-          maxWorkers: 6,
+          // 2026-12-27 再收紧 6→4：全量复验仍有 1 次 forks worker 60s 握手超时
+          // （ControlDeliveryUi.test.tsx；Vitest 5 的 START_TIMEOUT=60s 硬编码不可配，
+          // 且超时发生在测试文件加载之前，与用例自身依赖无关；单跑 4/4 通过）。
+          maxWorkers: 4,
         },
       },
     ],
