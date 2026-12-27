@@ -71,12 +71,6 @@ for (const theme of ['light', 'dark'] as const) {
     if (page === null) return;
     try {
       const { cdp } = page;
-      // 高负载下 Chrome 初始 about:blank 导航可能滞后于 openStubSession 的 cdp.navigate，
-      // 首帧读 localStorage 会吃 SecurityError；先等到页面落在 http origin 再写主题。
-      assert.ok(
-        await cdp.waitFor("location.protocol === 'http:' || location.protocol === 'https:'", 400),
-        '页面 origin 未就绪',
-      );
       await cdp.evaluate(`(function(){
         localStorage.setItem('attestkern-theme', '${theme}');
         return true;

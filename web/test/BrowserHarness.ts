@@ -918,7 +918,13 @@ export async function openStubSession(
       mobile: false,
     });
     await cdp.navigate(`http://${DEV_HOST}:${server.port}/${stub}${hash}`);
-    await cdp.waitFor(`!!document.querySelector('${waitFor}')`, 2000);
+    // origin 与挂载必须同条件等：高负载下 Page.navigate 返回后，Runtime.evaluate 可能短暂
+    // 落在导航产生的 about:blank 初始空文档（opaque origin），此时写 localStorage 会吃
+    // SecurityError；只等选择器还可能命中尚未卸载的旧文档。等不到就显式失败，不放行会话。
+    if (!await cdp.waitFor(
+      `(location.protocol === 'http:' || location.protocol === 'https:') && !!document.querySelector('${waitFor}')`,
+      2000,
+    )) throw new Error(`stub 页未在 http(s) origin 挂载 ${waitFor}`);
   } catch (err) {
     if (cdp !== undefined) cdp.close();
     await cleanup();
