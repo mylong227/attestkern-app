@@ -3,7 +3,7 @@
 // 数据来源只有一个：
 //   1. `turn_diff` 事件（回合结束时由 TurnDiffTracker 产出的整回合 unified diff）——改动文件的事实源；
 //   2. 本轮写类工具（write_file / apply_patch / sketch_write）的成功回执——补上 turn_diff 覆盖不到的
-//      产物（典型是 sketch_write 的图片：它不进 diff）。
+//      产物（典型是 sketch_write 的草图/图片：它不进 diff）。
 //
 // 两者按路径去重：diff 里出现过的文件一律以 diff 为准（有增删行数与正文），只有 diff 没覆盖到的产物
 // 才作为「artifact-only」行补充。这样界面不会把同一个文件在过程卡与结果卡里各列一遍。

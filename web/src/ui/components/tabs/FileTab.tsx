@@ -14,6 +14,7 @@ import { renderMarkdown, emptyState } from '../../Format.ts';
 import type { FileView } from '../../Shared.ts';
 import { FileKindClassifier } from '../../models/FileKindClassifier.ts';
 import { CodeSurface } from '../CodeSurface.tsx';
+import { DiagramPane } from '../sketch/DiagramPane.tsx';
 import { icon } from '../../kit/Icon.tsx';
 import { t } from '../../i18n/I18n.ts';
 
@@ -27,13 +28,32 @@ export interface FileTabProps {
 const MAX_PREVIEW = 40000;
 
 /**
- * 按语言渲染正文：代码走 CodeSurface（高亮 + 行号），markdown 走渲染器，其余纯文本。
+ * 按语言渲染正文：Mermaid 草图走 DiagramPane，代码走 CodeSurface（高亮 + 行号），
+ * markdown 走渲染器，其余纯文本。
  * @param fileView 文件视图（含内容与语言）
- * @returns 正文节点；内容为空时返回 null
+ * @returns 正文节点；Mermaid 空内容交给 DiagramPane 显示空态，其余空内容返回 null
  */
 function renderBody(fileView: FileView): ReactElement | null {
-  if (fileView.content === '') return null;
+  if (fileView.isBinary === true) {
+    return (
+      <pre className="file-content" spellCheck={false}>
+        {fileView.content}
+      </pre>
+    );
+  }
   const lang = fileView.lang || langOf(fileView.title);
+  const kind = FileKindClassifier.previewKindOf(lang || fileView.title);
+  if (kind === 'mermaid') {
+    return (
+      <DiagramPane
+        key={fileView.title}
+        source={fileView.content}
+        title={fileView.title}
+        truncated={fileView.truncated === true}
+      />
+    );
+  }
+  if (fileView.content === '') return null;
   const clipped = fileView.content.slice(0, MAX_PREVIEW);
   if (FileKindClassifier.isCode(lang)) {
     return <CodeSurface content={clipped} lang={lang} />;

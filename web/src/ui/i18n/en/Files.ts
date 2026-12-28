@@ -79,4 +79,21 @@ export const EN_FILES: Record<string, string> = {
     'Local web preview is not enabled (the server did not start a preview source)',
   '当前不是通过回环地址打开的界面，本地文件预览不可用':
     'This UI is not opened via a loopback address, so local file preview is unavailable',
+  // 草图预览（Mermaid / DiagramPane / TurnSummaryCard）
+  'Mermaid 草图': 'Mermaid sketch',
+  'SVG 草图': 'SVG sketch',
+  '文本草图': 'Text sketch',
+  '草图': 'Sketch',
+  '源码': 'Source',
+  '查看源码': 'View source',
+  '草图为空': 'The sketch is empty',
+  '草图源码超过渲染上限，请查看源码': 'Sketch source exceeds the render limit. View source.',
+  '草图渲染组件加载失败，请重试或查看源码':
+    'Failed to load the sketch renderer. Retry or view source.',
+  '暂不支持该草图类型，请查看源码': 'This sketch type is not supported yet. View source.',
+  '草图渲染已取消': 'Sketch rendering cancelled',
+  '文件已截断，无法完整渲染草图，请查看源码': 'The file was truncated, so the sketch cannot be rendered in full. View source.',
+  '草图渲染失败': 'Sketch rendering failed',
+  '正在渲染草图…': 'Rendering sketch…',
+  '草图预览：{title}': 'Sketch preview: {title}',
 };

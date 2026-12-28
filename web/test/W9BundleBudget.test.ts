@@ -88,6 +88,43 @@ test('入口/初始闭包/总资源 gzip 与 raw 计量：动态懒块不计入�
   });
 });
 
+test('Worker 等未写入主 manifest 的 JS 仍计入总预算并触发判定', () => {
+  withTemp((dir) => {
+    const entry = 'console.log("entry")'.repeat(20);
+    const worker = 'self.onmessage = function () {};'.repeat(80);
+    fixture(dir, {
+      'assets/index.js': entry,
+      'assets/MermaidWorker-abc.js': worker,
+      'assets/MermaidWorker-abc.js.map': '{"version":3}',
+    }, {
+      'index.html': { file: 'assets/index.js', isEntry: true },
+    });
+    const budgetPath = join(dir, 'budget.json');
+    writeFileSync(budgetPath, JSON.stringify({
+      totalRawBytes: Buffer.byteLength(entry) + Buffer.byteLength(worker) - 1,
+      totalGzipBytes: 1_000_000,
+    }));
+
+    const report = buildReport(dir, budgetPath);
+    const workerAsset = report.assets.find((asset) => asset.file === 'assets/MermaidWorker-abc.js');
+    assert.ok(workerAsset !== undefined, 'Worker 产物未进入总代码计量');
+    assert.equal(workerAsset.initial, false, 'Worker 产物不是主线程首屏资源');
+    assert.equal(report.initialAssets.includes(workerAsset.file), false);
+    assert.equal(
+      report.totals.totalRawBytes,
+      Buffer.byteLength(entry) + Buffer.byteLength(worker),
+      '总预算必须包含 manifest 未记录的 Worker 代码',
+    );
+    assert.equal(report.checks.find((check) => check.metric === 'totalRawBytes')?.pass, false);
+    assert.equal(report.passed, false);
+    assert.equal(
+      report.auxiliaryAssets.some((asset) => asset.file.endsWith('.map')),
+      false,
+      'source map 不得计入辅助资源',
+    );
+  });
+});
+
 test('预算超出：报告 passed=false 并产出 FAIL 明细；预算畸形 fail-closed', () => {
   withTemp((dir) => {
     fixture(dir, { 'assets/index.js': 'x'.repeat(500) }, { 'src/main.ts': { file: 'assets/index.js', isEntry: true } });

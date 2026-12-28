@@ -1,9 +1,10 @@
-﻿// 领域模型单测（第二组）：验证批次 2–4 抽取出的零 React 业务类。
+// 领域模型单测（第二组）：验证批次 2–4 抽取出的零 React 业务类。
 // 全部为纯逻辑，由 vitest 直接运行。
 
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { FileKindClassifier } from '../src/ui/models/FileKindClassifier.ts';
+import { langOf } from '../src/ui/Highlight.ts';
 import { NumberFormatter } from '../src/ui/models/NumberFormatter.ts';
 import { ImportanceStars } from '../src/ui/models/ImportanceStars.ts';
 import { PathJoiner } from '../src/ui/models/PathJoiner.ts';
@@ -22,6 +23,26 @@ test('FileKindClassifier 分类代码 / markdown / 纯文本', () => {
   assert.strictEqual(FileKindClassifier.classify('markdown'), 'markdown');
   assert.strictEqual(FileKindClassifier.classify('txt'), 'plain');
   assert.strictEqual(FileKindClassifier.classify(undefined), 'plain', '未知语言 fail-closed 到纯文本');
+});
+
+test('FileKindClassifier：Mermaid / SVG / 位图预览类型与 langOf 映射', () => {
+  assert.strictEqual(FileKindClassifier.isMermaid('mermaid'), true);
+  assert.strictEqual(FileKindClassifier.isMermaid('.attestkern/sketches/a.MMD'), true);
+  assert.strictEqual(FileKindClassifier.isMermaid('a.mmd.bak'), false);
+  assert.strictEqual(FileKindClassifier.previewKindOf('mermaid'), 'mermaid');
+  assert.strictEqual(FileKindClassifier.previewKindOf('x.svg'), 'svg');
+  assert.strictEqual(FileKindClassifier.previewKindOf('x.png'), 'image');
+  assert.strictEqual(FileKindClassifier.previewKindOf('x.ts'), 'code');
+  assert.strictEqual(FileKindClassifier.previewKindOf('x.md'), 'markdown');
+  assert.strictEqual(FileKindClassifier.previewKindOf('x.unknown'), 'plain');
+  assert.strictEqual(FileKindClassifier.previewKindOf(undefined), 'plain');
+  assert.strictEqual(langOf('x.mmd'), 'mermaid');
+  assert.strictEqual(langOf('x.svg'), 'svg');
+  assert.strictEqual(FileKindClassifier.isMermaid('docs/C#-arch.mmd'), true, '# 是合法文件名字符，不能按 URL 截断');
+  assert.strictEqual(FileKindClassifier.previewKindOf('docs/C#-arch.mmd'), 'mermaid');
+  assert.strictEqual(FileKindClassifier.previewKindOf('page.htm'), 'code', '扩展名表与 Highlight 单点共用');
+  assert.strictEqual(FileKindClassifier.previewKindOf('bundle.mjs'), 'code');
+  assert.strictEqual(langOf('docs/C#-arch.mmd'), 'mermaid');
 });
 
 test('NumberFormatter 千分位缩写', () => {

@@ -6,13 +6,14 @@
  * 产物清单在 `web/dist/.vite/manifest.json`。本脚本：
  *   1. 清单缺失 / 畸形 / 指向的文件不存在 → 退出码 1（fail-closed，不把缺失当预算通过）；
  *   2. 按 manifest 读取入口的初始资源（静态 imports 递归闭包 + CSS），及全部构建资源；
+ *      Worker 的依赖图不会写入主 manifest，因此总预算额外扫描 dist 内全部 JS/CSS；
  *   3. 用 gzip 压缩（zlib，固定等级）计算 raw 与 gzip 字节数，输出 JSON（--json）或可读表；
  *   4. 与 `scripts/web-bundle-budget.json` 比较；任一超预算退出码 2，并打印原因。
  *
  * 用法：node scripts/CheckWebBundleBudget.ts [--dist <dir>] [--budget <file>] [--json]
  * 这是 W9 独立脚本；package.json 的 script 接线由 W12 负责，不在此处改根元数据。
  */
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
@@ -196,6 +197,30 @@ function collectAssetFiles(entries: Record<string, ManifestChunk>): string[] {
   return [...files];
 }
 
+/**
+ * 扫描构建目录内全部 JS/CSS；用于补齐主 manifest 不记录的 Worker 及其分块。
+ * 跳过 `.vite` 元数据目录；source map 不匹配扩展名，不会计入。
+ * @param dist 构建产物根目录
+ * @returns 相对 dist 的 JS/CSS 文件路径列表
+ */
+function collectDistCodeFiles(dist: string): string[] {
+  const files: string[] = [];
+  const walk = (directory: string): void => {
+    for (const dirent of readdirSync(directory, { withFileTypes: true })) {
+      const absolute = join(directory, dirent.name);
+      if (dirent.isDirectory()) {
+        if (dirent.name !== '.vite') walk(absolute);
+        continue;
+      }
+      if (!dirent.isFile()) continue;
+      const relativeFile = relative(dist, absolute).replace(/\\/gu, '/');
+      if (/\.(?:js|css)$/u.test(relativeFile)) files.push(relativeFile);
+    }
+  };
+  walk(dist);
+  return files;
+}
+
 function readBudget(path: string): BudgetFile {
   if (!existsSync(path)) throw new Error(`budget missing: ${path}`);
   let parsed: unknown;
@@ -238,20 +263,25 @@ function buildReport(dist: string, budgetPath: string | undefined): BundleReport
   const { manifestPath, entries } = readManifest(dist);
   const { entryFiles, initialFiles } = computeInitialAssets(entries);
   const initialSet = new Set(initialFiles);
-  const assetFiles = new Set(collectAssetFiles(entries));
-  for (const file of assetFiles) {
+  const manifestAssetFiles = new Set(collectAssetFiles(entries));
+  for (const file of manifestAssetFiles) {
     const target = insideDist(dist, file);
     if (!existsSync(target) || !statSync(target).isFile()) throw new Error(`manifest asset missing: ${file}`);
   }
+  // Worker 及其懒加载分块不在主 manifest 中；总代码预算必须扫描磁盘产物，否则会漏记整块实现。
+  const codeFiles = new Set([...manifestAssetFiles, ...collectDistCodeFiles(dist)]);
   // Every referenced file must exist (above). Code/byte budgets count application
   // JavaScript and CSS; fonts and other binary assets are reported separately so they
   // cannot make JS/CSS totals look larger than the same baseline definition.
-  const measured: AssetMeasure[] = [...assetFiles].sort().map((file) => {
+  const measured: AssetMeasure[] = [...codeFiles].sort().map((file) => {
     const content = readFileSync(insideDist(dist, file));
     return { file, rawBytes: content.byteLength, gzipBytes: gzipBytes(content), initial: initialSet.has(file) };
   });
   const assets = measured.filter((asset) => /\.(?:js|css)$/u.test(asset.file));
-  const auxiliaryAssets = measured.filter((asset) => !/\.(?:js|css)$/u.test(asset.file));
+  // 辅助资源仍按主 manifest 口径统计；磁盘扫描仅用于补齐 JS/CSS 代码预算。
+  const auxiliaryAssets = measured.filter(
+    (asset) => manifestAssetFiles.has(asset.file) && !/\.(?:js|css)$/u.test(asset.file),
+  );
   const sum = (list: readonly AssetMeasure[], field: 'rawBytes' | 'gzipBytes'): number =>
     list.reduce((total, asset) => total + asset[field], 0);
   const entryAssets = assets.filter((asset) => entryFiles.includes(asset.file));

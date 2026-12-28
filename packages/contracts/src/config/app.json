@@ -23,7 +23,10 @@
     "streamIntervalMs": 80,
     "textRevealStepMs": 22,
     "markdownCacheTextChars": 65536,
-    "partialJsonCacheMax": 64
+    "partialJsonCacheMax": 64,
+    "diagramMaxSourceChars": 50000,
+    "diagramCacheEntries": 8,
+    "diagramCacheChars": 2000000
   },
   "server": {
     "approvalTimeoutMs": 120000,

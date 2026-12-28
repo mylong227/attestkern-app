@@ -30,6 +30,12 @@ export interface UiTunables {
   readonly textRevealStepMs: number;
   readonly markdownCacheTextChars: number;
   readonly partialJsonCacheMax: number;
+  /** 草图渲染的源码长度上限（字符）。 */
+  readonly diagramMaxSourceChars: number;
+  /** 成功草图 SVG 缓存的条数上限。 */
+  readonly diagramCacheEntries: number;
+  /** 成功草图 SVG 缓存的字符总量上限。 */
+  readonly diagramCacheChars: number;
 }
 
 /** 校验并冻结 web 段。 */

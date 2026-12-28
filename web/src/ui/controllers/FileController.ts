@@ -60,6 +60,8 @@ export class FileController {
         content: r.isBinary ? t('（二进制文件，无法预览）') : r.content || '',
         // 依据路径推断语言做语法高亮；二进制不参与。
         lang: r.isBinary ? '' : langOf(r.path),
+        isBinary: r.isBinary === true,
+        truncated: r.truncated === true,
       };
       this.host.patch((s) => ({
         fileView: view,

@@ -16,6 +16,7 @@ import { icon } from '../../kit/Icon.tsx';
 import type { IconName } from '../../kit/Icon.tsx';
 import { diffView } from '../../Format.ts';
 import { buildTurnSummary, type TurnSummaryFile } from '../../models/TurnSummary.ts';
+import { FileKindClassifier } from '../../models/FileKindClassifier.ts';
 import { formatDurationMs } from '../../models/DurationFormat.ts';
 import type { ThreadEvent } from '../../../types/Models.ts';
 import { t } from '../../i18n/I18n.ts';
@@ -39,17 +40,28 @@ const GROUPS: ReadonlyArray<{ readonly group: 'modified' | 'created'; readonly l
 /** 卡片默认展开的文件数上限：超过就收起，先让结论留在屏内。 */
 const AUTO_OPEN_LIMIT = UI_TUNABLES.turnSummaryAutoOpenLimit;
 
-/** 图片扩展名（用于给产物行选图标；不引入新的文件类型判定层）。 */
-const IMAGE_RE = /\.(?:png|jpe?g|gif|webp|svg|bmp|avif)$/iu;
-
 /**
- * 文件行图标：图片用 image，修改用 pencil，其余用 file。
+ * 文件行图标：位图用 image，Mermaid/SVG 草图用 ruler，修改用 pencil，其余用 file。
  * @param f 文件行
  * @returns 图标名
  */
 function fileIcon(f: TurnSummaryFile): IconName {
-  if (IMAGE_RE.test(f.path)) return 'image';
+  if (FileKindClassifier.isRasterImage(f.path)) return 'image';
+  if (FileKindClassifier.isMermaid(f.path) || FileKindClassifier.isSvg(f.path)) return 'ruler';
   return f.group === 'modified' ? 'pencil' : 'file';
+}
+
+/**
+ * 产物行类型徽标。
+ * @param file 产物行
+ * @returns 本地化类型标签
+ */
+function kindLabelOf(file: TurnSummaryFile): string {
+  if (FileKindClassifier.isMermaid(file.path)) return t('Mermaid 草图');
+  if (FileKindClassifier.isSvg(file.path)) return t('SVG 草图');
+  if (FileKindClassifier.isRasterImage(file.path)) return t('图片');
+  if (file.kind === 'sketch') return t('文本草图');
+  return file.kind === 'patch' ? t('补丁') : t('普通文件');
 }
 
 /**
@@ -123,12 +135,7 @@ function FileRow(props: {
   const { file, diffOpen, onToggleDiff, onOpenFile } = props;
   const { dir, name } = splitPath(file.path);
   const hasDiff = file.diff !== '';
-  const kindLabel =
-    file.kind === 'sketch' || IMAGE_RE.test(file.path)
-      ? t('图片')
-      : file.kind === 'patch'
-        ? t('补丁')
-        : t('普通文件');
+  const kindLabel = kindLabelOf(file);
 
   return (
     <div className={'ts-file ' + file.group}>

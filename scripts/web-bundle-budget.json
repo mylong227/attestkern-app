@@ -1,22 +1,22 @@
 {
-  "$comment": "W9 Web bundle budget: application JS+CSS only (raw and gzip level 9 bytes) from web/dist/.vite/manifest.json; fonts and other auxiliary assets are validated and measured separately. Pre-W9 baseline (2026-12-18): entry 389310 raw / 118660 gzip; initial closure 1951647 raw / 609844 gzip; all JS+CSS 2977861 raw / 904885 gzip; largest 326749 gzip. Post-W9 real build measured 2026-12-21: entry 423890 raw / 128041 gzip; initial closure 2256298 raw / 667573 gzip; all JS+CSS 3070104 raw / 925038 gzip; largest 326749 gzip. Initial raw grew 15.6% from W9 request/operation client modules and contract validation in the initial closure; entry, initial gzip, total raw/gzip and largest remain within existing limits. Initial raw limit raised from 2250000 to 2350000 (+4.2% over measured) to retain modest regression headroom; baseline is informational, limits enforce. Accepted-baseline update (2026-12-24): maxBaselineGrowthBps=1000 (10%) applies to all seven metrics in addition to absolute limits. The accepted measurement is entry raw 424056 / gzip 128105, initial raw 2256491 / gzip 667641, total raw 3070297 / gzip 925050, largest gzip 326749 from the rebuilt web/dist/.vite/manifest.json. Pre-W9 baseline is retained under previous; historical initial raw growth 15.6% was documented in the prior comment, while this gate applies from the accepted baseline onward.",
+  "$comment": "W9 Web bundle budget: application JS+CSS only (raw and gzip level 9 bytes). Entry and initial closure come from web/dist/.vite/manifest.json; total JS+CSS is the union of manifest assets and all JS/CSS files under dist so that Worker graphs (which Vite does not record in the main manifest) remain in the code budget; fonts and other auxiliary assets are validated and measured separately. Pre-W9 baseline (2026-12-18): entry 389310 raw / 118660 gzip; initial closure 1951647 raw / 609844 gzip; all JS+CSS 2977861 raw / 904885 gzip; largest 326749 gzip. Post-W9 real build measured 2026-12-21: entry 423890 raw / 128041 gzip; initial closure 2256298 raw / 667573 gzip; all JS+CSS 3070104 raw / 925038 gzip; largest 326749 gzip. Initial raw grew 15.6% from W9 request/operation client modules and contract validation in the initial closure; entry, initial gzip, total raw/gzip and largest remain within existing limits. Initial raw limit raised from 2250000 to 2350000 (+4.2% over measured) to retain modest regression headroom; baseline is informational, limits enforce. Accepted-baseline update (2026-12-28): added Mermaid 13 sketch preview (@mermaid-js/mermaid-base + lazy flowchart/sequence/state/class/er diagram packages, with @mermaid-js excluded from vendor-antd so base and diagram chunks stay dynamic). Final real build (after CR, Worker isolation, chunk-load retry recycling, in-flight cancellation, dark-mode ER fix and truncated-source guard) measured entry 466454 raw / 139962 gzip; initial closure 2349012 raw / 689324 gzip; all JS+CSS 4149881 raw / 1303569 gzip (114 files, including Worker bootstrap and its lazy chunks); largest gzip 323884. The pre-change working tree already failed the previous entryRawBytes limit (454356 / 440000) from existing code; this update records the combined accepted measurement rather than attributing the pre-existing overage to Mermaid. Mermaid parsing/layout/SVG generation now runs in a dedicated Web Worker; the main entry no longer imports Mermaid, and the budget script counts Worker chunks that are absent from the main manifest. Limits are set with roughly 3% headroom over measured current values; baseline is updated to this accepted measurement and the 10% growth policy continues to apply.",
   "baseline": {
-    "measuredAt": "2026-12-24",
-    "basis": "W9 single-lock Electron 45.8.2 real build on 2026-12-24; gate enforces <=10% growth",
-    "entryRawBytes": 424056,
-    "entryGzipBytes": 128105,
-    "initialRawBytes": 2256491,
-    "initialGzipBytes": 667641,
-    "totalRawBytes": 3070297,
-    "totalGzipBytes": 925050,
-    "largestGzipBytes": 326749
+    "measuredAt": "2026-12-28",
+    "basis": "Mermaid 13 sketch preview rendered in a dedicated Web Worker (mermaid-base + 5 lazy diagram packages); total JS/CSS includes Worker chunks not present in the main manifest; real build on 2026-12-28 after dark-mode/truncated/label review fixes; pre-change working tree entryRawBytes was already 454356/440000 over the old limit; baseline updated to the combined accepted measurement; gate enforces <=10% growth",
+    "entryRawBytes": 466454,
+    "entryGzipBytes": 139962,
+    "initialRawBytes": 2349012,
+    "initialGzipBytes": 689324,
+    "totalRawBytes": 4149881,
+    "totalGzipBytes": 1303569,
+    "largestGzipBytes": 323884
   },
-  "entryRawBytes": 440000,
-  "entryGzipBytes": 140000,
-  "initialRawBytes": 2350000,
-  "initialGzipBytes": 720000,
-  "totalRawBytes": 3400000,
-  "totalGzipBytes": 1050000,
+  "entryRawBytes": 478000,
+  "entryGzipBytes": 144000,
+  "initialRawBytes": 2420000,
+  "initialGzipBytes": 710000,
+  "totalRawBytes": 4350000,
+  "totalGzipBytes": 1365000,
   "largestGzipBytes": 380000,
   "maxBaselineGrowthBps": 1000
 }

@@ -1,5 +1,5 @@
 // 回合结果卡（TurnSummaryCard）真浏览器验证：注入 user / 写类工具 / assistant / turn_diff 事件流，
-// 断言「生成的文件」「修改的文件」两组、增删统计、图片产物补位、点击展开差异与整体收起，并截图留档。
+// 断言「生成的文件」「修改的文件」两组、增删统计、草图产物补位、点击展开差异与整体收起，并截图留档。
 //
 // 运行方式：npm run web:test（vitest）。
 // 截图落盘路径可用 env ATTESTKERN_TURN_SUMMARY_SHOT 覆盖（默认写到 .workbuddy/ 下，不入库）。
@@ -50,8 +50,8 @@ test('回合结果卡：生成/修改分组 + 增删统计 + 打开/下载/差�
       ev('tool_result', { callId: 'c1', ok: true, output: '已写入 docs/plan.md' });
       ev('tool_call', { callId: 'c2', name: 'apply_patch', args: { path: 'web/src/ui/components/StreamView.tsx' } });
       ev('tool_result', { callId: 'c2', ok: true, output: '补丁已应用' });
-      ev('tool_call', { callId: 'c3', name: 'sketch_write', args: { title: 'turn-summary' } });
-      ev('tool_result', { callId: 'c3', ok: true, output: '草图已保存: web/archive/turn-summary.png（1280×900）' });
+      ev('tool_call', { callId: 'c3', name: 'sketch_write', args: { name: 'turn-summary', format: 'mermaid', content: 'flowchart TD\\n  A --> B' } });
+      ev('tool_result', { callId: 'c3', ok: true, output: '草图已保存: web/archive/turn-summary.mmd（42 字符，格式 mermaid）' });
       ev('assistant', { content: '已完成汇总。' });
       ev('turn_diff', { diff: ${JSON.stringify(DIFF)} });
       return true;
@@ -83,15 +83,15 @@ test('回合结果卡：生成/修改分组 + 增删统计 + 打开/下载/差�
     assert.strictEqual(info.counts, '修改 2 · 新建 2', '用户口径：修改在前、新建在后');
     assert.strictEqual(info.time, '耗时 9秒', '本轮耗时必须按 时/分/秒 格式化并汇总进结果卡');
     assert.deepEqual(info.groups, ['修改的文件', '新建的文件'], '先修改、后新建');
-    assert.deepEqual(info.created, ['plan.md', 'turn-summary.png']);
+    assert.deepEqual(info.created, ['plan.md', 'turn-summary.mmd']);
     assert.deepEqual(info.modified, ['StreamView.tsx', 'minimal.css']);
-    assert.deepEqual(info.stats, ['+2−1', '+1', '+2'], '行内增删；图片产物无 diff 只有类型徽标');
-    assert.deepEqual(info.kinds, ['图片']);
+    assert.deepEqual(info.stats, ['+2−1', '+1', '+2'], '行内增删；草图产物无 diff 只有类型徽标');
+    assert.deepEqual(info.kinds, ['Mermaid 草图']);
     assert.deepEqual(info.downloads, [
       '/files?path=web%2Fsrc%2Fui%2Fcomponents%2FStreamView.tsx',
       '/files?path=web%2Fstyles%2Fminimal.css',
       '/files?path=docs%2Fplan.md',
-      '/files?path=web%2Farchive%2Fturn-summary.png',
+      '/files?path=web%2Farchive%2Fturn-summary.mmd',
     ]);
 
     // 结果卡挂载后必须被自动带进视口：底部圆角/细线封口完整可见（用户报「缺了封口」）。

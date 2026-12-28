@@ -4,6 +4,7 @@
 // 安全：始终先 esc() 再包 span，绝不直接注入原文（与项目「不用 innerHTML」铁律一致）。
 
 import * as React from 'react';
+import { languageOfPath } from './models/FileLanguageMap.ts';
 
 type Tok =
   | { t: 'comment'; v: string }
@@ -16,23 +17,14 @@ type Tok =
   | { t: 'punct'; v: string }
   | { t: 'plain'; v: string };
 
-const LANG_CLASS: Record<string, string> = {
-  '.js': 'js', '.jsx': 'jsx', '.mjs': 'js', '.cjs': 'js', '.ts': 'ts', '.tsx': 'tsx',
-  '.json': 'json', '.jsonc': 'json', '.md': 'md', '.markdown': 'md',
-  '.css': 'css', '.scss': 'css', '.html': 'html', '.htm': 'html',
-  '.sh': 'sh', '.bash': 'sh', '.py': 'py', '.yaml': 'yaml', '.yml': 'yaml',
-  '.rs': 'rs', '.go': 'go', '.sql': 'sql', '.java': 'java',
-};
-
-/** 从文件路径 / 文件名提取语言 class；未知回退空串（纯文本）。 */
+/**
+ * 从文件路径 / 文件名提取语言 id；未知回退空串（纯文本）。
+ * 扩展名表由 models/FileLanguageMap.ts 单点维护，与预览分类共用。
+ * @param nameOrPath 文件名或路径
+ * @returns 语言 id 或空串
+ */
 export function langOf(nameOrPath: string): string {
-  const base = nameOrPath.toLowerCase().split('?')[0]!;
-  // 取最后一段，剥掉前导路径分隔符
-  const name = base.slice(base.lastIndexOf('/') + 1).slice(base.lastIndexOf('\\') + 1);
-  for (const [ext, l] of Object.entries(LANG_CLASS)) {
-    if (name.endsWith(ext)) return l;
-  }
-  return '';
+  return languageOfPath(nameOrPath);
 }
 
 /** 语言敏感的分词规则：对 JS/TS/JSON/Java/C/Rust/Go/SQL 等 C 系语言生效。 */

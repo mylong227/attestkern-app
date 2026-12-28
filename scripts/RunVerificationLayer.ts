@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /** Execute exactly one declared layer. Missing opt-ins are skipped with a reason; missing dependencies fail closed. */
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync } from 'node:fs';
+import { existsSync, mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ReleasePackageSet } from './release/ReleasePackageSet.ts';
@@ -70,8 +71,8 @@ for (const step of steps) {
     failed = true;
     break;
   }
-  const vmTemp = join(root, '.tmp', `w12-verify-${step.id}-${String(Date.now())}`);
-  mkdirSync(vmTemp, { recursive: true });
+  // 夹具临时目录必须在仓库工作树之外，否则 os.tmpdir() 会落进主仓库，非 Git / 仓库离线测试会读到真实工作树 diff。
+  const vmTemp = mkdtempSync(join(tmpdir(), `attestkern-verify-${step.id}-`));
   const env: NodeJS.ProcessEnv = { ...process.env, ...(step.env ?? {}), TMP: vmTemp, TEMP: vmTemp, TMPDIR: vmTemp };
   const nodeCommandParts = step.runner === 'vitest' ? undefined : nodeCommand(step.script ?? '');
   const [program, commandArgs]: [string, string[]] = step.runner === 'vitest'

@@ -110,7 +110,7 @@ console.log(harness.url);            // http://127.0.0.1:<port>/?token=…
 | `npm run desktop:smoke` | **真实桌面 GUI 验收**：窗口 / 侧车 / UI origin / DOM 挂载，退出码即结论 |
 | `npm run desktop:stage` / `desktop:dist` | 打包资源（含 vendor）/ NSIS 安装包（按签名配置自动签名） |
 | `npm run desktop:signing:plan` / `desktop:signing:check` | 只打印签名计划（不发包）/ 签名硬门禁（Valid + 时间戳 + 发布者一致） |
-| `npm run verify` | kernel:check → docs:check → typecheck → check:exports → 判据 → 后端构建 → 前端构建 → 冒烟 → 桌面构建与判据 |
+| `npm run verify` | kernel:check → docs:check → typecheck → check:exports → verify:web（构建并强制真实浏览器）→ web-bundle-budget → 冒烟 → 桌面构建与判据 |
 
 ## 4. 环境变量
 
@@ -218,7 +218,7 @@ src/host/kernel/<域>.ts —— 20 个自动生成的分域 re-export，无实�
 
 稳定事实（门禁实测）：`npm run kernel:check` 守 467 个源文件 / 52 处内核包导入收敛于 20 个域对接面；`npm run docs:check` 守域数 / 域模块数 / RPC 方法数；`npm run check:exports`（knip）为未用文件/依赖/导出零告警。
 
-可执行链路：`npm run verify` 依次跑 kernel:check → docs:check → typecheck（五份）→ check:exports → web:test → build → build:web → smoke → desktop:build → desktop:test。
+可执行链路：`npm run verify` 依次跑 kernel:check → docs:check → typecheck（五份）→ check:exports → verify:web（自动构建前后端并强制真实浏览器跑全量 web 套件）→ web-bundle-budget → smoke → desktop:build → desktop:test。预算与浏览器要求在正式 `verify:layers` 中分别由 process 层和 web 层强制。
 
 具体一次运行的命令与结果记录在需求档案的「验证收据」中（如 [REQ-20261216-001 实现记录](docs/requirements/REQ-20261216-001-delivery-impact/implementation.md)），未执行项保持未执行，拿旧收据冒充现状按缺陷处理。
 

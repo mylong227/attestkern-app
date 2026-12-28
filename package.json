@@ -89,7 +89,7 @@
     "verify:soak": "node --experimental-transform-types scripts/RunVerificationLayer.ts soak",
     "verify:layers": "node --experimental-transform-types scripts/RunVerificationLayer.ts verify",
     "smoke": "node scripts/Smoke.ts",
-    "verify": "npm run release:check && npm run arch:modules && npm run kernel:check && npm run docs:check && npm run typecheck && npm run check:exports && npm run web:test && npm run build && npm run build:web && npm run smoke && npm run desktop:build && npm run desktop:test"
+    "verify": "npm run release:check && npm run arch:modules && npm run kernel:check && npm run docs:check && npm run typecheck && npm run check:exports && npm run verify:web && node scripts/CheckWebBundleBudget.ts && npm run smoke && npm run desktop:build && npm run desktop:test"
   },
   "dependencies": {
     "@attestkern/app-contracts": "file:packages/contracts",

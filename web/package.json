@@ -11,6 +11,12 @@
   },
   "dependencies": {
     "@attestkern/app-contracts": "*",
+    "@mermaid-js/diagram-class": "13.0.0",
+    "@mermaid-js/diagram-er": "13.0.0",
+    "@mermaid-js/diagram-flowchart": "13.0.0",
+    "@mermaid-js/diagram-sequence": "13.0.0",
+    "@mermaid-js/diagram-state": "13.0.0",
+    "@mermaid-js/mermaid-base": "13.0.0",
     "antd": "^6.7.1",
     "highlight.js": "^11.12.0",
     "katex": "^0.19.1",

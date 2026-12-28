@@ -92,42 +92,77 @@ export interface StaticServerHandle {
   close: () => Promise<void>;
 }
 
+/** serveStatic 的可选故障注入（仅测试夹具使用）。 */
+export interface StaticServerOptions {
+  /**
+   * 返回 true 时对本次请求响应 503；用于验证懒加载分块失败后的恢复路径。
+   * @param path 已解码、不含查询串的请求路径
+   * @returns 是否让本次请求失败
+   */
+  readonly failRequest?: (path: string) => boolean;
+  /**
+   * 返回毫秒数时延迟本次响应；用于稳定构造“渲染仍在途”的浏览器场景。
+   * @param path 已解码、不含查询串的请求路径
+   * @returns 延迟毫秒；undefined/0 表示立即响应
+   */
+  readonly delayRequest?: (path: string) => number | undefined;
+}
+
 /**
  * 无第三方依赖静态服务（127.0.0.1 随机端口），托管 web/ 目录，并把内存路由注入。
  * @param {string} root 站点根目录
  * @param {Record<string, string>} memoryRoutes 内存路由（路径 → HTML 文本）
+ * @param {StaticServerOptions} serverOptions 可选故障注入
  * @returns {Promise<StaticServerHandle>} 端口与关闭器
  */
-export function serveStatic(root: string, memoryRoutes: Record<string, string>): Promise<StaticServerHandle> {
+export function serveStatic(
+  root: string,
+  memoryRoutes: Record<string, string>,
+  serverOptions: StaticServerOptions = {},
+): Promise<StaticServerHandle> {
   const server = createServer((req, res) => {
     const rawPath = decodeURIComponent((req.url ?? '/').split('?')[0] ?? '/');
-    const html = memoryRoutes[rawPath];
-    if (html !== undefined) {
-      // MIME **按扩展名**给，不能一律 text/html：内存路由也用来替换 `.js` 模块（如给某个组件注入
-      // 一个渲染期抛错的版本，用于验证错误边界）。模块脚本的 MIME 是**强校验**的——发成 text/html
-      // 浏览器会拒绝执行该模块，整个 import 图随之失败（表现是 `Failed to fetch dynamically imported
-      // module: /dist/main.js` + 页面空白），看起来像「被测代码崩了」，其实是夹具把模块图弄坏了。
-      res.writeHead(200, {
-        'content-type': MIME[extname(rawPath).toLowerCase()] || 'text/html; charset=utf-8',
-      });
-      res.end(html);
+    if (serverOptions.failRequest?.(rawPath) === true) {
+      res.writeHead(503, { 'content-type': 'text/plain; charset=utf-8' });
+      res.end('injected failure');
       return;
     }
-    const rel = rawPath === '/' ? 'index.html' : rawPath.replace(/^\/+/, '');
-    const target = normalize(join(root, rel));
-    if (!target.startsWith(normalize(root))) {
-      res.writeHead(403).end('forbidden');
+    const respond = (): void => {
+      if (res.destroyed || res.writableEnded) return;
+      const html = memoryRoutes[rawPath];
+      if (html !== undefined) {
+        // MIME **按扩展名**给，不能一律 text/html：内存路由也用来替换 `.js` 模块（如给某个组件注入
+        // 一个渲染期抛错的版本，用于验证错误边界）。模块脚本的 MIME 是**强校验**的——发成 text/html
+        // 浏览器会拒绝执行该模块，整个 import 图随之失败（表现是 `Failed to fetch dynamically imported
+        // module: /dist/main.js` + 页面空白），看起来像「被测代码崩了」，其实是夹具把模块图弄坏了。
+        res.writeHead(200, {
+          'content-type': MIME[extname(rawPath).toLowerCase()] || 'text/html; charset=utf-8',
+        });
+        res.end(html);
+        return;
+      }
+      const rel = rawPath === '/' ? 'index.html' : rawPath.replace(/^\/+/, '');
+      const target = normalize(join(root, rel));
+      if (!target.startsWith(normalize(root))) {
+        res.writeHead(403).end('forbidden');
+        return;
+      }
+      let body;
+      try {
+        body = readFileSync(target);
+      } catch {
+        res.writeHead(404).end('not found');
+        return;
+      }
+      res.writeHead(200, { 'content-type': MIME[extname(target).toLowerCase()] || 'application/octet-stream' });
+      res.end(body);
+    };
+    const delayMs = serverOptions.delayRequest?.(rawPath);
+    if (delayMs !== undefined && delayMs > 0) {
+      setTimeout(respond, delayMs);
       return;
     }
-    let body;
-    try {
-      body = readFileSync(target);
-    } catch {
-      res.writeHead(404).end('not found');
-      return;
-    }
-    res.writeHead(200, { 'content-type': MIME[extname(target).toLowerCase()] || 'application/octet-stream' });
-    res.end(body);
+    respond();
   });
   return new Promise<StaticServerHandle>((res) => {
     server.listen(0, DEV_HOST, () => {
@@ -859,6 +894,10 @@ interface StubSessionOptions {
   waitFor?: string;
   /** 附加到导航 URL 的 hash。 */
   hash?: string;
+  /** 可选故障注入：验证资源加载失败后的恢复路径。 */
+  failRequest?: (path: string) => boolean;
+  /** 可选响应延迟：验证在途取消与加载态。 */
+  delayRequest?: (path: string) => number | undefined;
 }
 
 /**
@@ -896,7 +935,12 @@ export async function openStubSession(
   const height = options.height ?? 700;
   const waitFor = options.waitFor ?? '.composer-input textarea';
   const hash = options.hash ?? '';
-  const server = await serveStatic(WEB_ROOT, { [`/${stub}`]: html });
+  const serverOptions: StaticServerOptions = options.failRequest === undefined
+    ? (options.delayRequest === undefined ? {} : { delayRequest: options.delayRequest })
+    : (options.delayRequest === undefined
+      ? { failRequest: options.failRequest }
+      : { failRequest: options.failRequest, delayRequest: options.delayRequest });
+  const server = await serveStatic(WEB_ROOT, { [`/${stub}`]: html }, serverOptions);
   const userDataDir = makeAttestTemp('attestkern-cdp-');
   const cdpPort = await getFreePort();
   const proc = launchChromeForCdp(browser, `http://${DEV_HOST}:${server.port}/${stub}`, userDataDir, cdpPort);

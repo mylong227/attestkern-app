@@ -43,6 +43,10 @@ export interface FileView {
   content: string;
   /** 语言 id（'js'|'ts'|'json'|...），空串表示未知 → 纯文本展示。右侧文件面板据此做语法高亮。 */
   lang?: string;
+  /** 服务端判定为二进制文件（内容只是占位提示，不参与文本/草图渲染）。 */
+  isBinary?: boolean;
+  /** 服务端已在读取层截断（内容不完整，草图不得按完整源文本渲染）。 */
+  truncated?: boolean;
 }
 
 /** 工具结果视图：事件流里内联展示的成功/失败与输出文本。 */
@@ -153,4 +157,3 @@ export interface TaskFailure {
   /** 失败时刻（ms）。 */
   at: number;
 }
-

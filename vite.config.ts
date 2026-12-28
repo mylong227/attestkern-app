@@ -27,6 +27,8 @@ export default defineConfig({
   // 前端既可能挂在站点根，也可能被反向代理到子路径下；相对基路径两种都成立。
   base: './',
   plugins: [react()],
+  // Worker 内有动态 import（Mermaid base/图型分块），必须使用 ES module worker。
+  worker: { format: 'es' },
   build: {
     outDir: 'dist',
     emptyOutDir: true,
@@ -68,7 +70,7 @@ export default defineConfig({
             },
             {
               name: 'vendor-antd',
-              test: /[\\/]node_modules[\\/](?!(?:katex|markdown-it|highlight\.js)[\\/])/,
+              test: /[\\/]node_modules[\\/](?!(?:katex|markdown-it|highlight\.js|@mermaid-js)[\\/])/,
             },
           ],
         },
