@@ -41,6 +41,8 @@ export interface ProviderCatalogOptions {
   toast: AppContextValue['toast'];
   /** 配置实例写动作后刷新聊天框模型下拉。 */
   refreshModelCatalog: AppContextValue['refreshModelCatalog'];
+  /** 配置实例写动作后通知壳层推进配置身份（配额等派生视图重取）。 */
+  notifyConfigChanged?: AppContextValue['notifyConfigChanged'];
   /** 写动作后重拉设置快照。 */
   onReloadSettings: () => Promise<void>;
   /** 当前服务端配置（未装载时为 null）。 */
@@ -115,6 +117,7 @@ export function useProviderCatalog(options: ProviderCatalogOptions): ProviderCat
     cfg: options.cfg,
     reloadProviders: load.reloadProviders,
     refreshModelCatalog: options.refreshModelCatalog,
+    notifyConfigChanged: options.notifyConfigChanged,
     onReloadSettings: options.onReloadSettings,
   });
   return {

@@ -5,7 +5,7 @@
 // 消费者随每条事件全量重渲染。这里把三份产物收拢成 useMemo：
 //   · panelHandlers / leftStyle：依赖只有稳定的 controller / ref / 宽度数字，挂载期身份不变；
 //   · contextValue：按**稀疏字段** memo——api/toast/dialog 服务全程稳定，sessionId/sessionTick/
-//     workspaceEpoch 只在真变化时换身份（sessionTick 的回合级刷新语义保持不变）。
+//     workspaceEpoch/configEpoch 只在真变化时换身份（sessionTick 的回合级刷新语义保持不变）。
 // 判据：web/test/sessionPanelMemo.test.ts（memo 生效 / 不过度 memo / context 照常到达）。
 
 import * as React from 'react';
@@ -85,7 +85,7 @@ export function usePanelParts(
   );
   const contextValue = React.useMemo(
     () => controller.getContextValue(),
-    [controller, state.currentThreadId, state.sessionTick, state.workspaceEpoch],
+    [controller, state.currentThreadId, state.sessionTick, state.workspaceEpoch, state.configEpoch],
   );
   return { panelHandlers, leftStyle, contextValue };
 }

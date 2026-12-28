@@ -18,6 +18,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, test, vi } from 'vitest';
 import type { AppHost } from '../src/ui/controllers/AppController.ts';
+import { ConfigApi } from '../src/core/api/ConfigApi.ts';
 
 const { AppController } = await import('../src/ui/controllers/AppController.ts');
 
@@ -148,6 +149,37 @@ test('设置页保存审批档位 ⇒ 输入区权限状态同步回写（避免
     'ask',
     '设置页落盘后必须把新档位回写 App 状态，权限 chip 才会立即显示新值',
   );
+  assert.equal(
+    (state as unknown as Record<string, unknown>)['configEpoch'],
+    1,
+    '设置保存必须推进 configEpoch，让配额按当前模型与工作区重取',
+  );
+});
+
+test('配置身份通知与设置页切模型保存各推进一次 configEpoch', async () => {
+  const { host, state } = makeHost();
+  const ctrl = makeCtrl(host);
+  const notify = ctrl.getContextValue().notifyConfigChanged;
+  assert.ok(notify !== undefined);
+  notify();
+  assert.equal(
+    (state as unknown as Record<string, unknown>)['configEpoch'],
+    1,
+    '厂商配置/探测动作必须通过配置身份通知推进 configEpoch',
+  );
+  const catalog = vi.spyOn(ConfigApi.prototype, 'modelCatalog').mockResolvedValue({ providers: [] });
+  try {
+    ctrl.applyConfigPatch({ model: 'new-model' });
+    assert.equal(
+      (state as unknown as Record<string, unknown>)['configEpoch'],
+      2,
+      '设置页切模型只推进一次 configEpoch（目录刷新不再重复推进）',
+    );
+    assert.equal(catalog.mock.calls.length, 1, '设置页切模型仍应刷新一次厂商目录');
+    await Promise.resolve();
+  } finally {
+    catalog.mockRestore();
+  }
 });
 
 test('attestkern:token-updated（401 横幅换取新会话）⇒ 立即重建；unmount 后不再响应', () => {

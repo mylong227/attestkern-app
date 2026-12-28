@@ -1,6 +1,7 @@
 import { AppText } from '../../i18n/AppText.ts';
-import { existsSync, statSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 import { configFile, type FileConfig } from '../../../host/kernel/config.ts';
 import { ConfigError } from '../../../host/kernel/config.ts';
 import { PortablePath } from '../../../host/kernel/util.ts';
@@ -23,6 +24,17 @@ import { ModelRouterCredentials } from './ModelRouterCredentials.ts';
  * 整段覆盖是它们的本意。注：落盘侧 providerKeys 走 persistSecrets 整段写，无需改。
  */
 const SERVICE_KEY_SEGMENTS: readonly string[] = ['providerKeys', 'providerPresets'];
+
+/**
+ * bundle 补丁目录（相对工作区）。
+ *
+ * 内核 `ConfigFile.bundlePatchFiles` 是私有实现，这里按同一约定定位，仅用于计算缓存指纹；
+ * 实际加载仍由内核完成。
+ */
+const BUNDLE_PATCH_DIR = join('.attestkern', 'bundle-patches');
+
+/** bundle 补丁文件后缀（内核只读取 `.json`）。 */
+const BUNDLE_PATCH_SUFFIX = '.json';
 
 /** 配置存储依赖。 */
 export interface ServerConfigStoreDeps {
@@ -79,6 +91,18 @@ export class ServerConfigStore {
   private readonly credentials: ModelCredentialStore | undefined;
   /** UI 经 config.update 写入的字段覆盖（落盘 + 实时合并进 fileConfig）。 */
   private overrides: Partial<FileConfig> = {};
+  /**
+   * 分层配置快照：以所有输入源的内容指纹为键。
+   *
+   * 为什么需要：`configFile.loadLayered` 每次读取用户级配置都会让内核新建 DPAPI 实例，
+   * 重新启动 PowerShell 解密每个凭据字段（本机约 0.8s/次）。模型目录 / 配额这类只读路径
+   * 每次 RPC 都可能重复读取，同一个同步事件循环里会阻塞其他请求。
+   *
+   * 缓存的是**分层结果**（不含 overrides）；overrides 每次仍重新合并，因此配置写入后
+   * 立即生效。指纹覆盖用户级、项目级、trust、bundle 补丁与环境层，外部改文件也能发现；
+   * 指定 profile 时可能经 extends 引入更多文件，直接绕过缓存（正确性优先）。
+   */
+  private layeredCache: { readonly fingerprint: string; readonly config: FileConfig } | undefined;
 
   /** 本次 `update` 里被显式清除的键（`persist` 落盘时据此删除，用完即清）。 */
   private clearedKeys: readonly string[] = [];
@@ -181,9 +205,13 @@ export class ServerConfigStore {
     return this.modelConfigDirty;
   }
 
-  /** True when effective configuration contains provider-managed model references. */
-  public hasManagedCredentials(): boolean {
-    return this.secretReferencesIn(this.fileConfig()).size > 0;
+  /**
+   * True when effective configuration contains provider-managed model references.
+   * @param file 已读取的生效文件配置；缺省时自行读取，调用方持有快照时可传入避免重复读取
+   * @returns 含受管凭据引用时为 true
+   */
+  public hasManagedCredentials(file: FileConfig = this.fileConfig()): boolean {
+    return this.secretReferencesIn(file).size > 0;
   }
 
   /**
@@ -252,30 +280,141 @@ export class ServerConfigStore {
    * @returns 合并后的文件级配置。
    */
   public fileConfig(): FileConfig {
+    const layered = this.layeredConfig();
+    const merged = ConfigError.mergeConfigs(layered, this.overrides);
+    this.replaceSections(merged, this.overrides);
+    return merged;
+  }
+
+  /**
+   * 读取分层配置；输入源未变化时复用上次解密后的快照。
+   * @returns 内核合并后的文件级配置（不含 UI overrides）
+   */
+  private layeredConfig(): FileConfig {
+    const fingerprint = this.layeredFingerprint();
+    if (fingerprint !== undefined && this.layeredCache?.fingerprint === fingerprint) {
+      return this.layeredCache.config;
+    }
+    const loaded = this.loadLayeredConfig();
+    this.layeredCache = fingerprint === undefined ? undefined : { fingerprint, config: loaded };
+    return loaded;
+  }
+
+  /**
+   * 实际执行分层加载（缓存未命中时）。
+   * @returns 内核分层加载结果
+   */
+  private loadLayeredConfig(): FileConfig {
     // 2026-11-14（M53 fail-closed 对接）：`configFilePath()` 可能只是「按工作区推断」的目标路径；
     // 项目级文件不存在时必须当作「无项目层」交给内核继续，而不是当显式 `--config` 报错
     //（否则只有用户级配置的机器上 `config.get` 直接失败、setup 全红）。
     const projectPath = this.configFilePath();
-    const layered =
-      this.deps.runtimeConfigRoot !== undefined
-        ? this.runtimeRootConfigs.load({
-            workspace: this.workspace(),
-            root: resolve(this.deps.runtimeConfigRoot),
-            ...(existsSync(projectPath) ? { configPath: projectPath } : {}),
-            ...(this.deps.profile !== undefined ? { profile: this.deps.profile } : {}),
-          })
-        : configFile.loadLayered({
-            workspace: this.workspace(),
-            ...(existsSync(projectPath) ? { configPath: projectPath } : {}),
-            ...(this.deps.profile !== undefined ? { profile: this.deps.profile } : {}),
-            ...(this.deps.userHomedir !== undefined ? { userHomedir: this.deps.userHomedir } : {}),
-            // RPC 面与启动路径同一条信任边界：未信任工作区的 approval/sandbox/baseUrl/mcpServers
-            // 不能因为「UI 读了一次配置」就重新出现。
-            trust: { grant: false },
-          });
-    const merged = ConfigError.mergeConfigs(layered, this.overrides);
-    this.replaceSections(merged, this.overrides);
-    return merged;
+    return this.deps.runtimeConfigRoot !== undefined
+      ? this.runtimeRootConfigs.load({
+          workspace: this.workspace(),
+          root: resolve(this.deps.runtimeConfigRoot),
+          ...(existsSync(projectPath) ? { configPath: projectPath } : {}),
+          ...(this.deps.profile !== undefined ? { profile: this.deps.profile } : {}),
+        })
+      : configFile.loadLayered({
+          workspace: this.workspace(),
+          ...(existsSync(projectPath) ? { configPath: projectPath } : {}),
+          ...(this.deps.profile !== undefined ? { profile: this.deps.profile } : {}),
+          ...(this.deps.userHomedir !== undefined ? { userHomedir: this.deps.userHomedir } : {}),
+          // RPC 面与启动路径同一条信任边界：未信任工作区的 approval/sandbox/baseUrl/mcpServers
+          // 不能因为「UI 读了一次配置」就重新出现。
+          trust: { grant: false },
+        });
+  }
+
+  /**
+   * 计算分层配置的输入源指纹（内容哈希），用于判断快照是否仍可复用。
+   * @returns SHA-256 指纹；指定 profile 时返回 undefined（绕过缓存）
+   */
+  private layeredFingerprint(): string | undefined {
+    if (this.deps.profile !== undefined) return undefined;
+    const workspace = this.workspace();
+    const configuredProjectPath = resolve(this.configFilePath());
+    const runtimeRoot = this.deps.runtimeConfigRoot;
+    // 与内核 loadLayered 同口径：显式路径存在时用显式路径，否则普通模式从工作区向上查找。
+    const projectPath = existsSync(configuredProjectPath)
+      ? configuredProjectPath
+      : runtimeRoot === undefined
+        ? configFile.find(workspace)
+        : undefined;
+    const userConfigPath = this.userLevel.path();
+    const inputs: string[] = [
+      runtimeRoot === undefined ? 'host' : `runtime:${resolve(runtimeRoot)}`,
+      workspace,
+      ServerConfigStore.canonicalPath(workspace),
+      configuredProjectPath,
+      projectPath === undefined ? '' : resolve(projectPath),
+      ServerConfigStore.configFileDigest(userConfigPath),
+      JSON.stringify(ConfigError.readEnvConfig()),
+      ServerConfigStore.bundlePatchDigest(workspace),
+    ];
+    if (runtimeRoot === undefined) {
+      // 普通模式的项目/工作区层受本机信任状态过滤；trust.json 变化必须让快照失效。
+      inputs.push(ServerConfigStore.configFileDigest(join(dirname(userConfigPath), 'trust.json')));
+    }
+    if (projectPath !== undefined) {
+      inputs.push(ServerConfigStore.configFileDigest(projectPath));
+    }
+    return createHash('sha256').update(inputs.join('\u0000')).digest('hex');
+  }
+
+  /**
+   * bundle 补丁输入摘要：文件名与原始内容都参与（工作区信任指纹也按同一组输入计算）。
+   * @param workspace 当前工作区根
+   * @returns 目录/文件内容摘要；目录缺失或不可读时返回可区分状态
+   */
+  private static bundlePatchDigest(workspace: string): string {
+    const directory = join(workspace, BUNDLE_PATCH_DIR);
+    let names: string[];
+    try {
+      names = readdirSync(directory)
+        .filter((name) => name.endsWith(BUNDLE_PATCH_SUFFIX))
+        .sort();
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code;
+      return `bundle-unreadable:${code ?? 'unknown'}`;
+    }
+    const digest = createHash('sha256');
+    for (const name of names) {
+      digest.update(name);
+      digest.update('\u0000');
+      digest.update(ServerConfigStore.configFileDigest(join(directory, name)));
+      digest.update('\u0000');
+    }
+    return digest.digest('hex');
+  }
+
+  /**
+   * 规范化路径（解析 symlink/junction）。工作区信任按 realpath 建索引，
+   * 因此缓存键必须包含规范路径；路径不存在时回退到 resolve。
+   * @param path 待规范化路径
+   * @returns realpath 或 resolve 结果
+   */
+  private static canonicalPath(path: string): string {
+    try {
+      return realpathSync.native(path);
+    } catch {
+      return resolve(path);
+    }
+  }
+
+  /**
+   * 配置文件内容摘要；缺失或不可读也作为可区分状态参与指纹。
+   * @param path 配置文件绝对路径
+   * @returns 内容 SHA-256 或错误码标记
+   */
+  private static configFileDigest(path: string): string {
+    try {
+      return createHash('sha256').update(readFileSync(path)).digest('hex');
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code;
+      return `unreadable:${code ?? 'unknown'}`;
+    }
   }
 
   /** 用户配置路径与存在的项目层路径（只读摘要；不包含凭据或解析后的配置值）。 */
@@ -574,6 +713,8 @@ export class ServerConfigStore {
    * @returns 无返回值。
    */
   public persist(): void {
+    // 写盘会改变分层输入；事务未完成也应让下一次读取重新加载，避免复用旧快照。
+    this.layeredCache = undefined;
     const path = this.userLevel.path();
     const existing = configFile.load(path);
     // 本机运行态与凭据各有专属写通道（persistLocalState / persistSecrets），此处不碰。

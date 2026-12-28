@@ -97,8 +97,7 @@ test('daily quota usage refuses negative or coerced samples while valid usage st
     const quota = new QuotaService({
       store: quotaStore,
       usage: archive,
-      models: () => ['alpha', 'beta'],
-      activeModel: () => 'gpt-5',
+      catalog: () => ({ activeModel: 'gpt-5', models: ['alpha', 'beta'] }),
       now: () => now,
     });
     const status = quota.status();

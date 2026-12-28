@@ -84,6 +84,7 @@ function initialState(): AppState {
     currentThreadId: null,
     sessionTick: 0,
     workspaceEpoch: 0,
+    configEpoch: 0,
     detailEvent: null,
     approval: null,
     question: null,

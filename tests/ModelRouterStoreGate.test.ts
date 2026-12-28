@@ -44,7 +44,7 @@ function envOf(seed: Partial<FileConfig>): {
   const catalog = new ModelCatalogService({
     fileConfig: () => store.fileConfig(),
     adapterOverride: () => store.adapterOverride(),
-    managedCredentials: () => store.hasManagedCredentials(),
+    managedCredentials: (file) => store.hasManagedCredentials(file),
   });
   return { home, file, store, catalog };
 }

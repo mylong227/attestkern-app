@@ -47,6 +47,11 @@ test('changeModel：越界档位钳到最近支持档，且与 model 合并进�
   await rig.ctrl.changeModel('o3');
   assert.strictEqual(rig.state.model, 'o3');
   assert.strictEqual(rig.state.reasoning, 'high', 'xhigh 越界 → 钳到最近合法档 high');
+  assert.strictEqual(
+    (rig.state as unknown as Record<string, unknown>)['configEpoch'],
+    1,
+    '切模型写回成功后必须推进配置身份代数，供配额按新模型重取',
+  );
   assert.deepStrictEqual(rig.calls[0], ['updateConfig', { model: 'o3', reasoning: 'high' }], '合并写回，不产生第二个请求');
 });
 

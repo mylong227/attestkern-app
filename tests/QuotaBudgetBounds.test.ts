@@ -33,8 +33,7 @@ function quotaServiceAt(workspace: string, store: QuotaStore): QuotaService {
   return new QuotaService({
     store,
     usage: archive,
-    models: () => ['gpt-5'],
-    activeModel: () => 'gpt-5',
+    catalog: () => ({ activeModel: 'gpt-5', models: ['gpt-5'] }),
     now: () => new Date(2026, 11, 22, 12, 0, 0),
   });
 }

@@ -62,6 +62,8 @@ export interface ProviderConfigsOptions {
   reloadProviders: () => void;
   /** 刷新聊天框模型下拉。 */
   refreshModelCatalog: AppContextValue['refreshModelCatalog'];
+  /** 配置实例写动作后通知壳层推进配置身份（配额等派生视图重取）。 */
+  notifyConfigChanged?: AppContextValue['notifyConfigChanged'];
   /** 重拉设置快照。 */
   onReloadSettings: () => Promise<void>;
 }
@@ -207,7 +209,8 @@ export function useProviderConfigs(options: ProviderConfigsOptions): ProviderCon
   const refresh = React.useCallback((): void => {
     options.reloadProviders();
     options.refreshModelCatalog?.();
-  }, [options.reloadProviders, options.refreshModelCatalog]);
+    options.notifyConfigChanged?.();
+  }, [options.reloadProviders, options.refreshModelCatalog, options.notifyConfigChanged]);
   const actions = useConfigActions(
     options,
     refresh,

@@ -38,8 +38,9 @@ export interface ModelCatalogDeps {
   /**
    * 当前生效配置是否含受管凭据引用（`modelcred.*`）；设置页据此预挡 modelRouter。
    * 缺省 `() => false` 保持既有单测/嵌入方行为。
+   * @param file 调用方已读取的生效文件配置（同一请求内复用，避免重复加载分层配置）
    */
-  readonly managedCredentials?: (() => boolean) | undefined;
+  readonly managedCredentials?: ((file: FileConfig) => boolean) | undefined;
 }
 
 /**
@@ -61,7 +62,7 @@ export class ModelCatalogService {
   private readonly modelDirty: () => boolean;
   private readonly secrets: SecretProvider | undefined;
   /** 当前配置是否含受管凭据引用（路由适配器的禁用信号）。 */
-  private readonly managedCredentials: () => boolean;
+  private readonly managedCredentials: (file: FileConfig) => boolean;
   /**
    * 探测结果缓存：厂商 id → 实测连通状态与真实模型清单。
    * 「检测」按钮与「启用此厂商」时填充；model.catalog 用它把 Composer 下拉
@@ -101,7 +102,7 @@ export class ModelCatalogService {
     const requested = typeof params['provider'] === 'string' ? params['provider'] : undefined;
     const file = this.fileConfig();
     const keys: Record<string, string> = { ...(file.providerKeys ?? {}) };
-    const presets = this.effectivePresets().filter(
+    const presets = this.effectivePresets(file).filter(
       (p) => requested === undefined || p.id === requested,
     );
     const results = [];
@@ -151,13 +152,13 @@ export class ModelCatalogService {
   public catalog(): unknown {
     const file = this.fileConfig();
     const adapter = this.adapterOverride() ?? file.modelAdapter;
-    const providers = this.effectivePresets();
+    const providers = this.effectivePresets(file);
     const active = this.activePreset(file.baseUrl, adapter, providers);
     // 模板化接入配置：模板清单（只读）+ 用户已添加实例（打码 Key + 实测状态）。
     // 与旧 `providers` 网格并存——旧视图/判据仍读 providers，新配置列表读 configList。
     const templates = this.providerConfigs.templates();
     const configList = this.configList(file);
-    const routerBlockedByManagedCredentials = this.managedCredentials();
+    const routerBlockedByManagedCredentials = this.managedCredentials(file);
     if (active === undefined) {
       return {
         providers,
@@ -247,7 +248,7 @@ export class ModelCatalogService {
     if (adapter === undefined || adapter === 'mock' || adapter === 'llamacpp') {
       return undefined;
     }
-    const presets = this.effectivePresets();
+    const presets = this.effectivePresets(file);
     // 厂商选择必须与 catalog 同口径：baseUrl 精确匹配优先，否则才按 adapter 取第一个。
     // 旧实现直接 `filter(adapter)[0]`——openai 兼容适配器下预设表首位是 DeepSeek，
     // 于是「配了 OpenAI Key + baseUrl=api.openai.com」会按 DeepSeek 预设找 key 并失败，
@@ -353,10 +354,11 @@ export class ModelCatalogService {
   /**
    * 生效厂商目录：内建目录（`defaults/providers.json`）+ 配置文件 `providerPresets` 覆盖。
    * 单一来源在 `config/providerPresets.ts`——UI 必须看到自建/私有化厂商，否则「配了却选不到」。
+   * @param file 已读取的生效文件配置
    * @returns 生效的厂商预设清单
    */
-  private effectivePresets(): readonly ProviderPreset[] {
-    return providerPresets.resolve(this.fileConfig().providerPresets);
+  private effectivePresets(file: FileConfig): readonly ProviderPreset[] {
+    return providerPresets.resolve(file.providerPresets);
   }
 
   /**

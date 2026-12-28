@@ -36,7 +36,7 @@ import { ApprovalTierCatalog } from '../services/ApprovalTierCatalog.ts';
 import { AgentCatalogService } from '../services/AgentCatalogService.ts';
 import { ContextUsageService } from '../services/ContextUsageService.ts';
 import { SessionWorkspaceAssigner } from '../services/session/SessionWorkspaceAssigner.ts';
-import { QuotaService } from '../services/QuotaService.ts';
+import { QuotaService, type QuotaModelCatalog } from '../services/QuotaService.ts';
 import { QuotaStore } from '../services/QuotaStore.ts';
 import { SessionModeStore } from '../services/session/SessionModeStore.ts';
 import { TurnDirectiveComposer } from '../services/TurnDirectiveComposer.ts';
@@ -330,7 +330,7 @@ export class ServerServices {
       fileConfig: () => this.configStore.fileConfig(),
       adapterOverride: () => this.configStore.adapterOverride(),
       modelDirty: () => this.configStore.modelDirty(),
-      managedCredentials: () => this.configStore.hasManagedCredentials(),
+      managedCredentials: (file) => this.configStore.hasManagedCredentials(file),
       ...(this.secrets === undefined ? {} : { secrets: this.secrets }),
     });
     this.configStore = new ServerConfigStore({
@@ -466,9 +466,9 @@ export class ServerServices {
     this.quota = new QuotaService({
       store: new QuotaStore(workspaceRoot, this.storage.metadata),
       usage: this.sessionArchive,
-      models: () => this.activeModels(),
-      // 档位由当前模型识别（2026-10-17）：给"正在用的那个"，识别不出来再回落到清单最高档。
-      activeModel: () => this.activeConfigModel(),
+      // 档位由当前模型识别（2026-10-17）：同一份目录快照同时给出"正在用的那个"
+      // 与可用清单，识别不出来再回落到清单最高档；避免一次 quota.get 读两遍配置。
+      catalog: () => this.quotaModelCatalog(),
     });
     this.modes = new SessionModeStore(workspaceRoot, this.storage.metadata);
     this.directives = new TurnDirectiveComposer();
@@ -993,18 +993,22 @@ export class ServerServices {
     return Number.isFinite(raw) && raw > 0 ? raw : undefined;
   }
 
-  /** 当前 active 厂商的可用模型清单（catalog 为 unknown，此处窄化后取 models）。 */
-  private activeModels(): readonly string[] {
-    const catalog = this.modelCatalog.catalog() as { active?: { models?: unknown } } | undefined;
-    const models = catalog?.active?.models;
-    return Array.isArray(models) ? models.filter((m): m is string => typeof m === 'string') : [];
-  }
-
-  /** 当前 active 配置里的模型名（`model.catalog` 的 `active.model`）——配额档位的识别依据。 */
-  private activeConfigModel(): string | undefined {
-    const catalog = this.modelCatalog.catalog() as { active?: { model?: unknown } } | undefined;
-    const model = catalog?.active?.model;
-    return typeof model === 'string' && model.trim() !== '' ? model : undefined;
+  /**
+   * 配额使用的模型目录快照：一次 catalog 同时取出生效模型与可用模型清单。
+   * @returns 当前生效模型与模型清单
+   */
+  private quotaModelCatalog(): QuotaModelCatalog {
+    const catalog = this.modelCatalog.catalog() as
+      | { active?: { models?: unknown; model?: unknown } }
+      | undefined;
+    const active = catalog?.active;
+    if (active === undefined) return { models: [] };
+    const models = active.models;
+    const model = active.model;
+    return {
+      models: Array.isArray(models) ? models.filter((m): m is string => typeof m === 'string') : [],
+      ...(typeof model === 'string' && model.trim() !== '' ? { activeModel: model } : {}),
+    };
   }
 
   /** 已安装插件清单（注册表未注入时为空；读取失败同样为空，不让智能体列表整体报错）。 */

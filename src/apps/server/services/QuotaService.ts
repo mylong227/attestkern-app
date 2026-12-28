@@ -47,21 +47,29 @@ export interface QuotaStatus {
   readonly source: 'local-budget';
 }
 
+/** 当前模型目录快照：档位代表模型与分行清单来自同一次读取。 */
+export interface QuotaModelCatalog {
+  /** 当前生效模型（`model.catalog` 的 `active.model`）。 */
+  readonly activeModel?: string;
+  /** 当前厂商可用模型清单（`model.catalog` 的 `active.models`）。 */
+  readonly models: readonly string[];
+}
+
 /** 配额服务依赖。 */
 export interface QuotaDeps {
   /** 配额设置存储（只存基础日预算；档位已改为自动识别，不再落盘）。 */
   readonly store: QuotaStore;
   /** 会话存档（按日聚合用量）。 */
   readonly usage: SessionArchive;
-  /** 当前厂商可用模型清单（`model.catalog` 的 active.models）。 */
-  readonly models: () => readonly string[];
   /**
-   * 当前生效模型（`model.catalog` 的 active.model）。
+   * 当前模型目录快照（一次读取同时提供生效模型与可用模型清单）。
    *
    * 为什么单独给：档位由**代表模型**识别，而"当前生效的那个"优先于"清单里最强的那个"——
-   * 用户正在用的模型才代表他此刻的消耗水平。缺省时回落到清单里的最高档。
+   * 用户正在用的模型才代表他此刻的消耗水平；没有生效模型时回落到清单里的最高档。
+   * 必须合并为一次读取：目录每次构建都要解析分层配置，分两次取会让 `quota.get`
+   * 在同一次同步调用里重复解密配置并阻塞事件循环。
    */
-  readonly activeModel?: () => string | undefined;
+  readonly catalog: () => QuotaModelCatalog;
   /** 时钟（注入便于单测固定「今天」）；缺省取系统当前时间。 */
   readonly now?: () => Date;
 }
@@ -94,16 +102,17 @@ export class QuotaService {
    */
   public status(): QuotaStatus {
     const settings = this.deps.store.read();
-    const active = this.deps.activeModel?.();
+    const catalog = this.deps.catalog();
+    const active = catalog.activeModel;
     const representative =
       active !== undefined && active.trim() !== ''
         ? active.trim()
-        : this.plans.representative(this.deps.models());
+        : this.plans.representative(catalog.models);
     const plan = this.plans.forModel(representative);
     const effectiveTokens = Math.floor(settings.dailyTokens * plan.multiplier);
     const day = this.today();
     const used = this.safeDailyUsage(day);
-    const names = this.modelNames(used.byModel);
+    const names = this.modelNames(catalog.models, used.byModel);
     const rows: QuotaModelRow[] = names.map((name) => {
       const modelUsed = QuotaService.ownUsageOf(used.byModel, name);
       return {
@@ -179,12 +188,16 @@ export class QuotaService {
   /**
    * 合并「当前可用模型清单」与「当日实际有消耗的模型」并去重：
    * 只看清单会漏掉刚被切走的模型（它今天确实花了额度）；只看用量则无法预告未用模型。
+   * @param models 当前可用模型清单（来自同一次模型目录读取）
    * @param usedByModel 当日各模型已用 token（来自用量存档，含未知模型）
    * @returns 去重后的模型名清单（先清单后用量的插入顺序）
    */
-  private modelNames(usedByModel: Record<string, number>): string[] {
+  private modelNames(
+    models: readonly string[],
+    usedByModel: Record<string, number>,
+  ): string[] {
     const names = new Set<string>();
-    for (const name of this.deps.models()) {
+    for (const name of models) {
       if (name !== '') names.add(name);
     }
     for (const name of Object.keys(usedByModel)) {

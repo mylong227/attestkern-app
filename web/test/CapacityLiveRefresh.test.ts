@@ -44,7 +44,11 @@ test('① 取数依赖只放语义量（sessionTick 等），不放回调', () =
       `依赖数组不得含 ${banned}（回调身份每渲染都变 ⇒ 取数 effect 会自己转起来）`,
     );
   }
-  assert.match(hook, /const \{ api, sessionId, sessionTick \} = useApp\(\);/, 'api 必须取自 AppContext');
+  assert.match(
+    hook,
+    /const \{ api, sessionId, sessionTick, workspaceEpoch, configEpoch \} = useApp\(\);/,
+    'api 必须取自 AppContext，并读取配额依赖的工作区/配置身份代数',
+  );
 });
 
 test('② 5s 兜底只在展开态建立，收起即清理（常驻不轮询）', () => {

@@ -22,6 +22,11 @@ export interface AppContextValue {
    */
   onConfigSaved?: (patch: Record<string, unknown>) => void;
   /**
+   * 配置/模型身份变化通知：厂商配置增删/探测、启用或切模型等已落盘动作后调用，
+   * 让配额等依赖当前模型档案的派生视图重取（与 `configEpoch` 配套）。
+   */
+  notifyConfigChanged?: () => void;
+  /**
    * 打开「控制室 · 上下文」面板（2026-11-17 粘性批次）：容量坞在上下文接近上限时给一条
    * 「去压缩」出口——压缩操作（含确认）在控制室，这里只负责把用户带到正确的位置。
    */
@@ -38,6 +43,13 @@ export interface AppContextValue {
    * 打开别家项目的会话后，侧栏项目名 / 面包屑 / 文件树仍停在旧项目）。
    */
   workspaceEpoch?: number;
+  /**
+   * 配置身份代数：影响当前模型/配额档位的配置保存、厂商配置变更或模型切换后 +1。
+   *
+   * 配额按当前工作区预算与生效模型识别档位；与 `sessionTick`（回合数据变化）区分，
+   * 只在模型身份真可能变化时推进，供容量等派生视图精确重取。
+   */
+  configEpoch?: number;
 }
 
 export const AppContext = React.createContext<AppContextValue | null>(null);

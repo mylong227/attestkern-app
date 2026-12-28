@@ -1244,6 +1244,8 @@ export class ComposerController {
     const patch: RpcParamsOf[typeof RPC.config.update] = { model: v, ...(level === undefined ? {} : { reasoning: level }) };
     try {
       await this.services.api.config.updateConfig(patch);
+      // 生效模型变了：推进配置身份代数，容量等依赖当前模型档位的视图据此重取配额。
+      this.host.patch((s) => ({ configEpoch: (s.configEpoch ?? 0) + 1 }));
     } catch (e) {
       this.services.toast(t('切换模型失败：{msg}', { msg: (e as Error).message }), 'err');
     }

@@ -42,8 +42,10 @@ async function realQuota(directory: string): Promise<QuotaService> {
   return new QuotaService({
     store,
     usage: archive,
-    models: () => ['constructor', 'hasOwnProperty', 'gpt-5', '__proto__', 'toString', 'valueOf', 'isPrototypeOf'],
-    activeModel: () => 'gpt-5',
+    catalog: () => ({
+      activeModel: 'gpt-5',
+      models: ['constructor', 'hasOwnProperty', 'gpt-5', '__proto__', 'toString', 'valueOf', 'isPrototypeOf'],
+    }),
     now: () => noon,
   });
 }
@@ -89,8 +91,7 @@ test('unused prototype-like catalog names get an own zero row even when stored u
     const service = new QuotaService({
       store,
       usage: archive,
-      models: () => ['toString', 'constructor', 'gpt-5'],
-      activeModel: () => undefined,
+      catalog: () => ({ models: ['toString', 'constructor', 'gpt-5'] }),
       now: () => noon,
     });
     const status = service.status();
@@ -118,8 +119,7 @@ test('valid own usage values remain unchanged while malformed or inherited looka
     const service = new QuotaService({
       store,
       usage: { dailyUsage: () => ({ byModel, total: 10 }) } as unknown as SessionArchive,
-      models: () => ['gpt', 'toString', 'hidden', 'safeHidden'],
-      activeModel: () => 'gpt',
+      catalog: () => ({ activeModel: 'gpt', models: ['gpt', 'toString', 'hidden', 'safeHidden'] }),
       now: () => noon,
     });
     const rows = service.status().models;

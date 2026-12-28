@@ -110,6 +110,13 @@ export interface AppState {
    * `workspace.list`；这里只表达「当前项目换了」这一个稀疏事实，供侧栏重取项目名与文件树。
    */
   workspaceEpoch: number;
+  /**
+   * 配置身份代数：影响当前模型/配额档位的配置保存、厂商配置变更或模型切换后 +1。
+   *
+   * 与 `workspaceEpoch` 一样是稀疏事实：只用于让依赖模型档案的派生视图重取，
+   * 不随回合事件推进。
+   */
+  configEpoch: number;
   detailEvent: ThreadEvent | null;
   approval: ApprovalRequest | null;
   /**
@@ -815,10 +822,17 @@ export class AppController {
     if (typeof patch['model'] === 'string') next.model = patch['model'];
     if (typeof patch['reasoning'] === 'string') next.reasoning = patch['reasoning'];
     if (Object.keys(next).length > 0) this.host.patch(next);
+    // 任何设置保存都可能改变端点/档位识别来源；保存成功只推进一次配置代数。
+    this.bumpConfigEpoch();
     // 厂商 / 模型变化后，可选模型与档位表也要按新厂商重取（否则下拉仍是旧清单）。
     if (typeof patch['modelAdapter'] === 'string' || typeof patch['model'] === 'string') {
       this.refreshModelCatalog();
     }
+  }
+
+  /** 推进配置身份代数：模型身份或配额来源保存成功后通知派生视图重取。 @returns 无 */
+  private bumpConfigEpoch(): void {
+    this.host.patch((s) => ({ configEpoch: (s.configEpoch ?? 0) + 1 }));
   }
 
   /** 拉取当前厂商可用模型清单并写入状态 / 持久化（含推理强度档位）。 @returns 无 */
@@ -1102,10 +1116,12 @@ export class AppController {
       dialog: this.services.dialogSvc,
       refreshModelCatalog: () => this.refreshModelCatalog(),
       onConfigSaved: (patch) => this.applyConfigPatch(patch),
+      notifyConfigChanged: () => this.bumpConfigEpoch(),
       openContextPane: () => this.navigateRoute({ pane: 'control', view: 'context' }),
       sessionId: this.host.getState().currentThreadId,
       sessionTick: this.host.getState().sessionTick,
       workspaceEpoch: this.host.getState().workspaceEpoch,
+      configEpoch: this.host.getState().configEpoch,
     };
   }
 
