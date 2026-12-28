@@ -186,14 +186,13 @@ export class FileKindClassifier {
   }
 
   /**
-   * 归一化输入：非字符串/空串安全返回空串；小写、去查询串/片段。
+   * 归一化输入：非字符串/空串安全返回空串；只做 trim + 小写，不把文件路径按 URL 截断。
    * @param langOrPath 原始输入
    * @returns 归一化文本
    */
   private static normalize(langOrPath: string | undefined): string {
     if (typeof langOrPath !== 'string') return '';
-    const withoutQuery = langOrPath.trim().toLowerCase().split(/[?#]/u)[0];
-    return withoutQuery ?? '';
+    return langOrPath.trim().toLowerCase();
   }
 }
 ```
@@ -1033,12 +1032,27 @@ import { DiagramPane } from '../sketch/DiagramPane.tsx';
 ...
 
 function renderBody(fileView: FileView): ReactElement | null {
-  if (fileView.content === '') return null;
-  const lang = fileView.lang || langOf(fileView.title);
-  const kind = FileKindClassifier.previewKindOf(lang || fileView.title);
-  if (kind === 'mermaid') {
-    return <DiagramPane key={fileView.title} source={fileView.content} title={fileView.title} />;
+  if (fileView.isBinary === true) {
+    return (
+      <pre className="file-content" spellCheck={false}>
+        {fileView.content}
+      </pre>
+    );
   }
+  const lang = fileView.lang || langOf(fileView.title);
+  // 只用语言 id 判定：无扩展名文件恰好叫 mermaid/svg 时不能当语言 id。
+  const kind = FileKindClassifier.previewKindOf(lang);
+  if (kind === 'mermaid') {
+    return (
+      <DiagramPane
+        key={fileView.title}
+        source={fileView.content}
+        title={fileView.title}
+        truncated={fileView.truncated === true}
+      />
+    );
+  }
+  if (fileView.content === '') return null;
   const clipped = fileView.content.slice(0, MAX_PREVIEW);
   if (FileKindClassifier.isCode(lang)) return <CodeSurface content={clipped} lang={lang} />;
   if (FileKindClassifier.isMarkdown(lang)) {
@@ -1062,6 +1076,7 @@ function renderBody(fileView: FileView): ReactElement | null {
 
 ```ts
 import { FileKindClassifier } from '../../models/FileKindClassifier.ts';
+import { langOf } from '../../Highlight.ts';
 
 /**
  * 产物行类型徽标。
@@ -1069,8 +1084,9 @@ import { FileKindClassifier } from '../../models/FileKindClassifier.ts';
  * @returns 本地化类型标签
  */
 function kindLabelOf(file: TurnSummaryFile): string {
-  if (FileKindClassifier.isMermaid(file.path)) return t('Mermaid 草图');
-  if (FileKindClassifier.isSvg(file.path)) return t('SVG 草图');
+  const lang = langOf(file.path);
+  if (FileKindClassifier.isMermaid(lang)) return t('Mermaid 草图');
+  if (FileKindClassifier.isSvg(lang)) return t('SVG 草图');
   if (FileKindClassifier.isRasterImage(file.path)) return t('图片');
   if (file.kind === 'sketch') return t('文本草图');
   return file.kind === 'patch' ? t('补丁') : t('普通文件');
@@ -1082,8 +1098,9 @@ function kindLabelOf(file: TurnSummaryFile): string {
  * @returns 图标名
  */
 function fileIcon(file: TurnSummaryFile): IconName {
+  const lang = langOf(file.path);
   if (FileKindClassifier.isRasterImage(file.path)) return 'image';
-  if (FileKindClassifier.isMermaid(file.path) || FileKindClassifier.isSvg(file.path)) return 'ruler';
+  if (FileKindClassifier.isMermaid(lang) || FileKindClassifier.isSvg(lang)) return 'ruler';
   return file.group === 'modified' ? 'pencil' : 'file';
 }
 ```
@@ -1116,7 +1133,7 @@ readonly diagramCacheEntries: number;
 readonly diagramCacheChars: number;
 ```
 
-- 不新增 `diagramRenderTimeoutMs`：Mermaid 渲染是主线程计算/异步 Promise，无法用 Promise 超时中断同步计算；体积/图规模由 `maxSourceLength`、Mermaid 默认 `maxEdges/maxNodes/maxDepth/maxOutputLength/maxLayoutWork` 与缓存限制控制。给用户“假超时”会错误地留任务在后台。
+- 不新增固定 `diagramRenderTimeoutMs`：最终实现把渲染放入专用 Web Worker；组件切换/卸载时以 `AbortSignal` 终止在途 Worker。体积/图规模由 `maxSourceLength`、Mermaid 默认 `maxEdges/maxNodes/maxDepth/maxOutputLength/maxLayoutWork` 与缓存限制控制；不提供无法真实中断任务的“假超时”。
 - `tests/RuntimeConfig.test.ts` 自动校验 `UI_TUNABLES`、`RuntimeConfig.web` 与 `raw.web` 键值一致；`MagicValues.test.ts` 要求业务代码不写带 CACHE/LIMIT 等名字的数字常量，本设计全部读 `UI_TUNABLES`。
 
 ### 3.14 依赖与 Vite 配置（P0）

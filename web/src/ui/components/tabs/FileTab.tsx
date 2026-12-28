@@ -42,7 +42,8 @@ function renderBody(fileView: FileView): ReactElement | null {
     );
   }
   const lang = fileView.lang || langOf(fileView.title);
-  const kind = FileKindClassifier.previewKindOf(lang || fileView.title);
+  // 只用语言 id 判定预览类型：无扩展名文件若恰好叫 `mermaid`/`svg`，不能把文件名当成语言 id。
+  const kind = FileKindClassifier.previewKindOf(lang);
   if (kind === 'mermaid') {
     return (
       <DiagramPane

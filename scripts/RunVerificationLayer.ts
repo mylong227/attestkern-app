@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /** Execute exactly one declared layer. Missing opt-ins are skipped with a reason; missing dependencies fail closed. */
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -71,9 +71,6 @@ for (const step of steps) {
     failed = true;
     break;
   }
-  // 夹具临时目录必须在仓库工作树之外，否则 os.tmpdir() 会落进主仓库，非 Git / 仓库离线测试会读到真实工作树 diff。
-  const vmTemp = mkdtempSync(join(tmpdir(), `attestkern-verify-${step.id}-`));
-  const env: NodeJS.ProcessEnv = { ...process.env, ...(step.env ?? {}), TMP: vmTemp, TEMP: vmTemp, TMPDIR: vmTemp };
   const nodeCommandParts = step.runner === 'vitest' ? undefined : nodeCommand(step.script ?? '');
   const [program, commandArgs]: [string, string[]] = step.runner === 'vitest'
     ? [process.execPath, [join(root, 'scripts/RunVitest.mjs'), 'run', '--config', step.config ?? '']]
@@ -81,30 +78,45 @@ for (const step of steps) {
   const label = `${program} ${commandArgs.join(' ')}`;
   process.stdout.write(`RUN ${step.id} (timeout ${String(step.timeoutMinutes)}m): ${label}\n`);
   if (dryRun) continue;
+  // 夹具临时目录必须在仓库工作树之外，否则 os.tmpdir() 会落进主仓库，非 Git / 仓库离线测试会读到真实工作树 diff。
+  const vmTemp = mkdtempSync(join(tmpdir(), `attestkern-verify-${step.id}-`));
   try {
-    if (step.requiresBuild === true && !built.full) {
-      requireBuild('build', env);
-      requireBuild('build:web', env);
-      built.full = true;
+    const env: NodeJS.ProcessEnv = { ...process.env, ...(step.env ?? {}), TMP: vmTemp, TEMP: vmTemp, TMPDIR: vmTemp };
+    try {
+      if (step.requiresBuild === true && !built.full) {
+        requireBuild('build', env);
+        requireBuild('build:web', env);
+        built.full = true;
+      }
+      if (step.requiresDesktopBuild === true && !built.desktop) {
+        if (!built.full) { requireBuild('build', env); requireBuild('build:web', env); }
+        requireBuild('desktop:build', env);
+        built.full = true;
+        built.desktop = true;
+      }
+    } catch (error) {
+      process.stderr.write(`BLOCKED ${step.id}: ${error instanceof Error ? error.message : String(error)}\n`);
+      failed = true;
+      break;
     }
-    if (step.requiresDesktopBuild === true && !built.desktop) {
-      if (!built.full) { requireBuild('build', env); requireBuild('build:web', env); }
-      requireBuild('desktop:build', env);
-      built.full = true;
-      built.desktop = true;
+    const result = spawnSync(program, commandArgs, { cwd: root, stdio: 'inherit', env, timeout: step.timeoutMinutes * 60_000 });
+    if (result.error !== undefined || result.status !== 0) {
+      process.stderr.write(`FAIL ${step.id} (${result.error?.message ?? `exit ${String(result.status)}`})\n`);
+      failed = true;
+      break;
     }
+    process.stdout.write(`PASS ${step.id}\n`);
   } catch (error) {
-    process.stderr.write(`BLOCKED ${step.id}: ${error instanceof Error ? error.message : String(error)}\n`);
+    process.stderr.write(`ERROR ${step.id}: ${error instanceof Error ? error.message : String(error)}\n`);
     failed = true;
     break;
+  } finally {
+    try {
+      rmSync(vmTemp, { recursive: true, force: true });
+    } catch (error) {
+      process.stderr.write(`WARN ${step.id}: temporary directory cleanup failed: ${error instanceof Error ? error.message : String(error)}\n`);
+    }
   }
-  const result = spawnSync(program, commandArgs, { cwd: root, stdio: 'inherit', env, timeout: step.timeoutMinutes * 60_000 });
-  if (result.error !== undefined || result.status !== 0) {
-    process.stderr.write(`FAIL ${step.id} (${result.error?.message ?? `exit ${String(result.status)}`})\n`);
-    failed = true;
-    break;
-  }
-  process.stdout.write(`PASS ${step.id}\n`);
 }
 if (failed) process.exit(1);
 if (dryRun) process.stdout.write(`dry-run: ${String(steps.length)} declared steps; no commands executed\n`);

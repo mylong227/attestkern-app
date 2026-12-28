@@ -367,6 +367,37 @@ test('缓存字符预算：超大 SVG 不缓存，容量溢出时淘汰最久未
   );
 });
 
+test('缓存字符预算：单次写入超出多项时一次性淘汰足够的最旧项', async () => {
+  const calls: string[] = [];
+  const sources = [
+    'flowchart TD\n  A --> B',
+    'flowchart TD\n  B --> C',
+    'flowchart TD\n  C --> D',
+    'flowchart TD\n  D --> E',
+  ] as const;
+  const small = `<svg>${'s'.repeat(20)}</svg>`;
+  const large = `<svg>${'l'.repeat(200)}</svg>`;
+  const renderer = new MermaidRenderer(
+    fakeLibrary(async (_id, text) => {
+      calls.push(text);
+      return { svg: text === sources[3] ? large : small };
+    }),
+    new DiagramThemeResolver(tokenFixture().reader),
+    { maxSourceChars: 100, cacheEntries: 10, cacheChars: 400 },
+  );
+  await renderer.render({ source: sources[0] });
+  await renderer.render({ source: sources[1] });
+  await renderer.render({ source: sources[2] });
+  await renderer.render({ source: sources[3] });
+  await renderer.render({ source: sources[1] });
+  await renderer.render({ source: sources[2] });
+  assert.deepEqual(
+    calls,
+    [sources[0], sources[1], sources[2], sources[3], sources[1], sources[2]],
+    'large 写入后应淘汰最旧的两项；仅淘汰一项会让 sources[1] 仍命中，测试会失败',
+  );
+});
+
 test('主题配色：六套方案 × 明暗的序号线/序号前景均达到 WCAG AA', () => {
   for (const [scheme, modes] of Object.entries(SCHEMES)) {
     for (const mode of ['dark', 'light'] as const) {

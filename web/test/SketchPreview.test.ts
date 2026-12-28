@@ -5,6 +5,8 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'vitest';
+import { UI_TUNABLES } from '../src/config/RuntimeConfig.ts';
+import { LIGHT } from '../src/ui/theme/Palette.ts';
 import { openConversationStubSession, stubHtmlCdp, type CdpSession } from './BrowserHarness.ts';
 
 const MERMAID = 'flowchart TD\n  A[Data Ingress] --> B[Signal Generation]\n  B --> C[Risk Control]\n';
@@ -67,25 +69,44 @@ async function waitForNode(predicate: () => boolean, timeoutMs: number): Promise
 }
 
 /**
+ * 构造可手动释放的 Promise（用于确定性挂起一次 HTTP 响应）。
+ * @returns Promise 与释放函数
+ */
+function deferred(): { readonly promise: Promise<void>; readonly resolve: () => void } {
+  let release: () => void = () => {};
+  const promise = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  return { promise, resolve: release };
+}
+
+/**
  * 构造带 fs.read 覆盖的桩页。
  * @param content fs.read 返回的草图源码
  * @param isBinary 是否模拟二进制文件
  * @param truncated 是否模拟读取层截断
+ * @param path 文件路径（缺省为草图目录下的 demo.mmd）
  * @returns 完整 HTML
  */
-function stubWithSketch(content: string, isBinary = false, truncated = false): string {
+function stubWithSketch(
+  content: string,
+  isBinary = false,
+  truncated = false,
+  path = SKETCH_PATH,
+): string {
   const overrides = {
     'fs.read': {
-      path: SKETCH_PATH,
+      path,
       content,
       size: content.length,
       isBinary,
       truncated,
     },
   };
+  const serialized = JSON.stringify(overrides).replace(/</gu, '\\u003c');
   return stubHtmlCdp().replace(
     '<div id="root"></div>',
-    '<div id="root"></div>\n<script>window.__RPC_OVERRIDES__ = ' + JSON.stringify(overrides) + ';</script>',
+    '<div id="root"></div>\n<script>window.__RPC_OVERRIDES__ = ' + serialized + ';</script>',
   );
 }
 
@@ -123,9 +144,16 @@ function withWorkerProbe(html: string): string {
 /**
  * 推入一轮含 sketch_write 成功回执的事件（结果卡会列出草图产物）。
  * @param cdp CDP 会话
+ * @param path 产物路径（缺省为 demo.mmd）
+ * @param content sketch_write 写入的源文本（缺省为 flowchart 样例）
  * @returns 无
  */
-async function pushSketchTurn(cdp: { evaluate(expression: string): Promise<unknown> }): Promise<void> {
+async function pushSketchTurn(
+  cdp: { evaluate(expression: string): Promise<unknown> },
+  path = SKETCH_PATH,
+  content = MERMAID,
+): Promise<void> {
+  const receipt = SKETCH_RECEIPT.replace(SKETCH_PATH, path);
   await cdp.evaluate(`(function(){
     var push = window.__PUSH_TO_ACTIVE__;
     var base = Date.now();
@@ -133,8 +161,8 @@ async function pushSketchTurn(cdp: { evaluate(expression: string): Promise<unkno
       push({ method:'thread.event', params:{ event:{ id:'sk' + i, type:type, timestamp:base + i * 1000, payload:payload } } });
     };
     ev(0, 'user', { content: '请生成草图' });
-    ev(1, 'tool_call', { callId:'sk-call', name:'sketch_write', args:{ name:'demo', format:'mermaid', content:${JSON.stringify(MERMAID)} } });
-    ev(2, 'tool_result', { callId:'sk-call', ok:true, output:${JSON.stringify(SKETCH_RECEIPT)} });
+    ev(1, 'tool_call', { callId:'sk-call', name:'sketch_write', args:{ name:'demo', format:'mermaid', content:${JSON.stringify(content)} } });
+    ev(2, 'tool_result', { callId:'sk-call', ok:true, output:${JSON.stringify(receipt)} });
     ev(3, 'assistant', { content: '草图已生成。' });
     ev(4, 'turn_diff', { diff:'--- a/src/app.ts\\n+++ b/src/app.ts\\n@@ -1,1 +1,2 @@\\n const a = 1;\\n+const b = 2;\\n' });
     return true;
@@ -381,6 +409,84 @@ test('截断的 .mmd：不调用渲染器，显示截断错误并可查看源码
   }
 });
 
+test('无扩展名文件名为 mmd：不作为 Mermaid 草图，结果卡标签与打开内容均为纯文本', { timeout: 120_000 }, async (t) => {
+  const page = await openConversationStubSession(t, {
+    width: 1400,
+    height: 900,
+    html: withWorkerProbe(stubWithSketch(MERMAID, false, false, 'mmd')),
+  });
+  if (page === null) return;
+  try {
+    const { cdp } = page;
+    await pushSketchTurn(cdp, 'mmd');
+    assert.equal(await waitUntil(cdp, "!!document.querySelector('.turn-summary .ts-file.created .ts-main')", 3000), true);
+    const label = (await cdp.evaluate(
+      "(function(){ var e=document.querySelector('.turn-summary .ts-file.created .ts-kind'); return e ? e.textContent : ''; })()",
+    )) as string;
+    assert.equal(label, '文本草图', '无扩展名文件名不能被当作语言 id');
+    await cdp.click('.turn-summary .ts-file.created .ts-main');
+    assert.equal(
+      await waitUntil(cdp, "!!document.querySelector('.file-pane .file-content')", 5000),
+      true,
+      '无扩展名文件应按纯文本打开',
+    );
+    const info = (await cdp.evaluate(`(function(){
+      var pre = document.querySelector('.file-pane .file-content');
+      return {
+        text: pre ? pre.textContent : '',
+        diagram: !!document.querySelector('.diagram-pane'),
+        workers: (window.__sketchWorkers || []).length,
+      };
+    })()`)) as { text: string; diagram: boolean; workers: number };
+    assert.ok(info.text.includes('flowchart TD'));
+    assert.equal(info.diagram, false);
+    assert.equal(info.workers, 0, '无扩展名文件不得启动 Mermaid Worker');
+  } finally {
+    await page.close();
+  }
+});
+
+test('超过 diagramMaxSourceChars 的 .mmd：不启动 Worker，显示上限错误并可查看完整源码', { timeout: 120_000 }, async (t) => {
+  const oversized = 'flowchart TD\n  A --> B\n' + 'x'.repeat(UI_TUNABLES.diagramMaxSourceChars);
+  const page = await openConversationStubSession(t, {
+    width: 1400,
+    height: 900,
+    html: withWorkerProbe(stubWithSketch(oversized)),
+  });
+  if (page === null) return;
+  try {
+    const { cdp } = page;
+    await pushSketchTurn(cdp);
+    assert.equal(await waitUntil(cdp, "!!document.querySelector('.turn-summary .ts-file.created .ts-main')", 3000), true);
+    await cdp.click('.turn-summary .ts-file.created .ts-main');
+    assert.equal(
+      await waitUntil(cdp, "!!document.querySelector('.diagram-error')", 5000),
+      true,
+      '超长草图没有进入错误态',
+    );
+    const info = (await cdp.evaluate(`(function(){
+      var e = document.querySelector('.diagram-error');
+      return {
+        text: e ? e.textContent : '',
+        frame: !!document.querySelector('.diagram-frame'),
+        workers: (window.__sketchWorkers || []).length,
+      };
+    })()`)) as { text: string; frame: boolean; workers: number };
+    assert.ok(info.text.includes('草图源码超过渲染上限'), '超长草图错误文案缺失：' + info.text);
+    assert.equal(info.frame, false);
+    assert.equal(info.workers, 0, '超长草图应在创建 Worker 前被拒绝');
+
+    await cdp.click('.diagram-error-actions button:nth-child(1)');
+    assert.equal(await waitUntil(cdp, "!!document.querySelector('.diagram-source')", 2000), true);
+    const sourceLength = (await cdp.evaluate(
+      "(function(){ var e=document.querySelector('.diagram-source'); return e ? e.textContent.length : 0; })()",
+    )) as number;
+    assert.equal(sourceLength, oversized.length, '查看源码不得被 40k 预览截断');
+  } finally {
+    await page.close();
+  }
+});
+
 test('图型分块首次加载失败：错误可读、回收 Worker，重试后恢复出图', { timeout: 120_000 }, async (t) => {
   const chunk = flowchartChunkFile();
   let failuresRemaining = 1;
@@ -488,11 +594,12 @@ test('Worker 脚本首次加载失败：错误可读、重建后重试恢复', {
 
 test('在途渲染取消：真实 Worker 被 terminate、加载态可见且新主题恢复出图', { timeout: 120_000 }, async (t) => {
   const chunk = flowchartChunkFile();
-  let delayed = false;
-  const delayRequest = (path: string): number | undefined => {
-    if (!delayed && path.endsWith('/' + chunk)) {
-      delayed = true;
-      return 1200;
+  let held = false;
+  const gate = deferred();
+  const holdRequest = (path: string): Promise<void> | undefined => {
+    if (!held && path.endsWith('/' + chunk)) {
+      held = true;
+      return gate.promise;
     }
     return undefined;
   };
@@ -500,7 +607,7 @@ test('在途渲染取消：真实 Worker 被 terminate、加载态可见且新�
     width: 1400,
     height: 900,
     html: withWorkerProbe(stubWithSketch(MERMAID)),
-    delayRequest,
+    holdRequest,
   });
   if (page === null) return;
   try {
@@ -517,7 +624,7 @@ test('在途渲染取消：真实 Worker 被 terminate、加载态可见且新�
       true,
       '延迟渲染期间应显示加载态并已创建 Worker',
     );
-    assert.equal(await waitForNode(() => delayed, 5000), true, '夹具没有延迟到 flowchart 分块请求');
+    assert.equal(await waitForNode(() => held, 5000), true, '夹具没有挂起 flowchart 分块请求');
     const before = (await cdp.evaluate(`(function(){
       return {
         loading: !!document.querySelector('.diagram-status'),
@@ -528,8 +635,14 @@ test('在途渲染取消：真实 Worker 被 terminate、加载态可见且新�
     assert.equal(before.frame, false, '分块在途时不得提前显示旧图');
 
     await cdp.evaluate(
-      "(function(){ var root=document.documentElement; var next=root.getAttribute('data-theme') === 'light' ? 'dark' : 'light'; root.setAttribute('data-theme', next); return next; })()",
+      "(function(){ document.documentElement.setAttribute('data-theme', 'light'); return true; })()",
     );
+    assert.equal(
+      await waitUntil(cdp, '(window.__sketchWorkerTerminations || 0) >= 1', 5000),
+      true,
+      '切换主题时旧 Worker 必须被真实终止',
+    );
+    gate.resolve();
     assert.equal(
       await waitUntil(cdp, "!!document.querySelector('.diagram-frame')", 15000),
       true,
@@ -541,12 +654,15 @@ test('在途渲染取消：真实 Worker 被 terminate、加载态可见且新�
         workers: (window.__sketchWorkers || []).length,
         terminations: window.__sketchWorkerTerminations || 0,
         svg: !!(f && (f.getAttribute('srcdoc') || '').includes('<svg')),
+        srcdoc: f ? (f.getAttribute('srcdoc') || '') : '',
       };
-    })()`)) as { workers: number; terminations: number; svg: boolean };
+    })()`)) as { workers: number; terminations: number; svg: boolean; srcdoc: string };
     assert.ok(after.terminations >= 1, '切换主题必须真实终止在途 Worker');
     assert.ok(after.workers >= 2, '在途取消后必须创建新 Worker 重渲染');
     assert.equal(after.svg, true, '新主题应恢复出图');
+    assert.ok(after.srcdoc.includes(LIGHT.panel), '恢复出的图必须使用切换后的浅色主题');
   } finally {
+    gate.resolve();
     await page.close();
   }
 });
@@ -589,5 +705,50 @@ test('真实 Worker：sequence / state / class / er 四类图均可出图', { ti
     } finally {
       await page.close();
     }
+  }
+});
+
+test('敌意 Mermaid 标签：经 Worker 与沙箱 iframe 后不发起外链探测、不执行脚本', { timeout: 120_000 }, async (t) => {
+  const hostile = [
+    'flowchart TD',
+    "  A[\"<img src='/evil-probe.png'>\"] --> B[\"<script>window.top.__pwned=1</script>\"]",
+  ].join('\n');
+  let probeRequested = false;
+  const failRequest = (path: string): boolean => {
+    if (path.includes('evil-probe.png')) {
+      probeRequested = true;
+      return true;
+    }
+    return false;
+  };
+  const page = await openConversationStubSession(t, {
+    width: 1400,
+    height: 900,
+    html: withWorkerProbe(stubWithSketch(hostile)),
+    failRequest,
+  });
+  if (page === null) return;
+  try {
+    const { cdp } = page;
+    await cdp.startDiagnostics();
+    await pushSketchTurn(cdp, SKETCH_PATH, hostile);
+    assert.equal(await waitUntil(cdp, "!!document.querySelector('.turn-summary .ts-file.created .ts-main')", 3000), true);
+    await cdp.click('.turn-summary .ts-file.created .ts-main');
+    assert.equal(
+      await waitUntil(cdp, "!!document.querySelector('.diagram-frame')", 15000),
+      true,
+      '敌意标签样例没有完成渲染',
+    );
+    const frame = await readFrame(cdp);
+    assert.ok(frame.srcdoc.includes('<svg'));
+    assert.doesNotMatch(frame.srcdoc, /<img\b/iu, 'SVG 中不得保留可加载图片节点');
+    assert.doesNotMatch(frame.srcdoc, /<script\b/iu, 'SVG 中不得保留脚本节点');
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    const pwned = (await cdp.evaluate('window.__pwned === undefined')) as boolean;
+    assert.equal(pwned, true, '父页面不得被 iframe 脚本改写');
+    assert.equal(probeRequested, false, '敌意标签不得产生任何探测请求');
+    assert.equal(cdp.diagnostics().exceptions.length, 0, '安全渲染不应产生未捕获异常');
+  } finally {
+    await page.close();
   }
 });

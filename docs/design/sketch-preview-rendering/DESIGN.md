@@ -135,7 +135,7 @@
 
 ### 2.1 目标
 
-1. **P0 必须完成**：用户在本轮结果卡/文件树点击 `.mmd` 草图后，右栏默认显示渲染后的 Mermaid 图；同时可切换查看源码。
+1. **P0 必须完成**：用户在本轮结果卡（默认入口）或文件树中可见的 `.mmd` 草图点击后，右栏默认显示渲染后的 Mermaid 图；同时可切换查看源码。`sketch_write` 默认落入隐藏目录 `.attestkern/sketches`，文件树按既有规则跳过隐藏目录；因此默认产物由结果卡打开，文件树入口覆盖可见工作区里的 `.mmd`。
 2. **P0 必须完成**：任何渲染失败（库加载失败、Mermaid 语法错误、空内容、超长/截断）都必须显示明确错误态并可一键回到源码，不得白屏、卡死、抛出未处理异常。
 3. **P0 必须完成**：Mermaid 内容只在隔离环境渲染，不进入主文档上下文，不执行脚本、不访问外部网络。
 4. **P0 必须完成**：产物卡片不再把 `.mmd` 标成“图片”；测试与真实内核回执一致。
@@ -158,7 +158,7 @@
 | SR-02 | P0 | 右栏默认渲染 Mermaid | 打开有效 `.mmd` 后出现渲染后的图（iframe 内含 `<svg>`），默认不显示 `<pre>` 源码 |
 | SR-03 | P0 | 源码切换 | 工具栏或错误卡可进入源码视图，完整显示原始 Mermaid 文本；可切回预览 |
 | SR-04 | P0 | 加载态 | 首次加载 Mermaid 异步块或渲染期间显示“正在渲染草图…”占位，不空白 |
-| SR-05 | P0 | 错误降级 | 语法错误/加载失败/超限/空内容显示 `role="alert"` 错误卡 + 查看源码 + 重试，不卸载整个工作台 |
+| SR-05 | P0 | 错误降级 | 语法错误/加载失败/超限/空内容显示 `role="alert"` 错误卡 + 查看源码 + 重试；被截断的文件显示专用截断错误且只提供查看源码；不卸载整个工作台 |
 | SR-06 | P0 | 安全隔离 | iframe `sandbox=""`、CSP `default-src 'none'`、Mermaid `securityLevel:'stricter'`；无脚本/网络请求 |
 | SR-07 | P0 | 主题适配 | 跟随 `data-theme` / `data-scheme`，明暗切换后自动重渲染并保持可读对比 |
 | SR-08 | P0 | 大输入保护 | 超过 `diagramMaxSourceChars` 拒绝渲染并提示；`fs.read` 截断的文件不得当完整草图渲染 |
@@ -347,13 +347,13 @@ export class FileKindClassifier {
 
 ### 4.2 文件打开链路
 
-#### 4.2.1 P0：不改 `FileController`
+#### 4.2.1 文件读取与 `FileController`（实现后修订）
 
-`.mmd` 与 `.svg` 都是文本，现有 `api.workspace.readFs(path)` 返回完整 `content`。`FileController.openFile()` 的流程、`FileTabs` 的合并逻辑、`RightPanel` 的标签容器都不需要改。唯一变化是 `langOf` 开始返回 `'mermaid'/'svg'`，以及 `FileTab` 消费 `previewKindOf()`。
+`.mmd` 与 `.svg` 都是文本，`api.workspace.readFs(path)` 返回 `content`、`isBinary`、`truncated`。`FileController.openFile()` 仍只做读取与写回视图，但需要把 `langOf` 得到的 `'mermaid'/'svg'`、`isBinary` 与 `truncated` 一并写入 `FileView`；`FileTabs` 的合并逻辑与 `RightPanel` 标签容器保持不变。
 
 #### 4.2.2 `FileView` 的边界
 
-- P0 不向 `FileView` 塞二进制或 SVG 字符串字段；保持 `{ title, meta, content, lang? }`，降低对现有调用方、测试和 `FileTabs` 的影响。
+- 最终 `FileView` 为 `{ title, meta, content, lang?, isBinary?, truncated? }`：`isBinary` 让二进制占位文本不进入草图渲染，`truncated` 让被读取层截断的文件不按完整草图渲染；不向 `FileView` 塞二进制或 SVG 字符串内容。
 - P1 位图预览必须新增显式资源字段，例如 `media?: { readonly mime: string; readonly url: string }` 或由 `FileController` 写入独立状态；禁止把二进制伪装成 `content` 字符串。
 
 ### 4.3 渲染服务：`MermaidRenderer`
@@ -655,10 +655,10 @@ export class DiagramDocument {
 修改 `web/src/ui/components/stream/TurnSummaryCard.tsx`：
 
 - 抽出 `kindLabelOf(file)`（或复用分类器）：
-  - `FileKindClassifier.isMermaid(file.path)` → `t('Mermaid 草图')`；
-  - `FileKindClassifier.isSvg(file.path)` → `t('SVG 草图')`；
+  - `FileKindClassifier.isMermaid(langOf(file.path))` → `t('Mermaid 草图')`；
+  - `FileKindClassifier.isSvg(langOf(file.path))` → `t('SVG 草图')`；
   - `FileKindClassifier.isRasterImage(file.path)` → `t('图片')`；
-  - `file.kind === 'sketch'`（例如 `.txt`）→ `t('草图')`；
+  - `file.kind === 'sketch'`（例如 `.txt`）→ `t('文本草图')`；
   - 其余保持 `补丁` / `普通文件`。
 - `fileIcon()`：`.mmd/.svg` 草图使用 `ruler`（已有绘制图标语义）或 `file`；位图使用 `image`；不再把 `.mmd` 当图片图标。
 - 下载链接 `/files?path=` 保持原样（对 `.mmd` 是下载源文件，合理）；如需“下载渲染后 SVG/PNG”，属于 P2。
@@ -682,7 +682,7 @@ export class DiagramDocument {
 - `web/src/config/RuntimeConfig.ts` 的 `UiTunables` 接口；
 - `src/apps/config/RuntimeConfig.ts` 的 `WebTunables` 接口（`tests/RuntimeConfig.test.ts` 要求 web/server 两侧与 `app.json` 键全集一致）；
 - 消费点只读 `UI_TUNABLES.diagram*`，不在业务代码写数字；C 类安全常量（如 CSP 字符串）可命名常量并注释。
-- 不新增 `diagramRenderTimeoutMs`：Mermaid 渲染是同步主线程计算，Promise 超时不能中断渲染；用源码长度上限与串行队列控制风险，避免“假超时”。
+- 不新增固定 `diagramRenderTimeoutMs`：渲染已迁入专用 Worker；组件切换/卸载时以 `AbortSignal` 终止在途 Worker，源码长度上限、Mermaid 默认图规模上限与缓存共同控制风险，避免留下无法真正回收任务的“假超时”。
 
 #### 4.7.2 依赖
 
@@ -979,10 +979,11 @@ export function DiagramPane(props: DiagramPaneProps): ReactElement {
 
 ```ts
 function kindLabelOf(file: TurnSummaryFile): string {
-  if (FileKindClassifier.isMermaid(file.path)) return t('Mermaid 草图');
-  if (FileKindClassifier.isSvg(file.path)) return t('SVG 草图');
+  const lang = langOf(file.path);
+  if (FileKindClassifier.isMermaid(lang)) return t('Mermaid 草图');
+  if (FileKindClassifier.isSvg(lang)) return t('SVG 草图');
   if (FileKindClassifier.isRasterImage(file.path)) return t('图片');
-  if (file.kind === 'sketch') return t('草图');
+  if (file.kind === 'sketch') return t('文本草图');
   return file.kind === 'patch' ? t('补丁') : t('普通文件');
 }
 
@@ -1129,7 +1130,7 @@ npm run verify
 | Vite 分组误把 Mermaid 拉进首屏 | 首屏白屏/预算红 | 两份 Vite 配置同步修改；manifest 实测 `initialAssets` 不含 Mermaid；新增静态判据；参考历史循环块问题的验证方式 |
 | Mermaid 生成的 SVG 触发 XSS/外联 | 工作台权限/数据泄露 | `securityLevel:'stricter'` + `suppressErrorRendering`；`sandbox=""`；CSP `default-src 'none'`；不注入主 DOM；错误消息纯文本；真实浏览器安全用例 |
 | 非法 Mermaid 语法/空/超长/截断 | 白屏、卡顿、队列毒死 | 前置长度检查；render catch 转失败结果；队列失败后可继续；错误卡 + 源码回退；真实坏语法用例 |
-| 同步渲染阻塞主线程 | 大图卡顿 | `diagramMaxSourceChars` 上限；成功结果缓存；P2 可评估 Worker/延迟渲染；不承诺无法实现的“超时中断” |
+| 渲染阻塞主线程（历史风险） | 大图卡顿 | 已迁入专用 Worker；取消时 terminate 在途 Worker；`diagramMaxSourceChars` 上限与成功结果缓存降低重复负载；不承诺未实现的固定超时 |
 | 主题/主题色变化后配色不匹配 | 深色下可读性差 | 从 CSS token 解析 `DiagramTheme`；MutationObserver 监听 `data-theme/data-scheme`；主题切换浏览器用例 |
 | `FileTab` 为 `memo`，主题变化不重渲染 | 图不跟主题 | `DiagramPane` 自己观察属性变化并触发 render（不依赖父组件） |
 | StrictMode 双跑/切换文件竞态 | 重复渲染、旧图覆盖新图 | 渲染器串行队列 + 组件取消标记/run token；Mermaid 13 DOM-less 渲染无临时 DOM 残留 |

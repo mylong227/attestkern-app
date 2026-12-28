@@ -15,6 +15,7 @@ import * as React from 'react';
 import { icon } from '../../kit/Icon.tsx';
 import type { IconName } from '../../kit/Icon.tsx';
 import { diffView } from '../../Format.ts';
+import { langOf } from '../../Highlight.ts';
 import { buildTurnSummary, type TurnSummaryFile } from '../../models/TurnSummary.ts';
 import { FileKindClassifier } from '../../models/FileKindClassifier.ts';
 import { formatDurationMs } from '../../models/DurationFormat.ts';
@@ -46,8 +47,9 @@ const AUTO_OPEN_LIMIT = UI_TUNABLES.turnSummaryAutoOpenLimit;
  * @returns 图标名
  */
 function fileIcon(f: TurnSummaryFile): IconName {
+  const lang = langOf(f.path);
   if (FileKindClassifier.isRasterImage(f.path)) return 'image';
-  if (FileKindClassifier.isMermaid(f.path) || FileKindClassifier.isSvg(f.path)) return 'ruler';
+  if (FileKindClassifier.isMermaid(lang) || FileKindClassifier.isSvg(lang)) return 'ruler';
   return f.group === 'modified' ? 'pencil' : 'file';
 }
 
@@ -57,8 +59,9 @@ function fileIcon(f: TurnSummaryFile): IconName {
  * @returns 本地化类型标签
  */
 function kindLabelOf(file: TurnSummaryFile): string {
-  if (FileKindClassifier.isMermaid(file.path)) return t('Mermaid 草图');
-  if (FileKindClassifier.isSvg(file.path)) return t('SVG 草图');
+  const lang = langOf(file.path);
+  if (FileKindClassifier.isMermaid(lang)) return t('Mermaid 草图');
+  if (FileKindClassifier.isSvg(lang)) return t('SVG 草图');
   if (FileKindClassifier.isRasterImage(file.path)) return t('图片');
   if (file.kind === 'sketch') return t('文本草图');
   return file.kind === 'patch' ? t('补丁') : t('普通文件');

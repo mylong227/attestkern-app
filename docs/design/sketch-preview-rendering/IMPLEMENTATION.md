@@ -41,9 +41,9 @@
 
 | 指标 | 实测值 | 预算上限 |
 |---|---:|---:|
-| entry raw / gzip | 466454 / 139962 bytes | 478000 / 144000 |
-| initial closure raw / gzip | 2349012 / 689324 bytes | 2420000 / 710000 |
-| all JS+CSS raw / gzip | 4149881 / 1303569 bytes | 4350000 / 1365000 |
+| entry raw / gzip | 466467 / 139980 bytes | 478000 / 144000 |
+| initial closure raw / gzip | 2349025 / 689342 bytes | 2420000 / 710000 |
+| all JS+CSS raw / gzip | 4149894 / 1303571 bytes | 4350000 / 1365000 |
 | largest gzip | 323884 bytes | 380000 |
 
 - Mermaid base 与各图型包确认只位于 Worker 的懒加载分块中，未进入主线程初始闭包（`web/test/DiagramBundle.test.ts` 通过 manifest、source map 与产物引用验证；`SketchPreview.test.ts` 在真浏览器中确认构造了 `MermaidWorker-*.js` 的 ES module Worker）。
@@ -63,22 +63,22 @@
 | `npm run web:build` | PASS |
 | `node scripts/CheckWebBundleBudget.ts` | PASS（见上表） |
 | `npm run smoke` | PASS（冒烟全过） |
-| 最新定向回归（8 文件 37 用例，含真浏览器 9 例） | PASS |
-| `npm run verify:web` 正式 web 层（最终，自动构建 + 强制真实浏览器） | PASS：408 个测试文件全部通过；1847 passed / 4 skipped（共 1851），退出码 0（2026-12-28，web-suite 耗时 866.12s） |
+| 最新定向回归（5 文件 32 用例，含真浏览器 12 例） | PASS |
+| `npm run verify:web` 正式 web 层（最终，自动构建 + 强制真实浏览器） | PASS：408 个测试文件全部通过；1851 passed / 4 skipped（共 1855），退出码 0（2026-12-28，web-suite 耗时 904.84s） |
 | CR 后受影响测试（含真浏览器、真实 Mermaid 五图型、位图标签与取消/LRU 单测） | PASS |
 
 ### 最终全量回归
 
-最终全量 `npm run verify:web`（2026-12-28 23:12:39 起，Asia/Shanghai，构建后强制真实浏览器跑全量 web 套件，含 Worker、chunk 重试、在途取消、暗色 ER 与截断保护）：
+最终全量 `npm run verify:web`（2026-12-28 23:48:22 起，Asia/Shanghai，构建后强制真实浏览器跑全量 web 套件，含 Worker、chunk/脚本失败重试、在途取消、暗色 ER、截断与敌意标签保护）：
 
 ```text
 Test Files  408 passed (408)
-Tests       1847 passed | 4 skipped (1851)
-Duration    866.12s
+Tests       1851 passed | 4 skipped (1855)
+Duration    904.84s
 exit code   0
 ```
 
-其中本功能相关真浏览器用例均通过：`SketchPreview.test.ts`（9 tests，含截断、chunk/Worker 脚本失败后重试、真实在途取消终止、sequence/state/class/er 四类图经 Worker 出图）、`TurnSummaryCard.test.ts`（2 tests）；真实 Mermaid 五图型、假 Worker 生命周期/取消单测、取消/LRU、位图与文本草图标签及 `NamingConvention.test.ts` 等既有门禁也通过。
+其中本功能相关真浏览器用例均通过：`SketchPreview.test.ts`（12 tests，含截断、无扩展名 `mmd` 文件名、超限 UI、chunk/Worker 脚本失败后重试、确定性在途取消、sequence/state/class/er 四类图经 Worker 出图、敌意标签）、`TurnSummaryCard.test.ts`（2 tests）；真实 Mermaid 五图型、假 Worker 生命周期/取消单测、取消/LRU、位图与文本草图标签及 `NamingConvention.test.ts` 等既有门禁也通过。
 
 首次 `verify:web` 曾因 `RunVerificationLayer` 把步骤 `TMP/TEMP/TMPDIR` 指向仓库内 `.tmp`，导致 4 个非 Git/离线仓库夹具读到主仓库真实 diff 而失败；把步骤临时目录改到系统临时目录后复跑整层通过。该失败与草图实现无关，但属于正式验证入口，已一并修复。
 
@@ -95,14 +95,16 @@ CR 后修复项：
 9. 第三轮复核修复：`DiagramTheme` 记录明暗 `mode` 并传给 Mermaid `themeVariables.darkMode`，修复深色主题下 ER 图行底仍按浅色规则派生的问题；`.txt` 草图产物徽标改为“文本草图”并补 i18n/单测；`FileView.truncated` 透传到 `DiagramPane`，截断文件显示专用错误且不启动 Worker。
 10. 第三轮测试加固：浏览器用例新增 Worker 脚本首次加载失败后重试、真实 Worker 在途取消（`terminate` 计数 + 加载态 + 新主题恢复）、sequence/state/class/er 四类图通过真实 Worker 出图；补 LRU 访问顺序/字符预算、六套主题方案序号线对比度、ER 暗色行底、CSP 精确白名单、iframe 非零尺寸与截断/文本草图标签判据。
 11. 第三轮验证链加固：根 `verify` 改为执行正式 `verify:web`（自动构建、强制真实浏览器）后再跑 `web-bundle-budget`；修正 README/DESIGN 中关于预算层和 verify 顺序的过期说明；`RunVerificationLayer` 的步骤临时目录移出仓库工作树，避免非 Git/离线仓库夹具被误判为主仓库 diff。
+12. 第四轮复核修复：`FileTab` 只用语言 id 分类，`TurnSummaryCard` 先用 `langOf(path)`，避免无扩展名文件恰好名为 `mmd`/`mermaid` 时被误判为草图；验证步骤临时目录在步骤结束后清理；补“超过字符上限”的 UI 用例、确定性挂起式在途取消用例（并断言切换后的浅色主题）、敌意 Mermaid 标签安全用例、多次淘汰的字符预算用例；明确默认草图位于隐藏目录、文件树只展示可见工作区 `.mmd` 的入口边界；同步清理设计文档中的旧分类/主线程/标签描述。
 
-修复后重新构建并重跑受影响测试：核心 7 文件 31 用例（含真浏览器 6 例）通过；二轮 CR 后核心 9 文件 35 用例通过；更宽的受影响回归 16 文件 63 用例通过。Worker 轮定向回归通过；第三轮最新定向回归 8 文件 37 用例（含真浏览器 9 例）通过；预算门禁通过。最终正式 web 层全量结果见 §5 的最终全量回归记录。
+修复后重新构建并重跑受影响测试：核心 7 文件 31 用例（含真浏览器 6 例）通过；二轮 CR 后核心 9 文件 35 用例通过；更宽的受影响回归 16 文件 63 用例通过。Worker 轮定向回归通过；第三轮定向回归 8 文件 37 用例、第四轮最新定向回归 5 文件 32 用例（含真浏览器 12 例）通过；预算门禁通过。最终正式 web 层全量结果见 §5 的最终全量回归记录。
 
 解析/布局的主线程阻塞与主窗口 DOM 暴露已通过专用 Worker 解决。当前隔离边界仍是“独立线程 + Worker 上下文 + 最终 SVG 的 `sandbox=""`/CSP”，不是独立源沙箱：Worker 与页面同源，仍具备同源的网络访问能力；若未来要求更强隔离，可再将 Worker 放到独立源的 iframe 中。该边界已明确记录，不作为本轮功能缺陷。
 
 ## 6. 关键行为判据
 
 - 结果卡 `sketch_write` 回执 `.mmd` 显示“Mermaid 草图”；点击后右栏默认出现 `.diagram-frame`，`srcdoc` 含 `<svg>`、节点文本与 CSP meta；默认不显示源码 `<pre>`。
+- `sketch_write` 默认产物位于隐藏目录 `.attestkern/sketches`，左栏文件树按既有规则跳过隐藏目录，默认入口是结果卡；可见工作区里的 `.mmd` 仍可从文件树走同一 `FileController → FileTab` 链路进入渲染。
 - “源码/预览”切换可往返；坏语法显示 `role="alert"` 错误卡、“查看源码”可回退，工作台不卸载。
 - iframe 为 `sandbox=""`、`referrerpolicy="no-referrer"`；`data-theme` 变化会触发重新渲染。
 - 空源码、超长源码、Mermaid `SYNTAX`/`UNSUPPORTED_DIAGRAM`/`LIMIT`、库加载失败均有对应机读 reason；真实 Mermaid 只在用户打开草图后才动态加载。
@@ -110,3 +112,4 @@ CR 后修复项：
 - 分块首次加载失败时显示 `load_failed` 可读错误；点击“重试”会创建新 Worker 并重新请求分块，随后恢复出图（浏览器用例以一次性 503 验证）。取消已派发的渲染会以 `CANCELLED` 结束并终止在途 Worker，避免旧任务阻塞后续草图。
 - 被读取层截断的 `.mmd` 不创建 Worker、不生成 iframe，错误卡明确提示“文件已截断”；`.txt` 草图产物显示“文本草图”。
 - Mermaid base 按 `data-theme` 传入 `darkMode`：深色 ER 行底使用暗色派生；六套主题方案 × 明暗的签名底/前景都经 WCAG AA 判据；CSP 仅允许精确白名单，iframe 在浏览器中具有非零可见尺寸。
+- 无扩展名文件即使名为 `mmd`/`mermaid` 也按纯文本呈现，不启动 Worker；敌意 Mermaid HTML 标签经真实 Worker 与沙箱 iframe 后不产生探测请求、残留脚本/图片节点或未捕获异常。

@@ -101,11 +101,11 @@ export interface StaticServerOptions {
    */
   readonly failRequest?: (path: string) => boolean;
   /**
-   * 返回毫秒数时延迟本次响应；用于稳定构造“渲染仍在途”的浏览器场景。
+   * 返回 Promise 时挂起本次响应，直到测试释放；用于稳定构造“渲染仍在途”的浏览器场景。
    * @param path 已解码、不含查询串的请求路径
-   * @returns 延迟毫秒；undefined/0 表示立即响应
+   * @returns 释放 Promise；undefined 表示立即响应
    */
-  readonly delayRequest?: (path: string) => number | undefined;
+  readonly holdRequest?: (path: string) => Promise<void> | undefined;
 }
 
 /**
@@ -157,9 +157,9 @@ export function serveStatic(
       res.writeHead(200, { 'content-type': MIME[extname(target).toLowerCase()] || 'application/octet-stream' });
       res.end(body);
     };
-    const delayMs = serverOptions.delayRequest?.(rawPath);
-    if (delayMs !== undefined && delayMs > 0) {
-      setTimeout(respond, delayMs);
+    const held = serverOptions.holdRequest?.(rawPath);
+    if (held !== undefined) {
+      void held.then(respond);
       return;
     }
     respond();
@@ -896,8 +896,8 @@ interface StubSessionOptions {
   hash?: string;
   /** 可选故障注入：验证资源加载失败后的恢复路径。 */
   failRequest?: (path: string) => boolean;
-  /** 可选响应延迟：验证在途取消与加载态。 */
-  delayRequest?: (path: string) => number | undefined;
+  /** 可选响应挂起：验证在途取消与加载态。 */
+  holdRequest?: (path: string) => Promise<void> | undefined;
 }
 
 /**
@@ -935,11 +935,10 @@ export async function openStubSession(
   const height = options.height ?? 700;
   const waitFor = options.waitFor ?? '.composer-input textarea';
   const hash = options.hash ?? '';
-  const serverOptions: StaticServerOptions = options.failRequest === undefined
-    ? (options.delayRequest === undefined ? {} : { delayRequest: options.delayRequest })
-    : (options.delayRequest === undefined
-      ? { failRequest: options.failRequest }
-      : { failRequest: options.failRequest, delayRequest: options.delayRequest });
+  const serverOptions: StaticServerOptions = {
+    ...(options.failRequest === undefined ? {} : { failRequest: options.failRequest }),
+    ...(options.holdRequest === undefined ? {} : { holdRequest: options.holdRequest }),
+  };
   const server = await serveStatic(WEB_ROOT, { [`/${stub}`]: html }, serverOptions);
   const userDataDir = makeAttestTemp('attestkern-cdp-');
   const cdpPort = await getFreePort();
